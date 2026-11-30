@@ -44,7 +44,7 @@ describe("a thermostat's fan timer", () => {
     expect(services(calls)).toEqual([["climate/set_fan_mode", { entity_id: "climate.hall", fan_mode: "on" }]]);
     const [script] = start.mock.calls[0];
     expect(script).toMatchObject({ type: "execute_script", sequence: [{ timeout: { minutes: 120 }, continue_on_timeout: true }, { condition: "template" }, { action: "climate.set_fan_mode", data: { fan_mode: "low" } }] });
-    expect(calls.at(-1)).toMatchObject({ path: "/api/states/sensor.hearth_fan_timer_hall", method: "POST", data: { attributes: { device_class: "timestamp" } } });
+    expect(calls.filter(call => call.path.startsWith("/api/states/"))).toEqual([]);
   });
 
   it("stops by ending Hearth's timer and going back to auto, and runs untimed with plain on", async () => {
@@ -52,7 +52,8 @@ describe("a thermostat's fan timer", () => {
     const { ha, start } = provider();
     await ha.execute("climate.hall", { type: "thermostatFanTimer", minutes: 0 });
     await ha.execute("climate.hall", { type: "thermostatFanTimer", minutes: null });
-    expect(calls.filter(call => call.method === "DELETE")).toHaveLength(2);
+    expect(calls.filter(call => call.path === "/api/events/hearth_fan_timer")).toHaveLength(2);
+    expect(calls.filter(call => call.path.startsWith("/api/states/"))).toEqual([]);
     expect(services(calls)).toEqual([["climate/set_fan_mode", { entity_id: "climate.hall", fan_mode: "auto" }], ["climate/set_fan_mode", { entity_id: "climate.hall", fan_mode: "on" }]]);
     expect(start).not.toHaveBeenCalled();
   });
@@ -68,17 +69,17 @@ describe("withFanTimer", () => {
   const now = Date.parse("2026-11-26T12:00:00Z");
   const state = (entity_id: string, value: string): [string, HassState] => [entity_id, { entity_id, state: value, attributes: {} }];
 
-  it("reads when the timer ends from Nest's sensor, or else Hearth's marker", () => {
+  it("reads when a Nest timer ends from Nest's sensor, and leaves a scripted one's end to Hearth", () => {
     expect(withFanTimer(thermostat, "climate.hall", new Map([state("sensor.hall_fan_timer_timeout", "2026-11-26T12:30:00+00:00")]), undefined, now))
       .toMatchObject({ fanTimer: "native", fanUntil: "2026-11-26T12:30:00.000Z" });
     expect(withFanTimer(thermostat, "climate.hall", new Map([state("sensor.hearth_fan_timer_hall", "2026-11-26T13:00:00.000Z")]), "ecobee", now))
-      .toMatchObject({ fanTimer: "scripted", fanUntil: "2026-11-26T13:00:00.000Z" });
+      .toMatchObject({ fanTimer: "scripted", fanUntil: null });
   });
 
   it("drops a timer that has ended, or a fan someone turned back", () => {
-    const markers = new Map([state("sensor.hearth_fan_timer_hall", "2026-11-26T11:00:00.000Z")]);
-    expect(withFanTimer(thermostat, "climate.hall", markers, undefined, now).fanUntil).toBeNull();
-    expect(withFanTimer({ ...thermostat, fanMode: "auto" }, "climate.hall", new Map([state("sensor.hearth_fan_timer_hall", "2026-11-26T13:00:00.000Z")]), undefined, now).fanUntil).toBeNull();
-    expect(withFanTimer({ ...thermostat, fanModes: ["low", "high"] }, "climate.hall", markers, undefined, now)).not.toHaveProperty("fanTimer");
+    const nest = new Map([state("sensor.hall_fan_timer_timeout", "2026-11-26T11:00:00+00:00")]);
+    expect(withFanTimer(thermostat, "climate.hall", nest, undefined, now).fanUntil).toBeNull();
+    expect(withFanTimer({ ...thermostat, fanMode: "auto" }, "climate.hall", new Map([state("sensor.hall_fan_timer_timeout", "2026-11-26T13:00:00+00:00")]), undefined, now).fanUntil).toBeNull();
+    expect(withFanTimer({ ...thermostat, fanModes: ["low", "high"] }, "climate.hall", nest, undefined, now)).not.toHaveProperty("fanTimer");
   });
 });

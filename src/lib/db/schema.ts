@@ -210,6 +210,14 @@ export const widgetItem = pgTable("widget_item", {
   updatedAt: updatedAt(),
 }, t => [index("widget_item_user_idx").on(t.userId)]);
 
+/** When each fan timer Hearth started ends, so its countdown shows; Home Assistant's script is what turns the fan back. */
+export const fanTimer = pgTable("fan_timer", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  deviceId: text("device_id").notNull(),
+  startedAt: timestamp("started_at").notNull(),
+  endsAt: timestamp("ends_at").notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.deviceId] })]);
+
 /** Readings Hearth recorded itself, for sensors whose integration keeps no history. Kept for 30 days. */
 export const reading = pgTable("reading", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),

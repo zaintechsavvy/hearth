@@ -9,6 +9,8 @@ import { HOME_PAGE_ID, withoutOrphanTiles, type DashboardPage, type SavedTile } 
 import type { HearthScene } from "@/lib/scenes/types";
 import { parseDeviceId, type Device, type DeviceCommand, showAs, type SwitchableKind } from "@/lib/devices/types";
 import { createProvider } from "@/lib/integrations/registry";
+import { withFanTimers } from "@/lib/devices/fan-timers";
+import { fanTimersFor, forgetFanTimers, noteFanTimer } from "@/lib/fan-timers";
 import { integrationTopic, publish } from "@/lib/live/bus";
 import { IntegrationError, type IntegrationKind } from "@/lib/integrations/types";
 import { noteCommand } from "@/lib/monitor/attribution";
@@ -138,7 +140,7 @@ export async function getPreferences(userId: string) {
 }
 
 export async function loadHome(userId: string): Promise<HomeSnapshot> {
-  const [rows, preferences, cameraRows, scenes, overrideRows, itemRows, spotify] = await Promise.all([
+  const [rows, preferences, cameraRows, scenes, overrideRows, itemRows, spotify, timers] = await Promise.all([
     db.select().from(integration).where(eq(integration.userId, userId)).orderBy(integration.createdAt),
     getPreferences(userId),
     db.select({ id: camera.id, name: camera.name }).from(camera).where(eq(camera.userId, userId)).orderBy(camera.createdAt),
@@ -146,14 +148,15 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
     db.select().from(deviceOverride).where(eq(deviceOverride.userId, userId)),
     db.select().from(widgetItem).where(eq(widgetItem.userId, userId)).orderBy(widgetItem.position, widgetItem.createdAt),
     db.query.spotifyLink.findFirst({ where: eq(spotifyLink.userId, userId), columns: { refreshToken: true } }),
+    fanTimersFor(userId),
   ]);
   const overrides = new Map(overrideRows.map(row => [row.deviceId, row]));
   const results = await Promise.allSettled(rows.map(row => Promise.resolve().then(() => withTimeout(createProvider(row).listDevices(), LIST_TIMEOUT_MS, `${row.name} took too long to answer.`))));
-  const devices: Device[] = [];
+  const listed: Device[] = [];
   const integrations = rows.map((row, index): IntegrationStatus => {
     const result = results[index];
     const ok = result.status === "fulfilled";
-    if (ok) devices.push(...result.value.devices.map(device => applyOverride(device, overrides.get(device.id))));
+    if (ok) listed.push(...result.value.devices.map(device => applyOverride(device, overrides.get(device.id))));
     return {
       id: row.id, name: row.name, kind: row.kind, ok,
       error: ok ? null : readableError(result.reason),
@@ -161,6 +164,9 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
       unsupported: ok ? result.value.unsupported : {},
     };
   });
+  const timed = withFanTimers(listed, timers);
+  if (timed.ended.length) void forgetFanTimers(userId, timed.ended).catch(error => console.error(error));
+  const devices = timed.devices;
   const cameras = cameraRows.map(row => {
     const name = overrides.get(`camera:${row.id}`)?.name;
     return name ? { ...row, name, sourceName: row.name } : row;
@@ -181,6 +187,7 @@ export async function runCommand(userId: string, id: string, command: DeviceComm
   if (!row) throw new IntegrationError("Unknown device.");
   if (by) noteCommand(userId, id, by);
   await createProvider(row).execute(parsed.nativeId, command);
+  await noteFanTimer(userId, id, command);
   publish(integrationTopic(row.id));
   // A hosted Hearth has no monitor watching for the change, so it writes down who made it; Activity fills in the name.
   const change = by && isServerless() ? commandChange(command) : null;

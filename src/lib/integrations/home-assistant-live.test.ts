@@ -87,6 +87,24 @@ describe("HomeAssistantLive", () => {
     live.close();
   });
 
+  it("stops trusting a mirror it has not heard from, as after a frozen process thaws, and loads afresh", async () => {
+    const ha = fakeHomeAssistant("good-token");
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const live = new HomeAssistantLive(`http://127.0.0.1:${ha.port()}`, "good-token");
+    const stop = live.subscribe(() => {});
+    await vi.waitFor(() => expect(live.snapshot()).not.toBeNull());
+
+    const thawed = Date.now() + 60_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => thawed);
+    expect(live.snapshot()).toBeNull();
+    expect(live.state("light.hall")).toBeUndefined();
+    await vi.waitFor(() => expect(live.state("light.hall")?.state).toBe("off"));
+
+    clock.mockRestore();
+    stop();
+    live.close();
+  });
+
   it("lists every Cast speaker with its platform, files hidden ones as auxiliary, and wakes on media player changes", async () => {
     const speaker = (entity_id: string, friendly_name: string) => ({ entity_id, state: "off", attributes: { friendly_name, device_class: "speaker", supported_features: 152_463 } });
     const ha = fakeHomeAssistant("good-token", [speaker("media_player.bedroom_mini", "Bedroom mini"), speaker("media_player.old_mini", "Old mini")], [

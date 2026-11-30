@@ -43,6 +43,13 @@ const RECONNECT_MIN_MS = 2000;
 const RECONNECT_MAX_MS = 30_000;
 const IDLE_CLOSE_MS = 60_000;
 const COMMAND_TIMEOUT_MS = 10_000;
+/** A ping every so often proves the connection is still there; anything heard from Home Assistant counts. */
+const PING_MS = 20_000;
+/**
+ * How long without a word before the mirror is no longer trusted. A serverless host freezes the process between
+ * requests, and a socket that died meanwhile still reads as open when it thaws, with every state as it was then.
+ */
+const STALE_MS = 45_000;
 
 export const webSocketUrl = (baseUrl: string) => {
   const url = new URL("api/websocket", baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
@@ -68,24 +75,44 @@ export class HomeAssistantLive {
   private retryMs = RECONNECT_MIN_MS;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private idleTimer?: ReturnType<typeof setTimeout>;
+  private pingTimer?: ReturnType<typeof setInterval>;
+  private heardAt = 0;
   unit: TemperatureUnit = "C";
   error: string | null = null;
 
   constructor(private readonly baseUrl: string, private readonly token: string) {}
 
-  /** The latest states, or null until the first full load has arrived. */
+  /** The latest states, or null until the first full load has arrived, or while the connection may have gone. */
   snapshot(): HassState[] | null {
-    return this.ready ? [...this.states.values()] : null;
+    return this.fresh() ? [...this.states.values()] : null;
   }
 
-  /** One entity's latest state, or undefined until the first full load has arrived. */
+  /** One entity's latest state, or undefined until the first full load has arrived, or while the connection may have gone. */
   state(entityId: string): HassState | null | undefined {
-    return this.ready ? this.states.get(entityId) ?? null : undefined;
+    return this.fresh() ? this.states.get(entityId) ?? null : undefined;
+  }
+
+  /** Whether the mirror is loaded and heard from lately; a quiet one is dropped and opened afresh if anything listens. */
+  private fresh() {
+    if (!this.ready) return false;
+    if (this.socket?.readyState === WebSocket.OPEN && Date.now() - this.heardAt < STALE_MS) return true;
+    this.reopen();
+    return false;
+  }
+
+  private reopen() {
+    const socket = this.socket;
+    this.socket = null;
+    this.ready = false;
+    clearInterval(this.pingTimer);
+    this.dropWaiters();
+    socket?.close();
+    if (this.listeners.size) this.open();
   }
 
   /** Connects for a moment if needed and resolves once states have loaded, or after the timeout. */
   waitUntilReady(timeoutMs: number) {
-    if (this.ready) return Promise.resolve(true);
+    if (this.fresh()) return Promise.resolve(true);
     return new Promise<boolean>(resolve => {
       const done = (value: boolean) => {
         clearTimeout(timer);
@@ -101,6 +128,7 @@ export class HomeAssistantLive {
     clearTimeout(this.idleTimer);
     this.listeners.add(listener);
     if (!this.socket) this.open();
+    else this.fresh();
     return () => {
       this.listeners.delete(listener);
       if (this.listeners.size === 0) this.idleTimer = setTimeout(() => this.close(), IDLE_CLOSE_MS);
@@ -194,6 +222,8 @@ export class HomeAssistantLive {
     const pending = new Map<number, "states" | "config" | "subscribe" | "registry">();
 
     socket.addEventListener("message", event => {
+      if (this.socket !== socket) return;
+      this.heardAt = Date.now();
       const message = JSON.parse(String(event.data)) as Message;
       switch (message.type) {
         case "auth_required":
@@ -205,6 +235,12 @@ export class HomeAssistantLive {
           socket.close();
           return;
         case "auth_ok":
+          clearInterval(this.pingTimer);
+          this.pingTimer = setInterval(() => {
+            if (this.socket !== socket) return;
+            if (Date.now() - this.heardAt >= STALE_MS) this.reopen();
+            else this.send({ type: "ping" });
+          }, PING_MS);
           pending.set(this.send({ type: "get_config" }), "config");
           pending.set(this.send({ type: "config/entity_registry/list_for_display" }), "registry");
           pending.set(this.send({ type: "subscribe_events", event_type: "state_changed" }), "subscribe");
@@ -257,6 +293,7 @@ export class HomeAssistantLive {
       if (this.socket !== socket) return;
       this.socket = null;
       this.ready = false;
+      clearInterval(this.pingTimer);
       this.dropWaiters();
       if (this.listeners.size === 0) return;
       this.retryTimer = setTimeout(() => this.open(), this.retryMs);
@@ -277,6 +314,7 @@ export class HomeAssistantLive {
   close() {
     clearTimeout(this.retryTimer);
     clearTimeout(this.idleTimer);
+    clearInterval(this.pingTimer);
     const socket = this.socket;
     this.socket = null;
     this.ready = false;

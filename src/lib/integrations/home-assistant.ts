@@ -48,19 +48,19 @@ const SENSOR_CLASSES: Record<string, SensorClass> = {
   carbon_dioxide: "co2", pm25: "pm25",
 };
 const EVENT_CLASSES: Record<string, EventClass> = { doorbell: "doorbell", button: "button", motion: "motion" };
-/** Hearth's note of when a fan timer it started ends: a state it posts to Home Assistant, which keeps it until a restart, as long as the timer itself. */
-const fanTimerMarker = (entityId: string) => `sensor.hearth_fan_timer_${entityId.split(".")[1]}`;
 /** Fired before a fan timer starts or stops, so a timer Hearth started earlier ends without turning the fan back. */
 const FAN_TIMER_EVENT = "hearth_fan_timer";
+/** A month of a thermostat's attribute changes is a large answer over a remote connection. */
+const HISTORY_TIMEOUT_MS = 20_000;
 
 /**
  * A thermostat's fan timer and when it ends. Google Nest times its fan itself and reports the end on its own sensor;
- * any other fan with an on mode is timed by Home Assistant, from Hearth's marker.
+ * any other fan with an on mode is timed by a Home Assistant script, whose end Hearth keeps itself (`withFanTimers`).
  */
 export function withFanTimer(device: ThermostatDevice, entityId: string, states: Map<string, HassState>, platform: string | undefined, now = Date.now()): ThermostatDevice {
   if (!fanTimeable(device.fanModes)) return device;
   const nest = states.get(`sensor.${entityId.split(".")[1]}_fan_timer_timeout`);
-  const ends = [nest?.state, states.get(fanTimerMarker(entityId))?.state].find(value => value && Date.parse(value) > now);
+  const ends = nest?.state && Date.parse(nest.state) > now ? nest.state : null;
   return { ...device, fanTimer: platform === "nest" || nest ? "native" : "scripted", fanUntil: device.fanMode === "on" && ends ? new Date(Date.parse(ends)).toISOString() : null };
 }
 
@@ -264,6 +264,8 @@ const wakeByServer = new Map<string, { at: number; actions: Set<string>; cast: S
 const WAKE_CALL_MS = 30_000;
 /** How long a forced poll of an unavailable entity may take before the command is given up. */
 const REACH_MS = 15_000;
+/** When an unavailable entity is checked again after the poll, as gaps in milliseconds before each check. */
+const REACH_CHECKS_MS = [0, 750, 1000, 1250];
 /** Lists the Google Cast integration's media players, which the REST API cannot otherwise tell apart before the live socket opens. */
 const CAST_TEMPLATE = "{{ integration_entities('cast') | select('match', 'media_player[.]') | list | tojson }}";
 
@@ -511,7 +513,6 @@ export class HomeAssistantProvider implements Provider {
     const skipped: string[] = [];
     const byId = new Map(states.map(state => [state.entity_id, state]));
     for (const state of states) {
-      if (state.entity_id.startsWith("sensor.hearth_fan_timer_")) continue;
       let device = mapHassState(this.integrationId, state, unit, areas.get(state.entity_id) ?? null);
       // A person's phone battery lives on the tracker that follows them.
       if (device?.kind === "person") device = { ...device, battery: num(byId.get(str(state.attributes.source) ?? "")?.attributes.battery_level) };
@@ -642,22 +643,27 @@ export class HomeAssistantProvider implements Provider {
     };
   }
 
-  /** Home Assistant's recorder: sensor states as numbers, and a thermostat's room temperature from its attributes. */
+  /**
+   * Home Assistant's recorder: sensor states as numbers, and a thermostat's room temperature from its attributes. A
+   * room temperature change only touches the climate entity's attributes, so it moves `last_updated` and leaves
+   * `last_changed` at the last mode change; each point is stamped with `last_updated` for that reason.
+   */
   async history(entityId: string, from: Date, to: Date): Promise<HistoryPoint[] | null> {
     const climate = entityId.startsWith("climate.");
     if (!climate && !entityId.startsWith("sensor.")) return null;
     const params = new URLSearchParams({ filter_entity_id: entityId, end_time: to.toISOString() });
-    // A thermostat's room temperature is an attribute, which Home Assistant leaves out of its significant changes.
+    // Attribute-only changes are not significant, and the attributes are where a thermostat keeps its room temperature.
     if (climate) params.set("significant_changes_only", "0");
     else {
       params.set("minimal_response", "");
       params.set("no_attributes", "");
     }
-    const rows = await this.request<{ state: string; last_changed?: string; last_updated?: string; attributes?: Record<string, unknown> }[][]>(`api/history/period/${from.toISOString()}?${params}`);
+    const rows = await this.request<{ state: string; last_changed?: string; last_updated?: string; attributes?: Record<string, unknown> }[][]>(
+      `api/history/period/${from.toISOString()}?${params}`, { signal: AbortSignal.timeout(HISTORY_TIMEOUT_MS) });
     return (rows[0] ?? []).flatMap(entry => {
       const value = climate ? num(entry.attributes?.current_temperature) : Number.parseFloat(entry.state);
-      const t = Date.parse(entry.last_changed ?? entry.last_updated ?? "");
-      return Number.isFinite(value) && value !== null && Number.isFinite(t) ? [{ t, v: value }] : [];
+      const t = Date.parse(entry.last_updated ?? entry.last_changed ?? "");
+      return value !== null && Number.isFinite(value) && Number.isFinite(t) ? [{ t: Math.max(t, from.getTime()), v: value }] : [];
     });
   }
 
@@ -882,18 +888,31 @@ export class HomeAssistantProvider implements Provider {
   /**
    * Home Assistant skips a service call to an unavailable entity without an error, so the call would look sent and do
    * nothing. A HomeKit accessory that dozes between polls is unavailable most of the time, and a forced poll often
-   * reaches it, so one is asked for first; if the entity is still unavailable, the person is told rather than ignored.
+   * reaches it, though its answer can land a moment after the poll returns. So an unavailable entity is polled and
+   * given a moment to come back before the command goes; whether it is still unavailable is returned.
    */
   private async reach(entityId: string) {
     const state = this.live.state(entityId) ?? await this.request<HassState>(`api/states/${entityId}`).catch(() => null);
-    if (state?.state !== "unavailable") return;
+    if (state?.state !== "unavailable") return false;
     await this.call("homeassistant", "update_entity", { entity_id: entityId }, REACH_MS).catch(() => {});
-    const after = await this.request<HassState>(`api/states/${entityId}`);
-    if (after.state === "unavailable") throw new IntegrationError(`${str(after.attributes.friendly_name) ?? "This device"} is not responding to Home Assistant. Try it from its own remote or app, or check that it has power.`);
+    for (const wait of REACH_CHECKS_MS) {
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+      const now = await this.request<HassState>(`api/states/${entityId}`).catch(() => null);
+      if (now?.state !== "unavailable") return false;
+    }
+    return true;
   }
 
   async execute(entityId: string, command: DeviceCommand) {
-    await this.reach(entityId);
+    const dozing = await this.reach(entityId);
+    await this.send(entityId, command);
+    if (!dozing) return;
+    // Sent anyway, since some integrations act on a call to an unavailable entity; only one still unavailable after it failed.
+    const after = await this.request<HassState>(`api/states/${entityId}`).catch(() => null);
+    if (after?.state === "unavailable") throw new IntegrationError(`${str(after.attributes.friendly_name) ?? "This device"} is not responding to Home Assistant. Try it from its own remote or app, or check that it has power.`);
+  }
+
+  private async send(entityId: string, command: DeviceCommand) {
     const domain = entityId.split(".")[0];
     const target = { entity_id: entityId };
     switch (command.type) {
@@ -984,12 +1003,9 @@ export class HomeAssistantProvider implements Provider {
     }
   }
 
-  /** Ends a timer Hearth started, so it does not turn the fan back later. Both calls need an administrator's token; without one there is no scripted timer to end. */
+  /** Ends a timer Hearth started, so it does not turn the fan back later. It needs an administrator's token; without one there is no scripted timer to end. */
   private async endFanTimer(entityId: string) {
-    await Promise.all([
-      this.request(`api/events/${FAN_TIMER_EVENT}`, { method: "POST", body: JSON.stringify({ entity_id: entityId }) }).catch(() => {}),
-      this.request(`api/states/${fanTimerMarker(entityId)}`, { method: "DELETE" }).catch(() => {}),
-    ]);
+    await this.request(`api/events/${FAN_TIMER_EVENT}`, { method: "POST", body: JSON.stringify({ entity_id: entityId }) }).catch(() => {});
   }
 
   /**
@@ -1032,10 +1048,6 @@ export class HomeAssistantProvider implements Provider {
           : "The fan is on, but Home Assistant could not start the timer to turn it off again.");
       });
     }
-    const until = new Date(Date.now() + minutes * 60_000).toISOString();
-    await this.request(`api/states/${fanTimerMarker(entityId)}`, {
-      method: "POST", body: JSON.stringify({ state: until, attributes: { device_class: "timestamp", friendly_name: "Hearth fan timer" } }),
-    }).catch(() => {});
   }
 
   /** Range thermostats keep their spread: both setpoints move by the same amount. */
