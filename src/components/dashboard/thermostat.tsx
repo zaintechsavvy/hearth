@@ -155,12 +155,12 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
   const options = !preview && (device.presets.length > 0 || device.fanModes.length > 0) && (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className={styles.history} aria-label={`${device.name} presets and fan`} title="Presets and fan">
+        <button type="button" className={styles.history} aria-label={`${device.name} comfort and fan`} title="Comfort and fan">
           <SlidersHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className={`${glassSheetClass} ${styles.options}`}>
-        {device.presets.length > 0 && <OptionChips label="Preset" value={device.preset} options={device.presets} disabled={!device.available} busy={slow.preset}
+        {device.presets.length > 0 && <OptionChips label="Comfort" value={device.preset} options={device.presets} disabled={!device.available} busy={slow.preset}
           onChoose={preset => void track("preset", preset, send({ type: "thermostatPreset", preset }))} />}
         {device.fanTimer ? <FanTimer device={{ ...device, fanTimer: device.fanTimer }} tone={tone} onCommand={send} />
           : device.fanModes.length > 0 && <OptionChips label="Fan" value={device.fanMode} options={device.fanModes} disabled={!device.available} busy={slow.fan}

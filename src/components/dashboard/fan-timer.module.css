@@ -11,6 +11,13 @@
   gap: 2px;
 }
 
+.label {
+  margin-bottom: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
 .value {
   display: grid;
   gap: 2px;
