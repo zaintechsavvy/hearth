@@ -107,7 +107,8 @@
 }
 
 .tile:hover .fullscreen,
-.fullscreen:focus-visible {
+.fullscreen:focus-visible,
+.tile:is(:fullscreen, :popover-open) .fullscreen {
   opacity: 1;
 }
 
@@ -145,7 +146,8 @@
 }
 
 .tile:hover .tools,
-.tools:focus-within {
+.tools:focus-within,
+.tile:is(:fullscreen, :popover-open) .tools {
   opacity: 1;
 }
 

@@ -82,6 +82,35 @@
   box-shadow: inset 0 1px 0 oklch(100% 0 0 / .8), 0 1px 2px oklch(30% .05 70 / .12);
 }
 
+/* A small dimmable light fills with its glow from the bottom up to its brightness; the rest stays the resting surface. */
+:root:root .tile.tile[data-kind="light"][data-fill][data-on] {
+  background: var(--tile-rest);
+  border-color: var(--tile-rest-border);
+  box-shadow: var(--tile-rest-shadow);
+}
+
+.fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 58%, oklch(99% .03 95)), color-mix(in oklab, var(--tile-color) 80%, oklch(90% .06 88)));
+  pointer-events: none;
+  transition: height var(--duration-considered) var(--ease-standard);
+}
+
+.tile[data-on] .fill { height: var(--fill); }
+.tile[data-fill] > :not(.fill) { position: relative; }
+
+/* Over a dark resting surface the deep yellow name is lost until the glow reaches it, so it stays light until the glow reaches it, about two fifths up. */
+:root[data-theme="dark"] .tile[data-fill="low"][data-on] .name {
+  color: var(--foreground);
+  text-shadow: 0 1px 3px oklch(0% 0 0 / .45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill { transition: none; }
+}
+
 /* Unavailable, not merely off or shut: faded, with a dashed edge, and its small status says so. */
 .tile[data-unavailable] {
   opacity: .55;

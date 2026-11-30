@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { glassClass } from "@/components/glass/glass";
 import type { TileConfig } from "@/lib/dashboard/layout";
 import { defaultStyle } from "@/lib/dashboard/style";
@@ -14,6 +14,8 @@ import { LevelOverlay } from "./level-overlay";
 import { DeskLamp } from "@/components/shell/desk-lamp";
 import { HangingBulb } from "@/components/shell/hanging-bulb";
 import { useLongPress } from "./use-long-press";
+import { brightnessFill } from "./brightness-fill";
+import { useDeviceError } from "./use-device-error";
 
 export type ToggleDevice = LightDevice | SwitchDevice | FanDevice;
 
@@ -43,7 +45,7 @@ const SPINNING_ICONS = new Set<string>(["fan"]);
 
 /** Lights, switches, and fans: tap to switch, with a vertical level in the tall and large templates. */
 export function ToggleTile({ device, config, onCommand, interactive = true, onOpenControls, onHold }: ToggleTileProps) {
-  const [error, setError] = useState<string | null>(null);
+  const { error, attempt } = useDeviceError(device);
   const style = defaultStyle(device);
   const Icon = TILE_ICON_COMPONENTS[config.icon ?? style.icon];
   const color = config.color ?? style.color;
@@ -57,10 +59,7 @@ export function ToggleTile({ device, config, onCommand, interactive = true, onOp
   const tint = device.kind === "light" && device.colorMode === "color" ? swatchTint : null;
   const colorable = device.kind === "light" && (device.supportsColor || device.temperatureRange !== null);
 
-  const run = (command: DeviceCommand) => {
-    setError(null);
-    return onCommand(command).catch(cause => setError(cause instanceof Error ? cause.message : "The device did not respond."));
-  };
+  const run = (command: DeviceCommand) => attempt(() => onCommand(command));
   const toggle = () => run({ type: "power", on: !device.on });
   const commitLevel = (value: number) => run(device.kind === "fan" ? { type: "fanSpeed", value } : value === 0 ? { type: "power", on: false } : { type: "brightness", value });
 
@@ -118,11 +117,17 @@ export function ToggleTile({ device, config, onCommand, interactive = true, onOp
     );
   }
 
+  const fill = brightnessFill(device, config.size);
+  const filled = fill === null ? {} : {
+    "data-fill": fill >= 40 ? "high" : "low",
+    style: { ...shared.style, "--fill": `${fill}%` } as CSSProperties,
+  };
   const tile = (
     <button
       type="button"
       className={`${glassClass("panel")} ${styles.tile} ${styles.press}`}
       {...shared}
+      {...filled}
       {...press}
       data-template="toggle"
       data-on={device.on || undefined}
@@ -135,6 +140,7 @@ export function ToggleTile({ device, config, onCommand, interactive = true, onOp
     >
       {config.size === "1x1" ? (
         <>
+          {fill !== null && <span className={styles.fill} aria-hidden="true" />}
           {icon(28)}
           <span className={styles.name}>{device.name}</span>
         </>

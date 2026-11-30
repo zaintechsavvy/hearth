@@ -114,7 +114,9 @@ function Wall({ settings, onLeave }: { settings: WallSettings; onLeave: () => vo
   }, []);
 
   useEffect(() => {
-    if (!settings.idleMinutes || resting || !now) return;
+    // Not while hidden: the clock ticks the moment a sleeping tablet wakes, before it hears it is visible, and resting
+    // then would swallow the first tap on the screen that just lit up.
+    if (!settings.idleMinutes || resting || !now || document.visibilityState !== "visible") return;
     if (now - lastActive.current >= settings.idleMinutes * 60_000) {
       setResting(true);
       setRestedAt(now);
@@ -149,12 +151,19 @@ function Wall({ settings, onLeave }: { settings: WallSettings; onLeave: () => vo
   const allow = (device: Device) => momentAllowed(settings, device.id, resting);
 
   // The tap that wakes a resting screen only wakes it: its click never reaches the tile that shows through as the saver fades.
+  // Only that one click: the next touch, or a moment passing without the click, ends the guard so the next tap acts.
   const wakeByTouch = () => {
     lastActive.current = Date.now();
     setResting(false);
-    const swallow = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); };
-    window.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), WAKE_TAP_MS);
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener("click", swallow, { capture: true });
+      window.removeEventListener("pointerdown", done, { capture: true });
+    };
+    const swallow = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); done(); };
+    window.addEventListener("click", swallow, { capture: true });
+    window.addEventListener("pointerdown", done, { capture: true });
+    const timer = setTimeout(done, WAKE_TAP_MS);
   };
 
   // The corner time belongs beside the greeting; once the tiles scroll under it, it steps aside.

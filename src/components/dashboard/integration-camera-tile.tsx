@@ -451,9 +451,9 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
           <a className={`${glassClass("pill")} ${styles.tool}`} href={`${base}?mode=snapshot&save=1`} download={`${camera.name}.jpg`} aria-label={`Save a snapshot from ${camera.name}`} title="Save a snapshot">
             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
           </a>
-          <button type="button" className={`${glassClass("pill")} ${styles.tool}`} onClick={() => void (full.lifted ? full.close() : full.open())}
-            aria-label={full.lifted ? `Close the full screen view of ${camera.name}` : `Show ${camera.name} full screen`} title={full.lifted ? "Close full screen" : "Full screen"}>
-            {full.lifted ? <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />}
+          <button type="button" className={`${glassClass("pill")} ${styles.tool}`} onClick={full.toggle}
+            aria-label={full.active ? `Close the full screen view of ${camera.name}` : `Show ${camera.name} full screen`} title={full.active ? "Close full screen" : "Full screen"}>
+            {full.active ? <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />}
           </button>
         </div>
       )}

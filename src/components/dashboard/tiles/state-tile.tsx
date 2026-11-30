@@ -17,6 +17,7 @@ import { PinPad } from "../pin-pad";
 import { useHome } from "../use-home";
 import { LevelPill } from "./level-pill";
 import { useHoldToOpen } from "./use-hold-to-open";
+import { useDeviceError } from "./use-device-error";
 import { useLongPress } from "./use-long-press";
 import { MiniTrend } from "./mini-trend";
 import { TILE_ICON_COMPONENTS } from "./tile-icons";
@@ -189,7 +190,7 @@ function useRinging(device: StateDevice) {
 
 export function StateTile({ device, config, onCommand, interactive = true, onOpenHistory, onHold, openMethod = "hold", camera }: StateTileProps) {
   const now = useSyncExternalStore(subscribeMinute, minute, () => 0);
-  const [error, setError] = useState<string | null>(null);
+  const { error, attempt } = useDeviceError(device);
   const [pending, setPending] = useState<DeviceCommand | null>(null);
   const [ran, setRan] = useState(false);
   const style = defaultStyle(device);
@@ -209,10 +210,7 @@ export function StateTile({ device, config, onCommand, interactive = true, onOpe
     return () => clearTimeout(timer);
   }, [ran]);
 
-  const run = (next: DeviceCommand) => {
-    setError(null);
-    return onCommand(next).then(() => device.kind === "scene" && setRan(true), cause => setError(cause instanceof Error ? cause.message : "The device did not respond."));
-  };
+  const run = (next: DeviceCommand) => attempt(() => onCommand(next).then(() => device.kind === "scene" && setRan(true)));
   const request = (next: DeviceCommand) => isSensitive(device, next) ? setPending(next) : run(next);
   const holdToOpen = Boolean(command && !disabled && openMethod === "hold" && isSensitive(device, command));
   const hold = useHoldToOpen(holdToOpen, () => { if (command) void run(command); });

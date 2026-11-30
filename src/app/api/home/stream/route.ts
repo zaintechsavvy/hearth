@@ -8,13 +8,15 @@ import { integrationTopic, listen, userTopic } from "@/lib/live/bus";
 import { getHome } from "@/lib/session";
 import { isServerless } from "@/lib/setup-check";
 import { logSeenChanges } from "@/lib/monitor/activity";
+import { recordSnapshot } from "@/lib/monitor/recorder";
 import type { Device } from "@/lib/devices/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const THROTTLE_MS = 150;
-const HEARTBEAT_MS = 25_000;
+/** A ping the browser can see, unlike a comment, so a waking screen can tell a live stream from one that died. */
+const HEARTBEAT_MS = 15_000;
 /** On serverless hosts the stream ends itself just inside the platform's limit; the browser reconnects in three seconds. */
 const SERVERLESS_LIFETIME_MS = 285_000;
 
@@ -64,6 +66,7 @@ export async function GET(request: Request) {
         try {
           const snapshot = await loadHome(home.homeId);
           write(`event: snapshot\ndata: ${JSON.stringify(view(snapshot))}\n\n`);
+          if (isServerless()) void recordSnapshot(home.homeId, snapshot.devices);
           if (seen) {
             if (seen.size) await logSeenChanges(home.homeId, seen, snapshot.devices, new Date()).catch(error => console.error(error));
             seen.clear();
@@ -105,7 +108,7 @@ export async function GET(request: Request) {
       };
 
       cleanups.push(listen(userTopic(home.homeId), () => void watchIntegrations().then(schedule)));
-      const heartbeat = setInterval(() => write(": keepalive\n\n"), HEARTBEAT_MS);
+      const heartbeat = setInterval(() => write("event: ping\ndata: \n\n"), HEARTBEAT_MS);
       cleanups.push(() => clearInterval(heartbeat), () => clearTimeout(timer));
       request.signal.addEventListener("abort", () => {
         stop();

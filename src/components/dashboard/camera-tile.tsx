@@ -109,9 +109,9 @@ export function CameraTile({ camera, fill = false }: { camera: { id: string; nam
           {state === "connecting" ? <TextShimmer>Connecting</TextShimmer> : state === "live" ? "Live" : state === "snapshot" ? "Snapshot" : "Offline"}
         </span>
       </figcaption>
-      <button type="button" className={`${glassClass("pill")} ${styles.fullscreen}`} onClick={() => void (full.lifted ? full.close() : full.open())}
-        aria-label={full.lifted ? `Close the full screen view of ${camera.name}` : `Show ${camera.name} full screen`}>
-        {full.lifted ? <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />}
+      <button type="button" className={`${glassClass("pill")} ${styles.fullscreen}`} onClick={full.toggle}
+        aria-label={full.active ? `Close the full screen view of ${camera.name}` : `Show ${camera.name} full screen`}>
+        {full.active ? <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />}
       </button>
     </figure>
   );
