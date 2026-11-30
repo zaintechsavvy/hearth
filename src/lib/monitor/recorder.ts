@@ -22,10 +22,18 @@ export function chartValue(device: Device): number | null {
   return null;
 }
 
-export async function recordReadings({ userId, after, at }: HomeChange) {
+export const recordReadings = ({ userId, after, at }: HomeChange) => record(userId, after.values(), at);
+
+/**
+ * A serverless host runs no monitor between requests, so each snapshot a screen loads or is streamed records its
+ * readings instead, on the same per-device schedule, and history fills in while any screen is open.
+ */
+export const recordSnapshot = (userId: string, devices: Device[]) => record(userId, devices, new Date()).catch(error => console.error(error));
+
+async function record(userId: string, devices: Iterable<Device>, at: Date) {
   const rows: (typeof reading.$inferInsert)[] = [];
   const now = at.getTime();
-  for (const device of after.values()) {
+  for (const device of devices) {
     const value = chartValue(device);
     if (value === null || !Number.isFinite(value)) continue;
     const key = `${userId}:${device.id}`;
