@@ -17,7 +17,7 @@ import { Switch } from "@/components/arc/switch/switch";
 import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { glassSheetClass } from "@/components/glass/glass";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
-import { isWidget, SIZE_OPTIONS, spanOf, TILE_COLORS, TILE_ICONS, type TileColor, type TileConfig, type TileHold, type TileIcon, type TileKind, type TileOptions, type TileSize, type TimerPreset } from "@/lib/dashboard/layout";
+import { isWidget, SIZE_OPTIONS, spanOf, templateKey, templateOf, TILE_COLORS, TILE_ICONS, type SizeOption, type TileColor, type TileConfig, type TileHold, type TileIcon, type TileKind, type TileOptions, type TileSize, type TimerPreset } from "@/lib/dashboard/layout";
 import type { SwitchableKind } from "@/lib/devices/types";
 import type { Agenda } from "@/lib/widgets/calendar";
 import { RoomPicker } from "./room-picker";
@@ -84,7 +84,7 @@ interface TileEditorProps {
 }
 
 interface Preview {
-  size?: TileSize;
+  template?: SizeOption;
   icon?: TileIcon;
   color?: TileColor;
 }
@@ -142,11 +142,16 @@ export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, r
   const blocked = (size: TileSize) => !tile?.adjustable && (tile?.kind === "light" || tile?.kind === "fan") && (size === "1x2" || size === "2x2");
   const shown: TileConfig | null = tile && {
     ...tile.config,
-    size: preview.size ?? tile.config.size,
+    size: preview.template?.size ?? tile.config.size,
     icon: preview.icon ?? tile.icon ?? undefined,
     color: preview.color ?? tile.color ?? undefined,
+    options: preview.template ? { ...tile.config.options, variant: preview.template.variant } : tile.config.options,
   };
-  const previewing = Boolean(preview.size || preview.icon || preview.color);
+  const previewing = Boolean(preview.template || preview.icon || preview.color);
+  const current = tile ? templateOf(options, tile.config) : undefined;
+  const choose = (option: SizeOption) => onChange(options.some(other => other.variant)
+    ? { size: option.size, options: { ...tile?.config.options, variant: option.variant } }
+    : { size: option.size });
   const close = (open: boolean) => {
     if (!open) setPreview({});
     onOpenChange(open);
@@ -166,21 +171,21 @@ export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, r
                 onPointerOver={event => {
                   if (event.pointerType !== "mouse") return;
                   const card = (event.target as HTMLElement).closest<HTMLElement>("[data-card]");
-                  const size = card ? options[Number(card.dataset.card)]?.size : undefined;
-                  if (size && !blocked(size)) setPreview(current => ({ ...current, size }));
+                  const template = card ? options[Number(card.dataset.card)] : undefined;
+                  if (template && !blocked(template.size)) setPreview(shown => ({ ...shown, template }));
                 }}
-                onPointerLeave={() => setPreview(current => ({ ...current, size: undefined }))}
+                onPointerLeave={() => setPreview(shown => ({ ...shown, template: undefined }))}
               >
                 <RadioCards
                   aria-labelledby="tile-size"
                   minColumnWidth={150}
-                  value={tile.config.size}
-                  onValueChange={size => onChange({ size: size as TileSize })}
+                  value={current ? templateKey(current) : tile.config.size}
+                  onValueChange={key => { const option = options.find(other => templateKey(other) === key); if (option) choose(option); }}
                   options={options.map(option => ({
-                    value: option.size,
+                    value: templateKey(option),
                     label: option.label,
                     meta: option.size.replace("x", "×"),
-                    description: sizeNote(tile.kind, option.size),
+                    description: option.note ?? sizeNote(tile.kind, option.size),
                     disabled: blocked(option.size),
                     disabledReason: blocked(option.size) ? "Needs a dimmable light or a fan with speeds" : undefined,
                   }))}

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useHome } from "@/components/dashboard/use-home";
-import { spotifySees, type SpeakerWake } from "@/lib/devices/speakers";
+import { playingOn, spotifySees, spotifyTargets, spotifyVia, wakeTarget, type SpeakerWake } from "@/lib/devices/speakers";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
+import type { MediaItem } from "@/lib/integrations/types";
 import { handOff } from "@/lib/spotify/hand-off";
-import { AsleepError, fetchJson, playOnSpotify } from "./media-hooks";
+import { AsleepError, fetchJson, playOnSpotify, useSourceDevice } from "./media-hooks";
 import { PLAYBACK_KEY } from "./use-now-playing";
 
 export const WAKE_KEY = "/api/spotify/speakers";
@@ -91,4 +92,17 @@ export function useSpotifyStart() {
   };
   const cancel = () => { listening.current?.abort(); setStart(null); };
   return { start, run, cancel };
+}
+
+/** Plays a pick from the home's Spotify on this player, waking or asking for a Google speaker as needed. `where` names where it plays. */
+export function usePlayHere(device: MediaPlayerDevice) {
+  const { home } = useHome();
+  const { start, run, cancel } = useSpotifyStart();
+  const where = playingOn(device);
+  const source = useSourceDevice(device);
+  const target = wakeTarget(source);
+  const wake = useSpeakerWake(Boolean(home?.spotifyLinked && target));
+  const play = (item: MediaItem, shuffle = false) =>
+    run("library", source, { media: item.media, speakers: spotifyTargets(source), device: target, shuffle }, { voice: Boolean(target) && spotifyVia(source, wake) === "voice", name: where });
+  return { start, play, cancel, where };
 }

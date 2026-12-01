@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTick } from "@/components/dashboard/household/use-tick";
 import { useHome } from "@/components/dashboard/use-home";
 import { paletteFromImage } from "@/components/shell/image-tools";
@@ -9,6 +9,17 @@ import { livePosition, type DeviceCommand, type MediaPlayerDevice } from "@/lib/
 
 export type Send = (command: DeviceCommand) => Promise<void>;
 export type View = "controls" | "library" | "outputs" | "queue";
+
+/** What every music tile's face gets: the player, its controls, and the way into the full player. */
+export interface FaceProps {
+  device: MediaPlayerDevice;
+  send: Send;
+  interactive: boolean;
+  opener: RefObject<HTMLButtonElement | null>;
+  onOpen: () => void;
+  /** Kept current from Spotify itself. */
+  spotify: boolean;
+}
 
 export interface Track {
   title: string;

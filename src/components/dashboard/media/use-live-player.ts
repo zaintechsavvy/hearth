@@ -9,6 +9,11 @@ import { fetchJson, useSourceDevice, type Send } from "./media-hooks";
 import { useSpotifyPlayback } from "./use-now-playing";
 
 export const QUEUE_KEY = "/api/spotify/queue";
+
+/** Skips Spotify ahead `count` songs, to one waiting in its queue. */
+export const skipAhead = (count: number) => fetch("/api/spotify/player", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "skip", count }) }).then(response => {
+  if (!response.ok) throw new Error();
+});
 /**
  * A command shows at once and stays shown until a reading taken after Spotify accepted it shows it done, or this long
  * at most: Spotify often answers with the old volume or state for a second or two after it accepts a change.

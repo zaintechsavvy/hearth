@@ -6,9 +6,14 @@ import { createPortal } from "react-dom";
 import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { useHome } from "@/components/dashboard/use-home";
 import { glassClass, glassSheetClass } from "@/components/glass/glass";
+import type { MusicLayout } from "@/lib/dashboard/layout";
 import type { DeviceCommand, MediaPlayerDevice } from "@/lib/devices/types";
 import { useCoverTint, type Send, type View } from "./media-hooks";
+import { NowPlayingAlbum } from "./now-playing-album";
 import { NowPlayingBar } from "./now-playing-bar";
+import { NowPlayingCover } from "./now-playing-cover";
+import { NowPlayingRecent } from "./now-playing-recent";
+import { NowPlayingUpNext } from "./now-playing-up-next";
 import { Player } from "./player";
 import { usePlayerRequests } from "./player-requests";
 import { useLivePlayer } from "./use-live-player";
@@ -18,16 +23,17 @@ interface MediaTileProps {
   /** The tile's own id, so two tiles of one player each morph on their own. */
   tileId: string;
   device: MediaPlayerDevice;
-  /** A bar opens into the full player over the page; a player tile shows it in place. */
-  layout: "bar" | "player";
+  /** A player tile shows the full player in place; every other face opens into it over the page. */
+  layout: MusicLayout;
   interactive: boolean;
   onCommand: (command: DeviceCommand) => Promise<void>;
 }
 
+const FACES = { bar: NowPlayingBar, cover: NowPlayingCover, album: NowPlayingAlbum, upnext: NowPlayingUpNext, recent: NowPlayingRecent };
 const subscribeNothing = () => () => {};
 let mounted = 0;
 
-/** Now playing, as a bar that opens into the full player and folds back as one. */
+/** Now playing, as a tile that opens into the full player and folds back as one. */
 export function MediaTile({ tileId, device: reported, layout, interactive, onCommand }: MediaTileProps) {
   const [open, setOpen] = useState(false);
   // Each mount morphs on its own: a tile mounted again, as when switching rooms, must not glide in from where the
@@ -44,7 +50,7 @@ export function MediaTile({ tileId, device: reported, layout, interactive, onCom
   const transition = reduce ? { duration: 0 } : motionTokens.spring.morph;
   const send: Send = command => live.send(command).catch(() => {});
   const openPlayer = () => { setView(!device.title && home?.spotifyLinked ? "library" : "controls"); setOpen(true); };
-  usePlayerRequests(reported.id, () => { if (interactive && layout === "bar") openPlayer(); });
+  usePlayerRequests(reported.id, () => { if (interactive && layout !== "player") openPlayer(); });
   const look = { "data-tinted": tint ? "" : undefined, "data-playing": device.state === "playing" ? "" : undefined, style: tint ? { "--tint": tint } as CSSProperties : undefined };
 
   useEffect(() => {
@@ -68,11 +74,12 @@ export function MediaTile({ tileId, device: reported, layout, interactive, onCom
     return <div className={`${glassClass("panel")} ${styles.tile}`} {...look}><Player device={device} send={send} interactive={interactive} view={view} onView={setView} spotify={live.spotify} /></div>;
   }
 
+  const Face = FACES[layout];
   return (
     <LayoutGroup id={`media-${tileId}-${mount}`}>
       {open ? <div className={styles.lifted} aria-hidden="true" /> : (
         <motion.div layoutId="card" className={`${glassClass("panel")} ${styles.tile}`} {...look} style={{ ...look.style, borderRadius: 26 }} transition={transition}>
-          <NowPlayingBar device={device} send={send} interactive={interactive} opener={opener} onOpen={openPlayer} />
+          <Face device={device} send={send} interactive={interactive} opener={opener} onOpen={openPlayer} spotify={live.spotify} />
         </motion.div>
       )}
       {client && createPortal(

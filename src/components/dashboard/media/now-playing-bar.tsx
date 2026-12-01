@@ -1,16 +1,14 @@
 "use client";
 
-import type { RefObject } from "react";
-import type { MediaPlayerDevice } from "@/lib/devices/types";
 import { CoverArt } from "./cover-art";
-import { usePosition, type Send } from "./media-hooks";
+import { usePosition, type FaceProps } from "./media-hooks";
 import { ProgressRail } from "./progress-rail";
 import { TrackText } from "./track-text";
 import { Transport } from "./transport";
 import styles from "./media-tile.module.css";
 
 /** The compact tile: cover, title and artist, play and next, and the rail along the bottom. A tap anywhere else opens the player. */
-export function NowPlayingBar({ device, send, interactive, opener, onOpen }: { device: MediaPlayerDevice; send: Send; interactive: boolean; opener: RefObject<HTMLButtonElement | null>; onOpen: () => void }) {
+export function NowPlayingBar({ device, send, interactive, opener, onOpen }: FaceProps) {
   const position = usePosition(device);
   return (
     <div className={styles.bar}>

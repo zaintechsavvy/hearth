@@ -3,16 +3,15 @@
 import { ChevronDown, Search, X } from "lucide-react";
 import { useState } from "react";
 import { useHome } from "@/components/dashboard/use-home";
-import { playingOn, spotifyTargets, spotifyVia, wakeTarget } from "@/lib/devices/speakers";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import type { MediaItem } from "@/lib/integrations/types";
 import { LibraryBrowse } from "./library-browse";
 import { LibrarySearch } from "./library-search";
-import { useDebounced, useSourceDevice } from "./media-hooks";
+import { useDebounced } from "./media-hooks";
 import { OutputIcon } from "./output-icon";
 import { RecentShelf } from "./recent-shelf";
 import { SpotifyPrompt } from "./spotify-prompt";
-import { useSpeakerWake, useSpotifyStart } from "./use-spotify-start";
+import { usePlayHere } from "./use-spotify-start";
 import { ViewHead } from "./view-head";
 import { WakeStatus } from "./wake-status";
 import styles from "./media-tile.module.css";
@@ -22,13 +21,9 @@ export function LibraryPanel({ device, disabled, onBack, onOutputs }: { device: 
   const { home } = useHome();
   const [trail, setTrail] = useState<MediaItem[]>([]);
   const [query, setQuery] = useState("");
-  const { start, run, cancel } = useSpotifyStart();
+  const { start, play, cancel, where } = usePlayHere(device);
   const searched = useDebounced(query.trim(), 280);
   const opened = trail.at(-1) ?? null;
-  const where = playingOn(device);
-  const source = useSourceDevice(device);
-  const target = wakeTarget(source);
-  const wake = useSpeakerWake(Boolean(home?.spotifyLinked && target));
 
   if (!home?.spotifyLinked) {
     return (
@@ -39,8 +34,6 @@ export function LibraryPanel({ device, disabled, onBack, onOutputs }: { device: 
     );
   }
 
-  const play = (item: MediaItem, shuffle = false) =>
-    run("library", source, { media: item.media, speakers: spotifyTargets(source), device: target, shuffle }, { voice: Boolean(target) && spotifyVia(source, wake) === "voice", name: where });
   const open = (item: MediaItem) => setTrail([...trail, item]);
 
   return (

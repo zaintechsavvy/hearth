@@ -386,11 +386,100 @@
 
 .clock {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   color: var(--text-secondary);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   letter-spacing: .02em;
+}
+
+.skips {
+  display: flex;
+  gap: 4px;
+}
+
+.skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 18px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-standard);
+}
+
+.skip:hover {
+  color: var(--foreground);
+  background: oklch(50% 0 0 / .1);
+}
+
+.skip:active {
+  scale: .92;
+}
+
+/* A seek's running total on the side it went, arched toward the middle like a video player's. */
+.seekFlash {
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 50%;
+  overflow: hidden;
+  background: oklch(0% 0 0 / .3);
+  color: oklch(100% 0 0);
+  pointer-events: none;
+}
+
+.seekFlash[data-side="back"] {
+  left: 0;
+  border-radius: 0 50% 50% 0 / 0 50% 50% 0;
+}
+
+.seekFlash[data-side="forward"] {
+  right: 0;
+  border-radius: 50% 0 0 50% / 50% 0 0 50%;
+}
+
+.seekFlash[data-bare] {
+  width: 32%;
+  background: oklch(50% 0 0 / .1);
+  color: var(--foreground);
+}
+
+.seekLabel {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.seekRipple {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: oklch(100% 0 0 / .22);
+  translate: -50% -50%;
+  animation: seek-ripple .55s var(--ease-standard) forwards;
+}
+
+.seekFlash[data-bare] .seekRipple {
+  background: oklch(50% 0 0 / .14);
+}
+
+@keyframes seek-ripple {
+  from { scale: .2; opacity: 1; }
+  to { scale: 1.6; opacity: 0; }
 }
 
 /* The slider keeps its name for screen readers; the speaker icons say what it is. */
@@ -1058,6 +1147,441 @@ button.row:active:not(:disabled) {
   background: linear-gradient(160deg, color-mix(in oklab, var(--tint) 34%, transparent), color-mix(in oklab, var(--tint) 10%, transparent) 70%);
 }
 
+/* The music tiles beyond the bar. Every common control sits on the tile; a tap anywhere else opens the full player. */
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* Over a cover, text and controls turn light whatever the theme. */
+.face[data-art] {
+  --foreground: oklch(100% 0 0);
+  --background: oklch(20% .01 260);
+  --text-secondary: oklch(100% 0 0 / .82);
+  --text-muted: oklch(100% 0 0 / .64);
+}
+
+.face[data-art] .rail {
+  background: oklch(100% 0 0 / .3);
+}
+
+.faceArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
+.op[data-skip] > * {
+  grid-area: 1 / 1;
+}
+
+.skipCount {
+  font-size: 9px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  translate: 0 1px;
+}
+
+.face[data-face="cover"] {
+  place-items: center;
+}
+
+.face[data-face="cover"][data-art]::after,
+.face[data-face="album"][data-art]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.face[data-face="cover"][data-art]::after {
+  background: radial-gradient(circle, oklch(0% 0 0 / .26), transparent 62%), linear-gradient(transparent 60%, oklch(0% 0 0 / .4));
+}
+
+.face[data-face="cover"] .op {
+  position: relative;
+  z-index: 1;
+}
+
+.op[data-big] {
+  width: clamp(52px, 46cqi, 68px);
+  height: clamp(52px, 46cqi, 68px);
+  box-shadow: 0 10px 24px -10px oklch(0% 0 0 / .6);
+}
+
+.face[data-face="cover"] .op[data-corner] {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+}
+
+.face[data-art] .op[data-corner] {
+  background: oklch(0% 0 0 / .3);
+}
+
+.face[data-face="cover"] .rail {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  left: 14px;
+  height: 3px;
+}
+
+.faceIdle {
+  position: absolute;
+  top: 14px;
+  right: 48px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.faceIdle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.face[data-face="album"] {
+  align-content: end;
+}
+
+.face[data-face="album"][data-art]::after {
+  background: linear-gradient(transparent 22%, oklch(0% 0 0 / .42) 50%, oklch(0% 0 0 / .8));
+}
+
+.faceMark {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: linear-gradient(148deg, oklch(90% .01 260), oklch(82% .012 260));
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .faceMark {
+  background: linear-gradient(148deg, oklch(34% .01 260), oklch(26% .01 260));
+}
+
+/* Lets a tap on the title fall through to the tile, which opens the player. */
+.faceInfo {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  padding: 0 clamp(10px, 5cqi, 16px) clamp(8px, 4cqi, 12px);
+  pointer-events: none;
+}
+
+.faceInfo .text {
+  padding-inline: 4px;
+}
+
+.faceInfo .rail {
+  margin-inline: 4px;
+}
+
+.faceOps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.faceOps .ops {
+  flex: 1;
+  justify-content: space-evenly;
+}
+
+.faceOps .op {
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+}
+
+.faceOps .op[data-lead] {
+  width: 54px;
+  height: 54px;
+}
+
+.face[data-face="upnext"] {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  column-gap: 18px;
+  padding: 16px 18px;
+}
+
+.upNow {
+  display: grid;
+  align-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.upHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.upHead .title {
+  font-size: var(--text-lg);
+}
+
+.face[data-face="upnext"] .timeline {
+  position: relative;
+  z-index: 1;
+}
+
+.face[data-face="upnext"] .ops {
+  justify-content: center;
+  gap: 14px;
+}
+
+.face[data-face="upnext"] .op[data-side] {
+  width: 48px;
+  height: 48px;
+}
+
+.face[data-face="upnext"] .op[data-lead] {
+  width: 56px;
+  height: 56px;
+}
+
+.upList {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding-left: 18px;
+  border-left: 1px solid oklch(50% 0 0 / .14);
+}
+
+.face[data-face="upnext"] .volume {
+  display: block;
+}
+
+.upList .groupLabel {
+  padding: 0;
+}
+
+.upRows {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.upRow {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 12px);
+  min-height: 46px;
+  margin-inline: -6px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.upRow:hover:not(:disabled),
+.upRow:active:not(:disabled) {
+  background: oklch(50% 0 0 / .1);
+}
+
+.upArt {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: oklch(50% 0 0 / .12);
+  color: var(--text-muted);
+}
+
+.upArt img,
+.recentCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.upText {
+  display: grid;
+  min-width: 0;
+}
+
+.upTitle,
+.upBy,
+.recentTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upTitle {
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.upBy {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.upNote {
+  align-self: start;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.face[data-face="recent"] {
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.4fr);
+  grid-template-areas: "art text ops row";
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 14px;
+}
+
+.face[data-face="recent"] .art { grid-area: art; }
+.face[data-face="recent"] .text { grid-area: text; }
+.face[data-face="recent"] .ops { grid-area: ops; }
+.face[data-face="recent"] .op[data-previous] { display: none; }
+
+.recentRow,
+.recentNote {
+  grid-area: row;
+  position: relative;
+  z-index: 1;
+}
+
+.recentRow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(60px, 60cqh, 84px);
+  gap: 10px;
+  margin: 0;
+  padding: 0 24px 0 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+.recentRow::-webkit-scrollbar {
+  display: none;
+}
+
+.recentRow li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.recentItem {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.recentCover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: oklch(50% 0 0 / .12);
+  color: var(--text-muted);
+  box-shadow: 0 6px 14px -8px oklch(0% 0 0 / .45);
+  transition: scale var(--duration-fast) var(--ease-standard);
+}
+
+.recentCover[data-round] {
+  border-radius: 50%;
+}
+
+.recentCover[data-skeleton] {
+  box-shadow: none;
+}
+
+.recentItem:active:not(:disabled) .recentCover {
+  scale: .95;
+}
+
+.recentItem:disabled {
+  opacity: .5;
+}
+
+.recentTitle {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.recentNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.recentAction {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: oklch(50% 0 0 / .12);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@container cell (max-width: 500px) {
+  .face[data-face="recent"] { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "art ops row"; }
+  .face[data-face="recent"] .text { display: none; }
+}
+
 /* A player tile too short for everything drops the volume first, then the clock. */
 @container cell (max-height: 300px) {
   .tile .volume { display: none; }
@@ -1149,13 +1673,50 @@ button.row:active:not(:disabled) {
   display: contents;
 }
 
-.card .headTap > .art {
+/* The cover is its own control: a tap hides it, a double tap on either half seeks. `clip` keeps a seek's arch inside it. */
+.artZone {
   grid-area: art;
+  position: relative;
   justify-self: center;
   align-self: center;
   width: min(100%, 64vh);
+  overflow: clip;
   border-radius: 24px;
-  box-shadow: 0 40px 80px -30px oklch(0% 0 0 / .6), inset 0 0 0 1px oklch(100% 0 0 / .08);
+  box-shadow: 0 40px 80px -30px oklch(0% 0 0 / .6);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.artZone > .art {
+  width: 100%;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .08);
+}
+
+.artZone:active > .art {
+  scale: .985;
+}
+
+.card .thumb {
+  display: none;
+}
+
+/* Without its cover the open player is the title and controls, centred, and both halves of it seek. */
+.card .player[data-bare] {
+  grid-template-columns: minmax(0, 560px);
+  grid-template-areas: "." "text" "body" "foot" ".";
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.card .player[data-bare][data-panel] {
+  grid-template-columns: minmax(320px, 440px) minmax(0, 1fr);
+  grid-template-areas: ". panel" "text panel" "body panel" "foot panel" ". panel";
+  justify-content: stretch;
+}
+
+.card .player[data-bare]:not([data-panel]) .head .title {
+  font-size: clamp(var(--text-2xl), 4vw, var(--text-4xl));
 }
 
 .card .text {
@@ -1226,7 +1787,7 @@ button.row:active:not(:disabled) {
   row-gap: 20px;
 }
 
-.card .player[data-panel] .headTap > .art {
+.card .player[data-panel] .artZone {
   width: min(100%, 36vh);
   border-radius: 20px;
 }
@@ -1281,7 +1842,8 @@ button.row:active:not(:disabled) {
     padding-top: max(76px, env(safe-area-inset-top));
   }
 
-  .card .headTap > .art { width: min(100%, 42vh); }
+  .card .artZone { width: min(100%, 42vh); }
+  .card .player[data-bare] { grid-template-areas: "text" "body" "foot"; align-content: center; }
   .card .text { padding-right: 52px; padding-left: 52px; text-align: center; }
   .card .heart { justify-self: end; }
 
@@ -1303,7 +1865,8 @@ button.row:active:not(:disabled) {
     display: grid;
   }
 
-  .card .player[data-panel] .headTap > .art { grid-area: auto; justify-self: start; width: 52px; border-radius: 10px; box-shadow: none; }
+  .card .player[data-panel] .artZone { display: none; }
+  .card .player[data-panel] .thumb { display: grid; justify-self: start; width: 52px; border-radius: 10px; box-shadow: none; }
   .card .player[data-panel] .text { grid-area: auto; align-self: center; padding: 0; text-align: start; }
   .card .player[data-panel] .head .title { font-size: var(--text-base); white-space: nowrap; }
   .card .player[data-panel] .head .by { font-size: var(--text-sm); white-space: nowrap; }
@@ -1434,8 +1997,8 @@ button.row:active:not(:disabled) {
 .listenCancel:hover { background: oklch(50% 0 0 / .1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .art, .op, .row, .heart, .mode, .footButton, .scrubber .rail, .knob, .folder, .cardCover, .cardPlay, .playAll { transition: none; }
-  [data-playing] .run::after, .heart[data-on] svg, .ambient, .skeletonRow, .bars span, .listenDot { animation: none; }
+  .art, .op, .skip, .row, .upRow, .recentCover, .heart, .mode, .footButton, .scrubber .rail, .knob, .folder, .cardCover, .cardPlay, .playAll { transition: none; }
+  [data-playing] .run::after, .heart[data-on] svg, .ambient, .skeletonRow, .bars span, .listenDot, .seekRipple { animation: none; }
   .wakeFill { width: 50%; animation: none; }
 }
 

@@ -66,7 +66,12 @@ export interface TileOptions {
   /** Cameras: tapped, open large with these devices' controls under the picture. */
   advanced?: boolean;
   controls?: string[];
+  /** The second template of a size that has two, such as a music tile's up next beside its player. */
+  variant?: TileVariant;
 }
+
+export const TILE_VARIANTS = ["upnext", "recent"] as const;
+export type TileVariant = (typeof TILE_VARIANTS)[number];
 
 export interface TransitStop {
   /** Transitland's key for the stop, such as `f-dpz8-ttc:1234` or a Onestop ID. */
@@ -110,6 +115,9 @@ export interface TileSource {
 export interface SizeOption {
   size: TileSize;
   label: string;
+  variant?: TileVariant;
+  /** What the template shows, where the size alone does not say. */
+  note?: string;
 }
 
 const SWITCHABLE: SizeOption[] = [
@@ -135,7 +143,14 @@ export const SIZE_OPTIONS: Record<TileKind, SizeOption[]> = {
   scene: SWITCHABLE,
   thermostat: [{ size: "2x2", label: "Compact" }, { size: "3x3", label: "Large" }, { size: "4x2", label: "Wide" }, { size: "4x3", label: "Wide large" }],
   camera: [{ size: "2x2", label: "Square" }, { size: "3x3", label: "Medium" }, { size: "4x2", label: "Wide" }, { size: "4x3", label: "Large" }, { size: "4x4", label: "Big" }],
-  media_player: [{ size: "4x1", label: "Bar" }, { size: "4x2", label: "Player" }],
+  media_player: [
+    { size: "4x1", label: "Bar" },
+    { size: "4x2", label: "Player" },
+    { size: "1x1", label: "Cover", note: "The cover with play and next" },
+    { size: "2x2", label: "Album", note: "A small player on the cover" },
+    { size: "4x2", label: "Up next", variant: "upnext", note: "Now playing and what follows" },
+    { size: "4x1", label: "Recent", variant: "recent", note: "Start a recent play in one tap" },
+  ],
   weather: [{ size: "2x1", label: "Now" }, { size: "2x2", label: "Today" }, { size: "4x2", label: "Week" }],
   calendar: [{ size: "2x2", label: "Next up" }, { size: "2x3", label: "Agenda" }, { size: "2x4", label: "Tall" }, { size: "4x2", label: "Wide" }],
   reminders: [{ size: "2x2", label: "Short list" }, { size: "2x3", label: "List" }, { size: "2x4", label: "Tall" }],
@@ -165,6 +180,21 @@ export const isWidget = (kind: TileKind): kind is WidgetKind => (WIDGET_KINDS as
 const KIND_ORDER: TileKind[] = ["thermostat", "alarm", "media_player", "vacuum", "todo", "person", "scene", "light", "fan", "switch", "lock", "cover", "leak", "binary_sensor", "sensor", "event", "camera"];
 
 export const cameraTileId = (cameraId: string) => `camera:${cameraId}`;
+
+/** The template a tile is on: its size, and its variant where the size has one. */
+export const templateOf = (options: SizeOption[], { size, options: tuned }: Pick<TileConfig, "size" | "options">) =>
+  options.find(option => option.size === size && option.variant === tuned?.variant) ?? options.find(option => option.size === size && !option.variant);
+
+export const templateKey = (option: SizeOption) => (option.variant ? `${option.size}:${option.variant}` : option.size);
+
+export type MusicLayout = "bar" | "player" | "cover" | "album" | "upnext" | "recent";
+
+export function musicLayout({ size, options }: Pick<TileConfig, "size" | "options">): MusicLayout {
+  if (size === "1x1") return "cover";
+  if (size === "2x2") return "album";
+  if (size === "4x2") return options?.variant === "upnext" ? "upnext" : "player";
+  return options?.variant === "recent" ? "recent" : "bar";
+}
 
 export function spanOf(size: TileSize) {
   const [columns, rows] = size.split("x").map(Number);

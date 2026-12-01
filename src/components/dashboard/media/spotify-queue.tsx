@@ -7,7 +7,7 @@ import type { MediaItem } from "@/lib/integrations/types";
 import type { QueuedTrack } from "@/lib/spotify/playback";
 import { fetchJson } from "./media-hooks";
 import { MediaRow } from "./media-row";
-import { QUEUE_KEY } from "./use-live-player";
+import { QUEUE_KEY, skipAhead } from "./use-live-player";
 import { PLAYBACK_KEY } from "./use-now-playing";
 import styles from "./media-tile.module.css";
 
@@ -24,8 +24,7 @@ export function SpotifyQueue({ device, disabled }: { device: MediaPlayerDevice; 
     setError(null);
     setSkipping(true);
     try {
-      const response = await fetch("/api/spotify/player", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "skip", count: index + 1 }) });
-      if (!response.ok) throw new Error();
+      await skipAhead(index + 1);
       await mutate(current => current?.tracks ? { tracks: current.tracks.slice(index + 1) } : current, { revalidate: false });
     } catch {
       setError("Spotify did not skip just now. Try again in a moment.");

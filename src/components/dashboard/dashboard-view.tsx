@@ -19,7 +19,7 @@ import type { HomeCamera } from "@/lib/home";
 import { INTEGRATION_LABELS } from "@/lib/integrations/types";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
 import {
-  cameraTileId, createTile, defaultSize, HOME_PAGE_ID, isStyled, isWidget, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
+  cameraTileId, createTile, defaultSize, HOME_PAGE_ID, isStyled, isWidget, musicLayout, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
   type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
 import { cameraLayoutTiles } from "@/lib/dashboard/camera-pages";
@@ -500,7 +500,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         : live);
     }
     // Mounted afresh for each room, so the player's open-and-close morph never glides it to its new spot.
-    if (device.kind === "media_player") return <MediaTile key={current} tileId={tile.id} device={device} layout={tile.size === "4x2" ? "player" : "bar"} interactive={interactive} onCommand={command => send(device, command)} />;
+    if (device.kind === "media_player") return <MediaTile key={current} tileId={tile.id} device={device} layout={musicLayout(tile)} interactive={interactive} onCommand={command => send(device, command)} />;
     if (device.kind === "vacuum") return <VacuumTile device={device} config={tile} interactive={interactive} onCommand={command => send(device, command)} />;
     if (device.kind === "alarm") return <AlarmTile device={device} config={tile} interactive={interactive} openMethod={home.openMethod} onCommand={(command, pin) => send(device, command, pin)} />;
     if (device.kind === "todo") return <TodoTile device={device} config={tile} interactive={interactive} onCommand={command => send(device, command)} />;
