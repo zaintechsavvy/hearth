@@ -100,7 +100,7 @@ export function Landing() {
 
           <motion.div className={styles.tablet} {...rise(0.1)}>
             <div className={styles.bezel}>
-              <Image unoptimized src={ipad} alt="Hearth on a wall tablet: thermostat, transit, music, locks, a porch camera, lights and who is home" priority className={styles.screen} sizes="(min-width: 1200px) 1100px, 92vw" />
+              <Image unoptimized src={ipad} alt="Hearth on a wall tablet: the front door lock, thermostat and garage door, lights and fans, recent activity and two cameras" priority className={styles.screen} sizes="(min-width: 1200px) 1100px, 92vw" />
             </div>
           </motion.div>
         </section>
