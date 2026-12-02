@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logbookEntries, mapHassState, mediaPlatform, recentTracks } from "./home-assistant";
+import { humanize, logbookEntries, mapHassState, mediaPlatform, recentTracks } from "./home-assistant";
 
 describe("mapHassState", () => {
   it("maps a dimmable light to a 0 to 100 brightness", () => {
@@ -163,6 +163,21 @@ describe("logbookEntries, outages", () => {
       ["light.porch", "went offline", null],
       ["light.porch", "came back online", null],
     ]);
+  });
+});
+
+describe("names", () => {
+  it("prefers the name it is given, then the friendly name, then makes one from the object id", () => {
+    expect(mapHassState("ha", { entity_id: "light.living_room_lamp", state: "unavailable", attributes: { friendly_name: "Lamp" } }, "C", null, "Floor lamp")).toMatchObject({ name: "Floor lamp" });
+    expect(mapHassState("ha", { entity_id: "light.living_room_lamp", state: "on", attributes: { friendly_name: "Lamp" } }, "C")).toMatchObject({ name: "Lamp" });
+    const guessed = mapHassState("ha", { entity_id: "light.living_room_lamp", state: "unavailable", attributes: {} }, "C");
+    expect(guessed).toMatchObject({ name: "Living room lamp", nameGuessed: true, available: false });
+    expect(mapHassState("ha", { entity_id: "light.lamp", state: "on", attributes: { friendly_name: "Lamp" } }, "C")).not.toHaveProperty("nameGuessed");
+  });
+
+  it("never shows a raw entity id", () => {
+    expect(humanize("light.living_room_lamp")).toBe("Living room lamp");
+    expect(humanize("sensor.hall__temp_")).toBe("Hall temp");
   });
 });
 

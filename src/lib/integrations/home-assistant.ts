@@ -82,14 +82,23 @@ const num = (value: unknown) => typeof value === "number" && Number.isFinite(val
 const str = (value: unknown) => typeof value === "string" ? value : null;
 const timestamp = (value: string) => Number.isNaN(Date.parse(value)) ? null : value;
 
-export function mapHassState(integrationId: string, entity: HassState, unit: TemperatureUnit, room: string | null = null): Device | null {
+/** `light.living_room_lamp` as "Living room lamp", for an entity Home Assistant gives no name. */
+export function humanize(entityId: string) {
+  const words = entityId.slice(entityId.indexOf(".") + 1).replace(/_+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : "A device";
+}
+
+/** `name` is what Home Assistant's registries call the entity, which outlasts the friendly name an unavailable state can drop. */
+export function mapHassState(integrationId: string, entity: HassState, unit: TemperatureUnit, room: string | null = null, name: string | null = null): Device | null {
   const domain = entity.entity_id.split(".")[0];
   const { attributes } = entity;
   const deviceClass = str(attributes.device_class);
+  const named = name || str(attributes.friendly_name);
   const base = {
     id: deviceId(integrationId, entity.entity_id),
     integrationId,
-    name: str(attributes.friendly_name) ?? entity.entity_id,
+    name: named || humanize(entity.entity_id),
+    ...(named ? {} : { nameGuessed: true }),
     room,
     available: entity.state !== "unavailable",
     ...(entity.last_changed ? { changedAt: entity.last_changed } : {}),
@@ -408,7 +417,7 @@ export function logbookEntries(rows: HassLogbookRow[], people: Map<string, strin
   return rows.flatMap(row => {
     const at = typeof row.when === "number" ? new Date(row.when * 1000) : new Date(row.when);
     let what = logbookWords(row);
-    const name = row.name ?? row.entity_id;
+    const name = row.name ?? (row.entity_id && humanize(row.entity_id));
     if (row.entity_id && row.state) {
       const before = settled.get(row.entity_id);
       if (row.state === "unavailable") away.add(row.entity_id);
@@ -513,7 +522,7 @@ export class HomeAssistantProvider implements Provider {
     const skipped: string[] = [];
     const byId = new Map(states.map(state => [state.entity_id, state]));
     for (const state of states) {
-      let device = mapHassState(this.integrationId, state, unit, areas.get(state.entity_id) ?? null);
+      let device = mapHassState(this.integrationId, state, unit, areas.get(state.entity_id) ?? null, this.knownName(state));
       // A person's phone battery lives on the tracker that follows them.
       if (device?.kind === "person") device = { ...device, battery: num(byId.get(str(state.attributes.source) ?? "")?.attributes.battery_level) };
       if (device?.kind === "thermostat") device = withFanTimer(device, state.entity_id, byId, this.live.platforms.get(state.entity_id));
@@ -783,7 +792,7 @@ export class HomeAssistantProvider implements Provider {
   async startSpotify(entityId: string, { media, shuffle, account }: SpotifyStart): Promise<SpotifyWoken> {
     if (!/^media_player\.\w+$/.test(entityId)) throw new IntegrationError("That device is not a media player.");
     const [entity, setup] = await Promise.all([this.request<HassState>(`api/states/${entityId}`), this.wakeSetup()]);
-    const name = str(entity.attributes.friendly_name) ?? entityId;
+    const name = this.nameOf(entity);
     const platform = this.live.platforms.get(entityId);
     const cast = platform ? platform === "cast" : setup.cast?.has(entityId) ?? true;
     const method = cast ? wakeMethodOf(setup.actions) : null;
@@ -881,6 +890,14 @@ export class HomeAssistantProvider implements Provider {
     }
   }
 
+  private knownName(state: HassState) {
+    return this.live.registeredName(state.entity_id) || str(state.attributes.friendly_name) || this.live.lastName(state.entity_id);
+  }
+
+  private nameOf(state: HassState) {
+    return this.knownName(state) || humanize(state.entity_id);
+  }
+
   private call(domain: string, service: string, data: Record<string, unknown>, timeoutMs?: number) {
     return this.request(`api/services/${domain}/${service}`, { method: "POST", body: JSON.stringify(data), ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
   }
@@ -909,7 +926,7 @@ export class HomeAssistantProvider implements Provider {
     if (!dozing) return;
     // Sent anyway, since some integrations act on a call to an unavailable entity; only one still unavailable after it failed.
     const after = await this.request<HassState>(`api/states/${entityId}`).catch(() => null);
-    if (after?.state === "unavailable") throw new IntegrationError(`${str(after.attributes.friendly_name) ?? "This device"} is not responding to Home Assistant. Try it from its own remote or app, or check that it has power.`);
+    if (after?.state === "unavailable") throw new IntegrationError(`${this.nameOf(after)} is not responding to Home Assistant. Try it from its own remote or app, or check that it has power.`);
   }
 
   private async send(entityId: string, command: DeviceCommand) {

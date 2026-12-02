@@ -8,7 +8,7 @@ const servers: WebSocketServer[] = [];
 
 const HALL = [{ entity_id: "light.hall", state: "off", attributes: {} }];
 
-function fakeHomeAssistant(token: string, states: unknown[] = HALL, registry: unknown[] = []) {
+function fakeHomeAssistant(token: string, states: unknown[] = HALL, registry: unknown[] = [], devices: unknown[] = []) {
   const server = new WebSocketServer({ port: 0, path: "/api/websocket" });
   servers.push(server);
   const sockets: ServerSocket[] = [];
@@ -26,7 +26,8 @@ function fakeHomeAssistant(token: string, states: unknown[] = HALL, registry: un
         return socket.send(JSON.stringify({ id: message.id, type: "result", success: true, result: null }));
       }
       if (message.type === "get_states") return socket.send(JSON.stringify({ id: message.id, type: "result", success: true, result: states }));
-      if (message.type === "config/entity_registry/list_for_display") return socket.send(JSON.stringify({ id: message.id, type: "result", success: true, result: { entities: registry } }));
+      if (message.type === "config/entity_registry/list") return socket.send(JSON.stringify({ id: message.id, type: "result", success: true, result: registry }));
+      if (message.type === "config/device_registry/list") return socket.send(JSON.stringify({ id: message.id, type: "result", success: true, result: devices }));
       if (message.type === "media_player/browse_media") {
         return socket.send(JSON.stringify({ id: message.id, type: "result", success: true, result: {
           title: "Spotify", children: [{ title: "Playlists", media_class: "directory", media_content_id: "current_user_playlists", media_content_type: "current_user_playlists", can_expand: true, can_play: false, thumbnail: null }],
@@ -108,7 +109,7 @@ describe("HomeAssistantLive", () => {
   it("lists every Cast speaker with its platform, files hidden ones as auxiliary, and wakes on media player changes", async () => {
     const speaker = (entity_id: string, friendly_name: string) => ({ entity_id, state: "off", attributes: { friendly_name, device_class: "speaker", supported_features: 152_463 } });
     const ha = fakeHomeAssistant("good-token", [speaker("media_player.bedroom_mini", "Bedroom mini"), speaker("media_player.old_mini", "Old mini")], [
-      { ei: "media_player.bedroom_mini", pl: "cast" }, { ei: "media_player.old_mini", pl: "cast", hb: true },
+      { entity_id: "media_player.bedroom_mini", platform: "cast" }, { entity_id: "media_player.old_mini", platform: "cast", hidden_by: "user" },
     ]);
     await new Promise(resolve => setTimeout(resolve, 20));
     const provider = new HomeAssistantProvider(`cast-${ha.port()}`, { url: `http://127.0.0.1:${ha.port()}`, token: "good-token" });
@@ -124,6 +125,30 @@ describe("HomeAssistantLive", () => {
     const calls = listener.mock.calls.length;
     ha.push("media_player.bedroom_mini", "playing");
     await vi.waitFor(() => expect(listener.mock.calls.length).toBe(calls + 1));
+    stop();
+  });
+
+  it("keeps the names Home Assistant's registries give unavailable entities that have lost their friendly name", async () => {
+    const unavailable = (entity_id: string) => ({ entity_id, state: "unavailable", attributes: {} });
+    const entry = (entity_id: string, fields: Record<string, unknown>) => ({ entity_id, name: null, original_name: null, has_entity_name: true, device_id: null, entity_category: null, hidden_by: null, platform: "hue", ...fields });
+    const ha = fakeHomeAssistant("good-token", [
+      unavailable("light.living_room_lamp"), unavailable("switch.kitchen_plug"), unavailable("light.desk"), unavailable("fan.attic_fan"), unavailable("switch.porch"),
+    ], [
+      entry("light.living_room_lamp", { device_id: "lamp" }),
+      entry("switch.kitchen_plug", { device_id: "plug", original_name: "Outlet" }),
+      entry("light.desk", { device_id: "lamp", name: "Reading light" }),
+      entry("fan.attic_fan", { has_entity_name: false, original_name: "Attic" }),
+    ], [{ id: "lamp", name: "Hue bulb", name_by_user: "Floor lamp" }, { id: "plug", name: "Kitchen plug", name_by_user: null }]);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const provider = new HomeAssistantProvider(`names-${ha.port()}`, { url: `http://127.0.0.1:${ha.port()}`, token: "good-token" });
+    const listener = vi.fn();
+    const stop = provider.subscribe(listener);
+    await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+
+    const { devices } = await provider.listDevices();
+    expect(devices.map(device => [device.name, device.available, device.nameGuessed])).toEqual([
+      ["Floor lamp", false, undefined], ["Kitchen plug Outlet", false, undefined], ["Reading light", false, undefined], ["Attic", false, undefined], ["Porch", false, true],
+    ]);
     stop();
   });
 

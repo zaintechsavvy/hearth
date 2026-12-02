@@ -28,13 +28,23 @@ const STEADY_MS = 120_000;
 const failingSince = new Map<string, number>();
 let lastGood: HomeSnapshot | null = null;
 
+/** An update with no name, or one made up from an id, keeps the real name already shown. */
+export function keepNames(devices: Device[], previous: Device[] = []): Device[] {
+  if (!devices.some(device => !device.name || device.nameGuessed)) return devices;
+  const named = new Map(previous.filter(device => device.name && !device.nameGuessed).map(device => [device.id, device.name]));
+  return devices.map(device => {
+    const name = named.get(device.id);
+    return name && (!device.name || device.nameGuessed) ? { ...device, name, nameGuessed: false } : device;
+  });
+}
+
 /**
  * Rides out a connection missing one look, as a hosted Hearth's can when it reaches home slowly: its last devices
  * stay on the dashboard and the warning waits, unless the connection is still not answering two minutes on.
  */
 function steady(next: HomeSnapshot): HomeSnapshot {
   const previous = lastGood;
-  let devices = next.devices;
+  let devices = keepNames(next.devices, previous?.devices);
   let integrations = next.integrations;
   for (const integration of next.integrations) {
     if (integration.ok) {

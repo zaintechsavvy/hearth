@@ -14,6 +14,8 @@ interface DeviceBase {
   available: boolean;
   /** A settings or diagnostic entity, or one hidden in its source, such as "Restart" or "Firmware". */
   auxiliary?: boolean;
+  /** The name is made up from the integration's id, so it never replaces a real one already shown. */
+  nameGuessed?: boolean;
   /** What the integration calls it, when the name was changed in Hearth. */
   sourceName?: string;
   /** The integration's room, when the room was changed in Hearth. */
@@ -50,8 +52,8 @@ export const isSwitchableKind = (kind: string): kind is SwitchableKind => (SWITC
 
 /** The same device as another on/off kind: what it can still do carries over, and what the new kind cannot do is dropped. */
 export function showAs(device: LightDevice | SwitchDevice | FanDevice, kind: SwitchableKind): LightDevice | SwitchDevice | FanDevice {
-  const { integrationId, id, name, room, available, auxiliary, sourceName, sourceRoom } = device;
-  const base = { integrationId, id, name, room, available, auxiliary, sourceName, sourceRoom, sourceKind: device.sourceKind ?? device.kind };
+  const { integrationId, id, name, nameGuessed, room, available, auxiliary, sourceName, sourceRoom } = device;
+  const base = { integrationId, id, name, nameGuessed, room, available, auxiliary, sourceName, sourceRoom, sourceKind: device.sourceKind ?? device.kind };
   const level = device.kind === "light" ? device.brightness : device.kind === "fan" ? device.speed : device.on ? 100 : 0;
   const adjustable = device.kind === "light" ? device.dimmable : device.kind === "fan" && device.adjustable;
   if (kind === "switch") return { ...base, kind, on: device.on };

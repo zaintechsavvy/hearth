@@ -12,7 +12,7 @@ type Message =
 
 interface StateChanged {
   event_type: string;
-  data: { entity_id: string; new_state: HassState | null };
+  data: { entity_id: string; new_state?: HassState | null };
 }
 
 interface Waiter {
@@ -33,8 +33,21 @@ export class HomeAssistantCommandError extends IntegrationError {
   }
 }
 
-interface DisplayRegistry {
-  entities: { ei: string; ec?: number; hb?: boolean; pl?: string }[];
+interface EntityEntry {
+  entity_id: string;
+  name: string | null;
+  original_name: string | null;
+  has_entity_name: boolean;
+  device_id: string | null;
+  entity_category: string | null;
+  hidden_by: string | null;
+  platform: string;
+}
+
+interface DeviceEntry {
+  id: string;
+  name: string | null;
+  name_by_user: string | null;
 }
 
 /** Only domains Hearth shows wake listeners; the rest (updates, numbers, device trackers) change often and matter to no tile. */
@@ -43,6 +56,8 @@ const RECONNECT_MIN_MS = 2000;
 const RECONNECT_MAX_MS = 30_000;
 const IDLE_CLOSE_MS = 60_000;
 const COMMAND_TIMEOUT_MS = 10_000;
+/** Registry changes come in bursts, such as an integration reloading, so the registries are read again once they settle. */
+const REGISTRY_SETTLE_MS = 1000;
 /** A ping every so often proves the connection is still there; anything heard from Home Assistant counts. */
 const PING_MS = 20_000;
 /**
@@ -69,6 +84,10 @@ export class HomeAssistantLive {
   readonly auxiliary = new Set<string>();
   /** The integration behind each entity, such as `spotify` or `cast`. */
   readonly platforms = new Map<string, string>();
+  private readonly entries = new Map<string, EntityEntry>();
+  private readonly devices = new Map<string, DeviceEntry>();
+  /** Each entity's last friendly name, which Home Assistant leaves out of some unavailable states. */
+  private readonly lastNames = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
   private readonly waiting = new Map<number, Waiter>();
   private ready = false;
@@ -76,6 +95,7 @@ export class HomeAssistantLive {
   private retryTimer?: ReturnType<typeof setTimeout>;
   private idleTimer?: ReturnType<typeof setTimeout>;
   private pingTimer?: ReturnType<typeof setInterval>;
+  private registryTimer?: ReturnType<typeof setTimeout>;
   private heardAt = 0;
   unit: TemperatureUnit = "C";
   error: string | null = null;
@@ -90,6 +110,23 @@ export class HomeAssistantLive {
   /** One entity's latest state, or undefined until the first full load has arrived, or while the connection may have gone. */
   state(entityId: string): HassState | null | undefined {
     return this.fresh() ? this.states.get(entityId) ?? null : undefined;
+  }
+
+  /** The name Home Assistant gives an entity, worked out from its registries as Home Assistant does, so it holds while the entity is unavailable. */
+  registeredName(entityId: string): string | null {
+    const entry = this.entries.get(entityId);
+    const device = entry?.device_id ? this.devices.get(entry.device_id) : undefined;
+    const deviceName = device?.name_by_user || device?.name;
+    return (entry && (entry.name || (entry.has_entity_name && deviceName ? [deviceName, entry.original_name].filter(Boolean).join(" ") : entry.original_name))) || null;
+  }
+
+  lastName(entityId: string) {
+    return this.lastNames.get(entityId) ?? null;
+  }
+
+  private remember(state: HassState) {
+    const name = state.attributes.friendly_name;
+    if (typeof name === "string" && name) this.lastNames.set(state.entity_id, name);
   }
 
   /** Whether the mirror is loaded and heard from lately; a quiet one is dropped and opened afresh if anything listens. */
@@ -219,7 +256,11 @@ export class HomeAssistantLive {
       return;
     }
     this.socket = socket;
-    const pending = new Map<number, "states" | "config" | "subscribe" | "registry">();
+    const pending = new Map<number, "states" | "config" | "subscribe" | "entities" | "devices">();
+    const loadRegistries = () => {
+      pending.set(this.send({ type: "config/entity_registry/list" }), "entities");
+      pending.set(this.send({ type: "config/device_registry/list" }), "devices");
+    };
 
     socket.addEventListener("message", event => {
       if (this.socket !== socket) return;
@@ -242,8 +283,8 @@ export class HomeAssistantLive {
             else this.send({ type: "ping" });
           }, PING_MS);
           pending.set(this.send({ type: "get_config" }), "config");
-          pending.set(this.send({ type: "config/entity_registry/list_for_display" }), "registry");
-          pending.set(this.send({ type: "subscribe_events", event_type: "state_changed" }), "subscribe");
+          loadRegistries();
+          for (const type of ["state_changed", "entity_registry_updated", "device_registry_updated"]) pending.set(this.send({ type: "subscribe_events", event_type: type }), "subscribe");
           pending.set(this.send({ type: "get_states" }), "states");
           return;
         case "result": {
@@ -255,18 +296,27 @@ export class HomeAssistantLive {
           const kind = pending.get(message.id);
           pending.delete(message.id);
           if (!message.success) return;
-          if (kind === "registry") {
+          if (kind === "entities") {
             this.auxiliary.clear();
             this.platforms.clear();
-            for (const entry of (message.result as DisplayRegistry).entities ?? []) {
-              if (entry.ec !== undefined || entry.hb) this.auxiliary.add(entry.ei);
-              if (entry.pl) this.platforms.set(entry.ei, entry.pl);
+            this.entries.clear();
+            for (const entry of message.result as EntityEntry[]) {
+              this.entries.set(entry.entity_id, entry);
+              if (entry.entity_category || entry.hidden_by) this.auxiliary.add(entry.entity_id);
+              if (entry.platform) this.platforms.set(entry.entity_id, entry.platform);
             }
+          }
+          if (kind === "devices") {
+            this.devices.clear();
+            for (const device of message.result as DeviceEntry[]) this.devices.set(device.id, device);
           }
           if (kind === "config") this.unit = (message.result as { unit_system?: { temperature?: string } })?.unit_system?.temperature === "°F" ? "F" : "C";
           if (kind === "states") {
             this.states.clear();
-            for (const state of message.result as HassState[]) this.states.set(state.entity_id, state);
+            for (const state of message.result as HassState[]) {
+              this.states.set(state.entity_id, state);
+              this.remember(state);
+            }
             this.ready = true;
             this.error = null;
             this.retryMs = RECONNECT_MIN_MS;
@@ -280,9 +330,16 @@ export class HomeAssistantLive {
             waiter.event(message.event);
             return;
           }
-          const { entity_id, new_state } = (message.event as StateChanged).data;
-          if (new_state) this.states.set(entity_id, new_state);
-          else this.states.delete(entity_id);
+          const { event_type, data: { entity_id, new_state } } = message.event as StateChanged;
+          if (event_type !== "state_changed") {
+            clearTimeout(this.registryTimer);
+            this.registryTimer = setTimeout(() => this.socket === socket && loadRegistries(), REGISTRY_SETTLE_MS);
+            return;
+          }
+          if (new_state) {
+            this.states.set(entity_id, new_state);
+            this.remember(new_state);
+          } else this.states.delete(entity_id);
           if (this.ready && WATCHED.has(entity_id.split(".")[0])) this.notify();
           return;
         }
@@ -313,6 +370,7 @@ export class HomeAssistantLive {
 
   close() {
     clearTimeout(this.retryTimer);
+    clearTimeout(this.registryTimer);
     clearTimeout(this.idleTimer);
     clearInterval(this.pingTimer);
     const socket = this.socket;

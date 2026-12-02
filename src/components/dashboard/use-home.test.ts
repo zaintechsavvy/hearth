@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceCommand, LightDevice } from "@/lib/devices/types";
-import { outranks } from "./use-home";
+import { keepNames, outranks } from "./use-home";
 
 const light = (brightness: number): LightDevice => ({
   integrationId: "ha", id: "ha:light.chandelier", name: "Chandelier", room: "Dining", available: true, kind: "light",
@@ -30,5 +30,17 @@ describe("a command sent from this screen", () => {
 
   it("gives up on a light that never answers", () => {
     expect(outranks(light(100), { command, at: 0 }, 9000)).toBe(false);
+  });
+});
+
+describe("a pushed snapshot", () => {
+  it("keeps the real name already shown over a missing or made-up one", () => {
+    const previous = [light(50), { ...light(50), id: "ha:light.hall", name: "Hall" }];
+    const next = keepNames([{ ...light(0), name: "Chandelier light", nameGuessed: true }, { ...light(0), id: "ha:light.hall", name: "" }, { ...light(0), id: "ha:light.new", name: "New", nameGuessed: true }], previous);
+    expect(next.map(device => [device.name, device.nameGuessed])).toEqual([["Chandelier", false], ["Hall", false], ["New", true]]);
+  });
+
+  it("takes a new real name", () => {
+    expect(keepNames([{ ...light(0), name: "Pendant" }], [light(50)])[0].name).toBe("Pendant");
   });
 });

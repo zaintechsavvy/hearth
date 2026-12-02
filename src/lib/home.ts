@@ -77,8 +77,8 @@ function asDoorbell(device: Device): Device {
   if (device.kind === "event") return device.eventClass === "doorbell" ? device : { ...device, eventClass: "doorbell", doorbellFrom: "event" };
   if (device.kind !== "binary_sensor") return device;
   if (device.active && device.changedAt) doorbellOn.set(device.id, device.changedAt);
-  const { id, integrationId, name, room, available, auxiliary, changedAt, quiet } = device;
-  return { id, integrationId, name, room, available, auxiliary, changedAt, quiet, kind: "event", eventClass: "doorbell", last: doorbellOn.get(id) ?? changedAt ?? null, doorbellFrom: "binary_sensor" };
+  const { id, integrationId, name, nameGuessed, room, available, auxiliary, changedAt, quiet } = device;
+  return { id, integrationId, name, nameGuessed, room, available, auxiliary, changedAt, quiet, kind: "event", eventClass: "doorbell", last: doorbellOn.get(id) ?? changedAt ?? null, doorbellFrom: "binary_sensor" };
 }
 
 /** Hearth's names and rooms over the integration's, keeping the originals so they can be shown and restored. */
@@ -88,6 +88,7 @@ export function applyOverride<T extends Device>(device: T, override: Override | 
   if (override.name) {
     next.sourceName = device.name;
     next.name = override.name;
+    delete next.nameGuessed;
   }
   if (override.room !== null) {
     next.sourceRoom = device.room;
