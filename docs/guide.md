@@ -55,7 +55,7 @@ When, only if, then: a time, sunrise or sunset, or a device changing; only after
 
 ### Settings
 
-Four groups: Home (connections, rooms, doors and alarm, Good night), This screen (appearance, wall tablet, alerts), Extras (Spotify, calendars, cameras), and People. Options most people never change sit under Advanced.
+Four groups: Your home (connections, rooms, doors and alarm, Good night), This screen (appearance, wall tablet, alerts), Extras (Spotify, calendars, cameras), and People. Options most people never change sit under Advanced.
 
 ![Settings](screenshots/settings.png)
 

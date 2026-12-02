@@ -48,8 +48,8 @@ const isWide = () => matchMedia(WIDE).matches;
 /**
  * Settings as a short list in a few described groups, and one section open at a time. On a wide screen the list sits beside
  * the open section, the first one when none is chosen; on a phone the list comes first and a section replaces it,
- * with a way back. The open section is the URL's hash, so `/settings#alerts` arrives on Alerts. `heading` names the
- * page beside the first group's title, as "Your home · Settings", and is the page's heading.
+ * with a way back. The open section is the URL's hash, so `/settings#alerts` arrives on Alerts. `heading` is the page's
+ * heading for screen readers; the header's own tab already names the page on screen.
  */
 export function SettingsShell({ groups, heading, children }: { groups: SettingsGroup[]; heading?: string; children: ReactNode }) {
   const hash = useSyncExternalStore(subscribe, currentHash, () => "");
@@ -72,11 +72,10 @@ export function SettingsShell({ groups, heading, children }: { groups: SettingsG
       <div className={styles.shell} data-open={chosen ? "" : undefined}>
         <nav className={styles.list} aria-label="Settings sections">
           <div className={styles.pane}>
-            {groups.map((group, index) => (
+            {heading && <h1 className={styles.visuallyHidden}>{heading}</h1>}
+            {groups.map(group => (
               <section key={group.title} className={styles.group} aria-label={group.title}>
-                {heading && index === 0
-                  ? <h1 className={styles.groupTitle}>{group.title}<span className={styles.headingDot} aria-hidden="true">·</span>{heading}</h1>
-                  : <h2 className={styles.groupTitle}>{group.title}</h2>}
+                <h2 className={styles.groupTitle}>{group.title}</h2>
                 <p className={styles.groupDescription}>{group.description}</p>
                 <div className={styles.items}>
                   {group.items.map(item => {

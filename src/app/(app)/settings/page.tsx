@@ -75,7 +75,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
   return (
     <div className={styles.page}>
       <SettingsShell heading="Settings" groups={[
-        { title: "Home", description: "Your devices, rooms, and safety.", items: [
+        { title: "Your home", description: "Your devices, rooms, and safety.", items: [
           ...(owner ? [{ id: "connections" as const, label: "Connections", summary: integrations.length ? integrations.map(row => row.name).join(", ") : "Nothing connected yet" }] : []),
           { id: "rooms", label: "Rooms", summary: "Names and order" },
           { id: "security", label: "Doors and alarm", summary: preferences.security.method === "pin" ? "Opened with the household PIN" : "Opened with a hold" },
