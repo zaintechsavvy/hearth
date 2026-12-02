@@ -94,6 +94,10 @@ export const ITEM_SCHEMAS = {
     contentId: z.string().min(1).max(500),
     contentType: z.string().min(1).max(60),
   }),
+  /** A speaker someone listens on: with any saved, music tiles show only what plays on one of them. */
+  speaker: z.object({
+    name: z.string().trim().min(1).max(200),
+  }),
   plant: z.object({
     name: name("plant"),
     emoji: z.string().max(8).default("🪴"),

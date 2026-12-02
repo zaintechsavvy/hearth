@@ -483,8 +483,8 @@ function CalendarChoice({ config, onChange }: { config: TileConfig; onChange: Ti
   );
 }
 
-const CELL = 112;
-const GAP = 12;
+const CELL = 128;
+const GAP = 16;
 const STAGE_HEIGHT = 260;
 const STAGE_WIDTH = 252;
 

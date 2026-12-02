@@ -4,14 +4,19 @@ import { motion } from "motion/react";
 import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { MediaPlayerDevice, RepeatMode } from "@/lib/devices/types";
+import type { SeekSide } from "@/lib/media/seek-taps";
 import type { Send } from "./media-hooks";
+import { SkipButton } from "./skip-button";
 import styles from "./media-tile.module.css";
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: "all", all: "one", one: "off" };
 const REPEAT_LABEL: Record<RepeatMode, string> = { off: "Repeat", all: "Repeating all", one: "Repeating this track" };
 
-/** `bar` keeps play and next, `mini` adds previous, and `large` adds shuffle and repeat. Only the morphing one has `morph`. */
-export function Transport({ device, send, disabled, size, morph = false, autoFocus }: { device: MediaPlayerDevice; send: Send; disabled: boolean; size: "bar" | "mini" | "large"; morph?: boolean; autoFocus?: boolean }) {
+/**
+ * `bar` keeps play and next, `mini` adds previous, and `large` adds shuffle and repeat. With `onSkip`, ten seconds
+ * back and forward sit either side of previous and next. Only the morphing one has `morph`.
+ */
+export function Transport({ device, send, disabled, size, morph = false, autoFocus, onSkip }: { device: MediaPlayerDevice; send: Send; disabled: boolean; size: "bar" | "mini" | "large"; morph?: boolean; autoFocus?: boolean; onSkip?: (side: SeekSide) => void }) {
   const playing = device.state === "playing";
   const lead = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (autoFocus) lead.current?.focus({ preventScroll: true }); }, [autoFocus]);
@@ -25,6 +30,7 @@ export function Transport({ device, send, disabled, size, morph = false, autoFoc
           <Shuffle size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
       )}
+      {onSkip && <SkipButton side="back" disabled={disabled} onSkip={onSkip} />}
       {device.can.previous && (
         <button type="button" className={styles.op} data-side data-previous aria-label="Previous" disabled={disabled} onClick={() => void send({ type: "media", action: "previous" })}>
           <SkipBack size={icon} strokeWidth={1.75} fill="currentColor" strokeLinejoin="round" aria-hidden="true" />
@@ -38,6 +44,7 @@ export function Transport({ device, send, disabled, size, morph = false, autoFoc
           <SkipForward size={icon} strokeWidth={1.75} fill="currentColor" strokeLinejoin="round" aria-hidden="true" />
         </button>
       )}
+      {onSkip && <SkipButton side="forward" disabled={disabled} onSkip={onSkip} />}
       {large && device.can.repeat && (
         <button type="button" className={styles.mode} data-on={repeat !== "off" || undefined} aria-pressed={repeat !== "off"} aria-label={REPEAT_LABEL[repeat]} disabled={disabled}
           onClick={() => void send({ type: "repeat", mode: NEXT_REPEAT[repeat] })}>

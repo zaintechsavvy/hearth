@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapHassState } from "@/lib/integrations/home-assistant";
-import { playingOn, speakersFor, spotifyTargets, spotifyVia, type SpeakerWake } from "./speakers";
+import { playingOn, playsOnFavourite, speakersFor, spotifyTargets, spotifyVia, type SpeakerWake } from "./speakers";
 import type { MediaPlayerDevice } from "./types";
 
 const player = (entity_id: string, state: string, attributes: Record<string, unknown>, extra: Partial<MediaPlayerDevice> = {}) =>
@@ -97,5 +97,21 @@ describe("app inputs", () => {
   it("stay as Spotify's own Spotify Connect devices", () => {
     const named = { ...spotify, outputs: ["Spotify Connect", "Kitchen speaker"] };
     expect(speakersFor(named, home).filter(speaker => speaker.via === "output").map(speaker => speaker.name)).toEqual(["Spotify Connect", "Kitchen speaker"]);
+  });
+});
+
+describe("playsOnFavourite", () => {
+  it("shows everything while no speaker is a favourite", () => {
+    expect(playsOnFavourite(spotify, [])).toBe(true);
+  });
+
+  it("hides Spotify playing on a phone nobody starred, and shows it on a starred speaker", () => {
+    expect(playsOnFavourite(spotify, ["Kitchen speaker"])).toBe(false);
+    expect(playsOnFavourite({ ...spotify, output: "Kitchen speaker" }, ["kitchen speaker"])).toBe(true);
+  });
+
+  it("shows a speaker that is itself a favourite", () => {
+    expect(playsOnFavourite(kitchen, ["Kitchen speaker"])).toBe(true);
+    expect(playsOnFavourite(mini, ["Kitchen speaker"])).toBe(false);
   });
 });

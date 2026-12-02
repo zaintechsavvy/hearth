@@ -1,18 +1,16 @@
 "use client";
 
-import { RotateCcw, RotateCw } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { clamp, type MediaPlayerDevice } from "@/lib/devices/types";
-import { SEEK_STEP, type SeekSide } from "@/lib/media/seek-taps";
 import { clock, usePosition, type Send } from "./media-hooks";
 import { ProgressRail } from "./progress-rail";
 import styles from "./media-tile.module.css";
 
 /**
  * The rail with elapsed and remaining time. Where the player allows it, a press or a drag on the rail moves through
- * the track, and with `onSkip` two small buttons between the times step back and forward.
+ * the track.
  */
-export function Timeline({ device, send, disabled, onSkip }: { device: MediaPlayerDevice; send: Send; disabled: boolean; onSkip?: (side: SeekSide) => void }) {
+export function Timeline({ device, send, disabled }: { device: MediaPlayerDevice; send: Send; disabled: boolean }) {
   const live = usePosition(device, 250);
   const [scrub, setScrub] = useState<number | null>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -45,12 +43,6 @@ export function Timeline({ device, send, disabled, onSkip }: { device: MediaPlay
       </div>
       <span className={styles.clock}>
         <span aria-hidden="true">{clock(shown)}</span>
-        {seekable && onSkip && (
-          <span className={styles.skips}>
-            <button type="button" className={styles.skip} aria-label={`Back ${SEEK_STEP} seconds`} onClick={() => onSkip("back")}><RotateCcw size={15} strokeWidth={1.9} aria-hidden="true" /><span aria-hidden="true">{SEEK_STEP}</span></button>
-            <button type="button" className={styles.skip} aria-label={`Forward ${SEEK_STEP} seconds`} onClick={() => onSkip("forward")}><span aria-hidden="true">{SEEK_STEP}</span><RotateCw size={15} strokeWidth={1.9} aria-hidden="true" /></button>
-          </span>
-        )}
         <span aria-hidden="true">−{clock(duration - shown)}</span>
       </span>
     </div>

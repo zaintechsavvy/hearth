@@ -29,8 +29,8 @@ export function NowPlayingUpNext({ device, send, interactive, opener, onOpen, sp
           <CoverArt device={device} />
           <TrackText device={device} />
         </div>
-        <Timeline device={device} send={send} disabled={disabled} onSkip={seek.skip} />
-        <Transport device={device} send={send} disabled={disabled} size="mini" morph />
+        <Timeline device={device} send={send} disabled={disabled} />
+        <Transport device={device} send={send} disabled={disabled} size="mini" morph onSkip={seek.seekable ? seek.skip : undefined} />
       </div>
       <div className={styles.upList}>
         <span className={styles.groupLabel}>Up next</span>

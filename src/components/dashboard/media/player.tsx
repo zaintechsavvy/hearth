@@ -87,8 +87,8 @@ export function Player({ device, send, interactive, view, onView, autoFocus, spo
         {onCollapse && <button type="button" className={styles.collapse} aria-label="Close the player" onClick={onCollapse}><ChevronDown size={22} strokeWidth={1.75} aria-hidden="true" /></button>}
       </div>
       <div className={styles.body}>
-        <Timeline device={device} send={send} disabled={disabled} onSkip={seek.skip} />
-        <Transport device={device} send={send} disabled={disabled} size="large" morph autoFocus={autoFocus} />
+        <Timeline device={device} send={send} disabled={disabled} />
+        <Transport device={device} send={send} disabled={disabled} size="large" morph autoFocus={autoFocus} onSkip={seek.seekable ? seek.skip : undefined} />
         {device.can.volume && <VolumeControl device={device} send={send} disabled={disabled} />}
       </div>
       <AnimatePresence mode="popLayout" initial={false}>
