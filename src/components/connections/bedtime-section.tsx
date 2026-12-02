@@ -14,13 +14,14 @@ import { bedtimeChosen, DEFAULT_BEDTIME, SUGGESTED_BEDTIME, switchedForBedtime, 
 import { statusText } from "@/lib/devices/status";
 import type { Device } from "@/lib/devices/types";
 import styles from "./connections.module.css";
+import { MoreOptions } from "./more-options";
 import { SettingsSection } from "./settings-section";
 
 type Choice = { value: BedtimeChoice; label: string };
 const CHOICES: { key: "locks" | "doors" | "lights" | "alarm" | "openings"; title: string; meta: string; options: Choice[] }[] = [
   { key: "locks", title: "Locks", meta: "Doors with a smart lock.", options: [{ value: "do", label: "Lock them" }, { value: "check", label: "Only check" }, { value: "skip", label: "Leave alone" }] },
   { key: "doors", title: "Garage doors and gates", meta: "Anything with a motor that opens the home.", options: [{ value: "do", label: "Close them" }, { value: "check", label: "Only check" }, { value: "skip", label: "Leave alone" }] },
-  { key: "lights", title: "Lights", meta: "Every light that is on, except the ones turned on below.", options: [{ value: "do", label: "Turn off" }, { value: "skip", label: "Leave on" }] },
+  { key: "lights", title: "Lights", meta: "Every light that is on.", options: [{ value: "do", label: "Turn off" }, { value: "skip", label: "Leave on" }] },
   { key: "alarm", title: "Alarm", meta: "Armed for the night, or home when it has no night mode.", options: [{ value: "do", label: "Arm it" }, { value: "check", label: "Only check" }, { value: "skip", label: "Leave alone" }] },
   { key: "openings", title: "Windows and doors", meta: "Sensors on doors and windows, which can only be checked.", options: [{ value: "check", label: "Check" }, { value: "skip", label: "Leave alone" }] },
 ];
@@ -47,14 +48,14 @@ export function BedtimeSection({ owner }: { owner: boolean }) {
     && (device.kind !== "binary_sensor" || ["door", "window", "garage", "opening"].includes(device.sensorClass)));
 
   return (
-    <SettingsSection id="bedtime" title="Good night" description={<>What one hold of Good night does, for everyone in the home.</>}>
+    <SettingsSection id="bedtime" title="Good night" description={<>What one hold of Good night does, for everyone.</>}>
       <Glass shape="panel" className={styles.group}>
         <fieldset disabled={!owner} className={styles.fieldset}>
         {!bedtimeChosen(settings) && (
           <div className={styles.row}>
             <div className={styles.rowText}>
               <span className={styles.rowTitle}>Nothing chosen yet</span>
-              <span className={styles.rowMeta}>Pick below, or start from the usual: lock up, close the garage, turn the lights off, arm the alarm, and check the windows.</span>
+              <span className={styles.rowMeta}>Start from the usual: lock up, close the garage, turn off the lights, arm the alarm, and check the windows.</span>
             </div>
             <div className={styles.rowActions}><Button variant="secondary" onClick={() => void set(SUGGESTED_BEDTIME)}>Use the usual</Button></div>
           </div>
@@ -69,11 +70,13 @@ export function BedtimeSection({ owner }: { owner: boolean }) {
               onValueChange={value => void set({ [choice.key]: value } as Partial<BedtimeSettings>)} options={choice.options} />
           </div>
         ))}
+        <MoreOptions>
         <DeviceList title="Also turn on" meta="A porch light or a night light, turned on for the night." ids={settings.turnOn} devices={switched} disabled={!owner}
           onChange={turnOn => void set({ turnOn, turnOff: settings.turnOff.filter(id => !turnOn.includes(id)) })} />
         <DeviceList title="Also turn off" meta="Switches and fans, as well as the lights." ids={settings.turnOff} devices={switched.filter(device => device.kind !== "light" || settings.lights === "skip")} disabled={!owner}
           onChange={turnOff => void set({ turnOff, turnOn: settings.turnOn.filter(id => !turnOff.includes(id)) })} />
         <DeviceList title="Never touch" meta="Left exactly as they are, and never reported." ids={settings.keep} devices={keepable} disabled={!owner} onChange={keep => void set({ keep })} />
+        </MoreOptions>
         {!owner && <div className={styles.row}><span className={styles.rowMeta}>Only the owner can change this.</span></div>}
         </fieldset>
       </Glass>

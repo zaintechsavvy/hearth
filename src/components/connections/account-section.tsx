@@ -11,7 +11,7 @@ import { SettingsSection } from "./settings-section";
 export function AccountSection({ user }: { user: { name: string; email: string } }) {
   const router = useRouter();
   return (
-    <SettingsSection id="account" title="Account" description={<>{user.name} · {user.email}</>}>
+    <SettingsSection id="account" title="Account" description={<>Sign out, or delete your account.</>}>
       <Glass shape="panel" className={styles.group}>
         <div className={styles.row}>
           <div className={styles.rowText}>

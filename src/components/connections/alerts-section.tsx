@@ -84,15 +84,15 @@ export function AlertsSection({ alerts }: { alerts: AlertSettings }) {
 
   const status: Record<DeviceState, string> = {
     loading: "Checking this device",
-    on: "This device gets alerts, even when Hearth is closed.",
-    off: "This device does not get alerts yet.",
+    on: "On. Choose what to hear about below.",
+    off: "Turn on to choose what you hear about.",
     blocked: "Notifications are blocked for Hearth in this browser's settings.",
     "needs-install": "On iPhone and iPad, add Hearth to the Home Screen first, then turn alerts on from there.",
     unsupported: "This browser cannot receive alerts.",
   };
 
   return (
-    <SettingsSection id="alerts" title="Alerts" description={<>Notifications on this phone or tablet.</>}>
+    <SettingsSection id="alerts" title="Alerts" description={<>Notifications on this phone or tablet, even when Hearth is closed.</>}>
       <Glass shape="panel" className={styles.group}>
         <div className={styles.row}>
           <BellRing className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -107,7 +107,7 @@ export function AlertsSection({ alerts }: { alerts: AlertSettings }) {
             )}
           </div>
         </div>
-        <div className={`${styles.row} ${styles.stacked}`}>
+        {device === "on" && <div className={`${styles.row} ${styles.stacked}`}>
           <Switch label="Someone rings the doorbell" checked={settings.doorbell} onCheckedChange={doorbell => update({ doorbell })} />
           <Switch label="A leak or smoke is detected" checked={settings.safety} onCheckedChange={safety => update({ safety })} />
           <Switch label="A lock jams" checked={settings.locks} onCheckedChange={locks => update({ locks })} />
@@ -115,7 +115,7 @@ export function AlertsSection({ alerts }: { alerts: AlertSettings }) {
           <Switch label="A medication dose is due" checked={settings.medications} onCheckedChange={medications => update({ medications })} />
           <Slider label="A door, gate, or garage is left open" value={settings.openMinutes} min={0} max={60} step={5}
             format={value => value === 0 ? "Never" : `After ${value} min`} onValueCommit={openMinutes => update({ openMinutes })} />
-        </div>
+        </div>}
       </Glass>
     </SettingsSection>
   );

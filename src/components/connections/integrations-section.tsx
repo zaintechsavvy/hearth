@@ -45,7 +45,7 @@ export function IntegrationsSection({ integrations }: { integrations: Integratio
             className={styles.empty}
             icon={<Cpu size={24} strokeWidth={1.75} />}
             title="Nothing connected yet"
-            description="Add Home Assistant with a long-lived access token, or point Hearth at a Matter server."
+            description="Add Home Assistant or a Matter server, or try the demo home to look around."
           />
         ) : integrations.map(integration => {
           const Icon = ICONS[integration.kind];

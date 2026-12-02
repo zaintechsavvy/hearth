@@ -14,6 +14,7 @@ import SegmentedControl from "@/components/arc/segmented-control/segmented-contr
 import { Glass, glassSheetClass } from "@/components/glass/glass";
 import { addCamera, removeCamera, saveStreamRelay } from "@/lib/actions";
 import styles from "./connections.module.css";
+import { MoreOptions } from "./more-options";
 import { SettingsSection } from "./settings-section";
 
 export interface CameraSummary {
@@ -64,24 +65,28 @@ export function CamerasSection({ cameras, relayUrl, homeAssistants }: { cameras:
     setRelay(current => ({ ...current, pending: false, error: result.ok ? null : result.error, saved: result.ok }));
   }
 
+  const relayForm = (
+    <form className={styles.row} onSubmit={saveRelay}>
+      <div className={styles.inline} style={{ flex: 1 }}>
+        <Input
+          label="Stream relay"
+          value={relay.value}
+          onChange={event => setRelay(current => ({ ...current, value: event.target.value, saved: false }))}
+          placeholder="http://192.168.1.10:1984"
+          error={relay.error ?? undefined}
+          description={relay.saved ? "Connected. Cameras will stream through this relay." : "The go2rtc address, reachable from this server."}
+        />
+        <Button type="submit" variant="secondary" loading={relay.pending}>{relay.saved ? "Saved" : "Save"}</Button>
+      </div>
+    </form>
+  );
+
   return (
-    <SettingsSection id="cameras" title="Cameras" description={homeAssistants.length ? <>RTSP cameras, streamed by Home Assistant or your own go2rtc relay.</> : <>RTSP cameras through a go2rtc relay.</>} action={<Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add</Button>}>
+    <SettingsSection id="cameras" title="Cameras" description={homeAssistants.length ? <>RTSP cameras, streamed by Home Assistant.</> : <>RTSP cameras, streamed by your go2rtc relay.</>} action={<Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add</Button>}>
 
       <Alert tone="success" title={`${added} is in Home Assistant`} open={Boolean(added)}>Add it to the dashboard with Add tile, then Camera.</Alert>
       <Glass shape="panel" className={styles.group}>
-        <form className={styles.row} onSubmit={saveRelay}>
-          <div className={styles.inline} style={{ flex: 1 }}>
-            <Input
-              label="Stream relay"
-              value={relay.value}
-              onChange={event => setRelay(current => ({ ...current, value: event.target.value, saved: false }))}
-              placeholder="http://192.168.1.10:1984"
-              error={relay.error ?? undefined}
-              description={relay.saved ? "Connected. Cameras will stream through this relay." : "The go2rtc address, reachable from this server."}
-            />
-            <Button type="submit" variant="secondary" loading={relay.pending}>{relay.saved ? "Saved" : "Save"}</Button>
-          </div>
-        </form>
+        {!homeAssistants.length && relayForm}
         {cameras.length === 0 ? (
           <div className={styles.row}>
             <EmptyState className={styles.empty} icon={<Video size={24} strokeWidth={1.75} />} title="No cameras yet" description="Add an RTSP camera with its address, username, and password." />
@@ -102,6 +107,7 @@ export function CamerasSection({ cameras, relayUrl, homeAssistants }: { cameras:
             </div>
           </div>
         ))}
+        {homeAssistants.length > 0 && <MoreOptions>{relayForm}</MoreOptions>}
       </Glass>
 
       <Dialog open={adding} onOpenChange={open => { setAdding(open); if (!open) setError(null); }}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, Tablet } from "lucide-react";
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/arc/button/button";
 import { Slider } from "@/components/arc/slider/slider";
@@ -13,17 +14,16 @@ import { DEFAULT_WALL, WALL_KEY, type WallSettings } from "@/lib/wall";
 import styles from "./connections.module.css";
 import { DeviceChecklist } from "./device-checklist";
 import { MomentSettings } from "./moment-settings";
+import { MoreOptions } from "./more-options";
 import { NightSettings } from "./night-settings";
-import { PhotoFrameSettings } from "./photo-frame-settings";
-import { ScreenWakeSettings } from "./screen-wake-settings";
 import { RestingScreenSettings } from "./resting-screen-settings";
-import Link from "next/link";
+import { ScreenWakeSettings } from "./screen-wake-settings";
 import { SettingsSection } from "./settings-section";
 
 const WAKE_CLASSES = { motion: "Motion sensor", occupancy: "Presence sensor", door: "Door sensor", opening: "Opening sensor", garage: "Garage door sensor" } as const;
 const standalone = () => matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
 
-/** Turns this screen into a wall tablet. Settings stay on this device, so each tablet can behave differently. */
+/** Turns this screen into a wall tablet. Settings stay on this device, so each tablet can behave differently; they show once the mode is on. */
 export function WallSection() {
   const [stored, setSettings] = useStoredJson<WallSettings>(WALL_KEY, DEFAULT_WALL);
   const settings = { ...DEFAULT_WALL, ...stored };
@@ -35,13 +35,13 @@ export function WallSection() {
     ? [{ id: device.id, name: device.name, room: device.room, detail: WAKE_CLASSES[device.sensorClass as keyof typeof WAKE_CLASSES] }] : []);
 
   return (
-    <SettingsSection id="wall" title="Wall tablet" description={<>For a screen that stays on the wall.</>}>
+    <SettingsSection id="wall" title="Wall tablet" description={<>A calm screen that stays on the wall.</>}>
       <Glass shape="panel" className={styles.group}>
         <div className={styles.row}>
           <Tablet className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
           <div className={styles.rowText}>
             <span className={styles.rowTitle}>Use this screen as a wall tablet</span>
-            <span className={styles.rowMeta}>Hides the menus, keeps the screen awake, dims at night, and rests on a clock. <Link href="/guide#wall" className={styles.ledeLink}>How it works</Link></span>
+            <span className={styles.rowMeta}>Full screen, always on, dimmed at night, and resting on a clock. <Link href="/guide#wall" className={styles.ledeLink}>How it works</Link></span>
           </div>
           <div className={styles.rowActions}>
             <Switch aria-label="Use this screen as a wall tablet" checked={settings.enabled} onCheckedChange={enabled => {
@@ -49,26 +49,6 @@ export function WallSection() {
               if (enabled) void document.documentElement.requestFullscreen?.().catch(() => {});
             }} />
           </div>
-        </div>
-        <ScreenWakeSettings settings={settings} set={set} />
-        <div className={`${styles.row} ${styles.stacked}`}>
-          <div className={styles.rowText}>
-            <span className={styles.rowTitle}>Wake when someone walks by</span>
-            <span className={styles.rowMeta}>{sensors.length ? "Tick the motion, presence, or door sensors near this screen." : "Connect a motion or door sensor to wake the screen hands-free."}</span>
-          </div>
-          {sensors.length > 0 && <DeviceChecklist label="Wake sensors" items={sensors} chosen={settings.wakeSensors} onChange={wakeSensors => set({ wakeSensors })} />}
-        </div>
-        <MomentSettings settings={settings} set={set} devices={home?.devices ?? []} />
-        <RestingScreenSettings settings={settings} set={set} />
-        <NightSettings settings={settings} set={set} />
-        <PhotoFrameSettings settings={settings} set={set} />
-        <div className={`${styles.row} ${styles.stacked}`}>
-          <div className={styles.rowText}>
-            <span className={styles.rowTitle}>Left open after dark</span>
-            <span className={styles.rowMeta}>A gentle note when a door, window, or garage door stays open once it is dark, with a way to close the garage.</span>
-          </div>
-          <Switch label="Remind me" checked={settings.openReminder} onCheckedChange={openReminder => set({ openReminder })} />
-          <Slider label="After" value={settings.openMinutes} min={5} max={60} step={5} format={value => `${value} min`} onValueChange={openMinutes => set({ openMinutes })} />
         </div>
         <div className={styles.row}>
           <Download className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -81,6 +61,44 @@ export function WallSection() {
           {canInstall && !installed && <div className={styles.rowActions}><Button variant="secondary" onClick={() => void installPrompt.show()}>Install</Button></div>}
         </div>
       </Glass>
+      {settings.enabled && (
+        <>
+          <Glass shape="panel" className={styles.group}>
+            <RestingScreenSettings settings={settings} set={set} />
+          </Glass>
+          <Glass shape="panel" className={styles.group}>
+            <ScreenWakeSettings settings={settings} set={set} />
+            {sensors.length > 0 && (
+              <div className={`${styles.row} ${styles.stacked}`}>
+                <div className={styles.rowText}>
+                  <span className={styles.rowTitle}>Wake when someone walks by</span>
+                  <span className={styles.rowMeta}>Tick the sensors near this screen.</span>
+                </div>
+                <DeviceChecklist label="Wake sensors" items={sensors} chosen={settings.wakeSensors} onChange={wakeSensors => set({ wakeSensors })} />
+              </div>
+            )}
+            <div className={styles.row}>
+              <Switch label="A doorbell ring wakes the screen and shows the camera" checked={settings.doorbellCall} onCheckedChange={doorbellCall => set({ doorbellCall })} />
+            </div>
+          </Glass>
+          <Glass shape="panel" className={styles.group}>
+            <NightSettings settings={settings} set={set} />
+            <MoreOptions>
+              <MomentSettings settings={settings} set={set} devices={home?.devices ?? []} />
+              <div className={`${styles.row} ${styles.stacked}`}>
+                <div className={styles.rowText}>
+                  <span className={styles.rowTitle}>Left open after dark</span>
+                  <span className={styles.rowMeta}>A note when a door, window, or garage stays open after dark, with a way to close the garage.</span>
+                </div>
+                <Switch label="Remind me" checked={settings.openReminder} onCheckedChange={openReminder => set({ openReminder })} />
+                {settings.openReminder && (
+                  <Slider label="After" value={settings.openMinutes} min={5} max={60} step={5} format={value => `${value} min`} onValueChange={openMinutes => set({ openMinutes })} />
+                )}
+              </div>
+            </MoreOptions>
+          </Glass>
+        </>
+      )}
     </SettingsSection>
   );
 }
