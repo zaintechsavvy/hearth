@@ -55,6 +55,7 @@ Each thing has one home. Shortcuts may point at it, but they never become a seco
 - **Select:** a long or growing list (rooms, devices, accent).
 - **Switch:** a setting that takes effect the moment it flips.
 - **Checkbox:** picking items inside a form you then save (devices in a scene, pages a guest can see).
+- **Advanced:** options most people never change fold into an Advanced disclosure at the end of their panel, and an option that depends on another shows only once that one is on.
 - **Room tabs on the dashboard** are the one place a growing list is a scrolling row of tabs: rooms are how you move around your home, so they stay one tap away.
 
 ## Surfaces

@@ -18,14 +18,13 @@ import { removeImmich, saveImmich } from "@/lib/actions";
 import type { PhotoSource, WallSettings } from "@/lib/wall";
 import styles from "./connections.module.css";
 
-
-/** The resting screen as a photo frame: where the photos come from, how long each shows, and whether they show at night. */
+/** The resting screen's photos: where they come from, how long each shows, and whether they show at night. */
 export function PhotoFrameSettings({ settings, set }: { settings: WallSettings; set: (patch: Partial<WallSettings>) => void }) {
   const { home } = useHome();
   const { mutate } = useSWRConfig();
   const source = settings.frameSource;
   const listKey = photosKey(source);
-  const { data, error } = useSWR(settings.frame && (source === "uploads" || home?.photoAlbum) ? listKey : null, fetchPhotos);
+  const { data, error } = useSWR((source === "uploads" || home?.photoAlbum) ? listKey : null, fetchPhotos);
   const [uploading, setUploading] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -53,51 +52,46 @@ export function PhotoFrameSettings({ settings, set }: { settings: WallSettings; 
   return (
     <div className={`${styles.row} ${styles.stacked}`}>
       <div className={styles.rowText}>
-        <span className={styles.rowTitle}>Photo frame</span>
-        <span className={styles.rowMeta}>Rest on your photos, drifting slowly from one to the next, with the clock over them.</span>
+        <span className={styles.rowTitle}>Photos</span>
+        <span className={styles.rowMeta}>Add your own, or show an Immich album.</span>
       </div>
-      <Switch label="Show photos while resting" checked={settings.frame} onCheckedChange={frame => set({ frame })} />
-      {settings.frame && (
-        <>
-          <SegmentedControl label="Photos from" value={source} onValueChange={value => set({ frameSource: value as PhotoSource })}
-            options={[{ value: "uploads", label: "Your photos" }, { value: "immich", label: "Immich album" }]} />
-          {source === "uploads" ? (
-            <div className={styles.inline}>
-              <span className={styles.rowMeta}>{uploading ?? (data ? `${data.photos.length} ${data.photos.length === 1 ? "photo" : "photos"}. They can be backgrounds too.` : "Photos you add here show on this frame.")}</span>
-              <input ref={picker} type="file" accept="image/*" multiple hidden onChange={event => { void upload(event.target.files); event.target.value = ""; }} />
-              <Button variant="secondary" loading={Boolean(uploading)} onClick={() => picker.current?.click()}><ImagePlus size={16} strokeWidth={1.75} aria-hidden="true" />Add photos</Button>
-            </div>
-          ) : null}
-          {source === "uploads" && data && data.photos.length > 0 ? (
-            <ul className={styles.framePhotos} aria-label="Photos on the frame">
-              {data.photos.map((photo, index) => (
-                <li key={photo.id} className={styles.framePhoto}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- an authenticated upload that must bypass the image optimiser */}
-                  <img src={photo.src} alt={`Photo ${data.photos.length - index}`} loading="lazy" />
-                  <button type="button" className={styles.framePhotoRemove} onClick={() => void remove(photo.id)} aria-label={`Remove photo ${data.photos.length - index}`} title="Remove">
-                    <X size={14} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {source === "uploads" ? null : home?.photoAlbum ? (
-            <div className={styles.inline}>
-              <span className={styles.rowMeta}>{error ? error.message : data ? `${data.name} · ${data.photos.length} photos` : "Connected to Immich."}</span>
-              <ConfirmMorph label="Disconnect" prompt="Disconnect the Immich album?" confirmLabel="Disconnect" pendingLabel="Disconnecting" doneLabel="Disconnected"
-                onConfirm={async () => { const result = await removeImmich(); if (!result.ok) throw new Error(result.error); await mutate("/api/home"); }} />
-            </div>
-          ) : <ImmichForm onSaved={() => void mutate("/api/home")} />}
-          <Alert tone="danger" title="Could not add a photo" open={Boolean(problem)}>{problem ?? ""}</Alert>
-          <Slider label="Each photo" value={settings.frameSeconds} min={10} max={120} step={5} format={value => `${value} s`} onValueChange={frameSeconds => set({ frameSeconds })} />
-          <div className={styles.inline}>
-            <span className={styles.rowMeta}>Clock over photos</span>
-            <SegmentedControl label="Clock over photos" value={settings.frameClock} onValueChange={value => set({ frameClock: value as WallSettings["frameClock"] })}
-              options={[{ value: "corner", label: "Lower left" }, { value: "center", label: "Centre" }]} />
-          </div>
-          <Switch label="Photos at night too" checked={settings.frameAtNight} onCheckedChange={frameAtNight => set({ frameAtNight })} />
-        </>
-      )}
+      <SegmentedControl label="Photos from" value={source} onValueChange={value => set({ frameSource: value as PhotoSource })}
+        options={[{ value: "uploads", label: "Your photos" }, { value: "immich", label: "Immich album" }]} />
+      {source === "uploads" ? (
+        <div className={styles.inline}>
+          <span className={styles.rowMeta}>{uploading ?? (data ? `${data.photos.length} ${data.photos.length === 1 ? "photo" : "photos"}. They can be backgrounds too.` : "Photos you add here show on this frame.")}</span>
+          <input ref={picker} type="file" accept="image/*" multiple hidden onChange={event => { void upload(event.target.files); event.target.value = ""; }} />
+          <Button variant="secondary" loading={Boolean(uploading)} onClick={() => picker.current?.click()}><ImagePlus size={16} strokeWidth={1.75} aria-hidden="true" />Add photos</Button>
+        </div>
+      ) : null}
+      {source === "uploads" && data && data.photos.length > 0 ? (
+        <ul className={styles.framePhotos} aria-label="Photos on the frame">
+          {data.photos.map((photo, index) => (
+            <li key={photo.id} className={styles.framePhoto}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- an authenticated upload that must bypass the image optimiser */}
+              <img src={photo.src} alt={`Photo ${data.photos.length - index}`} loading="lazy" />
+              <button type="button" className={styles.framePhotoRemove} onClick={() => void remove(photo.id)} aria-label={`Remove photo ${data.photos.length - index}`} title="Remove">
+                <X size={14} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {source === "uploads" ? null : home?.photoAlbum ? (
+        <div className={styles.inline}>
+          <span className={styles.rowMeta}>{error ? error.message : data ? `${data.name} · ${data.photos.length} photos` : "Connected to Immich."}</span>
+          <ConfirmMorph label="Disconnect" prompt="Disconnect the Immich album?" confirmLabel="Disconnect" pendingLabel="Disconnecting" doneLabel="Disconnected"
+            onConfirm={async () => { const result = await removeImmich(); if (!result.ok) throw new Error(result.error); await mutate("/api/home"); }} />
+        </div>
+      ) : <ImmichForm onSaved={() => void mutate("/api/home")} />}
+      <Alert tone="danger" title="Could not add a photo" open={Boolean(problem)}>{problem ?? ""}</Alert>
+      <Slider label="Each photo" value={settings.frameSeconds} min={10} max={120} step={5} format={value => `${value} s`} onValueChange={frameSeconds => set({ frameSeconds })} />
+      <div className={styles.inline}>
+        <span className={styles.rowMeta}>Clock over photos</span>
+        <SegmentedControl label="Clock over photos" value={settings.frameClock} onValueChange={value => set({ frameClock: value as WallSettings["frameClock"] })}
+          options={[{ value: "corner", label: "Lower left" }, { value: "center", label: "Centre" }]} />
+      </div>
+      <Switch label="Photos at night too" checked={settings.frameAtNight} onCheckedChange={frameAtNight => set({ frameAtNight })} />
     </div>
   );
 }

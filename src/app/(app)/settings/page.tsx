@@ -75,29 +75,29 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
   return (
     <div className={styles.page}>
       <SettingsShell heading="Settings" groups={[
-        { title: "Your home", items: [
+        { title: "Your home", description: "Your devices, rooms, and safety.", items: [
           ...(owner ? [{ id: "connections" as const, label: "Connections", summary: integrations.length ? integrations.map(row => row.name).join(", ") : "Nothing connected yet" }] : []),
           { id: "rooms", label: "Rooms", summary: "Names and order" },
-          ...(owner ? [{ id: "cameras" as const, label: "Cameras", summary: cameras.length ? `${cameras.length} ${cameras.length === 1 ? "camera" : "cameras"}` : "None added" }] : []),
-          ...(owner ? [{ id: "spotify" as const, label: "Spotify", summary: spotifySettings.linked ? `Signed in${spotifySettings.account ? ` as ${spotifySettings.account}` : ""}` : "Not connected" }] : []),
-          { id: "calendars", label: "Calendars", summary: calendars.length ? `${calendars.length} ${calendars.length === 1 ? "calendar" : "calendars"}` : "None added" },
-        ] },
-        { title: "People", items: [
-          { id: "household", label: "Household", summary: owner ? (members.length ? `You and ${members.length} ${members.length === 1 ? "other" : "others"}` : "Just you") : `${home.ownerName}'s home` },
-          { id: "account", label: "Account", summary: user.email },
-        ] },
-        { title: "Safety", items: [
-          { id: "alerts", label: "Alerts", summary: "Notifications on this device" },
           { id: "security", label: "Doors and alarm", summary: preferences.security.method === "pin" ? "Opened with the household PIN" : "Opened with a hold" },
           { id: "bedtime", label: "Good night", summary: "What one hold does at night" },
         ] },
-        { title: "Look and feel", items: [
-          { id: "appearance", label: "Appearance", summary: "Theme, background, and tiles" },
+        { title: "This screen", description: "How Hearth looks and behaves here.", items: [
+          { id: "appearance", label: "Appearance", summary: "Theme, background, and sounds" },
           { id: "wall", label: "Wall tablet", summary: "A screen that stays on the wall" },
+          { id: "alerts", label: "Alerts", summary: "Notifications on this device" },
+        ] },
+        { title: "Extras", description: "Music, calendars, and cameras.", items: [
+          ...(owner ? [{ id: "spotify" as const, label: "Spotify", summary: spotifySettings.linked ? `Signed in${spotifySettings.account ? ` as ${spotifySettings.account}` : ""}` : "Not connected" }] : []),
+          { id: "calendars", label: "Calendars", summary: calendars.length ? `${calendars.length} ${calendars.length === 1 ? "calendar" : "calendars"}` : "None added" },
+          ...(owner ? [{ id: "cameras" as const, label: "Cameras", summary: cameras.length ? `${cameras.length} ${cameras.length === 1 ? "camera" : "cameras"}` : "None added" }] : []),
+        ] },
+        { title: "People", description: "Your household and account.", items: [
+          { id: "household", label: "Household", summary: owner ? (members.length ? `You and ${members.length} ${members.length === 1 ? "other" : "others"}` : "Just you") : `${home.ownerName}'s home` },
+          { id: "account", label: "Account", summary: user.email },
         ] },
       ]}>
       {owner && <IntegrationsSection integrations={integrations.map(row => ({ id: row.id, name: row.name, kind: row.kind, ...publicConfig(row) }))} />}
-      <HouseholdSection role={owner ? "owner" : "member"} ownerName={home.ownerName} members={members} invites={invites.map(item => ({ ...item, expiresAt: item.expiresAt.toISOString() }))} pages={preferences.pages.map(page => ({ id: page.id, name: page.name }))} shareBackground={preferences.shareBackground} />
+      <HouseholdSection role={owner ? "owner" : "member"} ownerName={home.ownerName} members={members} invites={invites.map(item => ({ ...item, expiresAt: item.expiresAt.toISOString() }))} pages={preferences.pages.map(page => ({ id: page.id, name: page.name }))} />
       <RoomsSection />
       <AlertsSection alerts={preferences.alerts} />
       <SecuritySection method={preferences.security.method} hasPin={Boolean(preferences.security.hash)} owner={owner} />
@@ -106,7 +106,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
         homeAssistants={integrations.filter(row => row.kind === "home-assistant").map(row => ({ id: row.id, name: row.name }))} />}
       {owner && <SpotifySection settings={spotifySettings} />}
       <CalendarsSection calendars={calendars.map(row => ({ id: row.id, name: row.name, color: row.color, host: hostOf(unseal<string>(row.url)) }))} />
-      <AppearanceSection pages={preferences.pages.map(page => ({ id: page.id, name: page.name }))} />
+      <AppearanceSection pages={preferences.pages.map(page => ({ id: page.id, name: page.name }))} owner={owner} shareBackground={preferences.shareBackground} />
       <WallSection />
       <AccountSection user={{ name: user.name, email: user.email }} />
       </SettingsShell>

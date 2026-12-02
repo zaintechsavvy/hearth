@@ -207,7 +207,7 @@ Hearth keeps the key encrypted and asks Transitland at most every 20 seconds per
 
 ### Photo frame
 
-On the wall tablet, open **Settings**, then **Wall tablet**, and turn on **Show photos while resting**. Add photos from the tablet, or connect an Immich album: paste your Immich address, an API key with `album.read` and `asset.view`, and the album's address. Under **Clock over photos**, put the date, time, and weather in the lower left or the centre. Photos at night are optional; otherwise the screen rests on the clock alone.
+On the wall tablet, open **Settings**, then **Wall tablet**, and set **Rest on** to **Photos**. Add photos from the tablet, or connect an Immich album: paste your Immich address, an API key with `album.read` and `asset.view`, and the album's address. Under **Clock over photos**, put the date, time, and weather in the lower left or the centre. Photos at night are optional; otherwise the screen rests on the clock alone.
 
 ### Calendars
 

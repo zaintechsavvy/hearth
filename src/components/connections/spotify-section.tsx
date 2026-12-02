@@ -126,7 +126,7 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
   );
 
   return (
-    <SettingsSection id="spotify" title="Spotify" description={<>Sign in to Spotify so the music library shows your playlists, albums, and recent plays, searches all of Spotify, and plays on your speakers. Starting music needs Spotify Premium.</>}>
+    <SettingsSection id="spotify" title="Spotify" description={<>Your playlists and albums in the music player, played on your speakers. Playing needs Spotify Premium.</>}>
       {settings.outcome && (
         <Alert tone={settings.outcome.tone} title={settings.outcome.title} onDismiss={() => router.replace("/settings#spotify", { scroll: false })}>{settings.outcome.text}</Alert>
       )}
