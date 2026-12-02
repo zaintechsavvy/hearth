@@ -276,3 +276,50 @@ button,
   }
 }
 
+/* Phones: dialogs, popovers and menus rise from the foot of the screen as sheets, full width and clear of the home indicator. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  :root :is([class^="dialog-module__"], [class*=" dialog-module__"])[class*="__content"][role="dialog"] {
+    inset: auto 0 0;
+    width: min(100%, 640px);
+    max-width: none;
+    max-height: calc(100dvh - max(var(--space-6), env(safe-area-inset-top)));
+    margin: 0 auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 24px 24px 0 0;
+    overscroll-behavior: contain;
+  }
+
+  :root [data-radix-popper-content-wrapper]:has(> :is([class^="popover-module__"], [class^="dropdown-menu-module__"])) {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    min-width: 0 !important;
+    transform: none !important;
+  }
+
+  :root [data-radix-popper-content-wrapper] > :is([class^="popover-module__"], [class^="dropdown-menu-module__"]) {
+    width: min(100%, 640px);
+    min-width: 0;
+    max-width: none;
+    margin-inline: auto;
+    max-height: min(80dvh, var(--radix-popper-available-height, 80dvh));
+    overflow-y: auto;
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 24px 24px 0 0;
+  }
+
+  :root [data-radix-popper-content-wrapper] [role="menuitem"] {
+    min-height: 44px;
+  }
+
+  :root [class^="dialog-module__"][class$="__close"] {
+    position: relative;
+  }
+
+  :root [class^="dialog-module__"][class$="__close"]::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}

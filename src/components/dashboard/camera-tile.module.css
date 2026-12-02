@@ -275,3 +275,22 @@
 .tile:fullscreen .media {
   object-fit: contain;
 }
+
+/* On a phone the buttons are a finger's width, and a picture filling the screen keeps its controls clear of the notch and the home indicator. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .tool,
+  .fullscreen {
+    width: 44px;
+    height: 44px;
+  }
+
+  .tile:is(:fullscreen, :popover-open) .caption {
+    left: max(var(--space-3), env(safe-area-inset-left));
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+
+  .tile:is(:fullscreen, :popover-open) :is(.tools, .fullscreen) {
+    right: max(var(--space-3), env(safe-area-inset-right));
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+}

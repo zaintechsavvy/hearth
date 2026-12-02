@@ -48,8 +48,8 @@ async function connect(cameraId: string, video: HTMLVideoElement, signal: AbortS
 
 export function CameraTile({ camera, fill = false }: { camera: { id: string; name: string }; fill?: boolean }) {
   const frame = useRef<HTMLElement>(null);
-  const full = useCameraFullScreen(frame);
   const video = useRef<HTMLVideoElement>(null);
+  const full = useCameraFullScreen(frame, video);
   const [state, setState] = useState<StreamState>("connecting");
   const [attempt, setAttempt] = useState(0);
   const [tick, setTick] = useState(0);

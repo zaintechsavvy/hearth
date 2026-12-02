@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
+import { PHONE_QUERY } from "@/lib/phone";
 
 type WebKitDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
+type WebKitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+type LockableOrientation = ScreenOrientation & { lock?: (orientation: "landscape") => Promise<void> };
 
 const fullScreenElement = () => document.fullscreenElement ?? (document as WebKitDocument).webkitFullscreenElement ?? null;
 
@@ -10,9 +13,10 @@ const fullScreenElement = () => document.fullscreenElement ?? (document as WebKi
  * Shows a camera's frame full screen: the browser's own full screen where it has one, and otherwise, as in an iPad
  * home screen app or on an iPhone, the frame lifted into the top layer as a popover filling the window. The frame
  * stays where it is in the page, so a live stream keeps playing without reconnecting. `active` is either, so the
- * button that opened it can close it.
+ * button that opened it can close it. A phone turns to landscape where the browser allows it, and an iPhone, which
+ * has no full screen for a frame, hands playing video to its own player, which turns with the phone.
  */
-export function useCameraFullScreen(frame: RefObject<HTMLElement | null>) {
+export function useCameraFullScreen(frame: RefObject<HTMLElement | null>, video?: RefObject<HTMLVideoElement | null>) {
   const [lifted, setLifted] = useState(false);
   const [native, setNative] = useState(false);
 
@@ -30,13 +34,22 @@ export function useCameraFullScreen(frame: RefObject<HTMLElement | null>) {
   const open = async () => {
     const element = frame.current;
     if (!element) return;
+    const phone = matchMedia(PHONE_QUERY).matches;
     if (document.fullscreenEnabled && typeof element.requestFullscreen === "function") {
       try {
         await element.requestFullscreen();
+        if (phone) void (screen.orientation as LockableOrientation).lock?.("landscape").catch(() => {});
         return;
       } catch {
         // Refused, as some browsers do inside an installed app: fall back to filling the window.
       }
+    }
+    const player: WebKitVideo | null | undefined = video?.current;
+    if (phone && player && !player.hidden && player.videoWidth && player.webkitEnterFullscreen) {
+      // iOS pauses inline video as its player closes.
+      player.addEventListener("webkitendfullscreen", () => void player.play().catch(() => {}), { once: true });
+      player.webkitEnterFullscreen();
+      return;
     }
     if (typeof element.showPopover !== "function") return;
     element.setAttribute("popover", "manual");

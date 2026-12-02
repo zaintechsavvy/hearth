@@ -48,6 +48,12 @@
   .step:nth-of-type(even) .copy { order: 0; }
 }
 
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .jumpLink { min-height: 44px; }
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .step:nth-of-type(even) .copy { order: 0; }
+}
+
 .copy {
   display: grid;
   justify-items: start;

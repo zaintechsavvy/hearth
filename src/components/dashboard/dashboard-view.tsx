@@ -12,6 +12,7 @@ import SegmentedControl from "@/components/arc/segmented-control/segmented-contr
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { Glass, glassClass } from "@/components/glass/glass";
 import { addDemoHome, deleteScene, saveLayout, updateDevice } from "@/lib/actions";
+import { usePhone } from "@/components/shell/use-phone";
 import { useStoredJson } from "@/components/shell/use-stored-json";
 import { useTick } from "./household/use-tick";
 import { ADD_TILE_EVENT } from "@/components/shell/command-menu";
@@ -23,6 +24,7 @@ import {
   type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
 import { cameraLayoutTiles } from "@/lib/dashboard/camera-pages";
+import { phoneTiles } from "@/lib/dashboard/phone";
 import { idealTiles, TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
 import { arrange } from "@/lib/dashboard/placement";
 import { hasLevel, tileSources } from "@/lib/dashboard/sources";
@@ -180,6 +182,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
   const [room, setRoom] = useState(ALL_ROOMS);
   const [templating, setTemplating] = useState(false);
   const [undo, setUndo] = useState<{ label: string; tiles: TileConfig[] } | null>(null);
+  const phone = usePhone();
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef<TileConfig[] | null>(null);
   const editingRef = useRef(false);
@@ -713,7 +716,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
             description={`Add a tile for one of its devices, or give a device this room under Settings, Rooms.`} />
         </Glass>
       ) : tiles.length > 0 ? (
-        <HomeGrid tiles={shownTiles} editing={editing} placed={!filtering} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={setCustomizing}
+        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={setCustomizing}
           selected={selected} onToggle={id => setSelected(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} />
       ) : (
         <Glass className={styles.placeholder}>

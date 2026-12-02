@@ -317,6 +317,13 @@
   transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
+/* On a phone the small round buttons and the mode pills reach past their edges to a finger's width. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .history, .power, .mode { position: relative; }
+  .history::after, .power::after { content: ""; position: absolute; inset: -8px; }
+  .mode::after { content: ""; position: absolute; inset: -5px 0; }
+}
+
 .history:hover {
   background: oklch(50% 0 0 / .1);
   color: var(--foreground);
