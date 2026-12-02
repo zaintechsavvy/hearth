@@ -146,10 +146,9 @@ export const SIZE_OPTIONS: Record<TileKind, SizeOption[]> = {
   media_player: [
     { size: "4x1", label: "Bar" },
     { size: "4x2", label: "Player" },
-    { size: "1x1", label: "Cover", note: "The cover with play and next" },
     { size: "2x2", label: "Album", note: "A small player on the cover" },
     { size: "4x2", label: "Up next", variant: "upnext", note: "Now playing and what follows" },
-    { size: "4x1", label: "Recent", variant: "recent", note: "Start a recent play in one tap" },
+    { size: "4x1", label: "Recent", variant: "recent", note: "Recently played albums and playlists, one tap to play" },
   ],
   weather: [{ size: "2x1", label: "Now" }, { size: "2x2", label: "Today" }, { size: "4x2", label: "Week" }],
   calendar: [{ size: "2x2", label: "Next up" }, { size: "2x3", label: "Agenda" }, { size: "2x4", label: "Tall" }, { size: "4x2", label: "Wide" }],
@@ -187,10 +186,9 @@ export const templateOf = (options: SizeOption[], { size, options: tuned }: Pick
 
 export const templateKey = (option: SizeOption) => (option.variant ? `${option.size}:${option.variant}` : option.size);
 
-export type MusicLayout = "bar" | "player" | "cover" | "album" | "upnext" | "recent";
+export type MusicLayout = "bar" | "player" | "album" | "upnext" | "recent";
 
 export function musicLayout({ size, options }: Pick<TileConfig, "size" | "options">): MusicLayout {
-  if (size === "1x1") return "cover";
   if (size === "2x2") return "album";
   if (size === "4x2") return options?.variant === "upnext" ? "upnext" : "player";
   return options?.variant === "recent" ? "recent" : "bar";

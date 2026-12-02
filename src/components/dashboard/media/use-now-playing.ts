@@ -2,9 +2,11 @@
 
 import useSWR from "swr";
 import { useHome } from "@/components/dashboard/use-home";
+import { isFavourite, playsOnFavourite } from "@/lib/devices/speakers";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import { playsOn, type Playback } from "@/lib/spotify/playback";
 import { fetchJson } from "./media-hooks";
+import { useFavouriteSpeakers } from "./use-favourite-speakers";
 
 export const PLAYBACK_KEY = "/api/spotify/player";
 
@@ -23,14 +25,15 @@ export function useSpotifyPlayback(enabled: boolean, ms: number) {
 
 export interface NowPlaying { title: string; artist: string | null; artwork: string | null; playing: boolean; device: MediaPlayerDevice | null }
 
-/** What plays in the home now: Spotify when it plays, then any speaker that does. */
+/** What plays in the home now: Spotify when it plays, then any speaker that does; with favourite speakers, only on one of them. */
 export function useNowPlaying(): NowPlaying | null {
   const { home } = useHome();
   const { data } = useSpotifyPlayback(Boolean(home?.spotifyLinked), 10_000);
-  const players = (home?.devices ?? []).filter((device): device is MediaPlayerDevice => device.kind === "media_player" && device.available && !device.auxiliary);
+  const favourites = useFavouriteSpeakers().names;
+  const players = (home?.devices ?? []).filter((device): device is MediaPlayerDevice => device.kind === "media_player" && device.available && !device.auxiliary && playsOnFavourite(device, favourites));
   const spotify = data?.playback?.playing ? data.playback : null;
-  if (spotify) {
-    const on = players.filter(device => playsOn(device, spotify));
+  const on = players.filter(device => playsOn(device, spotify));
+  if (spotify && (on.length || !favourites.length || isFavourite(favourites, spotify.speaker))) {
     return { title: spotify.title, artist: spotify.artist, artwork: spotify.artwork, playing: true, device: on.find(device => device.platform !== "spotify") ?? on[0] ?? null };
   }
   const device = players.find(player => player.state === "playing" && player.title);

@@ -7,15 +7,16 @@ import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { useHome } from "@/components/dashboard/use-home";
 import { glassClass, glassSheetClass } from "@/components/glass/glass";
 import type { MusicLayout } from "@/lib/dashboard/layout";
+import { playsOnFavourite } from "@/lib/devices/speakers";
 import type { DeviceCommand, MediaPlayerDevice } from "@/lib/devices/types";
-import { useCoverTint, type Send, type View } from "./media-hooks";
+import { useCoverTint, useSourceDevice, type Send, type View } from "./media-hooks";
 import { NowPlayingAlbum } from "./now-playing-album";
 import { NowPlayingBar } from "./now-playing-bar";
-import { NowPlayingCover } from "./now-playing-cover";
-import { NowPlayingRecent } from "./now-playing-recent";
 import { NowPlayingUpNext } from "./now-playing-up-next";
 import { Player } from "./player";
 import { usePlayerRequests } from "./player-requests";
+import { RecentlyPlayed } from "./recently-played";
+import { useFavouriteSpeakers } from "./use-favourite-speakers";
 import { useLivePlayer } from "./use-live-player";
 import styles from "./media-tile.module.css";
 
@@ -29,11 +30,18 @@ interface MediaTileProps {
   onCommand: (command: DeviceCommand) => Promise<void>;
 }
 
-const FACES = { bar: NowPlayingBar, cover: NowPlayingCover, album: NowPlayingAlbum, upnext: NowPlayingUpNext, recent: NowPlayingRecent };
+const FACES = { bar: NowPlayingBar, album: NowPlayingAlbum, upnext: NowPlayingUpNext, recent: RecentlyPlayed };
 const subscribeNothing = () => () => {};
+
+/** The player with what it plays left out, for music on a speaker nobody starred. */
+const idle = (device: MediaPlayerDevice): MediaPlayerDevice => ({
+  ...device, state: "idle", title: null, artist: null, album: null, artwork: null, position: null, positionAt: null, duration: null, media: null,
+  output: device.platform === "spotify" ? null : device.output,
+});
+
 let mounted = 0;
 
-/** Now playing, as a tile that opens into the full player and folds back as one. */
+/** Now playing, as a tile that opens into the full player and folds back as one. With favourite speakers, only what plays on one shows. */
 export function MediaTile({ tileId, device: reported, layout, interactive, onCommand }: MediaTileProps) {
   const [open, setOpen] = useState(false);
   // Each mount morphs on its own: a tile mounted again, as when switching rooms, must not glide in from where the
@@ -45,7 +53,11 @@ export function MediaTile({ tileId, device: reported, layout, interactive, onCom
   const client = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const opener = useRef<HTMLButtonElement>(null);
   const live = useLivePlayer(reported, onCommand, open || layout === "player");
-  const device = live.device;
+  const favourites = useFavouriteSpeakers().names;
+  const source = useSourceDevice(reported);
+  const shown = playsOnFavourite({ ...live.device, name: source.name }, favourites);
+  const device = shown ? live.device : idle(live.device);
+  const spotify = shown && live.spotify;
   const tint = useCoverTint(device.artwork);
   const transition = reduce ? { duration: 0 } : motionTokens.spring.morph;
   const send: Send = command => live.send(command).catch(() => {});
@@ -71,7 +83,7 @@ export function MediaTile({ tileId, device: reported, layout, interactive, onCom
   }
 
   if (layout === "player") {
-    return <div className={`${glassClass("panel")} ${styles.tile}`} {...look}><Player device={device} send={send} interactive={interactive} view={view} onView={setView} spotify={live.spotify} /></div>;
+    return <div className={`${glassClass("panel")} ${styles.tile}`} {...look}><Player device={device} send={send} interactive={interactive} view={view} onView={setView} spotify={spotify} /></div>;
   }
 
   const Face = FACES[layout];
@@ -79,7 +91,7 @@ export function MediaTile({ tileId, device: reported, layout, interactive, onCom
     <LayoutGroup id={`media-${tileId}-${mount}`}>
       {open ? <div className={styles.lifted} aria-hidden="true" /> : (
         <motion.div layoutId="card" className={`${glassClass("panel")} ${styles.tile}`} {...look} style={{ ...look.style, borderRadius: 26 }} transition={transition}>
-          <Face device={device} send={send} interactive={interactive} opener={opener} onOpen={openPlayer} spotify={live.spotify} />
+          <Face device={device} send={send} interactive={interactive} opener={opener} onOpen={openPlayer} spotify={spotify} />
         </motion.div>
       )}
       {client && createPortal(
@@ -90,7 +102,7 @@ export function MediaTile({ tileId, device: reported, layout, interactive, onCom
           {open && (
             <div key="stage" className={styles.stage}>
               <motion.div layoutId="card" role="dialog" aria-modal="true" aria-label={`${device.name}, now playing`} className={`${glassSheetClass} ${styles.card}`} {...look} style={{ ...look.style, borderRadius: 0 }} transition={transition}>
-                <Player device={device} send={send} interactive={interactive} view={view} onView={setView} spotify={live.spotify} autoFocus onCollapse={close} />
+                <Player device={device} send={send} interactive={interactive} view={view} onView={setView} spotify={spotify} autoFocus onCollapse={close} />
               </motion.div>
             </div>
           )}

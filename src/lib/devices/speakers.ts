@@ -113,3 +113,15 @@ export const spotifyTargets = (device: MediaPlayerDevice) =>
 
 /** The speaker Hearth may wake when Spotify cannot see it yet: the player itself, unless it is Spotify's own account. */
 export const wakeTarget = (device: MediaPlayerDevice) => device.platform === "spotify" ? undefined : device.id;
+
+/** Where `device` plays by name: Spotify's account on its active device, a speaker on itself or its output. */
+const placesOf = (device: MediaPlayerDevice) => device.platform === "spotify" ? [device.output] : [device.name, device.sourceName, device.output];
+
+/** Whether the speakers someone favourited include `name`. */
+export function isFavourite(favourites: string[], name: string | null | undefined) {
+  return name ? favourites.some(favourite => same(favourite, name)) : false;
+}
+
+/** Whether to show what `device` plays: everything without favourite speakers, otherwise only what plays on one. */
+export const playsOnFavourite = (device: MediaPlayerDevice, favourites: string[]) =>
+  !favourites.length || placesOf(device).some(name => isFavourite(favourites, name));

@@ -53,6 +53,7 @@ import { LeakTile } from "./devices/leak-tile";
 import { PersonTile } from "./devices/person-tile";
 import { TodoTile } from "./devices/todo-tile";
 import { VacuumTile } from "./devices/vacuum-tile";
+import { MediaPreview } from "./media/media-preview";
 import { MediaTile } from "./media/media-tile";
 import { NowPlayingChip } from "./media/now-playing-chip";
 import { useMinute } from "./widgets/use-minute";
@@ -500,7 +501,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         : live);
     }
     // Mounted afresh for each room, so the player's open-and-close morph never glides it to its new spot.
-    if (device.kind === "media_player") return <MediaTile key={current} tileId={tile.id} device={device} layout={musicLayout(tile)} interactive={interactive} onCommand={command => send(device, command)} />;
+    if (device.kind === "media_player") return preview ? <MediaPreview device={device} layout={musicLayout(tile)} /> : <MediaTile key={current} tileId={tile.id} device={device} layout={musicLayout(tile)} interactive={interactive} onCommand={command => send(device, command)} />;
     if (device.kind === "vacuum") return <VacuumTile device={device} config={tile} interactive={interactive} onCommand={command => send(device, command)} />;
     if (device.kind === "alarm") return <AlarmTile device={device} config={tile} interactive={interactive} openMethod={home.openMethod} onCommand={(command, pin) => send(device, command, pin)} />;
     if (device.kind === "todo") return <TodoTile device={device} config={tile} interactive={interactive} onCommand={command => send(device, command)} />;

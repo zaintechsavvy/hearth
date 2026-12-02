@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, ChevronRight, Info } from "lucide-react";
+import { Check, ChevronRight, Info, Star } from "lucide-react";
 import { useState } from "react";
 import { useHome } from "@/components/dashboard/use-home";
-import { isCast, speakersFor, spotifyTargets, type Speaker } from "@/lib/devices/speakers";
+import { isCast, isFavourite, speakersFor, spotifyTargets, type Speaker } from "@/lib/devices/speakers";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
-import type { Send } from "./media-hooks";
+import { useSourceDevice, type Send } from "./media-hooks";
 import { OutputIcon } from "./output-icon";
+import { useFavouriteSpeakers } from "./use-favourite-speakers";
 import { useSpeakerWake, useSpotifyStart } from "./use-spotify-start";
 import { ViewHead } from "./view-head";
 import { WakeHint } from "./wake-hint";
@@ -18,7 +19,8 @@ import styles from "./media-tile.module.css";
  * the rest, which take the music over; Spotify moves to an idle speaker through the home's Spotify, which wakes it,
  * or for a Google speaker Home Assistant cannot start, asks for it by voice and moves there once it answers. A speaker
  * it cannot reach stays listed and says why. A speaker's Spotify input opens Spotify's library, since
- * switching the speaker to it plays nothing.
+ * switching the speaker to it plays nothing. A star marks the speakers someone listens on, which music tiles then
+ * keep to.
  */
 export function OutputPicker({ device, send, disabled, onDone, onLibrary }: { device: MediaPlayerDevice; send: Send; disabled: boolean; onDone?: () => void; onLibrary?: () => void }) {
   const { home, send: sendTo } = useHome();
@@ -27,6 +29,8 @@ export function OutputPicker({ device, send, disabled, onDone, onLibrary }: { de
   const linked = Boolean(home?.spotifyLinked);
   const wake = useSpeakerWake(linked);
   const { start, run: startSpotify, cancel } = useSpotifyStart();
+  const favourites = useFavouriteSpeakers();
+  const source = useSourceDevice(device);
   const devices = home?.devices ?? [];
   const speakers = speakersFor(device, devices, { library: Boolean(onLibrary), linked, wake });
   const busy = start?.phase === "starting";
@@ -68,19 +72,22 @@ export function OutputPicker({ device, send, disabled, onDone, onLibrary }: { de
             : speaker.current ? "Playing here" : null;
           return (
             <div key={speaker.key} role="listitem" className={styles.speaker}>
-              <button type="button" className={styles.row} data-current={checked || undefined} data-dim={speaker.via === "unreachable" || undefined}
-                aria-pressed={speaker.via === "unreachable" || speaker.via === "library" ? undefined : checked} aria-expanded={speaker.via === "unreachable" ? why === speaker.key : undefined}
-                disabled={disabled || busy || (speaker.via === "move" && !device.media)} onClick={() => pick(speaker)}>
-                <span className={styles.rowIcon} data-on={checked || undefined}><OutputIcon name={speaker.name} size={18} /></span>
-                <span className={styles.rowText}>
-                  <span className={styles.rowName}>{speaker.name}</span>
-                  {(speaker.room || detail) && <span className={styles.rowMeta}>{[speaker.room !== speaker.name ? speaker.room : null, detail].filter(Boolean).join(" · ")}</span>}
-                </span>
-                {speaker.via === "unreachable" ? <Info size={16} strokeWidth={1.75} className={styles.rowChevron} aria-hidden="true" />
-                  : speaker.via === "group" ? <span className={styles.tick} data-on={speaker.grouped || undefined} aria-hidden="true">{speaker.grouped && <Check size={14} strokeWidth={2} />}</span>
-                  : speaker.via === "library" ? <ChevronRight size={18} strokeWidth={1.75} className={styles.rowChevron} aria-hidden="true" />
-                  : speaker.current ? <Check size={18} strokeWidth={2} aria-hidden="true" /> : null}
-              </button>
+              <div className={styles.speakerLine}>
+                <button type="button" className={styles.row} data-current={checked || undefined} data-dim={speaker.via === "unreachable" || undefined}
+                  aria-pressed={speaker.via === "unreachable" || speaker.via === "library" ? undefined : checked} aria-expanded={speaker.via === "unreachable" ? why === speaker.key : undefined}
+                  disabled={disabled || busy || (speaker.via === "move" && !device.media)} onClick={() => pick(speaker)}>
+                  <span className={styles.rowIcon} data-on={checked || undefined}><OutputIcon name={speaker.name} size={18} /></span>
+                  <span className={styles.rowText}>
+                    <span className={styles.rowName}>{speaker.name}</span>
+                    {(speaker.room || detail) && <span className={styles.rowMeta}>{[speaker.room !== speaker.name ? speaker.room : null, detail].filter(Boolean).join(" · ")}</span>}
+                  </span>
+                  {speaker.via === "unreachable" ? <Info size={16} strokeWidth={1.75} className={styles.rowChevron} aria-hidden="true" />
+                    : speaker.via === "group" ? <span className={styles.tick} data-on={speaker.grouped || undefined} aria-hidden="true">{speaker.grouped && <Check size={14} strokeWidth={2} />}</span>
+                    : speaker.via === "library" ? <ChevronRight size={18} strokeWidth={1.75} className={styles.rowChevron} aria-hidden="true" />
+                    : speaker.current ? <Check size={18} strokeWidth={2} aria-hidden="true" /> : null}
+                </button>
+                {speaker.via !== "library" && <StarButton name={speaker.via === "self" ? source.name : speaker.name} favourites={favourites} disabled={disabled} />}
+              </div>
               {why === speaker.key && <p className={styles.callout}>{speaker.reason}</p>}
               {start?.key === speaker.key && <WakeStatus start={start} onCancel={cancel} />}
             </div>
@@ -90,5 +97,14 @@ export function OutputPicker({ device, send, disabled, onDone, onLibrary }: { de
       {error && <p className={styles.callout} role="alert">{error}</p>}
       {woken?.device && wake && <WakeHint method={wake.methods[woken.device.integrationId] ?? null} />}
     </div>
+  );
+}
+
+function StarButton({ name, favourites, disabled }: { name: string; favourites: ReturnType<typeof useFavouriteSpeakers>; disabled: boolean }) {
+  const on = isFavourite(favourites.names, name);
+  return (
+    <button type="button" className={styles.star} data-on={on || undefined} aria-pressed={on} aria-label={on ? `Remove ${name} from favourite speakers` : `Add ${name} to favourite speakers`} disabled={disabled} onClick={() => void favourites.toggle(name)}>
+      <Star size={18} strokeWidth={1.75} fill={on ? "currentColor" : "none"} aria-hidden="true" />
+    </button>
   );
 }

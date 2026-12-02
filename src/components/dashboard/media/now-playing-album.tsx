@@ -4,7 +4,6 @@ import { Music } from "lucide-react";
 import { CoverArt } from "./cover-art";
 import { usePosition, type FaceProps } from "./media-hooks";
 import { ProgressRail } from "./progress-rail";
-import { SkipButton } from "./skip-button";
 import { TrackText } from "./track-text";
 import { Transport } from "./transport";
 import { useSeekTaps } from "./use-seek-taps";
@@ -23,9 +22,7 @@ export function NowPlayingAlbum({ device, send, interactive, opener, onOpen }: F
         <TrackText device={device} />
         <ProgressRail position={position} duration={device.duration} />
         <div className={styles.faceOps}>
-          {seek.seekable && <SkipButton side="back" disabled={disabled} onSkip={seek.skip} />}
-          <Transport device={device} send={send} disabled={disabled} size="mini" morph />
-          {seek.seekable && <SkipButton side="forward" disabled={disabled} onSkip={seek.skip} />}
+          <Transport device={device} send={send} disabled={disabled} size="mini" morph onSkip={seek.seekable ? seek.skip : undefined} />
         </div>
       </div>
     </div>
