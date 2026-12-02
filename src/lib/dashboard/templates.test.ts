@@ -23,10 +23,10 @@ describe("templateTiles", () => {
 
   it("fills the Home template's placed slots with the device that fits each best", () => {
     const tiles = templateTiles(template("home"), full);
-    expect(byLink(tiles, "a:front-lock")).toMatchObject({ size: "1x1", at: { 8: { column: 0, row: 0 } } });
+    expect(byLink(tiles, "a:front-lock")).toMatchObject({ size: "2x2", at: { 8: { column: 0, row: 0 } } });
     expect(byLink(tiles, "a:thermostat")).toMatchObject({ size: "4x2", at: { 8: { column: 2, row: 0 } } });
-    expect(byLink(tiles, "a:garage")).toMatchObject({ size: "1x1", at: { 8: { column: 7, row: 0 } } });
-    expect(byLink(tiles, "a:dim")).toMatchObject({ size: "2x2", at: { 8: { column: 0, row: 2 } } });
+    expect(byLink(tiles, "a:garage")).toMatchObject({ size: "2x2", at: { 8: { column: 6, row: 0 } } });
+    expect(byLink(tiles, "a:dim")).toMatchObject({ size: "2x2", at: { 8: { column: 1, row: 2 } } });
     expect(tiles.find(tile => tile.kind === "activity")).toMatchObject({ link: null, size: "2x2" });
     expect(tiles.filter(tile => tile.kind === "camera").map(tile => tile.size)).toEqual(["4x2", "4x2"]);
   });
@@ -39,7 +39,7 @@ describe("templateTiles", () => {
 
   it("falls back to the next best fit, and leaves out what nothing fits", () => {
     const tiles = templateTiles(template("home"), home([lock("back-lock", "Back door"), light("plain", false)]));
-    expect(byLink(tiles, "a:back-lock")).toMatchObject({ size: "1x1", at: { 8: { column: 0, row: 0 } } });
+    expect(byLink(tiles, "a:back-lock")).toMatchObject({ size: "2x2", at: { 8: { column: 0, row: 0 } } });
     expect(byLink(tiles, "a:plain")?.size).toBe("1x1");
     expect(tiles.some(tile => tile.kind === "thermostat" || tile.kind === "camera")).toBe(false);
     expect(tiles.every(tile => tile.link !== null || tile.kind === "activity")).toBe(true);
