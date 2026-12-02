@@ -1,0 +1,122 @@
+.dialog.dialog {
+  width: min(calc(100vw - var(--space-8)), 680px);
+}
+
+.templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.template {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+.template:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.template:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+.template:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.template .preview {
+  margin-bottom: var(--space-2);
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+}
+
+/* Each tile as a small rounded block, tinted by its kind's colour, the icon centred. */
+.block {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: color-mix(in oklch, var(--swatch) 18%, transparent);
+  color: var(--swatch);
+}
+
+.block[data-color="amber"] { --swatch: oklch(70% .15 82); }
+.block[data-color="orange"] { --swatch: oklch(66% .17 52); }
+.block[data-color="rose"] { --swatch: oklch(62% .19 12); }
+.block[data-color="violet"] { --swatch: oklch(56% .19 295); }
+.block[data-color="blue"] { --swatch: oklch(58% .16 252); }
+.block[data-color="teal"] { --swatch: oklch(58% .11 192); }
+.block[data-color="green"] { --swatch: oklch(58% .16 148); }
+.block[data-color="graphite"] { --swatch: color-mix(in oklch, var(--foreground) 60%, transparent); }
+
+.name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.note {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.confirm {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.confirm .preview {
+  width: min(100%, 420px);
+  justify-self: center;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.undoBar {
+  position: fixed;
+  left: 50%;
+  bottom: max(var(--space-6), calc(env(safe-area-inset-bottom) + var(--space-4)));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - var(--space-6));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-panel);
+  transform: translateX(-50%);
+  animation: undo-in var(--duration-standard) var(--ease-enter) both;
+}
+
+.undoLabel {
+  min-width: 0;
+  margin-inline-end: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+
+@media (max-width: 560px) {
+  .templates { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undoBar { animation: none; }
+}

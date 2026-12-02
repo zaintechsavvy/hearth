@@ -1,8 +1,8 @@
 "use client";
 
-import { Clapperboard, ClipboardPaste, Compass, Copy, House, LayoutGrid, ListChecks, Plus, QrCode, Sparkles, Sun, Trash2, Video } from "lucide-react";
+import { Clapperboard, ClipboardPaste, Compass, Copy, House, LayoutGrid, LayoutTemplate, ListChecks, Plus, QrCode, Sparkles, Sun, Trash2, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert } from "@/components/arc/alert/alert";
 import { Button } from "@/components/arc/button/button";
 import { DropdownMenu } from "@/components/arc/dropdown-menu/dropdown-menu";
@@ -23,6 +23,7 @@ import {
   type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
 import { cameraLayoutTiles } from "@/lib/dashboard/camera-pages";
+import { idealTiles, TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
 import { arrange } from "@/lib/dashboard/placement";
 import { hasLevel, tileSources } from "@/lib/dashboard/sources";
 import { defaultStyle } from "@/lib/dashboard/style";
@@ -39,6 +40,7 @@ import { hasControls, LightControls } from "./light-controls";
 import { HistorySheet } from "./history-sheet";
 import { SceneEditor } from "./scene-editor";
 import { Thermostat, formatTemperature } from "./thermostat";
+import { TemplateGrid, TemplatePicker, UndoBar, type TemplateChoice } from "./template-picker";
 import { TileDialog, type TileDialogMode } from "./tile-dialog";
 import { TileEditor, type EditableTile } from "./tile-editor";
 import { DeviceTile } from "./tiles/device-tile";
@@ -82,6 +84,9 @@ import styles from "./dashboard.module.css";
 
 /** Controls a finger drags sideways, such as a volume or position slider and the thermostat dial, which never turn the page. Arc's slider marks only its thumb, so its control is found as the element holding the thumbs. */
 const SIDEWAYS_CONTROL = '[role="slider"], div:has(> div > [data-thumb]), input[type="range"], [data-no-swipe]';
+/** What a tap while editing works rather than ending it: tiles and their handles, controls, and the toolbars. */
+const KEEPS_EDITING = "[data-tile], button, a, input, select, textarea, label, [role=toolbar], [role=status], [data-keep-editing]";
+const UNDO_MS = 10_000;
 
 const SAVE_DELAY_MS = 500;
 const PAGE_KEY = "hearth-page";
@@ -113,6 +118,27 @@ type Linked =
 function Greeting({ hour, name }: { hour: number | null; name: string }) {
   const words = hour === null ? "Welcome home" : hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   return <>{words}<span data-wall-hide>, {name.split(" ")[0]}</span></>;
+}
+
+/** Ends editing like Done on a tap on an empty part of the page. The tap must start there too, so closing a sheet over the page does not count. */
+function EndOnEmptyTap({ onEnd }: { onEnd: () => void }) {
+  const end = useEffectEvent(onEnd);
+  useEffect(() => {
+    let empty = false;
+    const isEmpty = (event: Event) => {
+      const target = event.target as Element;
+      return Boolean(target.closest?.("main")) && !target.closest(KEEPS_EDITING);
+    };
+    const onDown = (event: PointerEvent) => { empty = isEmpty(event); };
+    const onClick = (event: MouseEvent) => { if (empty && isEmpty(event)) end(); };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("click", onClick);
+    };
+  }, []);
+  return null;
 }
 
 /** Tells the wall tablet's menu which rooms there are, and switches to the one it asks for. */
@@ -151,6 +177,8 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
   const [sharing, setSharing] = useState<string | null | undefined>(undefined);
   const [stopsFor, setStopsFor] = useState<string | null>(null);
   const [room, setRoom] = useState(ALL_ROOMS);
+  const [templating, setTemplating] = useState(false);
+  const [undo, setUndo] = useState<{ label: string; tiles: TileConfig[] } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef<TileConfig[] | null>(null);
   const editingRef = useRef(false);
@@ -212,6 +240,11 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
     return () => window.removeEventListener(ADD_TILE_EVENT, onAdd);
   }, []);
   useEffect(() => { editingRef.current = editing; }, [editing]);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   if (isLoading && !home) return <DashboardSkeleton />;
   if (error && !home) return <Alert tone="danger" title="Could not load your home">Check that Hearth is running, then reload the page.</Alert>;
@@ -274,6 +307,19 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
     if (draft) await saveLayout(draft, pageId);
     await refresh();
     setDraft(null);
+  };
+
+  const applyTemplate = (template: DashboardTemplate, next: TileConfig[]) => {
+    setUndo(tiles.length ? { label: `${template.name} applied`, tiles } : null);
+    setRoom(ALL_ROOMS);
+    change(next);
+  };
+  const startDemo = async (template?: DashboardTemplate) => {
+    await addDemoHome();
+    const fresh = await refresh();
+    if (!template || !fresh) return;
+    await saveLayout(templateTiles(template, fresh), HOME_PAGE_ID);
+    await refresh();
   };
 
   const fitSize = (tile: TileConfig, kind: TileKind, source: TileSource | undefined) => {
@@ -552,6 +598,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
           if (created && id) change([...tiles, createTile("scene", sceneTileId(id))]);
           void refresh();
         }} />
+      <TemplatePicker open={templating} onOpenChange={setTemplating} home={home} replacing={tiles.length} onApply={applyTemplate} />
       <TileEditor
         tile={editable}
         renderPreview={config => renderTile(config, true)}
@@ -598,7 +645,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
   if (tiles.length === 0 && !connected) {
     return (
       <>
-        <Welcome name={userName} onCreated={() => refresh()} onWidgets={() => setDialog({ mode: "add" })} />
+        <Welcome name={userName} onDemo={startDemo} onWidgets={() => setDialog({ mode: "add" })} />
         {dialogs}
       </>
     );
@@ -616,7 +663,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
             <span className={styles.live} data-wall-hide data-live={live || undefined} title={live ? "Updates arrive as they happen" : "Connecting to live updates"}>{live ? "Live" : "Connecting"}</span>
           </p>
         </div>
-        <div className={styles.actions} data-wall-hide={!editing || undefined}>
+        <div className={styles.actions} data-wall-hide={!editing || undefined} data-keep-editing>
           {editing ? (
             <>
               {selected ? (
@@ -625,6 +672,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
                 <>
                   {clipboard.length > 0 && <Button variant="ghost" onClick={paste}><ClipboardPaste size={16} strokeWidth={1.75} aria-hidden="true" />Paste {clipboard.length}</Button>}
                   {tiles.length > 0 && <Button variant="ghost" onClick={() => setSelected(new Set())}><ListChecks size={16} strokeWidth={1.75} aria-hidden="true" />Select</Button>}
+                  <Button variant="ghost" onClick={() => setTemplating(true)}><LayoutTemplate size={16} strokeWidth={1.75} aria-hidden="true" />Templates</Button>
                   <Button variant="ghost" onClick={() => setDialog({ mode: "add" })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />Add tile</Button>
                 </>
               )}
@@ -637,6 +685,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
                 <DropdownMenu label="Add" icon={<Plus size={16} strokeWidth={1.75} aria-hidden="true" />} items={[
                   { label: "A tile", icon: <LayoutGrid size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ mode: "add" }) },
                   { label: "A scene", icon: <Clapperboard size={16} strokeWidth={1.75} />, onSelect: () => setSceneEditing("new") },
+                  { label: "A template", icon: <LayoutTemplate size={16} strokeWidth={1.75} />, onSelect: () => setTemplating(true) },
                 ]} />
               )}
               {canEdit && tiles.length > 0 && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
@@ -647,7 +696,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
 
       <WallRoomsBridge rooms={rooms} current={current} onWant={showRoom} />
       {rooms.length > 1 && (
-        <div className={styles.screens} data-wall-hide>
+        <div className={styles.screens} data-wall-hide data-keep-editing>
           <span className={`${glassClass("pill")} ${styles.screenGlass}`}><SegmentedControl label="Room" className={styles.rooms} value={current} onValueChange={showRoom} options={[{ value: ALL_ROOMS, label: "All" }, ...rooms.map(value => ({ value, label: value }))]} /></span>
         </div>
       )}
@@ -671,11 +720,12 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
             icon={<LayoutGrid size={24} strokeWidth={1.75} />}
             title="Build your dashboard"
             description={home.devices.length > 0
-              ? `Add tiles for what you use most, then tap each one to link it. ${home.devices.length} ${home.devices.length === 1 ? "device is" : "devices are"} ready to link.`
+              ? `Start from a template filled with your devices, or add tiles one at a time. ${home.devices.length} ${home.devices.length === 1 ? "device is" : "devices are"} ready to link.`
               : "Add tiles for what you use most, then tap each one to link it to a device."}
             action={(
               <div className={styles.emptyActions}>
-                <Button onClick={() => setDialog({ mode: "add" })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />Add a tile</Button>
+                {home.devices.length > 0 && <Button onClick={() => setTemplating(true)}><LayoutTemplate size={16} strokeWidth={1.75} aria-hidden="true" />Start from a template</Button>}
+                <Button variant={home.devices.length > 0 ? "secondary" : "primary"} onClick={() => setDialog({ mode: "add" })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />Add a tile</Button>
               </div>
             )}
           />
@@ -684,6 +734,8 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
       </div>
 
       {dialogs}
+      {editing && <EndOnEmptyTap onEnd={finishEditing} />}
+      {undo && !selected && <UndoBar label={undo.label} onUndo={() => { change(undo.tiles); setUndo(null); }} onDismiss={() => setUndo(null)} />}
       {selected && (
         <div className={`${glassClass("pill")} ${styles.selectBar}`} role="toolbar" aria-label="Selected tiles">
           <span className={styles.selectCount}>{selected.size ? `${selected.size} selected` : "Tap tiles to select them"}</span>
@@ -757,9 +809,15 @@ const FIRST_STEPS = [
   { title: "Hang it up", body: "Turn on wall tablet mode, pick a resting clock, and let it wake when someone walks by." },
 ];
 
-function Welcome({ name, onCreated, onWidgets }: { name: string; onCreated: () => void; onWidgets: () => void }) {
+function Welcome({ name, onDemo, onWidgets }: { name: string; onDemo: (template?: DashboardTemplate) => Promise<void>; onWidgets: () => void }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
+  const templates = useMemo<TemplateChoice[]>(() => TEMPLATES.map(template => ({ template, tiles: idealTiles(template), usable: true })), []);
+  const openDemo = async (template?: DashboardTemplate) => {
+    setCreating(true);
+    await onDemo(template);
+    setCreating(false);
+  };
   return (
     <section className={styles.welcome} aria-labelledby="welcome-title">
       <div className={styles.welcomeHeading} data-on-wall>
@@ -777,14 +835,13 @@ function Welcome({ name, onCreated, onWidgets }: { name: string; onCreated: () =
           <Sparkles className={styles.choiceIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
           <h2 className={styles.choiceTitle}>Explore the demo home</h2>
           <p className={styles.choiceBody}>Simulated lights, fans, locks, a garage door, and a thermostat you can try right away.</p>
-          <Button className={styles.choiceButton} variant="secondary" loading={creating} onClick={async () => {
-            setCreating(true);
-            await addDemoHome();
-            onCreated();
-            setCreating(false);
-          }}>Open the demo home</Button>
+          <Button className={styles.choiceButton} variant="secondary" loading={creating} onClick={() => openDemo()}>Open the demo home</Button>
         </Glass>
       </div>
+      <section className={styles.welcomeTemplates} aria-labelledby="welcome-templates" data-on-wall>
+        <h2 id="welcome-templates" className={styles.welcomeTemplatesTitle}>Or open the demo home from a template</h2>
+        <TemplateGrid choices={templates} disabled={creating} onChoose={choice => openDemo(choice.template)} className={styles.welcomeTemplateGrid} />
+      </section>
       <ol className={styles.firstSteps} aria-label="How setting up goes" data-on-wall>
         {FIRST_STEPS.map((step, index) => (
           <li key={step.title} className={styles.firstStep}>
