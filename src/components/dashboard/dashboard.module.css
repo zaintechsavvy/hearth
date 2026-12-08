@@ -363,6 +363,11 @@
   .selectBar > button:first-of-type { display: none; }
 }
 
+/* On a phone it sits above the tab bar. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .selectBar { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .selectBar { animation: none; }
 }

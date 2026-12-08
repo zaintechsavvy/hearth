@@ -246,8 +246,8 @@ interface IntegrationCameraTileProps {
  */
 export function IntegrationCameraTile({ camera, call }: IntegrationCameraTileProps) {
   const frame = useRef<HTMLElement>(null);
-  const full = useCameraFullScreen(frame);
   const video = useRef<HTMLVideoElement>(null);
+  const full = useCameraFullScreen(frame, video);
   const [view, setView] = useState<View>(camera.streamable ? { kind: "connecting", stage: "webrtc" } : { kind: "offline" });
   const [notes, setNotes] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);

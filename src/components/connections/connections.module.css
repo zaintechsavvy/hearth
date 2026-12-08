@@ -585,6 +585,10 @@
   padding: 0;
 }
 
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .moreInline > .moreSummary { min-height: 44px; }
+}
+
 .moreSummary::-webkit-details-marker {
   display: none;
 }

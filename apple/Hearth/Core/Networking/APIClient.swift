@@ -68,6 +68,20 @@ struct APIClient: Sendable {
         try Self.decoder.decode(T.self, from: try await data(request(path)).0)
     }
 
+    @discardableResult
+    func post(_ path: String, _ body: some Encodable) async throws -> Data {
+        try await data(request(path, method: "POST", body: try Self.encoder.encode(body))).0
+    }
+
+    /// An image the server names: its own paths with the bearer token, anywhere else, such as Spotify's covers, without it.
+    func image(_ address: String) async throws -> Data {
+        if address.hasPrefix("/") { return try await data(request(address)).0 }
+        guard let url = URL(string: address), url.scheme == "https" else { throw APIError(status: 0, message: "Not an image address.") }
+        return try await Self.session.data(from: url).0
+    }
+
+    static func query(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? value }
+
     func home() async throws -> HomeSnapshot { try await get("/api/home") }
 
     func send(_ deviceId: String, _ command: DeviceCommand, pin: String?) async throws {
@@ -90,6 +104,26 @@ struct APIClient: Sendable {
     func background() async throws -> SyncedBackground? { try await get("/api/v1/background") }
 
     func photo(_ id: String) async throws -> Data { try await data(request("/api/backgrounds/\(id)")).0 }
+
+    static func escape(_ part: String) -> String { part.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? part }
+
+    func download(_ path: String) async throws -> Data { try await data(request(path)).0 }
+
+    /// The address and headers for a player that fetches on its own, such as AVPlayer reading an HLS playlist.
+    func playable(_ path: String) -> (url: URL, headers: [String: String]) {
+        (URL(string: server.absoluteString + path)!, token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
+    }
+
+    /// Starts an integration camera's HLS and returns the playlist's path, which Hearth relays.
+    func cameraPlaylist(_ deviceId: String) async throws -> String {
+        struct Reply: Decodable { var playlist: String }
+        return try Self.decoder.decode(Reply.self, from: try await data(request("/api/devices/\(Self.escape(deviceId))/camera/hls", method: "POST")).0).playlist
+    }
+
+    /// Tells Hearth this screen saw a ring, so it keeps a picture from the doorbell's camera.
+    func reportRing(_ deviceId: String, at: String) async throws {
+        _ = try await data(request("/api/doorbell", method: "POST", body: try Self.encoder.encode(["deviceId": deviceId, "at": at])))
+    }
 
     func account() async throws -> Account? {
         struct Session: Decodable { var user: Account }

@@ -248,6 +248,13 @@
   font-weight: 500;
 }
 
+/* A phone keeps the chips to the screen's width, scrolling sideways at a finger's height, and the undo above the tab bar. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .filters { min-width: 0; }
+  .chip { min-height: 44px; }
+  .undo { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+}
+
 @keyframes undo-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 @media (prefers-reduced-motion: reduce) {

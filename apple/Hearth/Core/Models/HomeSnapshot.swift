@@ -9,6 +9,7 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var rooms: [String]
     var openMethod: String
     var pinLength: Int?
+    var sun: SunTimes?
 
     func device(_ id: String?) -> Device? {
         guard let id else { return nil }
@@ -74,4 +75,10 @@ struct Account: Codable, Hashable, Sendable {
     var email: String
 
     var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
+}
+
+/// Today's sunrise and sunset at the home's location, as `/api/home` sends them.
+struct SunTimes: Codable, Hashable, Sendable {
+    var sunrise: String
+    var sunset: String
 }
