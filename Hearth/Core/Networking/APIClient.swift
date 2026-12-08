@@ -90,6 +90,8 @@ struct APIClient: Sendable {
 
     func photo(_ id: String) async throws -> Data { try await data(request("/api/backgrounds/\(id)")).0 }
 
+    func bytes(_ path: String) async throws -> Data { try await data(request(path)).0 }
+
     func account() async throws -> Account? {
         struct Session: Decodable { var user: Account }
         return try await get("/api/auth/get-session", as: Session?.self)?.user
