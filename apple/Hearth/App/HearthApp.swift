@@ -22,6 +22,7 @@ struct RootView: View {
         Group {
             if let store = app.store {
                 MainTabs()
+                    .doorbellCalls()
                     .environment(store)
                     .task(id: ObjectIdentifier(store)) { store.start() }
             } else {

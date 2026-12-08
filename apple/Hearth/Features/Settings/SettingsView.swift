@@ -39,6 +39,16 @@ struct SettingsView: View {
                     Text("Layouts, rooms, scenes, and Activity are shared with Hearth on the web.")
                 }
 
+                if store.isDemo {
+                    Section {
+                        Button("Ring the doorbell", systemImage: "bell.and.waves.left.and.right") { Task { await DemoCameras.ring(store) } }
+                    } header: {
+                        Text("Demo")
+                    } footer: {
+                        Text("Shows what happens when someone rings: the front door camera, full screen.")
+                    }
+                }
+
                 Section("Account") {
                     if let account = app.account {
                         LabeledContent("Name", value: account.name)
