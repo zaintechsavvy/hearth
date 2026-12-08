@@ -1,6 +1,7 @@
 import AppIntents
 import CoreSpotlight
 import SwiftUI
+import WidgetKit
 
 /// Ties the running app to its intents, Spotlight and extensions: intents act through the live store, commands that
 /// need confirming open the confirm sheet, and each change to the home is shared with the widgets.
@@ -22,6 +23,7 @@ struct ExtensionBridge: ViewModifier {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 AppGroup.cache(snapshot)
+                ControlCenter.shared.reloadAllControls()
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in

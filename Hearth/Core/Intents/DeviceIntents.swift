@@ -233,3 +233,21 @@ struct DeviceActionIntent: AppIntent {
         return .result()
     }
 }
+
+/// Locks or unlocks; the action behind the Control Center lock. Unlocking continues in the app to be confirmed.
+struct SetLockIntent: SetValueIntent {
+    static let title: LocalizedStringResource = "Lock or unlock a door"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+    @Parameter(title: "Lock", optionsProvider: LockOptions()) var lock: DeviceItem
+    @Parameter(title: "Locked") var value: Bool
+
+    init() {}
+    init(lock: DeviceItem, value: Bool) { self.lock = lock; self.value = value }
+
+    func perform() async throws -> some IntentResult {
+        _ = try await IntentCommands.send(.lock(value), to: lock, by: self, canAsk: false)
+        return .result()
+    }
+}
