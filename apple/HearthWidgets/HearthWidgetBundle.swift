@@ -12,5 +12,6 @@ struct HearthWidgetBundle: WidgetBundle {
         GarageControl()
         LockControl()
         SceneControl()
+        HearthLiveActivity()
     }
 }

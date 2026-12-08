@@ -28,6 +28,8 @@ final class HomeStore {
     private(set) var loadError: String?
     /// Bumped whenever something changes at home, so readers such as the Activity tile reload.
     private(set) var changes = 0
+    /// The household's timers from the stream, which Live Activities count down.
+    private(set) var timers: [HouseholdTimer] = []
     var onUnauthorized: (() -> Void)?
 
     @ObservationIgnored private var recent: [String: Sent] = [:]
@@ -100,6 +102,7 @@ final class HomeStore {
                     attempt = 0
                     live = true
                     if case .snapshot(let snapshot) = message { receive(snapshot) }
+                    if case .timers(let timers) = message, timers != self.timers { self.timers = timers }
                 }
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
