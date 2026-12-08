@@ -1,5 +1,5 @@
 import { backdropIsDark, darkenForNight } from "@/lib/backgrounds/palette";
-import type { CustomGradient, PhotoBackground } from "@/lib/theme";
+import type { CustomGradient, PhotoBackground, ShownPhoto } from "@/lib/theme";
 
 /** A gradient ready to store: its night colours worked out, so the bootstrap script can paint them before any code loads. */
 export const withNight = (gradient: CustomGradient): CustomGradient => ({ ...gradient, night: gradient.colors.map(darkenForNight) });
@@ -28,9 +28,9 @@ export function clearGradientState() {
   delete root.dataset.gradientStyle;
 }
 
-export function applyPhotoVars(photo: PhotoBackground) {
+export function applyPhotoVars(photo: PhotoBackground | ShownPhoto) {
   const root = document.documentElement;
-  root.style.setProperty("--photo", `url(/api/backgrounds/${photo.id})`);
+  root.style.setProperty("--photo", `url(${"src" in photo ? photo.src : `/api/backgrounds/${photo.id}`})`);
   root.style.setProperty("--photo-blur", `${photo.blur}px`);
   root.style.setProperty("--photo-dim", String(photo.dim));
 }
