@@ -68,7 +68,11 @@ struct PlaceholderTile: View {
     let tile: Tile
     let device: Device?
 
-    private var title: String { tile.label ?? device?.name ?? Self.labels[tile.kind] ?? tile.kind.replacingOccurrences(of: "_", with: " ").capitalized }
+    private var title: String { tile.label ?? device?.name ?? Self.title(tile.kind) }
+
+    static func title(_ kind: String) -> String {
+        DashboardLayout.widgets.first { $0.kind == kind }?.label ?? labels[kind] ?? kind.replacingOccurrences(of: "_", with: " ").capitalized
+    }
     private var symbol: String {
         if let device { return TileIcons.symbol(tile.icon ?? TileIcons.defaultStyle(device).icon) }
         return TileIcons.symbol(tile.icon ?? Self.icons[tile.kind] ?? "house")

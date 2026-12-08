@@ -16,11 +16,11 @@ struct StateTile: View {
     private var tint: Color { Color.tile(tile.color ?? style.color) }
     private var tone: TileTone {
         guard device.state.active || ran else { return .rest }
-        return tile.options.glow == true ? .lit(tint) : .on
+        return tile.options.flag("glow") ? .lit(tint) : .on
     }
     private var text: String { error.map { _ in "Try again" } ?? (ran ? "Done" : device.state.text) }
     private var meta: String {
-        error ?? [tile.options.hideRoom == true ? nil : device.room, tile.options.hideStatus == true && device.kind != "sensor" ? nil : text].compactMap(\.self).joined(separator: " · ")
+        error ?? [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") && device.kind != "sensor" ? nil : text].compactMap(\.self).joined(separator: " · ")
     }
 
     var body: some View {
@@ -48,7 +48,7 @@ struct StateTile: View {
                         .font(large ? .title.weight(.medium) : .title3.weight(.medium))
                         .contentTransition(.interpolate)
                     Text(tile.label ?? device.name).font(large ? .headline.weight(.medium) : .subheadline.weight(.medium)).lineLimit(2)
-                    if let room = device.room, tile.options.hideRoom != true { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
+                    if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
                 }
                 Text(command.actionWord)
                     .font(large ? .body.weight(.medium) : .subheadline.weight(.medium))

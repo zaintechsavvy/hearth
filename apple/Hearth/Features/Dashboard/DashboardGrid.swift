@@ -55,18 +55,42 @@ struct DashboardGrid: View {
     let metrics: GridMetrics
     /// Off for a room, which packs what it shows from the top instead of keeping each tile's place.
     var placed = true
+    /// Set while editing: tiles wobble, drag to a new cell, and open their settings when tapped.
+    var editor: DashboardEditor?
+    @State private var width: CGFloat = 0
+
+    private var step: CGSize {
+        let column = (width - CGFloat(metrics.columns - 1) * metrics.gap) / CGFloat(metrics.columns)
+        return CGSize(width: column + metrics.gap, height: column * metrics.rowScale + metrics.gap)
+    }
 
     var body: some View {
-        let cells = Placement.arrange(tiles, columns: metrics.columns, placed: placed)
+        let origin = Placement.arrange(tiles, columns: metrics.columns, placed: placed)
+        let cells = editor?.preview ?? origin
         GridLayout(metrics: metrics) {
-            ForEach(tiles) { tile in
-                TileView(tile: tile, snapshot: snapshot)
-                    .layoutValue(key: GridCell.self, value: cells[tile.id] ?? Cell(column: 0, row: 0))
+            if let id = editor?.dragging, let tile = tiles.first(where: { $0.id == id }), let landing = cells[id] {
+                Tiles.shape
+                    .strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                    .layoutValue(key: GridCell.self, value: landing)
                     .layoutValue(key: GridSpan.self, value: Placement.within(tile.size, metrics.columns))
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+            ForEach(tiles) { tile in
+                Group {
+                    if let editor {
+                        EditableTile(tile: tile, editor: editor, step: step, columns: metrics.columns) { TileView(tile: tile, snapshot: snapshot) }
+                    } else {
+                        TileView(tile: tile, snapshot: snapshot)
+                    }
+                }
+                .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
+                .layoutValue(key: GridSpan.self, value: Placement.within(tile.size, metrics.columns))
+                .zIndex(editor?.dragging == tile.id ? 1 : 0)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
-        .animation(Tiles.spring, value: tiles.map(\.id))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .animation(Tiles.spring, value: tiles)
+        .animation(Tiles.spring, value: editor?.preview)
         .animation(Tiles.spring, value: metrics)
     }
 }

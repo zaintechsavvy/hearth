@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var sheet: HomeSheet? = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : HomeSheet.tile($0) }
     @State private var width: CGFloat = 0
     @State private var lock = ScrollLock()
+    @State private var editor: DashboardEditor?
     @Namespace private var zoom
 
     private var shownRoom: String? { room ?? chosenRoom }
@@ -35,12 +36,13 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     PageHeader(title: title, subtitle: subtitle)
                     if let snapshot = store.snapshot {
-                        let tiles = tiles(snapshot)
-                        if room == nil, sizeClass == .compact, rooms(snapshot).count > 1 { RoomBar(rooms: rooms(snapshot), selection: $chosenRoom).onBackground() }
+                        let tiles = editor?.tiles ?? tiles(snapshot)
+                        if editor == nil, room == nil, sizeClass == .compact, rooms(snapshot).count > 1 { RoomBar(rooms: rooms(snapshot), selection: $chosenRoom).onBackground() }
+                        if let error = editor?.error { Text(error).font(.footnote).foregroundStyle(.red) }
                         if tiles.isEmpty {
                             empty(snapshot)
                         } else if gridWidth > 0 {
-                            DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: shownRoom == nil)
+                            DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor)
                         }
                     } else if let error = store.loadError {
                         ContentUnavailableView {
@@ -65,6 +67,7 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .refreshable { await store.refresh() }
+            .task { startFromLaunch() }
             .sheet(item: $sheet) { sheet in
                 Group {
                     switch sheet {
@@ -75,11 +78,56 @@ struct HomeView: View {
                 .environment(store)
                 .navigationTransition(.zoom(sourceID: sheet.zoomID, in: zoom))
             }
+            .sheet(item: Binding(get: { editor?.sheet }, set: { editor?.sheet = $0 })) { sheet in
+                if let editor, let snapshot = store.snapshot {
+                    switch sheet {
+                    case .tile(let id): TileSettingsSheet(tileId: id, editor: editor, snapshot: snapshot)
+                    case .add: AddTileSheet(editor: editor, snapshot: snapshot)
+                    case .templates: TemplateSheet(editor: editor, snapshot: snapshot)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let undo = editor?.undo {
+                    UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(Tiles.spring, value: editor?.undo?.label)
         }
         .environment(\.openTile, EnvironmentAction { sheet = .tile($0) })
         .environment(\.confirmCommand, EnvironmentAction { sheet = .confirm($0.0, $0.1) })
         .environment(\.tileNamespace, zoom)
         .environment(\.scrollLock, lock)
+    }
+
+    private func startEditing() {
+        guard let snapshot = store.snapshot, let page else { return }
+        Haptics.press()
+        chosenRoom = nil
+        withAnimation(Tiles.spring) { editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
+    }
+
+    /// `-edit YES` starts editing and `-editSheet add|templates|<tile id>` opens one of its sheets, for screenshots and UI tests.
+    private func startFromLaunch() {
+        let defaults = UserDefaults.standard
+        guard room == nil, editor == nil, defaults.bool(forKey: "edit") else { return }
+        startEditing()
+        switch defaults.string(forKey: "editSheet") {
+        case "add"?: editor?.sheet = .add
+        case "templates"?: editor?.sheet = .templates
+        case let id? where !id.isEmpty: editor?.sheet = .tile(id)
+        default: break
+        }
+    }
+
+    private func finishEditing() {
+        guard let editor else { return }
+        Haptics.tap()
+        Task {
+            await editor.finish()
+            withAnimation(Tiles.spring) { self.editor = nil }
+        }
     }
 
     private var page: DashboardPage? {
@@ -117,14 +165,28 @@ struct HomeView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if !store.live {
+        if let editor {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }
+                Button("Add tile", systemImage: "plus") { editor.sheet = .add }
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done") { finishEditing() }.buttonStyle(.glassProminent).tint(.onInk)
+            }
+        } else if room == nil, store.snapshot != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { startEditing() }
+            }
+        }
+        if editor == nil, !store.live {
             ToolbarItem(placement: .topBarTrailing) {
                 Image(systemName: "wifi.slash")
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Not live. Changes made elsewhere show when the connection returns.")
             }
         }
-        if let pages = store.snapshot?.pages, pages.count > 1 {
+        if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
@@ -183,5 +245,21 @@ struct RoomBar: View {
         } else {
             button.buttonStyle(.glass)
         }
+    }
+}
+
+struct UndoBar: View {
+    let label: String
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(label).font(.subheadline)
+            Button("Undo", action: undo).font(.subheadline.weight(.medium))
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.bottom, 12)
     }
 }
