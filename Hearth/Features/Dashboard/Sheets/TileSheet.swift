@@ -20,7 +20,8 @@ struct TileSheet: View {
                 Group {
                     switch device {
                     case _ where tile?.kind == "camera": if let tile { CameraPanel(tile: tile) }
-                    case .light(let light)?: LightControls(light: light)
+                    case .light(let light)?: LightDetail(light: light)
+                    case .cover(let cover)?: CoverControls(cover: cover)
                     case .thermostat(let thermostat)?: ThermostatControls(device: thermostat)
                     case .mediaPlayer(let player)?: SpeakerPicker(player: player)
                     case let device? where device.kind == "fan" || device.kind == "switch": PowerControls(device: device)
@@ -97,67 +98,6 @@ struct VerticalSlider: View {
         .accessibilityLabel(label)
         .accessibilityValue(shown == 0 ? "Off" : "\(Int(shown))%")
         .accessibilityAdjustableAction { direction in onCommit(min(100, max(0, value + (direction == .increment ? 10 : -10)))) }
-    }
-}
-
-struct LightControls: View {
-    let light: Entity<Light>
-    @Environment(HomeStore.self) private var store
-    @State private var error: String?
-
-    private static let hues: [Double] = [0, 28, 48, 130, 195, 230, 265, 315]
-    private var device: Device { .light(light) }
-    private var tint: Color { light.colorMode == "color" ? Color.light(light.color) ?? .tile("amber") : .tile("amber") }
-
-    var body: some View {
-        VStack(spacing: 24) {
-            if light.dimmable {
-                VerticalSlider(value: light.on ? light.brightness : 0, tint: tint, label: "\(light.name) brightness") { value in
-                    send(value == 0 ? .power(false) : .brightness(value))
-                }
-            }
-            PowerButton(on: light.on) { send(.power(!light.on)) }
-            if let range = light.temperatureRange {
-                swatches("Whites", [2700, 4000, 6000].filter { $0 >= range.min && $0 <= range.max }.map { kelvin in
-                    (Color(hue: 0.11, saturation: max(0, (6500 - kelvin) / 9000), brightness: 1), light.colorMode == "white" && abs((light.temperature ?? 0) - kelvin) < 300, DeviceCommand.temperature(kelvin: kelvin))
-                })
-            }
-            if light.supportsColor {
-                swatches("Colours", Self.hues.map { hue in
-                    (Color(hue: hue / 360, saturation: 0.7, brightness: 1), light.colorMode == "color" && abs((light.color?.hue ?? -99) - hue) < 8, DeviceCommand.color(hue: hue, saturation: 80))
-                })
-            }
-            if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
-    }
-
-    private func swatches(_ title: String, _ items: [(Color, Bool, DeviceCommand)]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            HStack(spacing: 12) {
-                ForEach(items.indices, id: \.self) { index in
-                    let (color, selected, command) = items[index]
-                    Button {
-                        Haptics.tick()
-                        send(command)
-                    } label: {
-                        Circle().fill(color)
-                            .frame(width: 36, height: 36)
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(selected ? 0.8 : 0.1), lineWidth: selected ? 2.5 : 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func send(_ command: DeviceCommand) {
-        Task {
-            do { try await store.send(device, command); error = nil } catch { Haptics.error(); self.error = error.localizedDescription }
-        }
     }
 }
 

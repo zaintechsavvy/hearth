@@ -17,7 +17,7 @@ final class AppModel {
 
     private(set) var phase: Phase = .signedOut
     private(set) var store: HomeStore?
-    private(set) var background: SyncedBackground = .studio
+    private(set) var background: SyncedBackground = .lake
     private(set) var photo: UIImage?
     var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
 
@@ -44,9 +44,11 @@ final class AppModel {
         }
     }
 
-    func signIn(server text: String, email: String, password: String) async throws {
+    /// Signs in, or with a `name` makes a new account first, as the web's sign up does.
+    func signIn(server text: String, name: String? = nil, email: String, password: String) async throws {
         guard let url = APIClient.normalize(text) else { throw APIError(status: 0, message: "Enter your Hearth address, such as hearth.example.com.") }
-        let (token, account) = try await APIClient(server: url, token: nil).signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
+        let client = APIClient(server: url, token: nil), email = email.trimmingCharacters(in: .whitespaces)
+        let (token, account) = if let name { try await client.signUp(name: name, email: email, password: password) } else { try await client.signIn(email: email, password: password) }
         Keychain.save(token)
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
@@ -58,7 +60,7 @@ final class AppModel {
         UserDefaults.standard.set(true, forKey: Self.demoKey)
         let store = HomeStore(backend: .demo(DemoHome()))
         self.store = store
-        background = .demo
+        background = .lake
         photo = nil
         phase = .demo
         AppGroup.publish(.demo)
@@ -75,7 +77,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
         store = nil
-        background = .studio
+        background = .lake
         photo = nil
         phase = .signedOut
         AppGroup.publish(.signedOut)
@@ -98,6 +100,25 @@ final class AppModel {
             UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
         } catch {}
         await loadBackground()
+    }
+
+    /// Shows a background at once and saves it for every screen this person signs in on, keeping what the app does not draw, such as saved gradients.
+    func choose(_ next: SyncedBackground, gradient: JSONValue? = nil, photo image: UIImage? = nil) async throws {
+        background = next
+        if let image { photo = image } else if next.wallpaper != "photo" { photo = nil }
+        guard let client else { return }
+        var saved: [String: JSONValue] = [:]
+        if case .object(let object)? = try? await client.savedBackground() { saved = object }
+        var gradients: [JSONValue] = []
+        if case .array(let list)? = saved["gradients"] { gradients = list }
+        let ids = gradients.compactMap { (item: JSONValue) -> JSONValue? in if case .object(let made) = item { made["id"] } else { nil } }
+        if case .object(let made)? = gradient, let id = made["id"], !ids.contains(id) { gradients.append(.object(made)) }
+        saved["wallpaper"] = .string(next.wallpaper)
+        saved["gradient"] = gradient ?? saved["gradient"] ?? .null
+        saved["gradients"] = .array(gradients)
+        saved["photo"] = next.photo.map { .object(["id": .string($0.id), "blur": .number($0.blur), "dim": .number($0.dim)]) } ?? saved["photo"] ?? .null
+        saved["savedAt"] = nil
+        try await client.change("background", "PUT", saved)
     }
 
     func loadBackground() async {

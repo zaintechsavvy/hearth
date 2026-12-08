@@ -1,32 +1,5 @@
 import SwiftUI
 
-/// The Settings row that opens this screen's wall tablet settings. `-wallSettings YES` opens them at launch.
-struct WallSettingsLink: View {
-    @Environment(WallController.self) private var wall
-    @State private var open = UserDefaults.standard.bool(forKey: "wallSettings")
-
-    var body: some View {
-        Section {
-            Button { open = true } label: {
-                LabeledContent {
-                    HStack(spacing: 6) {
-                        Text(wall.settings.enabled ? "On" : "Off")
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                } label: {
-                    Label("Wall tablet", systemImage: "rectangle.inset.filled")
-                }
-            }
-            .foregroundStyle(.primary)
-        } header: {
-            Text("This screen")
-        } footer: {
-            Text("A calm screen that stays on the wall.")
-        }
-        .navigationDestination(isPresented: $open) { WallSettingsView() }
-    }
-}
-
 /// Wall tablet mode for this device, laid out like the web's Wall tablet section: the resting screen, waking, and night.
 struct WallSettingsView: View {
     @Environment(WallController.self) private var wall

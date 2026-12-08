@@ -317,15 +317,99 @@ final class HomeStore {
         }
     }
 
-    // MARK: Activity and automations
+    enum PageChange {
+        case add(String), rename(String, String), move(String, Int), remove(String)
+    }
 
-    func activity(before: String? = nil) async throws -> ActivityPage {
+    /// Adds, renames, moves, or deletes a dashboard page, showing it at once; returns a new page's id.
+    @discardableResult
+    func change(_ page: PageChange) async throws -> String? {
+        guard var pages = snapshot?.pages else { return nil }
+        var made: String?
+        switch page {
+        case .add(let name):
+            guard pages.count < 12 else { throw APIError(status: 400, message: "You can have up to 12 pages.") }
+            made = "page-\(UUID().uuidString.lowercased())"
+            pages.append(DashboardPage(id: made ?? "", name: name, layout: []))
+        case .rename(let id, let name): pages = pages.map { $0.id == id ? DashboardPage(id: id, name: name, layout: $0.layout) : $0 }
+        case .move(let id, let by):
+            guard let from = pages.firstIndex(where: { $0.id == id }), pages.indices.contains(from + by) else { return nil }
+            pages.swapAt(from, from + by)
+        case .remove(let id):
+            guard pages.count > 1 else { throw APIError(status: 400, message: "Keep at least one page.") }
+            pages.removeAll { $0.id == id }
+        }
+        snapshot?.pages = pages
+        changes += 1
         switch backend {
         case .demo(let demo):
-            let entries = demo.activity.filter { entry in before.map { entry.at < $0 } ?? true }
+            demo.setPages(pages)
+            return made
+        case .server(let client):
+            do {
+                switch page {
+                case .add(let name): made = try await client.change("pages", "POST", ["name": .string(name)]).id
+                case .rename(let id, let name): try await client.change("pages", "PATCH", ["id": .string(id), "name": .string(name)])
+                case .move(let id, let by): try await client.change("pages", "PUT", ["id": .string(id), "by": .number(Double(by))])
+                case .remove(let id): try await client.change("pages", "DELETE", ["id": .string(id)])
+                }
+                await refresh()
+                return made
+            } catch {
+                await refresh()
+                throw error
+            }
+        }
+    }
+
+    /// Devices kept out of Activity.
+    var muted: [Device] {
+        let devices = snapshot?.devices ?? []
+        if case .demo(let demo) = backend { return devices.filter { demo.quiet.contains($0.id) } }
+        return devices.filter { $0.base.quiet == true }
+    }
+
+    /// Hides devices from Activity, or shows them again.
+    func setQuiet(_ deviceIds: [String], _ quiet: Bool) async throws {
+        switch backend {
+        case .demo(let demo): demo.setQuiet(deviceIds, quiet)
+        case .server(let client):
+            for id in deviceIds { try await client.change("devices", "PATCH", ["id": .string(id), "change": .object(["quiet": .bool(quiet)])]) }
+            await refresh()
+        }
+        changes += 1
+    }
+
+    // MARK: Assistant
+
+    func assistantStatus() async throws -> AssistantStatus {
+        switch backend {
+        case .demo: AssistantStatus(configured: true, label: "Demo")
+        case .server(let client): try await client.assistant()
+        }
+    }
+
+    func ask(_ messages: [AssistantTurn]) async throws -> AssistantReply {
+        switch backend {
+        case .demo: return await DemoAssistant.reply(to: messages.last?.text ?? "", in: self)
+        case .server(let client):
+            let reply = try await client.ask(messages)
+            await refresh()
+            return reply
+        }
+    }
+
+    // MARK: Activity and automations
+
+    func activity(before: String? = nil, category: String? = nil, room: String? = nil) async throws -> ActivityPage {
+        switch backend {
+        case .demo(let demo):
+            let entries = demo.activity.filter { entry in
+                before.map { entry.at < $0 } ?? true && category.map { entry.category == $0 } ?? true && room.map { entry.room == $0 } ?? true && !demo.quiet.contains(entry.deviceId ?? "")
+            }
             return ActivityPage(entries: Array(entries.prefix(30)), more: entries.count > 30)
         case .server(let client):
-            return try await client.activity(before: before)
+            return try await client.activity(before: before, category: category, room: room)
         }
     }
 
