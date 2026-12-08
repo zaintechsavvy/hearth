@@ -2,6 +2,7 @@ import Foundation
 
 enum StreamMessage: Sendable {
     case snapshot(HomeSnapshot)
+    case timers([HouseholdTimer])
     case ping
 }
 
@@ -27,8 +28,9 @@ extension APIClient {
                             event = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
                         } else if line.hasPrefix("data:") {
                             if event == "snapshot" {
-                                let snapshot = try decoder.decode(HomeSnapshot.self, from: Data(line.dropFirst(5).utf8))
-                                continuation.yield(.snapshot(snapshot))
+                                let data = Data(line.dropFirst(5).utf8)
+                                continuation.yield(.snapshot(try decoder.decode(HomeSnapshot.self, from: data)))
+                                if let feed = try? decoder.decode(TimerFeed.self, from: data) { continuation.yield(.timers(feed.timers)) }
                             } else {
                                 continuation.yield(.ping)
                             }

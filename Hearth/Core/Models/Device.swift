@@ -84,6 +84,7 @@ struct Thermostat: Codable, Hashable, Sendable {
     var presets: [String]
     var fanMode: String?
     var fanModes: [String]
+    var fanUntil: String?
 }
 
 struct Lock: Codable, Hashable, Sendable {

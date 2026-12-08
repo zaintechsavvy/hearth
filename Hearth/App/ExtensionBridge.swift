@@ -10,14 +10,20 @@ struct ExtensionBridge: ViewModifier {
     @Environment(\.scenePhase) private var phase
     @State private var inbox = IntentInbox.shared
     @State private var indexed: [String] = []
+    @State private var activities = LiveActivityCenter()
 
     func body(content: Content) -> some View {
         content
             .task(id: ObjectIdentifier(store)) {
                 HomeService.store = store
                 inbox.collect()
+                #if DEBUG
+                for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
+                #endif
             }
             .onChange(of: phase) { _, phase in if phase == .active { inbox.collect() } }
+            .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot, timers: store.timers) } }
+            .onChange(of: store.timers) { _, timers in if let snapshot = store.snapshot { activities.update(snapshot, timers: timers) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))
@@ -34,8 +40,8 @@ struct ExtensionBridge: ViewModifier {
                 }
             }
             #if DEBUG
-            .fullScreenCover(isPresented: .constant(UserDefaults.standard.string(forKey: "gallery") == "widgets")) {
-                if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
+            .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
+                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
             }
             #endif
     }
