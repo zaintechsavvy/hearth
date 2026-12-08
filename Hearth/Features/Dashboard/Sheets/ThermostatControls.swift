@@ -91,6 +91,8 @@ struct ThermostatDial<Label: View>: View {
     var step: Double
     var accent: Color?
     var disabled: Bool
+    /// How long a finger rests before it turns the dial; a dial on the dashboard waits, so a swipe across it scrolls.
+    var armDelay: Double = 0
     var onChange: (Double) -> Void
     var onCommit: (Double) -> Void
     @ViewBuilder var label: () -> Label
@@ -132,16 +134,17 @@ struct ThermostatDial<Label: View>: View {
             .opacity(disabled ? 0.5 : 1)
             .contentShape(.circle)
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { drag in
-                        guard !disabled else { return }
+                LongPressGesture(minimumDuration: armDelay)
+                    .sequenced(before: DragGesture(minimumDistance: 0))
+                    .onChanged { gesture in
+                        guard !disabled, case .second(true, let drag?) = gesture else { return }
                         var angle = Angle(radians: atan2(drag.location.y - center.y, drag.location.x - center.x)).degrees - start
                         if angle < 0 { angle += 360 }
                         if angle > sweep { angle = angle > sweep + (360 - sweep) / 2 ? 0 : sweep }
                         let next = ((min + (max - min) * angle / sweep) / step).rounded() * step
                         if next != value { Haptics.tick(); onChange(next) }
                     }
-                    .onEnded { _ in if !disabled { onCommit(value) } }
+                    .onEnded { gesture in if !disabled, case .second(true, _?) = gesture { onCommit(value) } }
             )
             .animation(.snappy(duration: 0.2), value: value)
         }

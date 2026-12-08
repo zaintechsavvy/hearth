@@ -26,8 +26,6 @@ extension DemoHome {
             sensor("fridge-power", "Fridge power", "Kitchen", "power", 142, "W"),
             sensor("desk-power", "Desk power", "Office", "power", 96, "W"),
             sensor("tv-power", "TV power", "Living room", "power", 64, "W"),
-            .other(kind: "media_player", base("kitchen-speaker", "Kitchen speaker", "Kitchen")),
-            .other(kind: "media_player", base("living-speaker", "Living room speaker", "Living room")),
         ]
         func tile(_ id: String, _ kind: String, _ size: TileSize, _ cell: (Int, Int), link: String? = nil) -> SavedTile {
             SavedTile(id: "tile-g-\(id)", kind: kind, link: link.map { "demo:\($0)" }, size: size, at: ["8": Cell(column: cell.0, row: cell.1)])

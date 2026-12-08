@@ -24,7 +24,7 @@ struct ToggleTile: View {
         guard on, device.available else { return .rest }
         if case .light = device { return .lit(tint) }
         let slider = tile.size == TileSize(1, 2)
-        return tile.options.glow == true || slider ? TileTone.lit(tint) : TileTone.on
+        return tile.options.flag("glow") || slider ? TileTone.lit(tint) : TileTone.on
     }
 
     private var fill: Double? {
@@ -36,7 +36,7 @@ struct ToggleTile: View {
     private var meta: String {
         if let error { return error }
         let state = adjustable && on ? "\(Int(level))%" : device.state.text
-        return [tile.options.hideRoom == true ? nil : device.room, tile.options.hideStatus == true ? nil : state].compactMap(\.self).joined(separator: " · ")
+        return [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") ? nil : state].compactMap(\.self).joined(separator: " · ")
     }
 
     private var levelAction: ((Double) -> Void)? {

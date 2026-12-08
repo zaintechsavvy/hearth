@@ -103,6 +103,7 @@ enum TileIcons {
         case .vacuum: ("circle-dot", "teal")
         case .alarm: ("siren", "rose")
         case .todo: ("shopping-cart", "green")
+        case .mediaPlayer: ("music", "graphite")
         case .other(let kind, _):
             (["camera": "camera", "media_player": "music", "person": "user", "vacuum": "circle-dot", "alarm": "siren", "todo": "shopping-cart"][kind] ?? "house", "graphite")
         }

@@ -13,9 +13,11 @@ struct SettingsView: View {
     @Environment(HomeStore.self) private var store
     @AppStorage("theme") private var theme = ThemePreference.system
     @State private var confirmingSignOut = false
+    /// `-settings rooms` opens Rooms on launch, for screenshots and UI tests.
+    @State private var path = UserDefaults.standard.string(forKey: "settings") == "rooms" ? ["rooms"] : []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section {
                     LabeledContent("Hearth", value: store.isDemo ? "Demo home on this device" : app.server.replacingOccurrences(of: "https://", with: ""))
@@ -25,6 +27,7 @@ struct SettingsView: View {
                             Text(store.live ? "Live" : "Reconnecting")
                         }
                     }
+                    NavigationLink("Rooms", value: "rooms")
                     if let integrations = store.snapshot?.integrations, !integrations.isEmpty {
                         ForEach(integrations, id: \.id) { integration in
                             LabeledContent(integration.name, value: integration.ok ? "Connected" : integration.error ?? "Not answering")
@@ -34,6 +37,16 @@ struct SettingsView: View {
                     Text("Your home")
                 } footer: {
                     Text("Layouts, rooms, scenes, and Activity are shared with Hearth on the web.")
+                }
+
+                if store.isDemo {
+                    Section {
+                        Button("Ring the doorbell", systemImage: "bell.and.waves.left.and.right") { Task { await DemoCameras.ring(store) } }
+                    } header: {
+                        Text("Demo")
+                    } footer: {
+                        Text("Shows what happens when someone rings: the front door camera, full screen.")
+                    }
                 }
 
                 Section("Account") {
@@ -58,11 +71,14 @@ struct SettingsView: View {
                     Text("Your background comes from Hearth on the web, so every screen matches.")
                 }
 
+                WallSettingsLink()
+
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 }
             }
             .navigationTitle("Settings")
+            .navigationDestination(for: String.self) { _ in RoomsView() }
         }
     }
 }

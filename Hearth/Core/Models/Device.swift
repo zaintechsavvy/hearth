@@ -112,6 +112,8 @@ struct Sensor: Codable, Hashable, Sendable {
 struct Event: Codable, Hashable, Sendable {
     var eventClass: String
     var last: String?
+    var camera: String?
+    var hideListen: Bool?
 }
 
 struct SceneEntity: Codable, Hashable, Sendable {
@@ -167,6 +169,7 @@ enum Device: Hashable, Sendable, Identifiable {
     case event(Entity<Event>)
     case scene(Entity<SceneEntity>)
     case person(Entity<Person>), vacuum(Entity<Vacuum>), alarm(Entity<Alarm>), todo(Entity<Todo>)
+    case mediaPlayer(Entity<MediaPlayer>)
     case other(kind: String, DeviceBase)
 
     var base: DeviceBase {
@@ -185,6 +188,7 @@ enum Device: Hashable, Sendable, Identifiable {
         case .vacuum(let e): e.base
         case .alarm(let e): e.base
         case .todo(let e): e.base
+        case .mediaPlayer(let e): e.base
         case .other(_, let base): base
         }
     }
@@ -205,6 +209,7 @@ enum Device: Hashable, Sendable, Identifiable {
         case .vacuum: "vacuum"
         case .alarm: "alarm"
         case .todo: "todo"
+        case .mediaPlayer: "media_player"
         case .other(let kind, _): kind
         }
     }
@@ -213,6 +218,28 @@ enum Device: Hashable, Sendable, Identifiable {
     var name: String { base.name }
     var room: String? { base.room }
     var available: Bool { base.available }
+
+    func inRoom(_ room: String?) -> Device {
+        func moved<S>(_ entity: Entity<S>) -> Entity<S> { var entity = entity; entity.base.room = room; return entity }
+        switch self {
+        case .light(let e): return .light(moved(e))
+        case .switch(let e): return .switch(moved(e))
+        case .fan(let e): return .fan(moved(e))
+        case .thermostat(let e): return .thermostat(moved(e))
+        case .lock(let e): return .lock(moved(e))
+        case .cover(let e): return .cover(moved(e))
+        case .binarySensor(let e): return .binarySensor(moved(e))
+        case .sensor(let e): return .sensor(moved(e))
+        case .event(let e): return .event(moved(e))
+        case .scene(let e): return .scene(moved(e))
+        case .mediaPlayer(let e): return .mediaPlayer(moved(e))
+        case .person(let e): return .person(moved(e))
+        case .vacuum(let e): return .vacuum(moved(e))
+        case .alarm(let e): return .alarm(moved(e))
+        case .todo(let e): return .todo(moved(e))
+        case .other(let kind, var base): base.room = room; return .other(kind: kind, base)
+        }
+    }
 
     /// Lights, switches, and fans that are on.
     var isOn: Bool {
@@ -256,6 +283,7 @@ extension Device: Codable {
             case "vacuum": self = .vacuum(try Entity(from: decoder))
             case "alarm": self = .alarm(try Entity(from: decoder))
             case "todo": self = .todo(try Entity(from: decoder))
+            case "media_player": self = .mediaPlayer(try Entity(from: decoder))
             default: self = .other(kind: kind, try DeviceBase(from: decoder))
             }
         } catch {
@@ -281,6 +309,7 @@ extension Device: Codable {
         case .vacuum(let e): try e.encode(to: encoder)
         case .alarm(let e): try e.encode(to: encoder)
         case .todo(let e): try e.encode(to: encoder)
+        case .mediaPlayer(let e): try e.encode(to: encoder)
         case .other(_, let base): try base.encode(to: encoder)
         }
     }

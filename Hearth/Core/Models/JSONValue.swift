@@ -63,3 +63,17 @@ enum JSONValue: Codable, Hashable, Sendable, ExpressibleByStringLiteral, Express
     var bool: Bool? { if case .bool(let value) = self { value } else { nil } }
     var array: [JSONValue]? { if case .array(let value) = self { value } else { nil } }
 }
+
+typealias TileOptions = [String: JSONValue]
+
+extension TileOptions {
+    func flag(_ key: String) -> Bool { self[key]?.bool == true }
+    func text(_ key: String) -> String? { self[key]?.string }
+    func number(_ key: String) -> Double? { self[key]?.number }
+
+    /// A typed option, such as a weather tile's place, or nil when absent or malformed.
+    func value<T: Decodable>(_ key: String, as type: T.Type = T.self) -> T? { self[key]?.decode(T.self) }
+
+    /// Sets a typed option, or removes it for nil.
+    mutating func set(_ key: String, _ value: (some Encodable)?) { self[key] = value.map { JSONValue($0) } }
+}

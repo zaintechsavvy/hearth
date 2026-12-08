@@ -284,6 +284,67 @@ final class HomeStore {
         }
     }
 
+    // MARK: Editing
+
+    /// Saves a page's tiles, showing them at once; the server's next snapshot confirms them, and a refusal reloads.
+    func saveLayout(pageId: String, tiles: [Tile]) async throws {
+        let saved = tiles.map(\.saved)
+        if var current = snapshot, let index = current.pages.firstIndex(where: { $0.id == pageId }) {
+            current.pages[index].layout = saved
+            snapshot = current
+        }
+        switch backend {
+        case .demo(let demo):
+            demo.saveLayout(pageId: pageId, tiles: saved)
+        case .server(let client):
+            do { try await client.saveLayout(pageId: pageId, tiles: saved) } catch {
+                await refresh()
+                throw error
+            }
+        }
+    }
+
+    func templates() async throws -> [LayoutTemplate] {
+        switch backend {
+        case .demo(let demo): demo.templates
+        case .server(let client): try await client.templates()
+        }
+    }
+
+    enum RoomChange {
+        case add(String), rename(String, String), remove(String), order([String])
+    }
+
+    func change(_ room: RoomChange) async throws {
+        guard var current = snapshot else { return }
+        switch room {
+        case .add(let name): if !current.rooms.contains(name) { current.rooms.append(name) }
+        case .rename(let from, let to): current.rooms = current.rooms.map { $0 == from ? to : $0 }; current.devices = current.devices.map { $0.room == from ? $0.inRoom(to) : $0 }
+        case .remove(let name): current.rooms.removeAll { $0 == name }; current.devices = current.devices.map { $0.room == name ? $0.inRoom(nil) : $0 }
+        case .order(let order): current.rooms = order
+        }
+        snapshot = current
+        changes += 1
+        switch backend {
+        case .demo(let demo):
+            if case .rename(let from, let to) = room { demo.moveRoom(from, to: to) }
+            if case .remove(let name) = room { demo.moveRoom(name, to: nil) }
+            demo.setRooms(current.rooms)
+        case .server(let client):
+            do {
+                switch room {
+                case .add(let name): try await client.rooms("POST", ["name": .string(name)])
+                case .rename(let from, let to): try await client.rooms("PATCH", ["from": .string(from), "to": .string(to)])
+                case .remove(let name): try await client.rooms("DELETE", ["name": .string(name)])
+                case .order(let order): try await client.rooms("PUT", ["order": .array(order.map(JSONValue.string))])
+                }
+            } catch {
+                await refresh()
+                throw error
+            }
+        }
+    }
+
     // MARK: Activity and automations
 
     func activity(before: String? = nil) async throws -> ActivityPage {
