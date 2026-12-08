@@ -9,7 +9,7 @@ enum ThemePreference: String, CaseIterable, Identifiable {
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
-    case connections, rooms, security, bedtime, appearance, alerts, spotify, calendars, cameras, household, account
+    case connections, rooms, security, bedtime, appearance, wall, alerts, spotify, calendars, cameras, household, account
 
     var id: String { rawValue }
 
@@ -20,6 +20,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .security: "Doors and alarm"
         case .bedtime: "Good night"
         case .appearance: "Appearance"
+        case .wall: "Wall tablet"
         case .alerts: "Alerts"
         case .spotify: "Spotify"
         case .calendars: "Calendars"
@@ -36,6 +37,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .security: "checkmark.shield"
         case .bedtime: "moon"
         case .appearance: "paintpalette"
+        case .wall: "rectangle.inset.filled"
         case .alerts: "bell"
         case .spotify: "music.note"
         case .calendars: "calendar"
@@ -53,13 +55,14 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @State private var model: SettingsModel?
     /// `-settings <section>` opens a section on launch, for screenshots and UI tests.
     @State private var selection = SettingsSection(rawValue: UserDefaults.standard.string(forKey: "settings") ?? "")
 
     private static let groups: [(title: String, description: String, items: [SettingsSection])] = [
         ("Your home", "Your devices, rooms, and safety.", [.connections, .rooms, .security, .bedtime]),
-        ("This screen", "How Hearth looks and behaves here.", [.appearance, .alerts]),
+        ("This screen", "How Hearth looks and behaves here.", [.appearance, .wall, .alerts]),
         ("Extras", "Music, calendars, and cameras.", [.spotify, .calendars, .cameras]),
         ("People", "Your household and account.", [.household, .account]),
     ]
@@ -85,6 +88,15 @@ struct SettingsView: View {
                         Text(group.title)
                     } footer: {
                         Text(group.description)
+                    }
+                }
+                if store.isDemo {
+                    Section {
+                        Button("Ring the doorbell", systemImage: "bell.and.waves.left.and.right") { Task { await DemoCameras.ring(store) } }
+                    } header: {
+                        Text("Demo")
+                    } footer: {
+                        Text("Shows what happens when someone rings: the front door camera, full screen.")
                     }
                 }
                 Section {
@@ -119,6 +131,7 @@ struct SettingsView: View {
         case .security: SecuritySettings()
         case .bedtime: BedtimeSettings()
         case .appearance: AppearanceSettings()
+        case .wall: WallSettingsView()
         case .alerts: AlertsSettings()
         case .spotify: SpotifySettings()
         case .calendars: CalendarsSettings()
@@ -137,6 +150,7 @@ struct SettingsView: View {
         case .security: return store.snapshot?.openMethod == "pin" ? "Opened with the household PIN" : "Opened with a hold"
         case .bedtime: return "What one hold does at night"
         case .appearance: return "Theme, background, and tiles"
+        case .wall: return wall.settings.enabled ? "On" : "A screen that stays on the wall"
         case .alerts: return "What the home tells you about"
         case .spotify: return settings.map { $0.spotify.linked ? "Signed in\($0.spotify.account.map { " as \($0)" } ?? "")" : "Not connected" } ?? " "
         case .calendars: return settings.map { count($0.calendars.count, "calendar", "calendars") } ?? " "

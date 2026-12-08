@@ -46,6 +46,8 @@ extension Device {
             return (e.variant == "button" ? "Press" : "Run", false)
         case .thermostat(let e):
             return (e.mode == "off" ? "Off" : e.mode.capitalized, e.mode != "off")
+        case .mediaPlayer(let e):
+            return (e.title ?? (e.state == "playing" ? "Playing" : "Not playing"), e.playing)
         case .other:
             return ("", false)
         }

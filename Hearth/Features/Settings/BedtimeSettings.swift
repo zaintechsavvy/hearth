@@ -23,7 +23,8 @@ struct BedtimeSettings: View {
             case .lock, .light, .switch, .fan: true
             case .cover(let e): ["garage", "gate", "door"].contains(e.coverClass)
             case .binarySensor(let e): ["door", "window", "garage", "opening"].contains(e.sensorClass)
-            default: device.kind == "alarm"
+            case .thermostat, .sensor, .event, .scene, .mediaPlayer: false
+            case .other(let kind, _): kind == "alarm"
             }
         }
     }

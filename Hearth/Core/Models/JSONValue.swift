@@ -33,6 +33,7 @@ enum JSONValue: Codable, Hashable, Sendable {
 
     var bool: Bool? { if case .bool(let value) = self { value } else { nil } }
     var string: String? { if case .string(let value) = self { value } else { nil } }
+    var number: Double? { if case .number(let value) = self { value } else { nil } }
 }
 
 typealias TileOptions = [String: JSONValue]
@@ -40,4 +41,5 @@ typealias TileOptions = [String: JSONValue]
 extension TileOptions {
     func flag(_ key: String) -> Bool { self[key]?.bool == true }
     func text(_ key: String) -> String? { self[key]?.string }
+    func number(_ key: String) -> Double? { self[key]?.number }
 }

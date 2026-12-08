@@ -24,6 +24,8 @@ struct RootView: View {
         Group {
             if let store = app.store {
                 MainTabs()
+                    .doorbellCalls()
+                    .wallMode()
                     .environment(store)
                     .task(id: ObjectIdentifier(store)) { store.start() }
             } else {
@@ -82,6 +84,7 @@ struct MainTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .music(store)
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
     }
