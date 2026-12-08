@@ -43,7 +43,7 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case home, activity, automations, settings
+    case home, activity, automations, settings, search
     case room(String)
 
     /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab.
@@ -52,6 +52,7 @@ enum AppTab: Hashable {
         case "activity": self = .activity
         case "automations": self = .automations
         case "settings": self = .settings
+        case "search": self = .search
         default: self = .home
         }
     }
@@ -69,6 +70,7 @@ struct MainTabs: View {
             Tab("Activity", systemImage: "clock.arrow.circlepath", value: AppTab.activity) { ActivityView() }
             Tab("Automations", systemImage: "point.3.filled.connected.trianglepath.dotted", value: AppTab.automations) { AutomationsView() }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
+            Tab(value: AppTab.search, role: .search) { SearchView() }
             if sizeClass == .regular, let rooms = store.snapshot?.rooms, !rooms.isEmpty {
                 TabSection("Rooms") {
                     ForEach(rooms, id: \.self) { room in
@@ -81,5 +83,6 @@ struct MainTabs: View {
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
+        .environment(\.selectTab, EnvironmentAction { tab = $0 })
     }
 }
