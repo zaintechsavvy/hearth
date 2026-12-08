@@ -8,7 +8,7 @@ final class DemoHome {
     var automations: [Automation]
     /// What the demo areas keep between calls, such as reminders and a shopping list, by key.
     var data: [String: JSONValue]
-    private let areas = [DemoHome.everyday, DemoHome.household, DemoHome.gadgets]
+    private let areas = [DemoHome.everyday, DemoHome.household, DemoHome.gadgets, DemoHome.rules]
 
     init() {
         let integration = "demo"
@@ -71,7 +71,7 @@ final class DemoHome {
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
                                 pages: [DashboardPage(id: "home", name: "Home", layout: layout)] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
-                                openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true)
+                                openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true, sun: Self.sampleSun())
         data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }
 
         let now = Date()
@@ -87,11 +87,7 @@ final class DemoHome {
             entry(1500, "thermostat", "Living room", "Living room", "set to 22°", "climate", by: "Alex"),
             entry(1580, "dining", "Dining chandelier", "Dining room", "turned off", "lights", by: "Sam"),
         ]
-        automations = [
-            Automation(id: "porch", name: "Porch light at sunset", enabled: true, trigger: .init(type: "sun", days: [], event: "sunset", offset: 0), actions: [.init(type: "device")], lastRun: ISO8601.string(now.addingTimeInterval(-20 * 3600))),
-            Automation(id: "morning", name: "Good morning", enabled: true, trigger: .init(type: "time", at: "07:00", days: [1, 2, 3, 4, 5]), actions: [.init(type: "scene"), .init(type: "device")], lastRun: nil),
-            Automation(id: "garage", name: "Garage left open", enabled: false, trigger: .init(type: "device", deviceId: "\(integration):garage", match: .init(is: "open"), forMinutes: 10), actions: [.init(type: "notify")], lastRun: nil),
-        ]
+        automations = Self.sampleAutomations(now)
     }
 
     func send(_ id: String, _ command: DeviceCommand) {
@@ -113,6 +109,8 @@ final class DemoHome {
     }
 
     func setWidgets(_ items: [WidgetItem]) { snapshot.widgets = items }
+
+    func setScenes(_ scenes: [HearthScene]) { snapshot.scenes = scenes }
 
     func value<T: Decodable>(_ key: String, _ type: T.Type = T.self) -> T? { data[key]?.decode(T.self) }
 

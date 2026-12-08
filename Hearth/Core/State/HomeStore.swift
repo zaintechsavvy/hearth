@@ -296,9 +296,9 @@ final class HomeStore {
         }
     }
 
-    func automations() async throws -> [Automation] {
+    func automations() async throws -> AutomationList {
         switch backend {
-        case .demo(let demo): demo.automations
+        case .demo(let demo): AutomationList(automations: demo.automations, location: HomeLocation(name: "Toronto", latitude: 43.65, longitude: -79.38), sun: demo.snapshot.sun)
         case .server(let client): try await client.automations()
         }
     }
