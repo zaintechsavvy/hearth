@@ -7,6 +7,11 @@
   gap: var(--space-6);
 }
 
+/* A phone on its side keeps the page clear of the notch. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .page { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+}
+
 .page > * {
   min-width: 0;
 }

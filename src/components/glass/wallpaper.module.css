@@ -132,11 +132,11 @@
   opacity: .12;
 }
 
-:root:is([data-wallpaper="graphite"], [data-wallpaper="nightfall"], [data-wallpaper="orchid"], [data-wallpaper="blush"], [data-wallpaper="gradient"], [data-wallpaper="photo"]) .light {
+:root:is([data-wallpaper="graphite"], [data-wallpaper="nightfall"], [data-wallpaper="orchid"], [data-wallpaper="blush"], [data-wallpaper="gradient"], [data-photo]) .light {
   opacity: .5;
 }
 
-/* A photo of your own: cover the screen, blur and dim to taste. Slightly oversized so the blur has no soft edges. */
+/* A photo, your own or a built-in one: cover the screen, blur and dim to taste. Slightly oversized so the blur has no soft edges. */
 /* A photo drifts slowly, a little zoom and pan over a couple of minutes, so the room behind the glass never looks frozen. */
 .photo {
   position: absolute;
@@ -145,6 +145,11 @@
   filter: blur(var(--photo-blur, 0px));
   animation: drift 90s ease-in-out infinite alternate;
   will-change: transform;
+}
+
+/* Lake's ridge line sits 60% down, so wide screens crop sky and water evenly around it. */
+:root[data-wallpaper="lake"] .photo {
+  background-position: 50% 60%;
 }
 
 @keyframes drift {
@@ -156,17 +161,17 @@
   .photo { animation: none; }
 }
 
-:root[data-wallpaper="photo"] .veil {
+:root[data-photo] .veil {
   display: block;
   background: oklch(100% 0 0 / var(--photo-dim, 0));
 }
 
-:root[data-theme="dark"][data-wallpaper="photo"] .veil {
+:root[data-theme="dark"][data-photo] .veil {
   background: oklch(0% 0 0 / var(--photo-dim, 0));
 }
 
 /* Under the photo, and in its place until it loads, the photo's own top and bottom colours rather than a flat grey. */
-:root[data-wallpaper="photo"] .wallpaper::before {
+:root[data-photo] .wallpaper::before {
   background: linear-gradient(180deg, var(--edge-top, oklch(50% 0 0)), var(--edge-bottom, oklch(50% 0 0)));
 }
 
