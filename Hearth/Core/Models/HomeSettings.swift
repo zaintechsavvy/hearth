@@ -93,4 +93,5 @@ struct Bedtime: Codable, Hashable, Sendable {
 struct ActionReply: Decodable, Sendable {
     var id: String?
     var code: String?
+    var url: String?
 }

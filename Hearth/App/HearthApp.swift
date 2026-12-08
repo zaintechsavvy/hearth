@@ -4,12 +4,14 @@ import SwiftUI
 struct HearthApp: App {
     @State private var app = AppModel()
     @AppStorage("theme") private var theme = ThemePreference.system
+    @AppStorage(Accent.key) private var accent = Accent.neutral
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(app)
                 .preferredColorScheme(theme.scheme)
+                .tint(accent.color)
         }
     }
 }

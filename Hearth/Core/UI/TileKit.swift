@@ -39,13 +39,15 @@ struct TileSurface: ViewModifier {
     /// A small dimmable light fills from the bottom to its brightness instead of lighting whole.
     var fill: Double?
     @Environment(\.colorScheme) private var scheme
+    @AppStorage(TileStyle.key) private var style = TileStyle.frosted
+    @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
 
     func body(content: Content) -> some View {
         content
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background { surface.animation(Tiles.spring, value: fill).animation(Tiles.spring, value: tone) }
             .clipShape(Tiles.shape)
-            .glassEffect(.regular.interactive(), in: Tiles.shape)
+            .glassEffect(style == .clear ? .clear.interactive() : .regular.interactive(), in: Tiles.shape)
             .contentShape(Tiles.shape)
     }
 
@@ -62,7 +64,7 @@ struct TileSurface: ViewModifier {
         case (.on, _):
             LinearGradient(colors: scheme == .dark ? [Color(white: 0.95), Color(white: 0.85)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.94)], startPoint: .top, endPoint: .bottom)
         case (.rest, _):
-            Color.clear
+            Color(uiColor: .systemBackground).opacity(style.fill(opacity))
         }
     }
 }

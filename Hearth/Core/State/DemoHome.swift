@@ -132,6 +132,10 @@ final class DemoHome {
 
     func setPages(_ pages: [DashboardPage]) { snapshot.pages = pages }
 
+    func setBedtime(_ bedtime: Bedtime) { snapshot.bedtime = bedtime }
+
+    func setOpenMethod(_ method: String, pinLength: Int?) { snapshot.openMethod = method; snapshot.pinLength = pinLength }
+
     private(set) var quiet: Set<String> = []
 
     func setQuiet(_ ids: [String], _ on: Bool) { if on { quiet.formUnion(ids) } else { quiet.subtract(ids) } }
