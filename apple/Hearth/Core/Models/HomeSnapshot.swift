@@ -12,6 +12,7 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var widgets: [WidgetItem]?
     var transitReady: Bool?
     var transitSample: Bool?
+    var bedtime: Bedtime?
     var sun: SunTimes?
 
     func device(_ id: String?) -> Device? {
