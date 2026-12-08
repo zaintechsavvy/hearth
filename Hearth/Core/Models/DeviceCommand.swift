@@ -15,8 +15,12 @@ enum DeviceCommand: Codable, Hashable, Sendable {
     case cover(String)
     case coverPosition(Double)
     case activate
+    case vacuum(String), vacuumFanSpeed(String), vacuumAreas([String])
+    case alarm(action: String, mode: String?, code: String?)
+    case todo(action: String, item: String)
+    case announce(String)
 
-    private enum Key: String, CodingKey { case type, on, value, hue, saturation, kelvin, mode, preset, locked, action }
+    private enum Key: String, CodingKey { case type, on, value, hue, saturation, kelvin, mode, preset, locked, action, speed, areas, code, item, message }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -34,6 +38,12 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case "cover": self = .cover(try c.decode(String.self, forKey: .action))
         case "coverPosition": self = .coverPosition(try c.decode(Double.self, forKey: .value))
         case "activate": self = .activate
+        case "vacuum": self = .vacuum(try c.decode(String.self, forKey: .action))
+        case "vacuumFanSpeed": self = .vacuumFanSpeed(try c.decode(String.self, forKey: .speed))
+        case "vacuumAreas": self = .vacuumAreas(try c.decode([String].self, forKey: .areas))
+        case "alarm": self = .alarm(action: try c.decode(String.self, forKey: .action), mode: try c.decodeIfPresent(String.self, forKey: .mode), code: try c.decodeIfPresent(String.self, forKey: .code))
+        case "todo": self = .todo(action: try c.decode(String.self, forKey: .action), item: try c.decode(String.self, forKey: .item))
+        case "announce": self = .announce(try c.decode(String.self, forKey: .message))
         case let type: throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unsupported command \(type)")
         }
     }
@@ -54,6 +64,13 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case .cover(let action): try c.encode("cover", forKey: .type); try c.encode(action, forKey: .action)
         case .coverPosition(let value): try c.encode("coverPosition", forKey: .type); try c.encode(value.rounded(), forKey: .value)
         case .activate: try c.encode("activate", forKey: .type)
+        case .vacuum(let action): try c.encode("vacuum", forKey: .type); try c.encode(action, forKey: .action)
+        case .vacuumFanSpeed(let speed): try c.encode("vacuumFanSpeed", forKey: .type); try c.encode(speed, forKey: .speed)
+        case .vacuumAreas(let areas): try c.encode("vacuumAreas", forKey: .type); try c.encode(areas, forKey: .areas)
+        case .alarm(let action, let mode, let code):
+            try c.encode("alarm", forKey: .type); try c.encode(action, forKey: .action); try c.encodeIfPresent(mode, forKey: .mode); try c.encodeIfPresent(code, forKey: .code)
+        case .todo(let action, let item): try c.encode("todo", forKey: .type); try c.encode(action, forKey: .action); try c.encode(item, forKey: .item)
+        case .announce(let message): try c.encode("announce", forKey: .type); try c.encode(message, forKey: .message)
         }
     }
 }
@@ -93,6 +110,14 @@ extension Device {
         case (.cover(var e), .coverPosition(let value)):
             e.position = clamp(value, 0, 100); e.state = value == 0 ? "closed" : "open"
             return .cover(e)
+        case (.vacuum(var e), .vacuum(let action)):
+            e.state = ["start": "cleaning", "spot": "cleaning", "pause": "paused", "stop": "idle", "dock": "returning"][action] ?? e.state
+            return .vacuum(e)
+        case (.vacuum(var e), .vacuumFanSpeed(let speed)): e.fanSpeed = speed; return .vacuum(e)
+        case (.vacuum(var e), .vacuumAreas): e.state = "cleaning"; return .vacuum(e)
+        case (.alarm(var e), .alarm(let action, let mode, _)):
+            e.state = action == "disarm" ? "disarmed" : "armed_\(mode ?? "away")"
+            return .alarm(e)
         default: return self
         }
     }
@@ -101,6 +126,7 @@ extension Device {
     func isSensitive(_ command: DeviceCommand) -> Bool {
         switch (self, command) {
         case (_, .lock(let locked)): !locked
+        case (.alarm, .alarm(let action, _, _)): action == "disarm"
         case (.cover(let e), .cover("open")): ["garage", "door", "gate"].contains(e.coverClass)
         case (.cover(let e), .coverPosition(let value)): ["garage", "door", "gate"].contains(e.coverClass) && value > 0
         default: false
