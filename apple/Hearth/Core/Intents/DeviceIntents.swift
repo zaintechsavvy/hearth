@@ -251,3 +251,13 @@ struct SetLockIntent: SetValueIntent {
         return .result()
     }
 }
+
+extension DeviceActionIntent.Action {
+    init(_ command: DeviceCommand) {
+        switch command {
+        case .lock(let locked): self = locked ? .lock : .unlock
+        case .cover(let action): self = Self(rawValue: action) ?? .open
+        default: self = .toggle
+        }
+    }
+}

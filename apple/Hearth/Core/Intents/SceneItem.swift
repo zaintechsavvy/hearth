@@ -1,7 +1,7 @@
 import AppIntents
 
 /// A Hearth scene, or a scene, script or button from the home's integrations.
-struct SceneItem: AppEntity {
+struct SceneItem: AppEntity, Hashable {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Scene", numericFormat: "\(placeholder: .int) scenes")
     static let defaultQuery = SceneQuery()
 
