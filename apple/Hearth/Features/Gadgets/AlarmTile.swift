@@ -1,0 +1,172 @@
+import SwiftUI
+
+/// The alarm: its state at a glance (rose while disarmed, green while armed, red when triggered), the next thing to do, and disarming behind the
+/// alarm's own code or the household's confirm.
+struct AlarmTile: View {
+    let tile: Tile
+    let alarm: Entity<Alarm>
+    @Environment(HomeStore.self) private var store
+    @Environment(\.openTile) private var open
+    @State private var error: String?
+
+    private var armed: Bool { alarm.state != "disarmed" }
+    private var triggered: Bool { alarm.state == "triggered" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                AlarmBadge(alarm: alarm)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(tile.label ?? alarm.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                    Text(error ?? Device.alarm(alarm).state.text).font(.caption).foregroundStyle(error == nil ? (triggered ? Color.white.opacity(0.85) : .secondary) : .red).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if tile.size.rows == 1 {
+                    Button(armed ? "Disarm" : "Arm") { next() }
+                        .font(.subheadline.weight(.medium))
+                        .buttonStyle(.glass)
+                }
+            }
+            if tile.size.rows == 2 {
+                Spacer(minLength: 0)
+                if armed {
+                    ChoiceChip(label: "Disarm", symbol: "shield.slash", selected: true) { open(tile.id) }
+                } else {
+                    FlowLayout(spacing: 8) {
+                        ForEach(alarm.modes, id: \.self) { mode in
+                            ChoiceChip(label: AlarmModes.label(mode), symbol: AlarmModes.symbol(mode)) { arm(mode) }
+                        }
+                    }
+                }
+            } else if tile.size.rows >= 3 {
+                AlarmKeypad(alarm: alarm, inTile: true)
+                if !armed, !alarm.codeToArm {
+                    Spacer(minLength: 0)
+                    Text(Device.alarm(alarm).state.text).font(.title.weight(.medium))
+                    Text("Pick a mode to arm it").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .foregroundStyle(triggered ? Color.white : .primary)
+        .padding(tile.size.rows == 1 ? 0 : 16)
+        .padding(.horizontal, tile.size.rows == 1 ? 14 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: tile.size.rows == 1 ? .leading : .topLeading)
+        .background { if triggered { LinearGradient(colors: [LeakTile.alert.mix(with: .white, by: 0.12), LeakTile.alert], startPoint: .top, endPoint: .bottom) } }
+        .tileSurface(.rest)
+        .opacity(alarm.available ? 1 : 0.55)
+        .tileGesture(onTap: { open(tile.id) }, onHold: { open(tile.id) })
+        .accessibilityElement(children: .contain)
+    }
+
+    private func next() {
+        if armed || alarm.codeToArm || alarm.modes.count != 1 { open(tile.id) } else { arm(alarm.modes[0]) }
+    }
+
+    private func arm(_ mode: String) {
+        guard !alarm.codeToArm else { return open(tile.id) }
+        Haptics.tap()
+        Task {
+            do { try await store.send(.alarm(alarm), .alarm(action: "arm", mode: mode, code: nil)); error = nil } catch { Haptics.error(); self.error = error.localizedDescription }
+        }
+    }
+}
+
+enum AlarmModes {
+    static func label(_ mode: String) -> String { ["home": "Home", "away": "Away", "night": "Night", "vacation": "Vacation"][mode] ?? mode.capitalized }
+    static func symbol(_ mode: String) -> String { ["home": "house", "away": "sun.max", "night": "moon", "vacation": "airplane"][mode] ?? "shield" }
+}
+
+struct AlarmBadge: View {
+    let alarm: Entity<Alarm>
+    var size: CGFloat = 40
+
+    var body: some View {
+        let armed = alarm.state != "disarmed", triggered = alarm.state == "triggered"
+        let tint = triggered ? Color.white : armed ? Color.tile("green") : Color.tile("rose")
+        Image(systemName: triggered ? "light.beacon.max.fill" : armed ? "checkmark.shield.fill" : "shield.slash")
+            .font(.system(size: size * 0.46, weight: .medium))
+            .foregroundStyle(tint)
+            .symbolEffect(.pulse, options: .repeat(.continuous), isActive: triggered)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: size, height: size)
+            .background(Circle().fill(tint.opacity(0.18)))
+    }
+}
+
+/// Disarm with the alarm's code or the household PIN, or arm by mode. In a tile every code goes through the keypad; in the sheet the household
+/// PIN uses the shared PIN entry.
+struct AlarmKeypad: View {
+    let alarm: Entity<Alarm>
+    var inTile = false
+    var onDone: () -> Void = {}
+    @Environment(HomeStore.self) private var store
+    @State private var mode: String?
+    @State private var error: String?
+
+    private var armed: Bool { alarm.state != "disarmed" }
+    private var chosen: String { mode ?? alarm.modes.first ?? "away" }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if !armed {
+                FlowLayout(spacing: 8) {
+                    ForEach(alarm.modes, id: \.self) { item in
+                        ChoiceChip(label: AlarmModes.label(item), symbol: AlarmModes.symbol(item), selected: alarm.codeToArm && chosen == item) {
+                            if alarm.codeToArm { mode = item } else { Task { try? await send(.alarm(action: "arm", mode: item, code: nil)) } }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: inTile ? .leading : .center)
+                if alarm.codeToArm {
+                    CodePad(label: "Alarm code", submitLabel: "Arm", text: alarm.codeFormat == "text") { try await send(.alarm(action: "arm", mode: chosen, code: $0)) }
+                }
+            } else if alarm.codeFormat != nil {
+                CodePad(label: "Alarm code", submitLabel: "Disarm", text: alarm.codeFormat == "text") { try await send(.alarm(action: "disarm", mode: nil, code: $0)) }
+            } else if store.snapshot?.openMethod == "pin" {
+                if inTile {
+                    CodePad(label: "Household PIN", submitLabel: "Disarm", length: store.snapshot?.pinLength) { try await send(.alarm(action: "disarm", mode: nil, code: nil), pin: $0) }
+                } else {
+                    PinEntry(verb: "Disarm") { try await send(.alarm(action: "disarm", mode: nil, code: nil), pin: $0) }
+                }
+            } else {
+                HoldButton(label: "Hold to disarm") { Task { try? await send(.alarm(action: "disarm", mode: nil, code: nil)) } }
+            }
+            if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+        }
+    }
+
+    private func send(_ command: DeviceCommand, pin: String? = nil) async throws {
+        do {
+            try await store.send(.alarm(alarm), command, pin: pin)
+            error = nil
+            onDone()
+        } catch {
+            Haptics.error()
+            if pin == nil, case .alarm(_, _, nil) = command { self.error = error.localizedDescription }
+            throw error
+        }
+    }
+}
+
+struct AlarmControls: View {
+    let alarm: Entity<Alarm>
+
+    var body: some View {
+        let armed = alarm.state != "disarmed"
+        VStack(spacing: 20) {
+            AlarmBadge(alarm: alarm, size: 110)
+                .frame(width: 150, height: 150)
+                .glassEffect(.regular, in: .circle)
+                .padding(.top, 12)
+            Text(Device.alarm(alarm).state.text).font(.largeTitle.weight(.medium))
+            Text(armed
+                 ? alarm.codeFormat != nil ? "Enter the alarm's code to disarm it." : "Disarming is confirmed the way your home opens."
+                 : "Pick how it should guard the home.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            AlarmKeypad(alarm: alarm).frame(maxWidth: 340)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}

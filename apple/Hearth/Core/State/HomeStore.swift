@@ -28,8 +28,6 @@ final class HomeStore {
     private(set) var loadError: String?
     /// Bumped whenever something changes at home, so readers such as the Activity tile reload.
     private(set) var changes = 0
-    /// The household's timers from the stream, which Live Activities count down.
-    private(set) var timers: [HouseholdTimer] = []
     var onUnauthorized: (() -> Void)?
 
     @ObservationIgnored private var recent: [String: Sent] = [:]
@@ -102,7 +100,6 @@ final class HomeStore {
                     attempt = 0
                     live = true
                     if case .snapshot(let snapshot) = message { receive(snapshot) }
-                    if case .timers(let timers) = message, timers != self.timers { self.timers = timers }
                 }
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
@@ -254,6 +251,37 @@ final class HomeStore {
             recent[device.id] = sent
         }
         return result
+    }
+
+    // MARK: Widgets
+
+    /// Runs a server action by name, or its demo twin, then shows the home as it now is.
+    @discardableResult
+    func perform(_ name: String, _ args: JSONValue...) async throws -> String? {
+        switch backend {
+        case .demo(let demo):
+            try? await Task.sleep(for: .milliseconds(150))
+            let id = try demo.perform(name, args)
+            receive(demo.snapshot)
+            changes += 1
+            return id
+        case .server(let client):
+            let id = try await client.perform(name, args)
+            await refresh()
+            changes += 1
+            return id
+        }
+    }
+
+    /// Reads a server endpoint, or what the demo home has for it.
+    func fetch<T: Decodable & Sendable>(_ path: String, demo: @MainActor (DemoHome) throws -> T) async throws -> T {
+        switch backend {
+        case .demo(let home):
+            try? await Task.sleep(for: .milliseconds(120))
+            return try demo(home)
+        case .server(let client):
+            return try await client.get(path)
+        }
     }
 
     // MARK: Editing
@@ -413,9 +441,9 @@ final class HomeStore {
         }
     }
 
-    func automations() async throws -> [Automation] {
+    func automations() async throws -> AutomationList {
         switch backend {
-        case .demo(let demo): demo.automations
+        case .demo(let demo): AutomationList(automations: demo.automations, location: HomeLocation(name: "Toronto", latitude: 43.65, longitude: -79.38), sun: demo.snapshot.sun)
         case .server(let client): try await client.automations()
         }
     }

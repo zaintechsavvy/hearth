@@ -116,6 +116,12 @@ struct TileView: View {
         let device = snapshot.device(tile.link)
         if tile.kind == "activity" {
             ActivityTile(tile: tile)
+        } else if EverydayTile.kinds.contains(tile.kind) {
+            EverydayTile(tile: tile)
+        } else if HouseholdTile.kinds.contains(tile.kind) {
+            HouseholdTile(tile: tile)
+        } else if GadgetTile.handles(tile, device) {
+            GadgetTile(tile: tile, device: device)
         } else if tile.kind == "camera" {
             CameraTile(tile: tile, snapshot: snapshot)
         } else if let link = tile.link, link.hasPrefix("scene:") {
@@ -127,7 +133,7 @@ struct TileView: View {
             case .event(let event) where event.eventClass == "doorbell": DoorbellTile(tile: tile, doorbell: event)
             case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device)
             case .mediaPlayer(let player): MusicTile(tile: tile, player: player)
-            case .other: PlaceholderTile(tile: tile, device: device)
+            case .other, .person, .vacuum, .alarm, .todo: PlaceholderTile(tile: tile, device: device)
             }
         } else {
             PlaceholderTile(tile: tile, device: nil)

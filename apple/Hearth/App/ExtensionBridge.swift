@@ -23,8 +23,7 @@ struct ExtensionBridge: ViewModifier {
                 #endif
             }
             .onChange(of: phase) { _, phase in if phase == .active { inbox.collect() } }
-            .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot, timers: store.timers) } }
-            .onChange(of: store.timers) { _, timers in if let snapshot = store.snapshot { activities.update(snapshot, timers: timers) } }
+            .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))

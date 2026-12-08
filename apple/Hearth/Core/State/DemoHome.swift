@@ -5,7 +5,10 @@ import Foundation
 final class DemoHome {
     private(set) var snapshot: HomeSnapshot
     private(set) var activity: [ActivityEntry]
-    let automations: [Automation]
+    var automations: [Automation]
+    /// What the demo areas keep between calls, such as reminders and a shopping list, by key.
+    var data: [String: JSONValue]
+    private let areas = [DemoHome.everyday, DemoHome.household, DemoHome.gadgets, DemoHome.rules]
     let templates: [LayoutTemplate]
 
     init() {
@@ -16,7 +19,8 @@ final class DemoHome {
         func light(_ id: String, _ name: String, _ room: String, on: Bool, brightness: Double, dimmable: Bool = true, hue: Double? = nil) -> Device {
             .light(Entity(base: base(id, name, room), state: Light(on: on, dimmable: dimmable, brightness: brightness, supportsColor: dimmable, color: hue.map { HueSaturation(hue: $0, saturation: 60) }, colorMode: hue == nil ? (dimmable ? "white" : nil) : "color", temperatureRange: dimmable ? KelvinRange(min: 2200, max: 6500) : nil, temperature: dimmable ? 2700 : nil)))
         }
-        let devices: [Device] = [
+        let areas = [Self.everyday, Self.household, Self.gadgets]
+        let devices: [Device] = areas.flatMap(\.devices) + [
             .thermostat(Entity(base: base("thermostat", "Living room", "Living room"), state: Thermostat(unit: "C", current: 20.5, target: 22, min: 10, max: 30, step: 0.5, mode: "heat", modes: ["off", "heat", "cool", "auto"], action: "heating", humidity: 44, preset: "home", presets: ["home", "away", "eco", "sleep"], fanMode: "auto", fanModes: ["auto", "low", "medium", "high"]))),
             light("kitchen-pendants", "Pendants", "Kitchen", on: true, brightness: 80),
             light("living-lamp", "Floor lamp", "Living room", on: true, brightness: 45),
@@ -93,7 +97,9 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night), DemoCameras.page, DemoMusic.page], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
+                                openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true, sun: Self.sampleSun())
+        data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }
 
         let now = Date()
         func entry(_ minutes: Double, _ device: String, _ name: String, _ room: String?, _ what: String, _ category: String, by: String?, via: String? = nil) -> ActivityEntry {
@@ -111,11 +117,7 @@ final class DemoHome {
         var porch = entry(18, "porch", "Porch light", "Outside", "turned on and off 4 times", "lights", by: "Sam")
         porch.group = (0..<4).map { entry(18 + Double($0) * 3, "porch", "Porch light", "Outside", $0.isMultiple(of: 2) ? "turned off" : "turned on", "lights", by: "Sam") }
         activity.insert(porch, at: 1)
-        automations = [
-            Automation(id: "porch", name: "Porch light at sunset", enabled: true, trigger: .init(type: "sun", days: [], event: "sunset", offset: 0), actions: [.init(type: "device")], lastRun: ISO8601.string(now.addingTimeInterval(-20 * 3600))),
-            Automation(id: "morning", name: "Good morning", enabled: true, trigger: .init(type: "time", at: "07:00", days: [1, 2, 3, 4, 5]), actions: [.init(type: "scene"), .init(type: "device")], lastRun: nil),
-            Automation(id: "garage", name: "Garage left open", enabled: false, trigger: .init(type: "device", deviceId: "\(integration):garage", match: .init(is: "open"), forMinutes: 10), actions: [.init(type: "notify")], lastRun: nil),
-        ]
+        automations = Self.sampleAutomations(now)
     }
 
     func send(_ id: String, _ command: DeviceCommand) {
@@ -130,6 +132,21 @@ final class DemoHome {
         snapshot.devices[index] = next
         if let what = Self.describe(before, next) { log(next, what) }
     }
+
+    func perform(_ name: String, _ args: [JSONValue]) throws -> String? {
+        for area in areas { if let reply = try area.perform(self, name, args) { return reply.id } }
+        throw APIError(status: 400, message: "The demo home cannot do that yet.")
+    }
+
+    func setWidgets(_ items: [WidgetItem]) { snapshot.widgets = items }
+
+    func setLayout(_ layout: [SavedTile], page: String) { saveLayout(pageId: page, tiles: layout) }
+
+    func setScenes(_ scenes: [HearthScene]) { snapshot.scenes = scenes }
+
+    func value<T: Decodable>(_ key: String, _ type: T.Type = T.self) -> T? { data[key]?.decode(T.self) }
+
+    func set(_ key: String, _ value: some Encodable) { data[key] = JSONValue(value) }
 
     func saveLayout(pageId: String, tiles: [SavedTile]) {
         guard let index = snapshot.pages.firstIndex(where: { $0.id == pageId }) else { return }
@@ -184,4 +201,17 @@ final class DemoHome {
         default: before.isOn != after.isOn ? (after.isOn ? "turned on" : "turned off") : nil
         }
     }
+}
+
+struct DemoReply {
+    var id: String?
+}
+
+/// One part of the demo home: its devices, a page of tiles, widget items, and the server actions it answers.
+struct DemoArea {
+    var devices: [Device] = []
+    var page: DashboardPage?
+    var widgets: [WidgetItem] = []
+    var data: [String: JSONValue] = [:]
+    var perform: @MainActor (DemoHome, String, [JSONValue]) throws -> DemoReply? = { _, _, _ in nil }
 }
