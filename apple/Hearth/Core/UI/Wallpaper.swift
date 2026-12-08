@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The person's background from the web app: a still preset, a mesh preset (dark only), their own gradient, or a photo.
+/// The person's background from the web app: the built-in Lake photo, a still preset, a mesh preset (dark only), their own gradient, or a photo.
 struct Wallpaper: View {
     let background: SyncedBackground
     let photo: UIImage?
@@ -24,7 +24,13 @@ struct Wallpaper: View {
 
     var body: some View {
         ZStack {
-            if background.wallpaper == "photo", let photo {
+            if background.wallpaper == "lake" {
+                Color.clear.overlay {
+                    Image("Lake").resizable().scaledToFill().blur(radius: 7, opaque: true)
+                }
+                .clipped()
+                .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
+            } else if background.wallpaper == "photo", let photo {
                 Image(uiImage: photo)
                     .resizable()
                     .scaledToFill()
@@ -59,7 +65,7 @@ struct Wallpaper: View {
 
     /// Whether text over the top of this background should be light, as the web app's header turns.
     static func isDark(_ background: SyncedBackground, scheme: ColorScheme) -> Bool {
-        if scheme == .dark || background.wallpaper == "photo" { return true }
+        if scheme == .dark || ["photo", "lake"].contains(background.wallpaper) { return true }
         guard background.wallpaper == "gradient", let top = background.gradient?.colors.first else { return false }
         let value = UInt64(top.dropFirst(), radix: 16) ?? 0
         let luminance = 0.2126 * Double((value >> 16) & 0xff) + 0.7152 * Double((value >> 8) & 0xff) + 0.0722 * Double(value & 0xff)

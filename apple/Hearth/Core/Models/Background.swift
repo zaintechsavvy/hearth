@@ -1,6 +1,6 @@
 import Foundation
 
-/// The background as the web app saves it; `wallpaper` is a preset, `gradient`, or `photo`.
+/// The background as the web app saves it; `wallpaper` is a preset such as `lake`, `gradient`, or `photo`.
 struct SyncedBackground: Codable, Hashable, Sendable {
     struct Gradient: Codable, Hashable, Sendable {
         var colors: [String]
@@ -18,6 +18,5 @@ struct SyncedBackground: Codable, Hashable, Sendable {
     var gradient: Gradient?
     var photo: Photo?
 
-    static let demo = SyncedBackground(wallpaper: "gradient", gradient: Gradient(colors: ["#0f2a5c", "#7fb2f0"], dimAtNight: true, night: ["#081733", "#2d4a73"]), photo: nil)
-    static let studio = SyncedBackground(wallpaper: "studio", gradient: nil, photo: nil)
+    static let lake = SyncedBackground(wallpaper: "lake", gradient: nil, photo: nil)
 }

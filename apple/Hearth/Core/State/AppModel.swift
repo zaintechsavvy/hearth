@@ -17,7 +17,7 @@ final class AppModel {
 
     private(set) var phase: Phase = .signedOut
     private(set) var store: HomeStore?
-    private(set) var background: SyncedBackground = .studio
+    private(set) var background: SyncedBackground = .lake
     private(set) var photo: UIImage?
     var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
 
@@ -57,7 +57,7 @@ final class AppModel {
         UserDefaults.standard.set(true, forKey: Self.demoKey)
         let store = HomeStore(backend: .demo(DemoHome()))
         self.store = store
-        background = .demo
+        background = .lake
         photo = nil
         phase = .demo
     }
@@ -70,7 +70,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
         store = nil
-        background = .studio
+        background = .lake
         photo = nil
         phase = .signedOut
     }
