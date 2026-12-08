@@ -26,6 +26,8 @@ struct HomeView: View {
     @State private var editor: DashboardEditor?
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
     @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
+    /// `-ask YES` opens the assistant on launch, for screenshots and UI tests.
+    @State private var asking = UserDefaults.standard.bool(forKey: "ask")
     @Namespace private var zoom
 
     private var shownRoom: String? { room ?? chosenRoom }
@@ -99,6 +101,7 @@ struct HomeView: View {
                     }
                 }
             }
+            .sheet(isPresented: $asking) { AssistantSheet(first: UserDefaults.standard.string(forKey: "askText")).environment(store) }
             .safeAreaInset(edge: .bottom) {
                 if let undo = editor?.undo {
                     UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
@@ -209,6 +212,9 @@ struct HomeView: View {
                 Button("Done") { finishEditing() }.buttonStyle(.glassProminent).tint(.onInk)
             }
         } else if room == nil, store.snapshot != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Ask Hearth", systemImage: "sparkles") { asking = true }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { startEditing() }
             }

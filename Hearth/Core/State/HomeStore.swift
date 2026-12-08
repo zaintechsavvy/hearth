@@ -370,6 +370,25 @@ final class HomeStore {
         changes += 1
     }
 
+    // MARK: Assistant
+
+    func assistantStatus() async throws -> AssistantStatus {
+        switch backend {
+        case .demo: AssistantStatus(configured: true, label: "Demo")
+        case .server(let client): try await client.assistant()
+        }
+    }
+
+    func ask(_ messages: [AssistantTurn]) async throws -> AssistantReply {
+        switch backend {
+        case .demo: return await DemoAssistant.reply(to: messages.last?.text ?? "", in: self)
+        case .server(let client):
+            let reply = try await client.ask(messages)
+            await refresh()
+            return reply
+        }
+    }
+
     // MARK: Activity and automations
 
     func activity(before: String? = nil, category: String? = nil, room: String? = nil) async throws -> ActivityPage {
