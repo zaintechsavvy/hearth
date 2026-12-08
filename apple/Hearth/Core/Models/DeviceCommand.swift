@@ -15,6 +15,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
     case cover(String)
     case coverPosition(Double)
     case activate
+    case media(MediaCommand)
 
     private enum Key: String, CodingKey { case type, on, value, hue, saturation, kelvin, mode, preset, locked, action }
 
@@ -34,6 +35,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case "cover": self = .cover(try c.decode(String.self, forKey: .action))
         case "coverPosition": self = .coverPosition(try c.decode(Double.self, forKey: .value))
         case "activate": self = .activate
+        case let type where MediaCommand.types.contains(type): self = .media(try MediaCommand(from: decoder))
         case let type: throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unsupported command \(type)")
         }
     }
@@ -54,6 +56,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case .cover(let action): try c.encode("cover", forKey: .type); try c.encode(action, forKey: .action)
         case .coverPosition(let value): try c.encode("coverPosition", forKey: .type); try c.encode(value.rounded(), forKey: .value)
         case .activate: try c.encode("activate", forKey: .type)
+        case .media(let command): try command.encode(to: encoder)
         }
     }
 }
@@ -93,6 +96,7 @@ extension Device {
         case (.cover(var e), .coverPosition(let value)):
             e.position = clamp(value, 0, 100); e.state = value == 0 ? "closed" : "open"
             return .cover(e)
+        case (.mediaPlayer(let e), .media(let command)): return .mediaPlayer(e.applying(command))
         default: return self
         }
     }

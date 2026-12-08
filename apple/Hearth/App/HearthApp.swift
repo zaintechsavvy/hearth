@@ -79,6 +79,7 @@ struct MainTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .music(store)
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
     }
 }

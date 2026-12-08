@@ -38,7 +38,7 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, `-page <page id>` on a dashboard page (the demo has `cameras`), and `-tile <tile id>` opens a tile's sheet. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. `-page <page id>` picks a dashboard page, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
 
 ## Cameras
 
