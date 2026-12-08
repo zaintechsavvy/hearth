@@ -359,6 +359,13 @@ final class HomeStore {
         }
     }
 
+    /// Devices kept out of Activity.
+    var muted: [Device] {
+        let devices = snapshot?.devices ?? []
+        if case .demo(let demo) = backend { return devices.filter { demo.quiet.contains($0.id) } }
+        return devices.filter { $0.base.quiet == true }
+    }
+
     /// Hides devices from Activity, or shows them again.
     func setQuiet(_ deviceIds: [String], _ quiet: Bool) async throws {
         switch backend {
