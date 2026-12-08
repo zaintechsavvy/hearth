@@ -38,4 +38,4 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-wallSettings YES` opens its settings.
