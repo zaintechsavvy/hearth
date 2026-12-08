@@ -34,7 +34,7 @@ final class DemoHome {
             .binarySensor(Entity(base: base("hall-motion", "Hallway motion", "Entry"), state: BinarySensor(sensorClass: "motion", active: false))),
             .sensor(Entity(base: base("hall-temp", "Hallway", "Entry"), state: Sensor(sensorClass: "temperature", value: 21.4, unit: "°C"))),
             .scene(Entity(base: base("evening", "Evening", nil), state: SceneEntity(variant: "scene"))),
-        ] + DemoCameras.devices
+        ] + DemoCameras.devices + DemoMusic.devices(integration: integration)
         func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil) -> SavedTile {
             let link = kind == "activity" ? nil : id.hasPrefix("scene:") ? id : "\(integration):\(id)"
             return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
@@ -57,7 +57,7 @@ final class DemoHome {
             tile("bedroom-window", "binary_sensor", TileSize(2, 1), at: (4, 4)),
             tile("office-plug", "switch", TileSize(1, 1), at: (6, 4)),
             tile("tv", "switch", TileSize(1, 1), at: (7, 4)),
-        ] + DemoCameras.tiles
+        ] + DemoCameras.tiles + DemoMusic.homeTiles
         let minimal = [
             tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
             tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
@@ -89,7 +89,7 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DemoCameras.page], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DemoCameras.page, DemoMusic.page], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
 
         let now = Date()
         func entry(_ minutes: Double, _ device: String, _ name: String, _ room: String?, _ what: String, _ category: String, by: String?, via: String? = nil) -> ActivityEntry {
@@ -113,7 +113,7 @@ final class DemoHome {
 
     func send(_ id: String, _ command: DeviceCommand) {
         guard let index = snapshot.devices.firstIndex(where: { $0.id == id }) else { return }
-        var next = snapshot.devices[index].applying(command)
+        var next = DemoMusic.apply(command, to: snapshot.devices[index]) ?? snapshot.devices[index].applying(command)
         if case .cover(var cover) = next, cover.state == "opening" || cover.state == "closing" {
             cover.state = cover.state == "opening" ? "open" : "closed"
             cover.position = cover.state == "open" ? 100 : 0

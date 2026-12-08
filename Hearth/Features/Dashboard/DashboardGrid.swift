@@ -126,6 +126,7 @@ struct TileView: View {
             case .thermostat(let thermostat): ThermostatTile(tile: tile, device: thermostat)
             case .event(let event) where event.eventClass == "doorbell": DoorbellTile(tile: tile, doorbell: event)
             case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device)
+            case .mediaPlayer(let player): MusicTile(tile: tile, player: player)
             case .other: PlaceholderTile(tile: tile, device: device)
             }
         } else {

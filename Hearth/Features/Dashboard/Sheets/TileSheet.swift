@@ -22,6 +22,7 @@ struct TileSheet: View {
                     case _ where tile?.kind == "camera": if let tile { CameraPanel(tile: tile) }
                     case .light(let light)?: LightControls(light: light)
                     case .thermostat(let thermostat)?: ThermostatControls(device: thermostat)
+                    case .mediaPlayer(let player)?: SpeakerPicker(player: player)
                     case let device? where device.kind == "fan" || device.kind == "switch": PowerControls(device: device)
                     case let device?: StateControls(device: device)
                     case nil: ContentUnavailableView("This tile has nothing to control", systemImage: "square.dashed")
