@@ -6,7 +6,13 @@ struct EverydayTile: View {
     let tile: Tile
 
     var body: some View {
-        PlaceholderTile(tile: tile, device: nil)
+        switch tile.kind {
+        case "weather": WeatherTile(tile: tile)
+        case "calendar": CalendarTile(tile: tile)
+        case "reminders": RemindersTile(tile: tile)
+        case "clock": ClockTile(tile: tile)
+        default: DeparturesTile(tile: tile)
+        }
     }
 }
 
@@ -14,6 +20,12 @@ struct EverydaySheet: View {
     let tile: Tile
 
     var body: some View {
-        EmptyView()
+        switch tile.kind {
+        case "weather": WeatherSheet(tile: tile)
+        case "calendar": CalendarSheet(tile: tile)
+        case "reminders": RemindersSheet()
+        case "clock": ClockSheet()
+        default: DeparturesSheet(tile: tile)
+        }
     }
 }
