@@ -1,0 +1,190 @@
+import SwiftUI
+
+/// Lights, switches, and fans: tap to switch; hold and drag to dim; hold to open their controls.
+struct ToggleTile: View {
+    let tile: Tile
+    let device: Device
+    @Environment(HomeStore.self) private var store
+    @Environment(\.openTile) private var open
+    @State private var draft: Double?
+    @State private var error: String?
+
+    private var style: (icon: String, color: String) { TileIcons.defaultStyle(device) }
+    private var icon: String { tile.icon ?? style.icon }
+    private var level: Double { draft ?? device.level }
+    private var on: Bool { draft.map { $0 > 0 } ?? device.isOn }
+    private var adjustable: Bool { device.hasLevel && device.available }
+
+    private var tint: Color {
+        if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
+        return Color.tile(tile.color ?? style.color)
+    }
+
+    private var tone: TileTone {
+        guard on, device.available else { return .rest }
+        if case .light = device { return .lit(tint) }
+        let slider = tile.size == TileSize(1, 2)
+        return tile.options.glow == true || slider ? TileTone.lit(tint) : TileTone.on
+    }
+
+    private var fill: Double? {
+        let sliding = tile.size == TileSize(1, 2) && adjustable
+        let small = tile.size == TileSize(1, 1) && adjustable && device.kind == "light"
+        return sliding || small ? level / 100 : nil
+    }
+
+    private var meta: String {
+        if let error { return error }
+        let state = adjustable && on ? "\(Int(level))%" : device.state.text
+        return [tile.options.hideRoom == true ? nil : device.room, tile.options.hideStatus == true ? nil : state].compactMap(\.self).joined(separator: " · ")
+    }
+
+    private var levelAction: ((Double) -> Void)? {
+        guard adjustable else { return nil }
+        return { commit($0) }
+    }
+
+    var body: some View {
+        content
+            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill)
+            .opacity(device.available ? 1 : 0.55)
+            .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(device.name), \(device.state.text)")
+            .accessibilityAdjustableAction { direction in
+                guard adjustable else { return }
+                commit(min(100, max(0, level + (direction == .increment ? 10 : -10))))
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch (tile.size.columns, tile.size.rows) {
+        case (1, 1):
+            VStack(spacing: 8) {
+                symbol(28)
+                Text(tile.label ?? device.name)
+                    .font(.system(size: 12, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(tone.primary)
+            .padding(8)
+        case (1, 2) where adjustable:
+            SplitLabels(fill: level / 100, top: .rest, bottom: tone) { ink in
+                VStack(alignment: .leading) {
+                    Text(level == 0 ? "Off" : "\(Int(level))%")
+                        .font(.title2.weight(.medium))
+                        .contentTransition(.numericText(value: level))
+                    Spacer()
+                    symbol(22, ink: ink)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                }
+                .foregroundStyle(ink.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+            }
+        case (2, 2) where adjustable:
+            HStack(spacing: 12) {
+                VStack(alignment: .leading) {
+                    TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
+                    Spacer()
+                    Text(tile.label ?? device.name).font(.headline.weight(.medium)).lineLimit(2)
+                    Text(meta).font(.footnote).foregroundStyle(tone.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
+                LevelPill(level: level, tone: tone)
+                    .frame(width: 64)
+            }
+            .foregroundStyle(tone.primary)
+            .padding(12)
+        default:
+            HStack(spacing: 12) {
+                TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(tone.primary)
+            .padding(.horizontal, 14)
+        }
+    }
+
+    private var spinning: Bool { device.kind == "fan" && on && icon == "fan" }
+
+    private func symbol(_ size: CGFloat, ink: TileTone? = nil) -> some View {
+        let ink = ink ?? tone
+        return Image(systemName: TileIcons.symbol(icon))
+            .font(.system(size: size, weight: .regular))
+            .symbolVariant(on ? .fill : .none)
+            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
+            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spinning)
+            .contentTransition(.symbolEffect(.replace))
+    }
+
+    private func toggle() {
+        guard let command = device.tapCommand else { return }
+        Haptics.tap()
+        run(command)
+    }
+
+    private func commit(_ value: Double) {
+        draft = value
+        let command: DeviceCommand = device.kind == "fan" ? .fanSpeed(value) : value == 0 ? .power(false) : .brightness(value)
+        run(command)
+    }
+
+    private func run(_ command: DeviceCommand) {
+        Task {
+            do {
+                try await store.send(device, command)
+                error = nil
+            } catch {
+                Haptics.error()
+                self.error = error.localizedDescription
+            }
+            draft = nil
+        }
+    }
+}
+
+/// A level's words drawn twice and cut at the fill line, so they read over the empty part and the fill alike.
+struct SplitLabels<Content: View>: View {
+    var fill: Double
+    var top: TileTone
+    var bottom: TileTone
+    @ViewBuilder var content: (TileTone) -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            let line = proxy.size.height * (1 - fill)
+            ZStack {
+                content(top).mask(alignment: .top) { Rectangle().frame(height: max(0, line)) }
+                content(bottom).mask(alignment: .bottom) { Rectangle().frame(height: max(0, proxy.size.height - line)) }
+            }
+            .animation(Tiles.spring, value: fill)
+        }
+    }
+}
+
+/// The level beside a large tile: a rounded track that fills from the bottom.
+struct LevelPill: View {
+    var level: Double
+    var tone: TileTone
+
+    var body: some View {
+        GeometryReader { proxy in
+            let shape = RoundedRectangle(cornerRadius: Tiles.radius - 12, style: .continuous)
+            ZStack(alignment: .bottom) {
+                shape.fill(tone == .rest ? Color.primary.opacity(0.08) : Color.white.opacity(0.28))
+                shape.fill(tone == .rest ? Color.primary.opacity(0.12) : Color.white.opacity(0.62))
+                    .frame(height: proxy.size.height * level / 100)
+            }
+            .clipShape(shape)
+            .animation(Tiles.spring, value: level)
+        }
+    }
+}

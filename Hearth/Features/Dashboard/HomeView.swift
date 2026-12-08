@@ -1,0 +1,187 @@
+import SwiftUI
+
+enum HomeSheet: Identifiable {
+    case tile(String)
+    case confirm(Device, DeviceCommand)
+
+    var id: String {
+        switch self {
+        case .tile(let id): "tile:\(id)"
+        case .confirm(let device, _): "confirm:\(device.id)"
+        }
+    }
+}
+
+/// The dashboard: the person's saved layout on the web's grid, over their background. `room` comes from the iPad sidebar.
+struct HomeView: View {
+    var room: String?
+    @Environment(AppModel.self) private var app
+    @Environment(HomeStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage("page") private var pageId = "home"
+    @State private var chosenRoom: String?
+    @State private var sheet: HomeSheet? = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : HomeSheet.tile($0) }
+    @State private var width: CGFloat = 0
+    @State private var lock = ScrollLock()
+    @Namespace private var zoom
+
+    private var shownRoom: String? { room ?? chosenRoom }
+    private var padding: CGFloat { min(32, max(16, width * 0.04)) }
+    private var gridWidth: CGFloat { min(1240, width - padding * 2) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    PageHeader(title: title, subtitle: subtitle)
+                    if let snapshot = store.snapshot {
+                        let tiles = tiles(snapshot)
+                        if room == nil, sizeClass == .compact, rooms(snapshot).count > 1 { RoomBar(rooms: rooms(snapshot), selection: $chosenRoom).onBackground() }
+                        if tiles.isEmpty {
+                            empty(snapshot)
+                        } else if gridWidth > 0 {
+                            DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: shownRoom == nil)
+                        }
+                    } else if let error = store.loadError {
+                        ContentUnavailableView {
+                            Label("Could not load your home", systemImage: "wifi.exclamationmark")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Try again") { Task { await store.refresh() } }.buttonStyle(.glass)
+                        }
+                        .padding(.top, 80)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
+                    }
+                }
+                .frame(width: max(0, gridWidth))
+                .padding(.bottom, 40)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDisabled(lock.locked)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .background { Wallpaper(background: app.background, photo: app.photo) }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .refreshable { await store.refresh() }
+            .sheet(item: $sheet) { sheet in
+                Group {
+                    switch sheet {
+                    case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
+                    case .confirm(let device, let command): ConfirmSheet(device: device, command: command, openMethod: store.snapshot?.openMethod ?? "hold")
+                    }
+                }
+                .environment(store)
+                .navigationTransition(.zoom(sourceID: sheet.zoomID, in: zoom))
+            }
+        }
+        .environment(\.openTile, EnvironmentAction { sheet = .tile($0) })
+        .environment(\.confirmCommand, EnvironmentAction { sheet = .confirm($0.0, $0.1) })
+        .environment(\.tileNamespace, zoom)
+        .environment(\.scrollLock, lock)
+    }
+
+    private var page: DashboardPage? {
+        guard let pages = store.snapshot?.pages else { return nil }
+        return pages.first { $0.id == pageId } ?? pages.first
+    }
+
+    private func tiles(_ snapshot: HomeSnapshot) -> [Tile] {
+        let tiles = DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices)
+        guard let shownRoom else { return tiles }
+        return tiles.filter { snapshot.device($0.link)?.room == shownRoom }
+    }
+
+    private func rooms(_ snapshot: HomeSnapshot) -> [String] {
+        let used = Set(DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices).compactMap { snapshot.device($0.link)?.room })
+        return snapshot.rooms.filter(used.contains)
+    }
+
+    private var title: String {
+        if let shownRoom, room != nil { return shownRoom }
+        let hour = Calendar.current.component(.hour, from: Date())
+        let words = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
+        return app.account.map { "\(words), \($0.firstName)" } ?? words
+    }
+
+    private var subtitle: String {
+        let date = Date().formatted(.dateTime.weekday(.wide).month(.wide).day())
+        guard let devices = store.snapshot?.devices else { return date }
+        let lights = devices.filter { $0.kind == "light" && $0.isOn }.count
+        var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"]
+        if let current = devices.lazy.compactMap({ if case .thermostat(let e) = $0 { e.current } else { nil } }).first {
+            parts.append("\(Temperature.format(current))° inside")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if !store.live {
+            ToolbarItem(placement: .topBarTrailing) {
+                Image(systemName: "wifi.slash")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Not live. Changes made elsewhere show when the connection returns.")
+            }
+        }
+        if let pages = store.snapshot?.pages, pages.count > 1 {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
+                        ForEach(pages) { Text($0.name).tag($0.id) }
+                    }
+                } label: {
+                    Label(page?.name ?? "Pages", systemImage: "rectangle.stack")
+                }
+            }
+        }
+    }
+
+    private func empty(_ snapshot: HomeSnapshot) -> some View {
+        ContentUnavailableView {
+            Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
+        } description: {
+            Text(snapshot.integrations.isEmpty ? "Connect Home Assistant in Hearth on the web, then add tiles." : "Add tiles in Hearth on the web and they show here.")
+        }
+        .padding(.top, 60)
+    }
+}
+
+private extension HomeSheet {
+    var zoomID: String {
+        if case .tile(let id) = self { return id }
+        return id
+    }
+}
+
+/// Rooms as a scrolling row of glass tabs, one tap away, as on the web dashboard.
+struct RoomBar: View {
+    let rooms: [String]
+    @Binding var selection: String?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    chip("All", nil)
+                    ForEach(rooms, id: \.self) { chip($0, $0) }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    @ViewBuilder private func chip(_ title: String, _ value: String?) -> some View {
+        let button = Button(title) {
+            Haptics.tick()
+            withAnimation(Tiles.spring) { selection = value }
+        }
+        .font(.subheadline.weight(.medium))
+        if selection == value {
+            button.buttonStyle(.glassProminent).tint(Color(uiColor: .label)).foregroundStyle(Color(uiColor: .systemBackground))
+        } else {
+            button.buttonStyle(.glass)
+        }
+    }
+}
