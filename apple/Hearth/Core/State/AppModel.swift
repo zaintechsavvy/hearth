@@ -93,6 +93,25 @@ final class AppModel {
         await loadBackground()
     }
 
+    /// Shows a background at once and saves it for every screen this person signs in on, keeping what the app does not draw, such as saved gradients.
+    func choose(_ next: SyncedBackground, gradient: JSONValue? = nil, photo image: UIImage? = nil) async throws {
+        background = next
+        if let image { photo = image } else if next.wallpaper != "photo" { photo = nil }
+        guard let client else { return }
+        var saved: [String: JSONValue] = [:]
+        if case .object(let object)? = try? await client.savedBackground() { saved = object }
+        var gradients: [JSONValue] = []
+        if case .array(let list)? = saved["gradients"] { gradients = list }
+        let ids = gradients.compactMap { (item: JSONValue) -> JSONValue? in if case .object(let made) = item { made["id"] } else { nil } }
+        if case .object(let made)? = gradient, let id = made["id"], !ids.contains(id) { gradients.append(.object(made)) }
+        saved["wallpaper"] = .string(next.wallpaper)
+        saved["gradient"] = gradient ?? saved["gradient"] ?? .null
+        saved["gradients"] = .array(gradients)
+        saved["photo"] = next.photo.map { .object(["id": .string($0.id), "blur": .number($0.blur), "dim": .number($0.dim)]) } ?? saved["photo"] ?? .null
+        saved["savedAt"] = nil
+        try await client.change("background", "PUT", saved)
+    }
+
     func loadBackground() async {
         guard let client, let saved = try? await client.background() else { return }
         background = saved
