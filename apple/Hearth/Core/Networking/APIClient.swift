@@ -94,11 +94,6 @@ struct APIClient: Sendable {
         return try Self.decoder.decode(SceneRun.self, from: try await data(request(path, method: "POST")).0)
     }
 
-    func activity(before: String?) async throws -> ActivityPage {
-        let query = before.flatMap { $0.addingPercentEncoding(withAllowedCharacters: Self.pathAllowed) }.map { "?before=\($0)" } ?? ""
-        return try await get("/api/activity\(query)")
-    }
-
     func automations() async throws -> [Automation] { try await get("/api/automations", as: AutomationList.self).automations }
 
     func background() async throws -> SyncedBackground? { try await get("/api/v1/background") }
@@ -161,6 +156,54 @@ struct APIClient: Sendable {
     func pushToken(_ token: String, environment: String, register: Bool = true) async throws {
         let body: [String: String] = register ? ["token": token, "environment": environment, "bundleId": Bundle.main.bundleIdentifier ?? "", "label": await UIDevice.current.name] : ["token": token]
         _ = try await data(request("/api/v1/push/apns", method: register ? "POST" : "DELETE", body: try Self.encoder.encode(body)))
+    }
+
+    /// Sends a change to `/api/v1/<path>` with a JSON body and returns what it made.
+    @discardableResult
+    func change(_ path: String, _ method: String, _ body: [String: JSONValue] = [:]) async throws -> ActionReply {
+        try Self.decoder.decode(ActionReply.self, from: try await data(request("/api/v1/\(path)", method: method, body: try Self.encoder.encode(body))).0)
+    }
+
+    func settings() async throws -> HomeSettings { try await get("/api/v1/settings") }
+
+    /// The background exactly as saved, so saving it back keeps the fields the app does not draw, such as saved gradients.
+    func savedBackground() async throws -> JSONValue { try await get("/api/v1/background") }
+
+    func uploadPhoto(_ jpeg: Data, width: Int, height: Int) async throws -> String {
+        struct Reply: Decodable { var id: String }
+        var request = request("/api/backgrounds", method: "POST", body: jpeg, headers: ["X-Image-Width": String(width), "X-Image-Height": String(height)])
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        return try Self.decoder.decode(Reply.self, from: try await data(request).0).id
+    }
+
+    func activity(before: String?, category: String? = nil, room: String? = nil) async throws -> ActivityPage {
+        var query = URLComponents()
+        query.queryItems = [("before", before), ("category", category), ("room", room)].compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
+        return try await get("/api/activity?\(query.percentEncodedQuery ?? "")")
+    }
+
+    func assistant() async throws -> AssistantStatus { try await get("/api/assistant") }
+
+    func ask(_ messages: [AssistantTurn]) async throws -> AssistantReply {
+        struct Body: Encodable { var messages: [AssistantTurn] }
+        return try Self.decoder.decode(AssistantReply.self, from: try await data(request("/api/assistant", method: "POST", body: try Self.encoder.encode(Body(messages: messages)))).0)
+    }
+
+    func signUp(name: String, email: String, password: String) async throws -> (token: String, account: Account) {
+        struct Body: Encodable { var name: String; var email: String; var password: String }
+        struct Reply: Decodable { var user: Account }
+        let (body, response) = try await data(request("/api/auth/sign-up/email", method: "POST", body: try Self.encoder.encode(Body(name: name, email: email, password: password))))
+        guard let token = response.value(forHTTPHeaderField: "set-auth-token") else { throw APIError(status: 0, message: "This Hearth server is too old for the app. Update it, then sign in again.") }
+        return (token, try Self.decoder.decode(Reply.self, from: body).user)
+    }
+
+    func changePassword(from current: String, to next: String) async throws {
+        struct Body: Encodable { var currentPassword: String; var newPassword: String; var revokeOtherSessions: Bool }
+        _ = try await data(request("/api/auth/change-password", method: "POST", body: try Self.encoder.encode(Body(currentPassword: current, newPassword: next, revokeOtherSessions: false))))
+    }
+
+    func deleteAccount(password: String) async throws {
+        _ = try await data(request("/api/auth/delete-user", method: "POST", body: try Self.encoder.encode(["password": password])))
     }
 
     func signOut() async {

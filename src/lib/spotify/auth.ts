@@ -3,6 +3,12 @@ import { createHash, randomBytes } from "node:crypto";
 /** Reading playlists, the library, and what played lately, and seeing and moving what plays. */
 export const SPOTIFY_SCOPES = ["playlist-read-private", "playlist-read-collaborative", "user-library-read", "user-follow-read", "user-read-recently-played", "user-read-playback-state", "user-read-currently-playing", "user-modify-playback-state"];
 
+/** How long the native app's sign in address works before it has to ask for another. */
+export const NATIVE_TICKET_MS = 2 * 60_000;
+
+/** Where Spotify's answer goes for a sign in the native app started, which its browser session catches. */
+export const NATIVE_RETURN = "hearth://spotify";
+
 /** Holds the PKCE verifier between sending someone to Spotify and Spotify sending them back. */
 export const SIGN_IN_COOKIE = "hearth_spotify_sign_in";
 

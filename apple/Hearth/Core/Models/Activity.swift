@@ -12,6 +12,7 @@ struct ActivityEntry: Codable, Hashable, Sendable, Identifiable {
     var by: String?
     var via: String?
     var group: [ActivityEntry]?
+    var deviceIds: [String]?
 
     var date: Date { ISO8601.parse(at) ?? .distantPast }
 

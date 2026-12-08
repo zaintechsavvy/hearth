@@ -24,6 +24,10 @@ struct HomeView: View {
     @State private var width: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
+    /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
+    @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
+    /// `-ask YES` opens the assistant on launch, for screenshots and UI tests.
+    @State private var asking = UserDefaults.standard.bool(forKey: "ask")
     @Namespace private var zoom
 
     private var shownRoom: String? { room ?? chosenRoom }
@@ -36,10 +40,17 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    PageHeader(title: title, subtitle: subtitle)
-                    if let snapshot = store.snapshot {
+                    let welcoming = room == nil && editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
+                    if !welcoming { PageHeader(title: title, subtitle: subtitle) }
+                    if welcoming {
+                        WelcomeView { welcome = false }
+                    } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
-                        if editor == nil, room == nil, sizeClass == .compact, rooms(snapshot).count > 1 { RoomBar(rooms: rooms(snapshot), selection: $chosenRoom).onBackground() }
+                        if let editor, room == nil {
+                            PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
+                        } else if room == nil, snapshot.rooms.count > 1 {
+                            RoomBar(rooms: snapshot.rooms, selection: $chosenRoom).onBackground()
+                        }
                         if let error = editor?.error { Text(error).font(.footnote).foregroundStyle(.red) }
                         if tiles.isEmpty {
                             empty(snapshot)
@@ -70,6 +81,7 @@ struct HomeView: View {
             .toolbar { toolbar }
             .refreshable { await store.refresh() }
             .task { startFromLaunch() }
+            .task(id: store.snapshot?.pages.map(\.id)) { await followSchedule() }
             .sheet(item: $sheet) { sheet in
                 Group {
                     switch sheet {
@@ -89,6 +101,7 @@ struct HomeView: View {
                     }
                 }
             }
+            .sheet(isPresented: $asking) { AssistantSheet(first: UserDefaults.standard.string(forKey: "askText")).environment(store) }
             .safeAreaInset(edge: .bottom) {
                 if let undo = editor?.undo {
                     UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
@@ -123,6 +136,33 @@ struct HomeView: View {
         }
     }
 
+    /// Saves the page being edited, then edits another.
+    private func switchPage(_ id: String) {
+        guard let editor, id != editor.pageId else { return }
+        Task {
+            await editor.finish()
+            pageId = id
+            guard let snapshot = store.snapshot, let page = snapshot.pages.first(where: { $0.id == id }) else { return }
+            withAnimation(Tiles.spring) { self.editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
+        }
+    }
+
+    /// A time-of-day page takes over when its window starts and hands back to the first page when it ends, so a page picked by hand in between stays put.
+    private func followSchedule() async {
+        var applied: String?
+        var started = false
+        while !Task.isCancelled {
+            let pages = store.snapshot?.pages.map(\.id) ?? []
+            let rule = PageSchedule.active(pages: pages)
+            if editor == nil, !started || rule?.id != applied {
+                if let rule { withAnimation(Tiles.spring) { pageId = rule.pageId } } else if started, let first = pages.first { withAnimation(Tiles.spring) { pageId = first } }
+                applied = rule?.id
+                started = true
+            }
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
     private func finishEditing() {
         guard let editor else { return }
         Haptics.tap()
@@ -141,11 +181,6 @@ struct HomeView: View {
         let tiles = DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices)
         guard let shownRoom else { return tiles }
         return tiles.filter { snapshot.device($0.link)?.room == shownRoom }
-    }
-
-    private func rooms(_ snapshot: HomeSnapshot) -> [String] {
-        let used = Set(DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices).compactMap { snapshot.device($0.link)?.room })
-        return snapshot.rooms.filter(used.contains)
     }
 
     private var title: String {
@@ -178,6 +213,9 @@ struct HomeView: View {
             }
         } else if room == nil, store.snapshot != nil {
             ToolbarItem(placement: .topBarTrailing) {
+                Button("Ask Hearth", systemImage: "sparkles") { asking = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { startEditing() }
             }
         }
@@ -205,7 +243,7 @@ struct HomeView: View {
         ContentUnavailableView {
             Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
         } description: {
-            Text(snapshot.integrations.isEmpty ? "Connect Home Assistant in Hearth on the web, then add tiles." : "Add tiles in Hearth on the web and they show here.")
+            Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : snapshot.integrations.isEmpty ? "Connect Home Assistant in Settings, then add tiles." : "Tap Edit to add tiles, or start from a template.")
         }
         .padding(.top, 60)
     }

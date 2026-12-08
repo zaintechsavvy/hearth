@@ -9,6 +9,7 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var rooms: [String]
     var openMethod: String
     var pinLength: Int?
+    var bedtime: Bedtime?
     var sun: SunTimes?
 
     func device(_ id: String?) -> Device? {
