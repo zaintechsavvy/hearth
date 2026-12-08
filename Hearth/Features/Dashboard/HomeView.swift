@@ -24,6 +24,8 @@ struct HomeView: View {
     @State private var width: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
+    /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
+    @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
     @Namespace private var zoom
 
     private var shownRoom: String? { room ?? chosenRoom }
@@ -36,8 +38,11 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    PageHeader(title: title, subtitle: subtitle)
-                    if let snapshot = store.snapshot {
+                    let welcoming = room == nil && editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
+                    if !welcoming { PageHeader(title: title, subtitle: subtitle) }
+                    if welcoming {
+                        WelcomeView { welcome = false }
+                    } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
                         if let editor, room == nil {
                             PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()

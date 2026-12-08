@@ -43,9 +43,11 @@ final class AppModel {
         }
     }
 
-    func signIn(server text: String, email: String, password: String) async throws {
+    /// Signs in, or with a `name` makes a new account first, as the web's sign up does.
+    func signIn(server text: String, name: String? = nil, email: String, password: String) async throws {
         guard let url = APIClient.normalize(text) else { throw APIError(status: 0, message: "Enter your Hearth address, such as hearth.example.com.") }
-        let (token, account) = try await APIClient(server: url, token: nil).signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
+        let client = APIClient(server: url, token: nil), email = email.trimmingCharacters(in: .whitespaces)
+        let (token, account) = if let name { try await client.signUp(name: name, email: email, password: password) } else { try await client.signIn(email: email, password: password) }
         Keychain.save(token)
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
