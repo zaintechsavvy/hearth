@@ -42,7 +42,7 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 
 ## Extensions
 
-`Hearth/Core` is compiled into the app and into both extensions (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extensions build with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error.
+`Hearth/Core` is compiled into the app and into both extensions (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extensions build with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error. The demo home's cameras and music live under `Features`, so `DemoCameras.swift`, `DemoMusic.swift` and `SpotifyAPI.swift` are added to the extensions one by one in the `Hearth` folder's exceptions; a new file `Core` needs from `Features` goes on that list.
 
 They reach the home through `HomeService`: the app's live `HomeStore` while the app runs, otherwise the server address in the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group. The app writes its latest snapshot to the group as `home.json` and reloads widgets and controls whenever the home changes.
 
@@ -63,4 +63,8 @@ Live Activities start locally from the stream. Push updates and push-to-start wo
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. `-page <page id>` picks a dashboard page, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-wallSettings YES` opens its settings.
+
+## Cameras
+
+Cameras play live over HLS that Hearth relays, so AVPlayer sends the bearer token with every playlist and segment: Home Assistant cameras through `/api/devices/<id>/camera/hls`, and RTSP cameras through go2rtc's HLS at `/api/v1/cameras/<id>/hls/stream.m3u8`. When no frame plays, the tile shows a fresh still every two seconds and tries live again every two minutes, as the web does. iOS has no WebRTC without a package, so the doorbell's Talk is web only.

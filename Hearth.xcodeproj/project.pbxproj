@@ -43,6 +43,27 @@
 		};
 /* End PBXCopyFilesBuildPhase section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A1000000000000000000B101 /* Exceptions for "Hearth" folder in "HearthWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Features/Cameras/DemoCameras.swift,
+				Features/Music/DemoMusic.swift,
+				Features/Music/SpotifyAPI.swift,
+			);
+			target = A1000000000000000000E002 /* HearthWidgets */;
+		};
+		A1000000000000000000B102 /* Exceptions for "Hearth" folder in "HearthNotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Features/Cameras/DemoCameras.swift,
+				Features/Music/DemoMusic.swift,
+				Features/Music/SpotifyAPI.swift,
+			);
+			target = A1000000000000000000E003 /* HearthNotificationService */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileReference section */
 		A1000000000000000000A001 /* Hearth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hearth.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000A002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -51,7 +72,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A1000000000000000000B001 /* Hearth */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Hearth; sourceTree = "<group>"; };
+		A1000000000000000000B001 /* Hearth */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A1000000000000000000B101 /* Exceptions for "Hearth" folder in "HearthWidgets" target */, A1000000000000000000B102 /* Exceptions for "Hearth" folder in "HearthNotificationService" target */, ); path = Hearth; sourceTree = "<group>"; };
 		A1000000000000000000B002 /* Config */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Config; sourceTree = "<group>"; };
 		A1000000000000000000B003 /* HearthWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HearthWidgets; sourceTree = "<group>"; };
 		A1000000000000000000B005 /* HearthNotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HearthNotificationService; sourceTree = "<group>"; };

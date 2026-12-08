@@ -113,6 +113,8 @@ struct Sensor: Codable, Hashable, Sendable {
 struct Event: Codable, Hashable, Sendable {
     var eventClass: String
     var last: String?
+    var camera: String?
+    var hideListen: Bool?
 }
 
 struct SceneEntity: Codable, Hashable, Sendable {
@@ -131,6 +133,7 @@ enum Device: Hashable, Sendable, Identifiable {
     case sensor(Entity<Sensor>)
     case event(Entity<Event>)
     case scene(Entity<SceneEntity>)
+    case mediaPlayer(Entity<MediaPlayer>)
     case other(kind: String, DeviceBase)
 
     var base: DeviceBase {
@@ -145,6 +148,7 @@ enum Device: Hashable, Sendable, Identifiable {
         case .sensor(let e): e.base
         case .event(let e): e.base
         case .scene(let e): e.base
+        case .mediaPlayer(let e): e.base
         case .other(_, let base): base
         }
     }
@@ -161,6 +165,7 @@ enum Device: Hashable, Sendable, Identifiable {
         case .sensor: "sensor"
         case .event: "event"
         case .scene: "scene"
+        case .mediaPlayer: "media_player"
         case .other(let kind, _): kind
         }
     }
@@ -183,6 +188,7 @@ enum Device: Hashable, Sendable, Identifiable {
         case .sensor(let e): return .sensor(moved(e))
         case .event(let e): return .event(moved(e))
         case .scene(let e): return .scene(moved(e))
+        case .mediaPlayer(let e): return .mediaPlayer(moved(e))
         case .other(let kind, var base): base.room = room; return .other(kind: kind, base)
         }
     }
@@ -225,6 +231,7 @@ extension Device: Codable {
             case "sensor": self = .sensor(try Entity(from: decoder))
             case "event": self = .event(try Entity(from: decoder))
             case "scene": self = .scene(try Entity(from: decoder))
+            case "media_player": self = .mediaPlayer(try Entity(from: decoder))
             default: self = .other(kind: kind, try DeviceBase(from: decoder))
             }
         } catch {
@@ -246,6 +253,7 @@ extension Device: Codable {
         case .sensor(let e): try e.encode(to: encoder)
         case .event(let e): try e.encode(to: encoder)
         case .scene(let e): try e.encode(to: encoder)
+        case .mediaPlayer(let e): try e.encode(to: encoder)
         case .other(_, let base): try base.encode(to: encoder)
         }
     }
