@@ -68,6 +68,13 @@ struct HearthScene: Codable, Hashable, Sendable, Identifiable {
     var actions: [SceneAction]
 }
 
+/// What `createScene` and `updateScene` take.
+struct SceneInput: Codable {
+    var name: String
+    var icon: String?
+    var actions: [SceneAction]
+}
+
 struct SceneRun: Codable, Sendable {
     struct Failure: Codable, Sendable {
         var name: String

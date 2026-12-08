@@ -1,0 +1,241 @@
+import SwiftUI
+
+/// Makes or changes a Hearth scene: the devices in it and how each is set when it runs. Locks only lock and doors only close.
+struct SceneEditor: View {
+    let scene: HearthScene?
+    @Environment(HomeStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var icon: String
+    @State private var chosen: [Chosen]
+    @State private var query = ""
+    @State private var error: String?
+    @State private var saving = false
+    @State private var deleting = false
+
+    struct Chosen: Hashable {
+        var deviceId: String
+        var commands: [DeviceCommand]
+    }
+
+    private static let icons = ["clapperboard", "moon", "sun", "sparkles", "house", "tv", "bed", "coffee", "music", "star", "shield", "lock"]
+
+    init(scene: HearthScene?) {
+        self.scene = scene
+        _name = State(initialValue: scene?.name ?? "")
+        _icon = State(initialValue: scene?.icon ?? "clapperboard")
+        var grouped: [Chosen] = []
+        for action in scene?.actions ?? [] {
+            guard let command = action.command else { continue }
+            if let index = grouped.firstIndex(where: { $0.deviceId == action.deviceId }) { grouped[index].commands.append(command) } else { grouped.append(Chosen(deviceId: action.deviceId, commands: [command])) }
+        }
+        _chosen = State(initialValue: grouped)
+    }
+
+    private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !SceneState.capture($0).isEmpty } }
+    private var rooms: [(String, [Device])] {
+        let included = Set(chosen.map(\.deviceId))
+        let terms = query.lowercased().split(separator: " ").map(String.init)
+        let left = candidates.filter { device in
+            !included.contains(device.id) && terms.allSatisfy { term in [device.name, device.room ?? "", device.kind].contains { $0.lowercased().contains(term) } }
+        }
+        return Dictionary(grouping: left) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Name") {
+                    TextField("Movie night", text: $name)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(Self.icons, id: \.self) { option in
+                            Button {
+                                Haptics.tick()
+                                icon = option
+                            } label: {
+                                Image(systemName: TileIcons.symbol(option))
+                                    .font(.system(size: 17))
+                                    .frame(maxWidth: .infinity, minHeight: 42)
+                                    .foregroundStyle(icon == option ? Color.tile("violet") : .secondary)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(icon == option ? Color.tile("violet").opacity(0.16) : Color.primary.opacity(0.05)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(option)
+                            .accessibilityAddTraits(icon == option ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Section {
+                    if chosen.isEmpty {
+                        Text("Nothing yet. Add a device below, then choose what it does.").foregroundStyle(.secondary)
+                    }
+                    ForEach($chosen, id: \.deviceId) { $item in
+                        if let device = store.snapshot?.device(item.deviceId) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).frame(width: 30, height: 30).background(Circle().fill(Color.primary.opacity(0.07)))
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(device.name).font(.body.weight(.medium))
+                                        if let room = device.room { Text(room).font(.caption).foregroundStyle(.secondary) }
+                                    }
+                                }
+                                SceneState(device: device, commands: $item.commands)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                    .onDelete { chosen.remove(atOffsets: $0) }
+                } header: {
+                    Text(chosen.isEmpty ? "In this scene" : "In this scene · \(chosen.count)")
+                } footer: {
+                    if !chosen.isEmpty { Text("Swipe a device to take it out.") }
+                }
+                Section("Add devices") {
+                    TextField("Lamp, kitchen, fan", text: $query).textInputAutocapitalization(.never)
+                    if rooms.isEmpty { Text(query.isEmpty ? "Every device is in the scene." : "Nothing matches that.").foregroundStyle(.secondary) }
+                }
+                ForEach(rooms, id: \.0) { room, devices in
+                    Section(room) {
+                        ForEach(devices) { device in
+                            Button {
+                                Haptics.tap()
+                                withAnimation { chosen.append(Chosen(deviceId: device.id, commands: SceneState.capture(device))) }
+                            } label: {
+                                LabeledContent(device.name) { Image(systemName: "plus.circle.fill").foregroundStyle(Color.tile("violet")) }
+                            }
+                            .foregroundStyle(.primary)
+                            .accessibilityLabel("Add \(device.name)")
+                        }
+                    }
+                }
+                if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
+                if let scene {
+                    Section {
+                        Button("Delete scene", role: .destructive) { deleting = true }
+                            .frame(maxWidth: .infinity)
+                            .confirmationDialog("Delete \(scene.name)?", isPresented: $deleting, titleVisibility: .visible) {
+                                Button("Delete", role: .destructive) { Task { await remove(scene) } }
+                            }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(scene.map { "Edit \($0.name)" } ?? "New scene")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .confirm) { Task { await save() } } label: { Text(scene == nil ? "Create" : "Save") }
+                        .disabled(saving || chosen.isEmpty || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationSizing(.page)
+    }
+
+    private func save() async {
+        saving = true
+        defer { saving = false }
+        let input = SceneInput(name: name, icon: icon, actions: chosen.flatMap { item in item.commands.map { SceneAction(deviceId: item.deviceId, command: $0) } })
+        do {
+            if let scene { try await store.perform("updateScene", .string(scene.id), JSONValue(input)) } else { try await store.perform("createScene", JSONValue(input)) }
+            Haptics.success()
+            dismiss()
+        } catch {
+            Haptics.error()
+            withAnimation { self.error = error.localizedDescription }
+        }
+    }
+
+    private func remove(_ scene: HearthScene) async {
+        do {
+            try await store.perform("deleteScene", .string(scene.id))
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// How one device is set when the scene runs, as `ActionControls` in `scene-editor.tsx`.
+private struct SceneState: View {
+    let device: Device
+    @Binding var commands: [DeviceCommand]
+
+    private static let entry: Set<String> = ["garage", "door", "gate"]
+
+    /// Ports `captureState`: the commands that recreate a device as it is now.
+    static func capture(_ device: Device) -> [DeviceCommand] {
+        switch device {
+        case .light(let e):
+            guard e.on else { return [.power(false)] }
+            let shade: [DeviceCommand] = e.colorMode == "color" ? e.color.map { [.color(hue: $0.hue, saturation: $0.saturation)] } ?? []
+                : e.colorMode == "white" ? e.temperature.map { [.temperature(kelvin: $0)] } ?? [] : []
+            return shade + [e.dimmable ? .brightness(e.brightness) : .power(true)]
+        case .fan(let e): return e.on && e.adjustable ? [.fanSpeed(e.speed)] : [.power(e.on)]
+        case .switch(let e): return [.power(e.on)]
+        case .thermostat(let e): return e.mode == "off" || e.target == nil ? [.thermostatMode(e.mode)] : [.thermostatMode(e.mode), .targetTemperature(e.target ?? e.min)]
+        case .lock: return [.lock(true)]
+        case .cover(let e): return !entry.contains(e.coverClass) && e.canSetPosition && e.position != nil ? [.coverPosition(e.position ?? 0)] : [.cover("close")]
+        default: return []
+        }
+    }
+
+    private var on: Bool { !commands.contains(.power(false)) }
+
+    var body: some View {
+        switch device {
+        case .light(let e):
+            let brightness = commands.lazy.compactMap { if case .brightness(let v) = $0 { v } else { nil } }.first ?? (e.brightness > 0 ? e.brightness : 100)
+            let shade = commands.filter { if case .color = $0 { true } else if case .temperature = $0 { true } else { false } }
+            onOff { next in next ? shade + [e.dimmable ? .brightness(brightness) : .power(true)] : [.power(false)] }
+            if on && e.dimmable {
+                RuleSlider(title: "Brightness", value: Binding(get: { brightness }, set: { commands = shade + [.brightness($0)] }), range: 1...100, step: 1) { "\(Int($0))%" }
+            }
+        case .fan(let e):
+            let speed = commands.lazy.compactMap { if case .fanSpeed(let v) = $0 { v } else { nil } }.first ?? (e.speed > 0 ? e.speed : 50)
+            onOff { next in !next ? [.power(false)] : e.adjustable ? [.fanSpeed(speed)] : [.power(true)] }
+            if on && e.adjustable {
+                RuleSlider(title: "Speed", value: Binding(get: { speed }, set: { commands = [.fanSpeed($0)] }), range: 1...100, step: 1) { "\(Int($0))%" }
+            }
+        case .switch:
+            onOff(isOn: commands.contains(.power(true))) { [.power($0)] }
+        case .thermostat(let e):
+            let mode = commands.lazy.compactMap { if case .thermostatMode(let m) = $0 { m } else { nil } }.first ?? e.mode
+            let target = commands.lazy.compactMap { if case .targetTemperature(let v) = $0 { v } else { nil } }.first ?? e.target ?? e.min
+            Picker("Mode", selection: Binding(get: { mode }, set: { next in commands = next == "off" ? [.thermostatMode("off")] : [.thermostatMode(next), .targetTemperature(target)] })) {
+                ForEach(e.modes, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if mode != "off" {
+                RuleSlider(title: "Temperature", value: Binding(get: { target }, set: { commands = [.thermostatMode(mode), .targetTemperature($0)] }), range: e.min...e.max, step: e.step) { "\(Temperature.format($0))°\(e.unit)" }
+            }
+        case .lock:
+            Text("Locks. A scene can lock, but never unlock.").font(.footnote).foregroundStyle(.secondary)
+        case .cover(let e) where Self.entry.contains(e.coverClass):
+            Text("Closes. A scene can close it, but never open it.").font(.footnote).foregroundStyle(.secondary)
+        case .cover(let e) where e.canSetPosition:
+            let position = commands.lazy.compactMap { if case .coverPosition(let v) = $0 { v } else if case .cover(let a) = $0 { a == "open" ? 100 : 0 } else { nil } }.first ?? 0
+            RuleSlider(title: "Open", value: Binding(get: { position }, set: { commands = [.coverPosition($0)] }), range: 0...100, step: 5) { $0 == 0 ? "Closed" : "\(Int($0))%" }
+        case .cover:
+            Picker("State", selection: Binding(get: { commands.contains(.cover("open")) ? "open" : "close" }, set: { commands = [.cover($0)] })) {
+                Text("Open").tag("open")
+                Text("Close").tag("close")
+            }
+            .pickerStyle(.segmented)
+        default:
+            EmptyView()
+        }
+    }
+
+    private func onOff(isOn: Bool? = nil, _ build: @escaping (Bool) -> [DeviceCommand]) -> some View {
+        Picker("\(device.name) in this scene", selection: Binding(get: { isOn ?? on }, set: { commands = build($0) })) {
+            Text("On").tag(true)
+            Text("Off").tag(false)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}

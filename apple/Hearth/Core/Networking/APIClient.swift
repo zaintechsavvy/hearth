@@ -92,7 +92,7 @@ struct APIClient: Sendable {
         return (try? Self.decoder.decode(Reply.self, from: reply.0))?.id
     }
 
-    func automations() async throws -> [Automation] { try await get("/api/automations", as: AutomationList.self).automations }
+    func automations() async throws -> AutomationList { try await get("/api/automations") }
 
     func background() async throws -> SyncedBackground? { try await get("/api/v1/background") }
 
