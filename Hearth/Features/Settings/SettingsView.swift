@@ -71,6 +71,8 @@ struct SettingsView: View {
                     Text("Your background comes from Hearth on the web, so every screen matches.")
                 }
 
+                WallSettingsLink()
+
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 }

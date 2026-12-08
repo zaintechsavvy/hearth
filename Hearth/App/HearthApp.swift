@@ -23,6 +23,7 @@ struct RootView: View {
             if let store = app.store {
                 MainTabs()
                     .doorbellCalls()
+                    .wallMode()
                     .environment(store)
                     .task(id: ObjectIdentifier(store)) { store.start() }
             } else {
