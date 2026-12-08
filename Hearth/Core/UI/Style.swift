@@ -37,7 +37,8 @@ extension Color {
 
 @MainActor
 enum Haptics {
-    private static let phone = UIDevice.current.userInterfaceIdiom == .phone
+    static let key = "haptics"
+    private static var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone && UserDefaults.standard.object(forKey: key) as? Bool != false }
 
     static func tap() { guard phone else { return }; UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func press() { guard phone else { return }; UIImpactFeedbackGenerator(style: .medium).impactOccurred() }

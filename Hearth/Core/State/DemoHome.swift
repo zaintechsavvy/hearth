@@ -74,6 +74,10 @@ final class DemoHome {
             tile("back-door", "binary_sensor", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(1, 1)),
             tile("hall-motion", "binary_sensor", TileSize(1, 1)), tile("porch", "light", TileSize(1, 1)),
         ]
+        let night = [
+            tile("scene:good-night", "scene", TileSize(4, 1)), tile("front-lock", "lock", TileSize(2, 2)), tile("garage", "cover", TileSize(2, 2)),
+            tile("bedside", "light", TileSize(1, 2)), tile("porch", "light", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(2, 1)),
+        ]
         templates = [
             LayoutTemplate(id: "home", name: "Home", description: "Front door, climate, and garage up top, lights in the middle", tiles: layout, usable: true),
             LayoutTemplate(id: "minimal", name: "Minimal", description: "A large thermostat, the locks, and a few lights", tiles: minimal, usable: true),
@@ -93,7 +97,7 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
                                 openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true, sun: Self.sampleSun())
         data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }
 
@@ -110,6 +114,9 @@ final class DemoHome {
             entry(1500, "thermostat", "Living room", "Living room", "set to 22°", "climate", by: "Alex"),
             entry(1580, "dining", "Dining chandelier", "Dining room", "turned off", "lights", by: "Sam"),
         ]
+        var porch = entry(18, "porch", "Porch light", "Outside", "turned on and off 4 times", "lights", by: "Sam")
+        porch.group = (0..<4).map { entry(18 + Double($0) * 3, "porch", "Porch light", "Outside", $0.isMultiple(of: 2) ? "turned off" : "turned on", "lights", by: "Sam") }
+        activity.insert(porch, at: 1)
         automations = Self.sampleAutomations(now)
     }
 
@@ -147,6 +154,16 @@ final class DemoHome {
     }
 
     func setRooms(_ rooms: [String]) { snapshot.rooms = rooms }
+
+    func setPages(_ pages: [DashboardPage]) { snapshot.pages = pages }
+
+    func setBedtime(_ bedtime: Bedtime) { snapshot.bedtime = bedtime }
+
+    func setOpenMethod(_ method: String, pinLength: Int?) { snapshot.openMethod = method; snapshot.pinLength = pinLength }
+
+    private(set) var quiet: Set<String> = []
+
+    func setQuiet(_ ids: [String], _ on: Bool) { if on { quiet.formUnion(ids) } else { quiet.subtract(ids) } }
 
     /// Moves every device in a room, or out of it when `to` is nil, as the server does with its overrides.
     func moveRoom(_ from: String, to: String?) {
