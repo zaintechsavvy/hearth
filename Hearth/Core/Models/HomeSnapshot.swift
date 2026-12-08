@@ -9,6 +9,9 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var rooms: [String]
     var openMethod: String
     var pinLength: Int?
+    var widgets: [WidgetItem]?
+    var transitReady: Bool?
+    var transitSample: Bool?
     var bedtime: Bedtime?
     var sun: SunTimes?
 
@@ -56,6 +59,13 @@ struct SceneAction: Codable, Hashable, Sendable {
 
 struct HearthScene: Codable, Hashable, Sendable, Identifiable {
     var id: String
+    var name: String
+    var icon: String?
+    var actions: [SceneAction]
+}
+
+/// What `createScene` and `updateScene` take.
+struct SceneInput: Codable {
     var name: String
     var icon: String?
     var actions: [SceneAction]

@@ -29,39 +29,6 @@ struct ActivityPage: Codable, Sendable {
     var next: String?
 }
 
-struct Automation: Codable, Hashable, Sendable, Identifiable {
-    struct Trigger: Codable, Hashable, Sendable {
-        struct Match: Codable, Hashable, Sendable {
-            var `is`: String
-            var value: Double?
-        }
-
-        var type: String
-        var at: String?
-        var days: [Int]?
-        var event: String?
-        var offset: Int?
-        var deviceId: String?
-        var match: Match?
-        var forMinutes: Int?
-    }
-
-    struct Action: Codable, Hashable, Sendable {
-        var type: String
-    }
-
-    var id: String
-    var name: String
-    var enabled: Bool
-    var trigger: Trigger
-    var actions: [Action]
-    var lastRun: String?
-}
-
-struct AutomationList: Codable, Sendable {
-    var automations: [Automation]
-}
-
 enum ISO8601 {
     nonisolated(unsafe) private static let fractional: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()

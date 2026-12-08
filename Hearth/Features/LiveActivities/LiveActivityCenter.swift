@@ -9,7 +9,7 @@ final class LiveActivityCenter {
     private var previous: HomeSnapshot?
     private var previousTimers: Set<String> = []
 
-    func update(_ snapshot: HomeSnapshot, timers: [HouseholdTimer]) {
+    func update(_ snapshot: HomeSnapshot) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         defer { previous = snapshot }
         for device in snapshot.devices {
@@ -20,8 +20,9 @@ final class LiveActivityCenter {
             default: break
             }
         }
-        for timer in timers { countdown(.timer, id: timer.id, name: timer.label, until: timer.endsAt) }
-        let running = Set(timers.map(\.id))
+        let timers = (snapshot.widgets ?? []).decoded("timer", as: HouseTimer.self)
+        for (item, timer) in timers { countdown(.timer, id: item.id, name: timer.label, until: timer.endsAt.flatMap(ISO8601.parse)) }
+        let running = Set(timers.map(\.item.id))
         for activity in activities(.timer) where previousTimers.contains(activity.attributes.sourceId) && !running.contains(activity.attributes.sourceId) { end(activity) }
         previousTimers = running
         for activity in activities(.doorbell) where Date().timeIntervalSince(activity.content.state.since) > Self.doorbellShown { end(activity) }

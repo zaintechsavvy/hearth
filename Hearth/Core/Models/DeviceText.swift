@@ -8,6 +8,12 @@ extension Device {
         "motion": ("Motion", "Clear"), "occupancy": ("Occupied", "Clear"), "leak": ("Leak", "Dry"), "smoke": ("Smoke", "Clear"), "other": ("On", "Off"),
     ]
 
+    static let vacuumText = ["cleaning": "Cleaning", "docked": "Docked", "returning": "Going home", "paused": "Paused", "idle": "Idle", "error": "Needs help"]
+    static let alarmText = [
+        "disarmed": "Disarmed", "armed_home": "Armed, home", "armed_away": "Armed, away", "armed_night": "Armed, night", "armed_vacation": "Armed, vacation",
+        "arming": "Arming", "pending": "Entry delay", "triggered": "Triggered", "disarming": "Disarming",
+    ]
+
     var level: Double {
         switch self {
         case .light(let e): e.on ? e.brightness : 0
@@ -46,6 +52,14 @@ extension Device {
             return (e.variant == "button" ? "Press" : "Run", false)
         case .thermostat(let e):
             return (e.mode == "off" ? "Off" : e.mode.capitalized, e.mode != "off")
+        case .person(let e):
+            return (e.home ? "Home" : e.place ?? "Away", e.home)
+        case .vacuum(let e):
+            return ((Self.vacuumText[e.state] ?? e.state.capitalized) + (e.battery.map { " · \(Int($0))%" } ?? ""), e.state == "cleaning" || e.state == "returning")
+        case .alarm(let e):
+            return (Self.alarmText[e.state] ?? e.state.capitalized, e.state != "disarmed")
+        case .todo(let e):
+            return (e.open == 0 ? "All done" : "\(e.open) to get", e.open > 0)
         case .mediaPlayer(let e):
             return (e.title ?? (e.state == "playing" ? "Playing" : "Not playing"), e.playing)
         case .other:

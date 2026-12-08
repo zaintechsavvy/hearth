@@ -20,10 +20,10 @@ struct BedtimeSettings: View {
     private var keepable: [Device] {
         devices.filter { device in
             switch device {
-            case .lock, .light, .switch, .fan: true
+            case .lock, .light, .switch, .fan, .alarm: true
             case .cover(let e): ["garage", "gate", "door"].contains(e.coverClass)
             case .binarySensor(let e): ["door", "window", "garage", "opening"].contains(e.sensorClass)
-            case .thermostat, .sensor, .event, .scene, .mediaPlayer: false
+            case .thermostat, .sensor, .event, .scene, .mediaPlayer, .person, .vacuum, .todo: false
             case .other(let kind, _): kind == "alarm"
             }
         }

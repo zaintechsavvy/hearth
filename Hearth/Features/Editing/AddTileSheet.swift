@@ -7,8 +7,6 @@ struct AddTileSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    private static let hiddenKinds: Set<String> = ["camera", "media_player", "person", "vacuum", "alarm", "todo"]
-
     private var onPage: Set<String> { Set(editor.tiles.compactMap(\.link)) }
 
     private var devices: [(room: String, devices: [Device])] {

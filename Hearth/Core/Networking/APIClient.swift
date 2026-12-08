@@ -94,7 +94,15 @@ struct APIClient: Sendable {
         return try Self.decoder.decode(SceneRun.self, from: try await data(request(path, method: "POST")).0)
     }
 
-    func automations() async throws -> [Automation] { try await get("/api/automations", as: AutomationList.self).automations }
+    /// Runs one of the server actions the web calls, through `/api/v1/actions`, returning the id of anything it made.
+    func perform(_ name: String, _ args: [JSONValue]) async throws -> String? {
+        struct Body: Encodable { var args: [JSONValue] }
+        struct Reply: Decodable { var id: String? }
+        let reply = try await data(request("/api/v1/actions/\(name)", method: "POST", body: try Self.encoder.encode(Body(args: args))))
+        return (try? Self.decoder.decode(Reply.self, from: reply.0))?.id
+    }
+
+    func automations() async throws -> AutomationList { try await get("/api/automations") }
 
     func background() async throws -> SyncedBackground? { try await get("/api/v1/background") }
 

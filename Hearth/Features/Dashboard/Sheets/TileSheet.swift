@@ -18,7 +18,10 @@ struct TileSheet: View {
         NavigationStack {
             ScrollView {
                 Group {
-                    switch device {
+                    if let tile, EverydayTile.kinds.contains(tile.kind) { EverydaySheet(tile: tile) }
+                    else if let tile, HouseholdTile.kinds.contains(tile.kind) { HouseholdSheet(tile: tile) }
+                    else if let tile, GadgetTile.handles(tile, device) { GadgetSheet(tile: tile, device: device) }
+                    else { switch device {
                     case _ where tile?.kind == "camera": if let tile { CameraPanel(tile: tile) }
                     case .light(let light)?: LightDetail(light: light)
                     case .cover(let cover)?: CoverControls(cover: cover)
@@ -27,13 +30,13 @@ struct TileSheet: View {
                     case let device? where device.kind == "fan" || device.kind == "switch": PowerControls(device: device)
                     case let device?: StateControls(device: device)
                     case nil: ContentUnavailableView("This tile has nothing to control", systemImage: "square.dashed")
-                    }
+                    } }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .navigationTitle(tile?.label ?? device?.name ?? "")
+            .navigationTitle(tile?.label ?? device?.name ?? tile.map { KindInfo.label($0.kind) } ?? "")
             .navigationSubtitle(device.map { [$0.room, $0.state.text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ") } ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

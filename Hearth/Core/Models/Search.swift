@@ -26,7 +26,7 @@ enum Search {
         case .lock(let e) where e.state != "locked": ("Lock", .lock(true))
         case .cover(let e) where e.state != "closed": ("Close", .cover("close"))
         case .scene: ("Run", .activate)
-        case .lock, .cover, .thermostat, .binarySensor, .sensor, .event, .mediaPlayer, .other: nil
+        case .lock, .cover, .thermostat, .binarySensor, .sensor, .event, .mediaPlayer, .person, .vacuum, .alarm, .todo, .other: nil
         }
         guard let result, !device.isSensitive(result.1) else { return nil }
         return result

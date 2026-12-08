@@ -122,6 +122,42 @@ struct SceneEntity: Codable, Hashable, Sendable {
     var variant: String
 }
 
+struct Person: Codable, Hashable, Sendable {
+    var home: Bool
+    var place: String?
+    var picture: String?
+    var since: String?
+    var battery: Double?
+}
+
+struct Vacuum: Codable, Hashable, Sendable {
+    struct Can: Codable, Hashable, Sendable {
+        var start, pause, stop, dock, locate, spot, areas: Bool
+    }
+
+    var state: String
+    var battery: Double?
+    var fanSpeed: String?
+    var fanSpeeds: [String]
+    var can: Can
+}
+
+struct Alarm: Codable, Hashable, Sendable {
+    var state: String
+    var modes: [String]
+    var codeFormat: String?
+    var codeToArm: Bool
+}
+
+struct Todo: Codable, Hashable, Sendable {
+    struct Can: Codable, Hashable, Sendable {
+        var add, remove, check: Bool
+    }
+
+    var open: Int
+    var can: Can
+}
+
 /// The server's `Device` union. Kinds the app does not draw yet, or that fail to decode, keep their shared fields.
 enum Device: Hashable, Sendable, Identifiable {
     case light(Entity<Light>)
@@ -134,6 +170,7 @@ enum Device: Hashable, Sendable, Identifiable {
     case sensor(Entity<Sensor>)
     case event(Entity<Event>)
     case scene(Entity<SceneEntity>)
+    case person(Entity<Person>), vacuum(Entity<Vacuum>), alarm(Entity<Alarm>), todo(Entity<Todo>)
     case mediaPlayer(Entity<MediaPlayer>)
     case other(kind: String, DeviceBase)
 
@@ -149,6 +186,10 @@ enum Device: Hashable, Sendable, Identifiable {
         case .sensor(let e): e.base
         case .event(let e): e.base
         case .scene(let e): e.base
+        case .person(let e): e.base
+        case .vacuum(let e): e.base
+        case .alarm(let e): e.base
+        case .todo(let e): e.base
         case .mediaPlayer(let e): e.base
         case .other(_, let base): base
         }
@@ -166,6 +207,10 @@ enum Device: Hashable, Sendable, Identifiable {
         case .sensor: "sensor"
         case .event: "event"
         case .scene: "scene"
+        case .person: "person"
+        case .vacuum: "vacuum"
+        case .alarm: "alarm"
+        case .todo: "todo"
         case .mediaPlayer: "media_player"
         case .other(let kind, _): kind
         }
@@ -190,6 +235,10 @@ enum Device: Hashable, Sendable, Identifiable {
         case .event(let e): return .event(moved(e))
         case .scene(let e): return .scene(moved(e))
         case .mediaPlayer(let e): return .mediaPlayer(moved(e))
+        case .person(let e): return .person(moved(e))
+        case .vacuum(let e): return .vacuum(moved(e))
+        case .alarm(let e): return .alarm(moved(e))
+        case .todo(let e): return .todo(moved(e))
         case .other(let kind, var base): base.room = room; return .other(kind: kind, base)
         }
     }
@@ -232,6 +281,10 @@ extension Device: Codable {
             case "sensor": self = .sensor(try Entity(from: decoder))
             case "event": self = .event(try Entity(from: decoder))
             case "scene": self = .scene(try Entity(from: decoder))
+            case "person": self = .person(try Entity(from: decoder))
+            case "vacuum": self = .vacuum(try Entity(from: decoder))
+            case "alarm": self = .alarm(try Entity(from: decoder))
+            case "todo": self = .todo(try Entity(from: decoder))
             case "media_player": self = .mediaPlayer(try Entity(from: decoder))
             default: self = .other(kind: kind, try DeviceBase(from: decoder))
             }
@@ -254,6 +307,10 @@ extension Device: Codable {
         case .sensor(let e): try e.encode(to: encoder)
         case .event(let e): try e.encode(to: encoder)
         case .scene(let e): try e.encode(to: encoder)
+        case .person(let e): try e.encode(to: encoder)
+        case .vacuum(let e): try e.encode(to: encoder)
+        case .alarm(let e): try e.encode(to: encoder)
+        case .todo(let e): try e.encode(to: encoder)
         case .mediaPlayer(let e): try e.encode(to: encoder)
         case .other(_, let base): try base.encode(to: encoder)
         }
