@@ -91,7 +91,7 @@ private struct KenBurns: View {
         ZStack {
             if whole {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: screen.width, height: screen.height).clipped()
-                    .blur(radius: 40).saturation(1.2).brightness(-0.4).scaleEffect(1.15)
+                    .scaleEffect(1.15).blur(radius: 40, opaque: true).saturation(1.2).brightness(-0.15)
             }
             Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill)
                 .frame(width: screen.width, height: screen.height)

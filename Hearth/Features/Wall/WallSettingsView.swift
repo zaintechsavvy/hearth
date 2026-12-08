@@ -405,8 +405,10 @@ struct FacePreview: View {
             .environment(\.colorScheme, .dark)
             .scaleEffect(scale, anchor: .topLeading)
         }
-        .frame(width: width)
         .aspectRatio(Self.screen.width / Self.screen.height, contentMode: .fit)
+        .frame(width: width, height: width.map { $0 * Self.screen.height / Self.screen.width })
+        .frame(maxWidth: width ?? 520)
+        .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: width == nil ? 16 : 10))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
