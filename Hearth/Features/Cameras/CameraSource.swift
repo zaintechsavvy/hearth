@@ -1,0 +1,45 @@
+import Foundation
+
+/// A camera a tile links to: one Hearth relays from RTSP, linked as `camera:<id>`, or an integration's camera device.
+struct CameraSource: Hashable, Sendable {
+    enum Origin: Hashable, Sendable {
+        case relay(String)
+        case device(String)
+    }
+
+    var origin: Origin
+    var name: String
+
+    init?(link: String?, in snapshot: HomeSnapshot) {
+        guard let link else { return nil }
+        if link.hasPrefix("camera:") {
+            let id = String(link.dropFirst("camera:".count))
+            guard let camera = snapshot.cameras.first(where: { $0.id == id }) else { return nil }
+            origin = .relay(id)
+            name = camera.name
+        } else {
+            guard let device = snapshot.device(link), device.kind == "camera" else { return nil }
+            origin = .device(link)
+            name = device.name
+        }
+    }
+
+    var snapshotPath: String {
+        switch origin {
+        case .relay(let id): "/api/cameras/\(APIClient.escape(id))/snapshot"
+        case .device(let id): "/api/devices/\(APIClient.escape(id))/camera?mode=snapshot"
+        }
+    }
+
+    /// The HLS playlist Hearth relays; an integration's camera has to be asked to start one first.
+    func playlistPath(_ client: APIClient) async throws -> String {
+        switch origin {
+        case .relay(let id): "/api/v1/cameras/\(APIClient.escape(id))/hls/stream.m3u8"
+        case .device(let id): try await client.cameraPlaylist(id)
+        }
+    }
+
+    var demoSample: String? {
+        if case .device(let id) = origin { DemoCameras.samples[id] } else { nil }
+    }
+}

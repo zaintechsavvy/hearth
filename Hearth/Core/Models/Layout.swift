@@ -35,6 +35,8 @@ struct TileOptions: Codable, Hashable, Sendable {
     var glow: Bool?
     var hold: String?
     var variant: String?
+    var video: String?
+    var every: Double?
 }
 
 /// A tile as saved. Entries from before tiles had their own kind are `{ id: <device id>, size, hidden? }`.
@@ -74,7 +76,7 @@ enum DashboardLayout {
         "light": levelled, "fan": levelled, "cover": levelled, "lock": levelled, "switch": switchable,
         "binary_sensor": switchable, "event": switchable, "scene": switchable, "person": switchable,
         "leak": ["1x1", "2x1", "2x2"], "sensor": ["1x1", "2x1", "2x2", "4x2"],
-        "thermostat": ["2x2", "3x3", "4x2", "4x3"], "activity": ["2x2", "2x3", "4x2"],
+        "thermostat": ["2x2", "3x3", "4x2", "4x3"], "activity": ["2x2", "2x3", "4x2"], "camera": ["2x2", "3x3", "4x2", "4x3", "4x4"],
     ]
 
     static func defaultSize(_ kind: String, adjustable: Bool) -> TileSize {

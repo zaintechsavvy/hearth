@@ -112,6 +112,8 @@ struct Sensor: Codable, Hashable, Sendable {
 struct Event: Codable, Hashable, Sendable {
     var eventClass: String
     var last: String?
+    var camera: String?
+    var hideListen: Bool?
 }
 
 struct SceneEntity: Codable, Hashable, Sendable {
