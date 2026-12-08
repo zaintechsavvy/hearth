@@ -90,6 +90,26 @@ struct APIClient: Sendable {
 
     func photo(_ id: String) async throws -> Data { try await data(request("/api/backgrounds/\(id)")).0 }
 
+    static func escape(_ part: String) -> String { part.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? part }
+
+    func download(_ path: String) async throws -> Data { try await data(request(path)).0 }
+
+    /// The address and headers for a player that fetches on its own, such as AVPlayer reading an HLS playlist.
+    func playable(_ path: String) -> (url: URL, headers: [String: String]) {
+        (URL(string: server.absoluteString + path)!, token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
+    }
+
+    /// Starts an integration camera's HLS and returns the playlist's path, which Hearth relays.
+    func cameraPlaylist(_ deviceId: String) async throws -> String {
+        struct Reply: Decodable { var playlist: String }
+        return try Self.decoder.decode(Reply.self, from: try await data(request("/api/devices/\(Self.escape(deviceId))/camera/hls", method: "POST")).0).playlist
+    }
+
+    /// Tells Hearth this screen saw a ring, so it keeps a picture from the doorbell's camera.
+    func reportRing(_ deviceId: String, at: String) async throws {
+        _ = try await data(request("/api/doorbell", method: "POST", body: try Self.encoder.encode(["deviceId": deviceId, "at": at])))
+    }
+
     func account() async throws -> Account? {
         struct Session: Decodable { var user: Account }
         return try await get("/api/auth/get-session", as: Session?.self)?.user

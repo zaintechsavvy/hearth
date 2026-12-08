@@ -19,6 +19,7 @@ struct TileSheet: View {
             ScrollView {
                 Group {
                     switch device {
+                    case _ where tile?.kind == "camera": if let tile { CameraPanel(tile: tile) }
                     case .light(let light)?: LightControls(light: light)
                     case .thermostat(let thermostat)?: ThermostatControls(device: thermostat)
                     case let device? where device.kind == "fan" || device.kind == "switch": PowerControls(device: device)

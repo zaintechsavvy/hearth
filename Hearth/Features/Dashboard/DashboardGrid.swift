@@ -116,12 +116,15 @@ struct TileView: View {
         let device = snapshot.device(tile.link)
         if tile.kind == "activity" {
             ActivityTile(tile: tile)
+        } else if tile.kind == "camera" {
+            CameraTile(tile: tile, snapshot: snapshot)
         } else if let link = tile.link, link.hasPrefix("scene:") {
             if let scene = snapshot.scenes.first(where: { "scene:\($0.id)" == link }) { SceneTile(tile: tile, scene: scene) } else { PlaceholderTile(tile: tile, device: nil) }
         } else if let device {
             switch device {
             case .light, .switch, .fan: ToggleTile(tile: tile, device: device)
             case .thermostat(let thermostat): ThermostatTile(tile: tile, device: thermostat)
+            case .event(let event) where event.eventClass == "doorbell": DoorbellTile(tile: tile, doorbell: event)
             case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device)
             case .other: PlaceholderTile(tile: tile, device: device)
             }
