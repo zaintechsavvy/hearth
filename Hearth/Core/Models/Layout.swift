@@ -75,6 +75,7 @@ enum DashboardLayout {
         "binary_sensor": switchable, "event": switchable, "scene": switchable, "person": switchable,
         "leak": ["1x1", "2x1", "2x2"], "sensor": ["1x1", "2x1", "2x2", "4x2"],
         "thermostat": ["2x2", "3x3", "4x2", "4x3"], "activity": ["2x2", "2x3", "4x2"],
+        "media_player": ["4x1", "4x2", "2x2"],
     ]
 
     static func defaultSize(_ kind: String, adjustable: Bool) -> TileSize {
