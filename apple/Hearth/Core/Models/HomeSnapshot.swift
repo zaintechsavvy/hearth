@@ -10,6 +10,7 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var openMethod: String
     var pinLength: Int?
     var bedtime: Bedtime?
+    var sun: SunTimes?
 
     func device(_ id: String?) -> Device? {
         guard let id else { return nil }

@@ -38,4 +38,8 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. `-page <page id>` picks a dashboard page, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-search <text>` starts a search, `-ask YES` opens Ask Hearth, `-edit YES` starts editing, and `-welcome YES` shows the first run.
+
+## Cameras
+
+Cameras play live over HLS that Hearth relays, so AVPlayer sends the bearer token with every playlist and segment: Home Assistant cameras through `/api/devices/<id>/camera/hls`, and RTSP cameras through go2rtc's HLS at `/api/v1/cameras/<id>/hls/stream.m3u8`. When no frame plays, the tile shows a fresh still every two seconds and tries live again every two minutes, as the web does. iOS has no WebRTC without a package, so the doorbell's Talk is web only.

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A tile while the dashboard is edited: it wobbles, drags to a new cell after a short hold, opens its settings on a
+/// A tile while the dashboard is edited: it draws a little smaller so the remove button on its corner covers nothing,
+/// wobbles, drags to a new cell after a short hold, opens its settings on a
 /// tap, and has a button to take it off the page.
 struct EditableTile<Content: View>: View {
     let tile: Tile
@@ -19,7 +20,7 @@ struct EditableTile<Content: View>: View {
         content()
             .allowsHitTesting(false)
             .rotationEffect(.degrees(reduceMotion || dragging ? 0 : wobble ? 0.6 : -0.6))
-            .scaleEffect(dragging ? 1.04 : 1)
+            .scaleEffect(dragging ? 1.04 : 0.92)
             .shadow(color: .black.opacity(dragging ? 0.25 : 0), radius: 18, y: 12)
             .offset(dragging ? editor.dragOffset : .zero)
             .contentShape(Tiles.shape)
@@ -35,7 +36,7 @@ struct EditableTile<Content: View>: View {
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
-                    .offset(x: -8, y: -8)
+                    .offset(x: -13, y: -13)
                     .accessibilityLabel("Remove \(tile.label ?? tile.kind)")
                     .transition(.scale.combined(with: .opacity))
                 }
