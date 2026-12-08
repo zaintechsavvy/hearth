@@ -1,0 +1,234 @@
+import Foundation
+
+struct DeviceBase: Codable, Hashable, Sendable {
+    var id: String
+    var integrationId: String
+    var name: String
+    var room: String?
+    var available: Bool
+    var changedAt: String?
+}
+
+/// One device kind's own fields, decoded from the same JSON object as its `DeviceBase`.
+@dynamicMemberLookup
+struct Entity<State: Codable & Hashable & Sendable>: Codable, Hashable, Sendable {
+    var base: DeviceBase
+    var fields: State
+
+    init(base: DeviceBase, state: State) {
+        self.base = base
+        fields = state
+    }
+
+    init(from decoder: any Decoder) throws {
+        base = try DeviceBase(from: decoder)
+        fields = try State(from: decoder)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        try base.encode(to: encoder)
+        try fields.encode(to: encoder)
+    }
+
+    subscript<T>(dynamicMember path: WritableKeyPath<State, T>) -> T {
+        get { fields[keyPath: path] }
+        set { fields[keyPath: path] = newValue }
+    }
+
+    subscript<T>(dynamicMember path: KeyPath<DeviceBase, T>) -> T { base[keyPath: path] }
+}
+
+struct HueSaturation: Codable, Hashable, Sendable {
+    var hue: Double
+    var saturation: Double
+}
+
+struct KelvinRange: Codable, Hashable, Sendable {
+    var min: Double
+    var max: Double
+}
+
+struct Light: Codable, Hashable, Sendable {
+    var on: Bool
+    var dimmable: Bool
+    var brightness: Double
+    var supportsColor: Bool
+    var color: HueSaturation?
+    var colorMode: String?
+    var temperatureRange: KelvinRange?
+    var temperature: Double?
+}
+
+struct Switch: Codable, Hashable, Sendable {
+    var on: Bool
+}
+
+struct Fan: Codable, Hashable, Sendable {
+    var on: Bool
+    var adjustable: Bool
+    var speed: Double
+}
+
+struct Thermostat: Codable, Hashable, Sendable {
+    var unit: String
+    var current: Double?
+    var target: Double?
+    var min: Double
+    var max: Double
+    var step: Double
+    var mode: String
+    var modes: [String]
+    var action: String?
+    var humidity: Double?
+    var preset: String?
+    var presets: [String]
+    var fanMode: String?
+    var fanModes: [String]
+}
+
+struct Lock: Codable, Hashable, Sendable {
+    var state: String
+}
+
+struct Cover: Codable, Hashable, Sendable {
+    var coverClass: String
+    var state: String
+    var position: Double?
+    var canStop: Bool
+    var canSetPosition: Bool
+}
+
+struct BinarySensor: Codable, Hashable, Sendable {
+    var sensorClass: String
+    var active: Bool
+}
+
+struct Sensor: Codable, Hashable, Sendable {
+    var sensorClass: String
+    var value: Double?
+    var unit: String?
+}
+
+struct Event: Codable, Hashable, Sendable {
+    var eventClass: String
+    var last: String?
+}
+
+struct SceneEntity: Codable, Hashable, Sendable {
+    var variant: String
+}
+
+/// The server's `Device` union. Kinds the app does not draw yet, or that fail to decode, keep their shared fields.
+enum Device: Hashable, Sendable, Identifiable {
+    case light(Entity<Light>)
+    case `switch`(Entity<Switch>)
+    case fan(Entity<Fan>)
+    case thermostat(Entity<Thermostat>)
+    case lock(Entity<Lock>)
+    case cover(Entity<Cover>)
+    case binarySensor(Entity<BinarySensor>)
+    case sensor(Entity<Sensor>)
+    case event(Entity<Event>)
+    case scene(Entity<SceneEntity>)
+    case other(kind: String, DeviceBase)
+
+    var base: DeviceBase {
+        switch self {
+        case .light(let e): e.base
+        case .switch(let e): e.base
+        case .fan(let e): e.base
+        case .thermostat(let e): e.base
+        case .lock(let e): e.base
+        case .cover(let e): e.base
+        case .binarySensor(let e): e.base
+        case .sensor(let e): e.base
+        case .event(let e): e.base
+        case .scene(let e): e.base
+        case .other(_, let base): base
+        }
+    }
+
+    var kind: String {
+        switch self {
+        case .light: "light"
+        case .switch: "switch"
+        case .fan: "fan"
+        case .thermostat: "thermostat"
+        case .lock: "lock"
+        case .cover: "cover"
+        case .binarySensor: "binary_sensor"
+        case .sensor: "sensor"
+        case .event: "event"
+        case .scene: "scene"
+        case .other(let kind, _): kind
+        }
+    }
+
+    var id: String { base.id }
+    var name: String { base.name }
+    var room: String? { base.room }
+    var available: Bool { base.available }
+
+    /// Lights, switches, and fans that are on.
+    var isOn: Bool {
+        switch self {
+        case .light(let e): e.on
+        case .switch(let e): e.on
+        case .fan(let e): e.on
+        default: false
+        }
+    }
+
+    /// Lights and fans with a level, which get the slider templates.
+    var hasLevel: Bool {
+        switch self {
+        case .light(let e): e.dimmable
+        case .fan(let e): e.adjustable
+        case .cover(let e): e.canSetPosition
+        default: false
+        }
+    }
+}
+
+extension Device: Codable {
+    private enum Key: String, CodingKey { case kind }
+
+    init(from decoder: any Decoder) throws {
+        let kind = try decoder.container(keyedBy: Key.self).decode(String.self, forKey: .kind)
+        do {
+            switch kind {
+            case "light": self = .light(try Entity(from: decoder))
+            case "switch": self = .switch(try Entity(from: decoder))
+            case "fan": self = .fan(try Entity(from: decoder))
+            case "thermostat": self = .thermostat(try Entity(from: decoder))
+            case "lock": self = .lock(try Entity(from: decoder))
+            case "cover": self = .cover(try Entity(from: decoder))
+            case "binary_sensor": self = .binarySensor(try Entity(from: decoder))
+            case "sensor": self = .sensor(try Entity(from: decoder))
+            case "event": self = .event(try Entity(from: decoder))
+            case "scene": self = .scene(try Entity(from: decoder))
+            default: self = .other(kind: kind, try DeviceBase(from: decoder))
+            }
+        } catch {
+            self = .other(kind: kind, try DeviceBase(from: decoder))
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: Key.self)
+        try container.encode(kind, forKey: .kind)
+        switch self {
+        case .light(let e): try e.encode(to: encoder)
+        case .switch(let e): try e.encode(to: encoder)
+        case .fan(let e): try e.encode(to: encoder)
+        case .thermostat(let e): try e.encode(to: encoder)
+        case .lock(let e): try e.encode(to: encoder)
+        case .cover(let e): try e.encode(to: encoder)
+        case .binarySensor(let e): try e.encode(to: encoder)
+        case .sensor(let e): try e.encode(to: encoder)
+        case .event(let e): try e.encode(to: encoder)
+        case .scene(let e): try e.encode(to: encoder)
+        case .other(_, let base): try base.encode(to: encoder)
+        }
+    }
+}

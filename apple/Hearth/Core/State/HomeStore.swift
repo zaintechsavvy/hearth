@@ -1,0 +1,291 @@
+import Foundation
+import Observation
+
+enum Backend {
+    case server(APIClient)
+    case demo(DemoHome)
+}
+
+/// The home, kept current by the server's event stream. Commands show at once and outrank pushed snapshots that still
+/// show the device as it was, the way `use-home.ts` does, so a toggle never flickers back.
+@MainActor
+@Observable
+final class HomeStore {
+    private struct Sent {
+        var command: DeviceCommand
+        var at: Date
+        var agreedAt: Date?
+    }
+
+    private static let settle: TimeInterval = 8
+    private static let agreed: TimeInterval = 2.5
+    private static let stale: TimeInterval = 20
+    private static let fallbackPoll: TimeInterval = 15
+
+    let backend: Backend
+    private(set) var snapshot: HomeSnapshot?
+    private(set) var live = false
+    private(set) var loadError: String?
+    /// Bumped whenever something changes at home, so readers such as the Activity tile reload.
+    private(set) var changes = 0
+    var onUnauthorized: (() -> Void)?
+
+    @ObservationIgnored private var recent: [String: Sent] = [:]
+    @ObservationIgnored private var levels: [String: Double] = [:]
+    @ObservationIgnored private var inFlight = 0
+    @ObservationIgnored private var held: HomeSnapshot?
+    @ObservationIgnored private var stream: Task<Void, Never>?
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var heardAt = Date.distantPast
+    @ObservationIgnored private var refreshedAt = Date.distantPast
+
+    init(backend: Backend) {
+        self.backend = backend
+        if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
+        else { snapshot = Self.cached() }
+    }
+
+    var isDemo: Bool { if case .demo = backend { true } else { false } }
+
+    // MARK: Live updates
+
+    func start() {
+        guard case .server(let client) = backend else { return }
+        if stream == nil { stream = Task { await run(client) } }
+        if watchdog == nil {
+            watchdog = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(5))
+                    await self?.check()
+                }
+            }
+        }
+    }
+
+    func stop() {
+        stream?.cancel()
+        watchdog?.cancel()
+        stream = nil
+        watchdog = nil
+        live = false
+        if let snapshot { Self.cache(snapshot) }
+    }
+
+    /// Waking loads the home at once and reopens the stream unless it was heard from lately.
+    func wake() async {
+        start()
+        if Date().timeIntervalSince(heardAt) > Self.stale { restartStream() }
+        await refresh()
+    }
+
+    private func check() async {
+        if Date().timeIntervalSince(heardAt) > Self.stale, live || stream == nil { restartStream() }
+        if !live, Date().timeIntervalSince(refreshedAt) > Self.fallbackPoll { await refresh() }
+    }
+
+    private func restartStream() {
+        guard case .server(let client) = backend else { return }
+        stream?.cancel()
+        live = false
+        stream = Task { await run(client) }
+    }
+
+    private func run(_ client: APIClient) async {
+        var attempt = 0
+        while !Task.isCancelled {
+            do {
+                heardAt = Date()
+                for try await message in client.homeStream() {
+                    heardAt = Date()
+                    attempt = 0
+                    live = true
+                    if case .snapshot(let snapshot) = message { receive(snapshot) }
+                }
+            } catch let error as APIError where error.unauthorized {
+                onUnauthorized?()
+                return
+            } catch {}
+            live = false
+            attempt += 1
+            let delay = min(30, pow(2, Double(attempt - 1))) * Double.random(in: 0.8...1.2)
+            try? await Task.sleep(for: .seconds(delay))
+        }
+    }
+
+    func refresh() async {
+        switch backend {
+        case .demo(let demo):
+            receive(demo.snapshot)
+        case .server(let client):
+            refreshedAt = Date()
+            do {
+                receive(try await client.home())
+                loadError = nil
+            } catch let error as APIError where error.unauthorized {
+                onUnauthorized?()
+            } catch {
+                if snapshot == nil { loadError = error.localizedDescription }
+            }
+        }
+    }
+
+    private func receive(_ next: HomeSnapshot) {
+        let reconciled = reconcile(next)
+        if inFlight > 0 { held = reconciled; return }
+        if reconciled != snapshot {
+            snapshot = reconciled
+            changes += 1
+        }
+    }
+
+    // MARK: Commands
+
+    func send(_ device: Device, _ command: DeviceCommand, pin: String? = nil) async throws {
+        remember([device])
+        if pin == nil { show(device, command) }
+        inFlight += 1
+        defer { settled() }
+        do {
+            switch backend {
+            case .demo(let demo):
+                try? await Task.sleep(for: .milliseconds(180))
+                demo.send(device.id, command)
+                held = reconcile(demo.snapshot)
+            case .server(let client):
+                try await client.send(device.id, command, pin: pin)
+            }
+            if pin != nil { show(device, command) }
+        } catch {
+            if recent[device.id]?.command == command {
+                recent[device.id] = nil
+                replace(device)
+            }
+            throw error
+        }
+    }
+
+    func run(_ scene: HearthScene) async throws -> SceneRun {
+        inFlight += 1
+        defer { settled() }
+        for action in scene.actions {
+            if let command = action.command, let device = snapshot?.device(action.deviceId) { replace(predict(device, command)) }
+        }
+        switch backend {
+        case .demo(let demo):
+            try? await Task.sleep(for: .milliseconds(250))
+            let result = demo.runScene(scene.id)
+            held = demo.snapshot
+            return result
+        case .server(let client):
+            do {
+                return try await client.runScene(scene.id)
+            } catch {
+                await refresh()
+                throw error
+            }
+        }
+    }
+
+    private func show(_ device: Device, _ command: DeviceCommand) {
+        recent[device.id] = Sent(command: command, at: Date())
+        replace(predict(snapshot?.device(device.id) ?? device, command))
+    }
+
+    private func replace(_ device: Device) {
+        guard var current = snapshot, let index = current.devices.firstIndex(where: { $0.id == device.id }) else { return }
+        current.devices[index] = device
+        snapshot = current
+    }
+
+    private func settled() {
+        inFlight -= 1
+        if inFlight == 0, let held {
+            self.held = nil
+            receive(held)
+        }
+    }
+
+    // MARK: Reconciling
+
+    private func remember(_ devices: [Device]) {
+        for case .light(let light) in devices where light.on && light.brightness > 0 { levels[light.id] = light.brightness }
+    }
+
+    /// A light switched on comes back at its last brightness rather than the 0 it reports while off.
+    private func predict(_ device: Device, _ command: DeviceCommand) -> Device {
+        let next = device.applying(command)
+        if case .light(var light) = next, light.dimmable, light.on, light.brightness == 0 {
+            light.brightness = levels[light.id] ?? 100
+            return .light(light)
+        }
+        return next
+    }
+
+    private func agrees(_ device: Device, _ command: DeviceCommand) -> Bool {
+        if case .light(let light) = device, case .brightness(let value) = command { return light.on && abs(light.brightness - value) <= 1 }
+        return device.applying(command) == device
+    }
+
+    private func reconcile(_ next: HomeSnapshot) -> HomeSnapshot {
+        remember(next.devices)
+        guard !recent.isEmpty else { return next }
+        let now = Date()
+        var result = next
+        for (index, device) in next.devices.enumerated() {
+            guard var sent = recent[device.id] else { continue }
+            let outranks: Bool
+            if now.timeIntervalSince(sent.at) > Self.settle {
+                outranks = false
+            } else if agrees(device, sent.command) {
+                sent.agreedAt = sent.agreedAt ?? now
+                outranks = false
+            } else {
+                outranks = sent.agreedAt.map { now.timeIntervalSince($0) < Self.agreed } ?? true
+            }
+            if outranks {
+                result.devices[index] = predict(device, sent.command)
+            } else if now.timeIntervalSince(sent.at) > Self.settle || sent.agreedAt.map({ now.timeIntervalSince($0) >= Self.agreed }) == true {
+                recent[device.id] = nil
+                continue
+            }
+            recent[device.id] = sent
+        }
+        return result
+    }
+
+    // MARK: Activity and automations
+
+    func activity(before: String? = nil) async throws -> ActivityPage {
+        switch backend {
+        case .demo(let demo):
+            let entries = demo.activity.filter { entry in before.map { entry.at < $0 } ?? true }
+            return ActivityPage(entries: Array(entries.prefix(30)), more: entries.count > 30)
+        case .server(let client):
+            return try await client.activity(before: before)
+        }
+    }
+
+    func automations() async throws -> [Automation] {
+        switch backend {
+        case .demo(let demo): demo.automations
+        case .server(let client): try await client.automations()
+        }
+    }
+
+    // MARK: Cache
+
+    private static var cacheURL: URL { URL.cachesDirectory.appending(path: "home.json") }
+
+    private static func cached() -> HomeSnapshot? {
+        guard let data = try? Data(contentsOf: cacheURL) else { return nil }
+        return try? JSONDecoder().decode(HomeSnapshot.self, from: data)
+    }
+
+    private static func cache(_ snapshot: HomeSnapshot) {
+        try? JSONEncoder().encode(snapshot).write(to: cacheURL, options: .atomic)
+    }
+
+    static func clearCache() {
+        try? FileManager.default.removeItem(at: cacheURL)
+    }
+}

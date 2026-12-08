@@ -1,0 +1,125 @@
+import Foundation
+
+/// A home that lives on the device, so the app works offline, in the simulator, and for App Review.
+@MainActor
+final class DemoHome {
+    private(set) var snapshot: HomeSnapshot
+    private(set) var activity: [ActivityEntry]
+    let automations: [Automation]
+
+    init() {
+        let integration = "demo"
+        func base(_ id: String, _ name: String, _ room: String?, available: Bool = true) -> DeviceBase {
+            DeviceBase(id: "\(integration):\(id)", integrationId: integration, name: name, room: room, available: available)
+        }
+        func light(_ id: String, _ name: String, _ room: String, on: Bool, brightness: Double, dimmable: Bool = true, hue: Double? = nil) -> Device {
+            .light(Entity(base: base(id, name, room), state: Light(on: on, dimmable: dimmable, brightness: brightness, supportsColor: dimmable, color: hue.map { HueSaturation(hue: $0, saturation: 60) }, colorMode: hue == nil ? (dimmable ? "white" : nil) : "color", temperatureRange: dimmable ? KelvinRange(min: 2200, max: 6500) : nil, temperature: dimmable ? 2700 : nil)))
+        }
+        let devices: [Device] = [
+            .thermostat(Entity(base: base("thermostat", "Living room", "Living room"), state: Thermostat(unit: "C", current: 20.5, target: 22, min: 10, max: 30, step: 0.5, mode: "heat", modes: ["off", "heat", "cool", "auto"], action: "heating", humidity: 44, preset: "home", presets: ["home", "away", "eco", "sleep"], fanMode: "auto", fanModes: ["auto", "low", "medium", "high"]))),
+            light("kitchen-pendants", "Pendants", "Kitchen", on: true, brightness: 80),
+            light("living-lamp", "Floor lamp", "Living room", on: true, brightness: 45),
+            light("porch", "Porch light", "Outside", on: false, brightness: 0, dimmable: false),
+            light("bedside", "Bedside lamp", "Bedroom", on: false, brightness: 0, hue: 265),
+            light("dining", "Dining chandelier", "Dining room", on: true, brightness: 62),
+            .fan(Entity(base: base("bedroom-fan", "Ceiling fan", "Bedroom"), state: Fan(on: true, adjustable: true, speed: 40))),
+            .switch(Entity(base: base("coffee", "Coffee machine", "Kitchen"), state: Switch(on: false))),
+            .switch(Entity(base: base("office-plug", "Desk", "Office"), state: Switch(on: true))),
+            .switch(Entity(base: base("tv", "Television", "Living room"), state: Switch(on: false))),
+            .lock(Entity(base: base("front-lock", "Front door", "Entry"), state: Lock(state: "locked"))),
+            .cover(Entity(base: base("garage", "Garage door", "Garage"), state: Cover(coverClass: "garage", state: "closed", position: 0, canStop: true, canSetPosition: false))),
+            .binarySensor(Entity(base: base("back-door", "Back door", "Kitchen"), state: BinarySensor(sensorClass: "door", active: false))),
+            .binarySensor(Entity(base: base("bedroom-window", "Bedroom window", "Bedroom"), state: BinarySensor(sensorClass: "window", active: true))),
+            .binarySensor(Entity(base: base("hall-motion", "Hallway motion", "Entry"), state: BinarySensor(sensorClass: "motion", active: false))),
+            .sensor(Entity(base: base("hall-temp", "Hallway", "Entry"), state: Sensor(sensorClass: "temperature", value: 21.4, unit: "°C"))),
+            .scene(Entity(base: base("evening", "Evening", nil), state: SceneEntity(variant: "scene"))),
+        ]
+        func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil) -> SavedTile {
+            let link = kind == "activity" ? nil : id.hasPrefix("scene:") ? id : "\(integration):\(id)"
+            return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
+        }
+        let layout = [
+            tile("front-lock", "lock", TileSize(2, 2), at: (0, 0)),
+            tile("garage", "cover", TileSize(2, 2), at: (6, 0)),
+            tile("thermostat", "thermostat", TileSize(4, 2), at: (2, 0)),
+            tile("living-lamp", "light", TileSize(1, 2), at: (0, 2)),
+            tile("kitchen-pendants", "light", TileSize(2, 2), at: (1, 2)),
+            tile("dining", "light", TileSize(1, 1), at: (3, 2)),
+            tile("bedside", "light", TileSize(1, 1), at: (4, 2)),
+            tile("porch", "light", TileSize(1, 1), at: (5, 2)),
+            tile("bedroom-fan", "fan", TileSize(1, 1), at: (3, 3)),
+            tile("coffee", "switch", TileSize(1, 1), at: (4, 3)),
+            tile("back-door", "binary_sensor", TileSize(1, 1), at: (5, 3)),
+            tile("activity", "activity", TileSize(2, 2), at: (6, 2)),
+            tile("scene:good-night", "scene", TileSize(2, 1), at: (0, 4)),
+            tile("evening", "scene", TileSize(2, 1), at: (2, 4)),
+            tile("bedroom-window", "binary_sensor", TileSize(2, 1), at: (4, 4)),
+            tile("office-plug", "switch", TileSize(1, 1), at: (6, 4)),
+            tile("tv", "switch", TileSize(1, 1), at: (7, 4)),
+        ]
+        let scenes = [
+            HearthScene(id: "good-night", name: "Good night", icon: "moon", actions: [
+                SceneAction(deviceId: "demo:kitchen-pendants", command: .power(false)),
+                SceneAction(deviceId: "demo:living-lamp", command: .power(false)),
+                SceneAction(deviceId: "demo:dining", command: .power(false)),
+                SceneAction(deviceId: "demo:front-lock", command: .lock(true)),
+            ]),
+        ]
+        snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout)], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
+
+        let now = Date()
+        func entry(_ minutes: Double, _ device: String, _ name: String, _ room: String?, _ what: String, _ category: String, by: String?, via: String? = nil) -> ActivityEntry {
+            ActivityEntry(id: UUID().uuidString, at: ISO8601.string(now.addingTimeInterval(-minutes * 60)), deviceId: "\(integration):\(device)", name: name, room: room, what: what, category: category, tone: "info", by: by, via: via)
+        }
+        activity = [
+            entry(3, "kitchen-pendants", "Pendants", "Kitchen", "turned on", "lights", by: "Alex"),
+            entry(41, "garage", "Garage door", "Garage", "closed", "doors", by: "Sam"),
+            entry(52, "front-lock", "Front door", "Entry", "locked", "doors", by: "Sam"),
+            entry(64, "back-door", "Back door", "Kitchen", "opened", "doors", by: nil, via: "at the device"),
+            entry(130, "bedroom-fan", "Ceiling fan", "Bedroom", "turned on", "lights", by: "Alex"),
+            entry(1500, "thermostat", "Living room", "Living room", "set to 22°", "climate", by: "Alex"),
+            entry(1580, "dining", "Dining chandelier", "Dining room", "turned off", "lights", by: "Sam"),
+        ]
+        automations = [
+            Automation(id: "porch", name: "Porch light at sunset", enabled: true, trigger: .init(type: "sun", days: [], event: "sunset", offset: 0), actions: [.init(type: "device")], lastRun: ISO8601.string(now.addingTimeInterval(-20 * 3600))),
+            Automation(id: "morning", name: "Good morning", enabled: true, trigger: .init(type: "time", at: "07:00", days: [1, 2, 3, 4, 5]), actions: [.init(type: "scene"), .init(type: "device")], lastRun: nil),
+            Automation(id: "garage", name: "Garage left open", enabled: false, trigger: .init(type: "device", deviceId: "\(integration):garage", match: .init(is: "open"), forMinutes: 10), actions: [.init(type: "notify")], lastRun: nil),
+        ]
+    }
+
+    func send(_ id: String, _ command: DeviceCommand) {
+        guard let index = snapshot.devices.firstIndex(where: { $0.id == id }) else { return }
+        var next = snapshot.devices[index].applying(command)
+        if case .cover(var cover) = next, cover.state == "opening" || cover.state == "closing" {
+            cover.state = cover.state == "opening" ? "open" : "closed"
+            cover.position = cover.state == "open" ? 100 : 0
+            next = .cover(cover)
+        }
+        let before = snapshot.devices[index]
+        snapshot.devices[index] = next
+        if let what = Self.describe(before, next) { log(next, what) }
+    }
+
+    func runScene(_ id: String) -> SceneRun {
+        guard let scene = snapshot.scenes.first(where: { $0.id == id }) else { return SceneRun(ran: 0, failed: []) }
+        for action in scene.actions { if let command = action.command { send(action.deviceId, command) } }
+        return SceneRun(ran: scene.actions.count, failed: [])
+    }
+
+    private func log(_ device: Device, _ what: String) {
+        let category = ["lock", "cover", "binary_sensor"].contains(device.kind) ? "doors" : device.kind == "thermostat" ? "climate" : "lights"
+        activity.insert(ActivityEntry(id: UUID().uuidString, at: ISO8601.string(Date()), deviceId: device.id, name: device.name, room: device.room, what: what, category: category, tone: "info", by: "Alex"), at: 0)
+    }
+
+    private static func describe(_ before: Device, _ after: Device) -> String? {
+        switch (before, after) {
+        case (.thermostat(let a), .thermostat(let b)) where a.target != b.target: "set to \(Temperature.format(b.target ?? 0))°"
+        case (.thermostat(let a), .thermostat(let b)) where a.mode != b.mode: b.mode == "off" ? "turned off" : "set to \(b.mode)"
+        case (.lock(let a), .lock(let b)) where a.state != b.state: b.state
+        case (.cover(let a), .cover(let b)) where a.state != b.state: b.state == "open" ? "opened" : b.state
+        case (.light(let a), .light(let b)) where a.on == b.on && a.brightness != b.brightness: "dimmed to \(Int(b.brightness))%"
+        default: before.isOn != after.isOn ? (after.isOn ? "turned on" : "turned off") : nil
+        }
+    }
+}

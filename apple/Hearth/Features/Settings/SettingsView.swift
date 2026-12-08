@@ -1,0 +1,68 @@
+import SwiftUI
+
+enum ThemePreference: String, CaseIterable, Identifiable {
+    case light, dark, system
+
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
+}
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(HomeStore.self) private var store
+    @AppStorage("theme") private var theme = ThemePreference.system
+    @State private var confirmingSignOut = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Hearth", value: store.isDemo ? "Demo home on this device" : app.server.replacingOccurrences(of: "https://", with: ""))
+                    LabeledContent("Connection") {
+                        HStack(spacing: 6) {
+                            Circle().fill(store.live ? Color.green : Color.orange).frame(width: 8, height: 8)
+                            Text(store.live ? "Live" : "Reconnecting")
+                        }
+                    }
+                    if let integrations = store.snapshot?.integrations, !integrations.isEmpty {
+                        ForEach(integrations, id: \.id) { integration in
+                            LabeledContent(integration.name, value: integration.ok ? "Connected" : integration.error ?? "Not answering")
+                        }
+                    }
+                } header: {
+                    Text("Your home")
+                } footer: {
+                    Text("Layouts, rooms, scenes, and Activity are shared with Hearth on the web.")
+                }
+
+                Section("Account") {
+                    if let account = app.account {
+                        LabeledContent("Name", value: account.name)
+                        LabeledContent("Email", value: account.email)
+                    }
+                    Button(store.isDemo ? "Leave the demo home" : "Sign out") { confirmingSignOut = true }
+                        .confirmationDialog(store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                            Button(store.isDemo ? "Leave" : "Sign out") { Task { await app.signOut() } }
+                        }
+                }
+
+                Section {
+                    Picker("Theme", selection: $theme) {
+                        ForEach(ThemePreference.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("Your background comes from Hearth on the web, so every screen matches.")
+                }
+
+                Section("About") {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                }
+            }
+            .navigationTitle("Settings")
+        }
+    }
+}

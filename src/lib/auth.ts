@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { bearer } from "better-auth/plugins";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-policy";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
@@ -17,5 +18,6 @@ export const auth = betterAuth({
   },
   user: { deleteUser: { enabled: true } },
   session: { cookieCache: { enabled: true, maxAge: 60 * 5 } },
-  plugins: [nextCookies()],
+  // The native app sends its session as a bearer token; the browser keeps using the cookie.
+  plugins: [bearer({ requireSignature: true }), nextCookies()],
 });
