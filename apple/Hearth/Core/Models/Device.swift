@@ -7,6 +7,7 @@ struct DeviceBase: Codable, Hashable, Sendable {
     var room: String?
     var available: Bool
     var changedAt: String?
+    var quiet: Bool?
 }
 
 /// One device kind's own fields, decoded from the same JSON object as its `DeviceBase`.

@@ -103,6 +103,9 @@ final class DemoHome {
             entry(1500, "thermostat", "Living room", "Living room", "set to 22°", "climate", by: "Alex"),
             entry(1580, "dining", "Dining chandelier", "Dining room", "turned off", "lights", by: "Sam"),
         ]
+        var porch = entry(18, "porch", "Porch light", "Outside", "turned on and off 4 times", "lights", by: "Sam")
+        porch.group = (0..<4).map { entry(18 + Double($0) * 3, "porch", "Porch light", "Outside", $0.isMultiple(of: 2) ? "turned off" : "turned on", "lights", by: "Sam") }
+        activity.insert(porch, at: 1)
         automations = [
             Automation(id: "porch", name: "Porch light at sunset", enabled: true, trigger: .init(type: "sun", days: [], event: "sunset", offset: 0), actions: [.init(type: "device")], lastRun: ISO8601.string(now.addingTimeInterval(-20 * 3600))),
             Automation(id: "morning", name: "Good morning", enabled: true, trigger: .init(type: "time", at: "07:00", days: [1, 2, 3, 4, 5]), actions: [.init(type: "scene"), .init(type: "device")], lastRun: nil),
