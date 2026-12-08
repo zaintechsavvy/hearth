@@ -13,9 +13,11 @@ struct SettingsView: View {
     @Environment(HomeStore.self) private var store
     @AppStorage("theme") private var theme = ThemePreference.system
     @State private var confirmingSignOut = false
+    /// `-settings rooms` opens Rooms on launch, for screenshots and UI tests.
+    @State private var path = UserDefaults.standard.string(forKey: "settings") == "rooms" ? ["rooms"] : []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section {
                     LabeledContent("Hearth", value: store.isDemo ? "Demo home on this device" : app.server.replacingOccurrences(of: "https://", with: ""))
@@ -25,6 +27,7 @@ struct SettingsView: View {
                             Text(store.live ? "Live" : "Reconnecting")
                         }
                     }
+                    NavigationLink("Rooms", value: "rooms")
                     if let integrations = store.snapshot?.integrations, !integrations.isEmpty {
                         ForEach(integrations, id: \.id) { integration in
                             LabeledContent(integration.name, value: integration.ok ? "Connected" : integration.error ?? "Not answering")
@@ -63,6 +66,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .navigationDestination(for: String.self) { _ in RoomsView() }
         }
     }
 }
