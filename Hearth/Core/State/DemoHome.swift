@@ -70,6 +70,10 @@ final class DemoHome {
             tile("back-door", "binary_sensor", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(1, 1)),
             tile("hall-motion", "binary_sensor", TileSize(1, 1)), tile("porch", "light", TileSize(1, 1)),
         ]
+        let night = [
+            tile("scene:good-night", "scene", TileSize(4, 1)), tile("front-lock", "lock", TileSize(2, 2)), tile("garage", "cover", TileSize(2, 2)),
+            tile("bedside", "light", TileSize(1, 2)), tile("porch", "light", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(2, 1)),
+        ]
         templates = [
             LayoutTemplate(id: "home", name: "Home", description: "Front door, climate, and garage up top, lights in the middle", tiles: layout, usable: true),
             LayoutTemplate(id: "minimal", name: "Minimal", description: "A large thermostat, the locks, and a few lights", tiles: minimal, usable: true),
@@ -84,7 +88,7 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout)], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night)], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
 
         let now = Date()
         func entry(_ minutes: Double, _ device: String, _ name: String, _ room: String?, _ what: String, _ category: String, by: String?, via: String? = nil) -> ActivityEntry {
@@ -125,6 +129,12 @@ final class DemoHome {
     }
 
     func setRooms(_ rooms: [String]) { snapshot.rooms = rooms }
+
+    func setPages(_ pages: [DashboardPage]) { snapshot.pages = pages }
+
+    private(set) var quiet: Set<String> = []
+
+    func setQuiet(_ ids: [String], _ on: Bool) { if on { quiet.formUnion(ids) } else { quiet.subtract(ids) } }
 
     /// Moves every device in a room, or out of it when `to` is nil, as the server does with its overrides.
     func moveRoom(_ from: String, to: String?) {
