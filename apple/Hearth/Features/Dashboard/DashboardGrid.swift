@@ -84,6 +84,12 @@ struct TileView: View {
         let device = snapshot.device(tile.link)
         if tile.kind == "activity" {
             ActivityTile(tile: tile)
+        } else if EverydayTile.kinds.contains(tile.kind) {
+            EverydayTile(tile: tile)
+        } else if HouseholdTile.kinds.contains(tile.kind) {
+            HouseholdTile(tile: tile)
+        } else if GadgetTile.handles(tile, device) {
+            GadgetTile(tile: tile, device: device)
         } else if let link = tile.link, link.hasPrefix("scene:") {
             if let scene = snapshot.scenes.first(where: { "scene:\($0.id)" == link }) { SceneTile(tile: tile, scene: scene) } else { PlaceholderTile(tile: tile, device: nil) }
         } else if let device {
@@ -91,7 +97,7 @@ struct TileView: View {
             case .light, .switch, .fan: ToggleTile(tile: tile, device: device)
             case .thermostat(let thermostat): ThermostatTile(tile: tile, device: thermostat)
             case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device)
-            case .other: PlaceholderTile(tile: tile, device: device)
+            case .other, .person, .vacuum, .alarm, .todo: PlaceholderTile(tile: tile, device: device)
             }
         } else {
             PlaceholderTile(tile: tile, device: nil)

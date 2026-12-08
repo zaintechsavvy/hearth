@@ -5,7 +5,10 @@ import Foundation
 final class DemoHome {
     private(set) var snapshot: HomeSnapshot
     private(set) var activity: [ActivityEntry]
-    let automations: [Automation]
+    var automations: [Automation]
+    /// What the demo areas keep between calls, such as reminders and a shopping list, by key.
+    var data: [String: JSONValue]
+    private let areas = [DemoHome.everyday, DemoHome.household, DemoHome.gadgets]
 
     init() {
         let integration = "demo"
@@ -15,7 +18,8 @@ final class DemoHome {
         func light(_ id: String, _ name: String, _ room: String, on: Bool, brightness: Double, dimmable: Bool = true, hue: Double? = nil) -> Device {
             .light(Entity(base: base(id, name, room), state: Light(on: on, dimmable: dimmable, brightness: brightness, supportsColor: dimmable, color: hue.map { HueSaturation(hue: $0, saturation: 60) }, colorMode: hue == nil ? (dimmable ? "white" : nil) : "color", temperatureRange: dimmable ? KelvinRange(min: 2200, max: 6500) : nil, temperature: dimmable ? 2700 : nil)))
         }
-        let devices: [Device] = [
+        let areas = [Self.everyday, Self.household, Self.gadgets]
+        let devices: [Device] = areas.flatMap(\.devices) + [
             .thermostat(Entity(base: base("thermostat", "Living room", "Living room"), state: Thermostat(unit: "C", current: 20.5, target: 22, min: 10, max: 30, step: 0.5, mode: "heat", modes: ["off", "heat", "cool", "auto"], action: "heating", humidity: 44, preset: "home", presets: ["home", "away", "eco", "sleep"], fanMode: "auto", fanModes: ["auto", "low", "medium", "high"]))),
             light("kitchen-pendants", "Pendants", "Kitchen", on: true, brightness: 80),
             light("living-lamp", "Floor lamp", "Living room", on: true, brightness: 45),
@@ -66,7 +70,9 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout)], rooms: Array(Set(devices.compactMap(\.room))).sorted(), openMethod: "hold", pinLength: nil)
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout)] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
+                                openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true)
+        data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }
 
         let now = Date()
         func entry(_ minutes: Double, _ device: String, _ name: String, _ room: String?, _ what: String, _ category: String, by: String?, via: String? = nil) -> ActivityEntry {
@@ -101,6 +107,17 @@ final class DemoHome {
         if let what = Self.describe(before, next) { log(next, what) }
     }
 
+    func perform(_ name: String, _ args: [JSONValue]) throws -> String? {
+        for area in areas { if let reply = try area.perform(self, name, args) { return reply.id } }
+        throw APIError(status: 400, message: "The demo home cannot do that yet.")
+    }
+
+    func setWidgets(_ items: [WidgetItem]) { snapshot.widgets = items }
+
+    func value<T: Decodable>(_ key: String, _ type: T.Type = T.self) -> T? { data[key]?.decode(T.self) }
+
+    func set(_ key: String, _ value: some Encodable) { data[key] = JSONValue(value) }
+
     func runScene(_ id: String) -> SceneRun {
         guard let scene = snapshot.scenes.first(where: { $0.id == id }) else { return SceneRun(ran: 0, failed: []) }
         for action in scene.actions { if let command = action.command { send(action.deviceId, command) } }
@@ -122,4 +139,17 @@ final class DemoHome {
         default: before.isOn != after.isOn ? (after.isOn ? "turned on" : "turned off") : nil
         }
     }
+}
+
+struct DemoReply {
+    var id: String?
+}
+
+/// One part of the demo home: its devices, a page of tiles, widget items, and the server actions it answers.
+struct DemoArea {
+    var devices: [Device] = []
+    var page: DashboardPage?
+    var widgets: [WidgetItem] = []
+    var data: [String: JSONValue] = [:]
+    var perform: @MainActor (DemoHome, String, [JSONValue]) throws -> DemoReply? = { _, _, _ in nil }
 }

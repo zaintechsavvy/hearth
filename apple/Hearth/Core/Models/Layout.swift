@@ -35,6 +35,23 @@ struct TileOptions: Codable, Hashable, Sendable {
     var glow: Bool?
     var hold: String?
     var variant: String?
+    var place: WeatherPlace?, units: String?, calendars: [String]?, itemId: String?, price: Double?, speakers: [String]?, presets: [TimerPreset]?, stops: [TransitStop]?
+}
+
+struct WeatherPlace: Codable, Hashable, Sendable {
+    var name: String
+    var latitude: Double
+    var longitude: Double
+}
+
+struct TimerPreset: Codable, Hashable, Sendable {
+    var label: String
+    var minutes: Double
+}
+
+struct TransitStop: Codable, Hashable, Sendable {
+    var key: String
+    var name: String
 }
 
 /// A tile as saved. Entries from before tiles had their own kind are `{ id: <device id>, size, hidden? }`.
@@ -75,6 +92,11 @@ enum DashboardLayout {
         "binary_sensor": switchable, "event": switchable, "scene": switchable, "person": switchable,
         "leak": ["1x1", "2x1", "2x2"], "sensor": ["1x1", "2x1", "2x2", "4x2"],
         "thermostat": ["2x2", "3x3", "4x2", "4x3"], "activity": ["2x2", "2x3", "4x2"],
+        "vacuum": ["2x1", "2x2"], "alarm": ["2x1", "2x2", "2x3"], "todo": ["2x2", "2x3", "2x4"], "weather": ["2x1", "2x2", "4x2"],
+        "calendar": ["2x2", "2x3", "2x4", "4x2"], "reminders": ["2x2", "2x3", "2x4"], "clock": ["2x1", "2x2"], "bins": ["2x1", "4x1", "2x2"],
+        "medications": ["2x2", "2x3", "4x2"], "countdown": ["2x1", "2x2"], "notes": ["2x2", "2x3", "4x2", "4x3"], "wifi": ["2x1", "2x2"],
+        "timers": ["2x1", "2x2", "4x2"], "plants": ["2x2", "2x3", "4x2"], "packages": ["2x2", "2x3", "4x2"], "energy": ["2x2", "4x2"],
+        "people": ["2x1", "2x2", "4x1"], "appliances": ["2x1", "2x2", "4x1"], "announce": ["2x2", "4x2"], "departures": ["2x2", "2x3", "4x2"],
     ]
 
     static func defaultSize(_ kind: String, adjustable: Bool) -> TileSize {

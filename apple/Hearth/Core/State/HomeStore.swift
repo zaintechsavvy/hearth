@@ -253,6 +253,37 @@ final class HomeStore {
         return result
     }
 
+    // MARK: Widgets
+
+    /// Runs a server action by name, or its demo twin, then shows the home as it now is.
+    @discardableResult
+    func perform(_ name: String, _ args: JSONValue...) async throws -> String? {
+        switch backend {
+        case .demo(let demo):
+            try? await Task.sleep(for: .milliseconds(150))
+            let id = try demo.perform(name, args)
+            receive(demo.snapshot)
+            changes += 1
+            return id
+        case .server(let client):
+            let id = try await client.perform(name, args)
+            await refresh()
+            changes += 1
+            return id
+        }
+    }
+
+    /// Reads a server endpoint, or what the demo home has for it.
+    func fetch<T: Decodable & Sendable>(_ path: String, demo: @MainActor (DemoHome) throws -> T) async throws -> T {
+        switch backend {
+        case .demo(let home):
+            try? await Task.sleep(for: .milliseconds(120))
+            return try demo(home)
+        case .server(let client):
+            return try await client.get(path)
+        }
+    }
+
     // MARK: Activity and automations
 
     func activity(before: String? = nil) async throws -> ActivityPage {
