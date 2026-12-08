@@ -1,0 +1,44 @@
+import Foundation
+import UserNotifications
+
+/// The notification categories and the APNs token, which the server keeps beside its Web Push subscriptions.
+@MainActor
+enum Push {
+    static let openGarage = "open-garage", viewCamera = "view-camera"
+    private static let key = "apnsToken"
+
+    static var categories: Set<UNNotificationCategory> {
+        let open = UNNotificationAction(identifier: openGarage, title: "Open garage", options: [.foreground, .authenticationRequired], icon: .init(systemImageName: "door.garage.open"))
+        let camera = UNNotificationAction(identifier: viewCamera, title: "View camera", options: [.foreground], icon: .init(systemImageName: "video"))
+        return [
+            UNNotificationCategory(identifier: "garage", actions: [open, camera], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "doorbell", actions: [camera], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "camera", actions: [camera], intentIdentifiers: []),
+        ]
+    }
+
+    static var token: String? {
+        get { AppGroup.defaults.string(forKey: key) }
+        set { AppGroup.defaults.set(newValue, forKey: key) }
+    }
+
+    private static var environment: String {
+        #if DEBUG
+        "sandbox"
+        #else
+        "production"
+        #endif
+    }
+
+    /// Asks quietly, so alerts arrive in Notification Center until the person chooses to make them prominent.
+    static func register() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .provisional])
+        guard let token, case .server(let url) = AppGroup.connection else { return }
+        try? await APIClient(server: url, token: Keychain.token()).pushToken(token, environment: environment)
+    }
+
+    static func unregister(_ client: APIClient) async {
+        guard let token else { return }
+        try? await client.pushToken(token, environment: environment, register: false)
+    }
+}

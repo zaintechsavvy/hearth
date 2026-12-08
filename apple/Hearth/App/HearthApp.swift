@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct HearthApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var app = AppModel()
     @AppStorage("theme") private var theme = ThemePreference.system
 

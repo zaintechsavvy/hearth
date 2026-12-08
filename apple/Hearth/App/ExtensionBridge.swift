@@ -17,6 +17,7 @@ struct ExtensionBridge: ViewModifier {
             .task(id: ObjectIdentifier(store)) {
                 HomeService.store = store
                 inbox.collect()
+                await Push.register()
                 #if DEBUG
                 for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
                 #endif

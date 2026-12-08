@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 struct APIError: LocalizedError, Sendable {
     var status: Int
@@ -116,6 +117,16 @@ struct APIClient: Sendable {
     /// `POST` adds `{ name }`, `PATCH` renames `{ from, to }`, `PUT` orders `{ order }`, and `DELETE` removes `{ name }`.
     func rooms(_ method: String, _ body: [String: JSONValue]) async throws {
         _ = try await data(request("/api/v1/rooms", method: method, body: try Self.encoder.encode(body)))
+    }
+
+    func cameraSnapshot(_ id: String) async throws -> Data {
+        try await data(request("/api/cameras/\(id.addingPercentEncoding(withAllowedCharacters: Self.pathAllowed) ?? id)/snapshot")).0
+    }
+
+    /// Registers this install's APNs token, or with `register: false` forgets it.
+    func pushToken(_ token: String, environment: String, register: Bool = true) async throws {
+        let body: [String: String] = register ? ["token": token, "environment": environment, "bundleId": Bundle.main.bundleIdentifier ?? "", "label": await UIDevice.current.name] : ["token": token]
+        _ = try await data(request("/api/v1/push/apns", method: register ? "POST" : "DELETE", body: try Self.encoder.encode(body)))
     }
 
     func signOut() async {

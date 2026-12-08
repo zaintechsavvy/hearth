@@ -35,6 +35,31 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
 | `Hearth/Core/UI` | Shared styling, the tile surface and gestures, the wallpaper |
 | `Hearth/Features/<Feature>` | One folder per screen: Dashboard (grid, tiles, sheets), Activity, Automations, Settings, SignIn |
+| `Hearth/Core/Intents`, `Core/Widgets`, `Core/LiveActivities` | App Intents (devices, scenes, rooms), widget tiles and views, and Live Activity attributes and views, shared with the extensions |
+| `HearthWidgets` | The widget extension: Home Screen, StandBy and Lock Screen widgets, Control Center controls, and the Live Activity UI |
+| `HearthNotificationService` | Adds a camera snapshot to a notification |
+| `Config` | Entitlements and the extensions' Info.plists |
+
+## Extensions
+
+`Hearth/Core` is compiled into the app and into both extensions (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extensions build with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error.
+
+They reach the home through `HomeService`: the app's live `HomeStore` while the app runs, otherwise the server address in the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group. The app writes its latest snapshot to the group as `home.json` and reloads widgets and controls whenever the home changes.
+
+Anything that opens the home still needs confirming. Siri asks out loud when the household holds to confirm; with the PIN method, or from a widget or control, the intent continues in the app and opens the confirm sheet. The server enforces the PIN and the guest rules either way.
+
+Debug builds take `-gallery widgets` or `-gallery activity`, which draw the widgets and Live Activities in the app for screenshots, and `-activity garage,fan,doorbell,timer`, which starts sample Live Activities.
+
+## Notifications and push
+
+The app registers its APNs token with `POST /api/v1/push/apns` (`{ token, environment, bundleId, label }`; `DELETE` with `{ token }` on sign out), stored per person in `apns_device` beside the Web Push subscriptions. Nothing sends to those tokens yet. To send, the server needs:
+
+- An APNs auth key (`.p8`) from the Apple Developer account that signs the app, with its key ID and team ID, for example as `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID`, sealed like other secrets.
+- A sender in the home monitor that signs a JWT (ES256) and posts to `api.push.apple.com`, or `api.sandbox.push.apple.com` for tokens registered as `sandbox`, with `apns-topic` set to the token's `bundleId`. Self-hosted servers for an App Store build would go through a relay that holds the key instead.
+
+Payloads the app understands: `aps.category` is `garage` (Open garage, View camera), `doorbell` or `camera` (View camera); `deviceId` names the device; `cameraId` with `"mutable-content": 1` makes the service extension attach `/api/cameras/<id>/snapshot`; `"interruption-level": "time-sensitive"` breaks through Focus. Open garage opens the confirm sheet.
+
+Live Activities start locally from the stream. Push updates and push-to-start would use the same key with `apns-push-type: liveactivity`, sending to each activity's `pushTokenUpdates` and to `Activity<HearthActivity>.pushToStartTokenUpdates`; `LiveActivityCenter` requests activities with `pushType: nil` until then.
 
 ## Launch arguments for screenshots
 
