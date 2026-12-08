@@ -110,6 +110,11 @@ final class DemoHome {
 
     func setWidgets(_ items: [WidgetItem]) { snapshot.widgets = items }
 
+    func setLayout(_ layout: [SavedTile], page: String) {
+        guard let index = snapshot.pages.firstIndex(where: { $0.id == page }) else { return }
+        snapshot.pages[index].layout = layout
+    }
+
     func setScenes(_ scenes: [HearthScene]) { snapshot.scenes = scenes }
 
     func value<T: Decodable>(_ key: String, _ type: T.Type = T.self) -> T? { data[key]?.decode(T.self) }
