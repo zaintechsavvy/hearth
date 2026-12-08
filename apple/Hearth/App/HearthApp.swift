@@ -21,7 +21,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if let store = app.store {
-                MainTabs()
+                MainTabs().wallMode()
                     .environment(store)
                     .task(id: ObjectIdentifier(store)) { store.start() }
             } else {
