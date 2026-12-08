@@ -20,11 +20,6 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     }
 }
 
-struct SunTimes: Codable, Hashable, Sendable {
-    var sunrise: String
-    var sunset: String
-}
-
 struct IntegrationStatus: Codable, Hashable, Sendable {
     var id: String
     var name: String

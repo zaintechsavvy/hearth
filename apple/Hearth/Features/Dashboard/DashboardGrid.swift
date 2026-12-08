@@ -55,19 +55,51 @@ struct DashboardGrid: View {
     let metrics: GridMetrics
     /// Off for a room, which packs what it shows from the top instead of keeping each tile's place.
     var placed = true
+    /// Set while editing: tiles wobble, drag to a new cell, and open their settings when tapped.
+    var editor: DashboardEditor?
+    /// A phone draws the arrangement `PhoneLayout` derives, where tiles can be customized but not moved.
+    var phone = false
+    @State private var width: CGFloat = 0
+
+    private var step: CGSize {
+        let column = (width - CGFloat(metrics.columns - 1) * metrics.gap) / CGFloat(metrics.columns)
+        return CGSize(width: column + metrics.gap, height: column * metrics.rowScale + metrics.gap)
+    }
+
+    private var shown: [Tile] { phone ? PhoneLayout.tiles(tiles) : tiles }
+    private func span(_ tile: Tile) -> TileSize { phone ? PhoneLayout.span(tile) : tile.size }
 
     var body: some View {
-        let cells = Placement.arrange(tiles, columns: metrics.columns, placed: placed)
+        let shown = shown
+        let origin = Placement.arrange(shown, columns: metrics.columns, placed: placed && !phone, span: span)
+        let cells = editor?.preview ?? origin
         GridLayout(metrics: metrics) {
-            ForEach(tiles) { tile in
-                TileView(tile: tile, snapshot: snapshot)
-                    .layoutValue(key: GridCell.self, value: cells[tile.id] ?? Cell(column: 0, row: 0))
+            if let id = editor?.dragging, let tile = shown.first(where: { $0.id == id }), let landing = cells[id] {
+                Tiles.shape
+                    .strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                    .layoutValue(key: GridCell.self, value: landing)
                     .layoutValue(key: GridSpan.self, value: Placement.within(tile.size, metrics.columns))
+            }
+            ForEach(shown) { tile in
+                item(tile)
+                    .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
+                    .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                    .zIndex(editor?.dragging == tile.id ? 1 : 0)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
-        .animation(Tiles.spring, value: tiles.map(\.id))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .animation(Tiles.spring, value: tiles)
+        .animation(Tiles.spring, value: editor?.preview)
         .animation(Tiles.spring, value: metrics)
+    }
+
+    @ViewBuilder private func item(_ tile: Tile) -> some View {
+        if let editor {
+            EditableTile(tile: tile, editor: editor, step: step, columns: metrics.columns, movable: !phone) { TileView(tile: tile, snapshot: snapshot) }
+        } else {
+            TileView(tile: tile, snapshot: snapshot)
+        }
     }
 }
 
@@ -90,13 +122,17 @@ struct TileView: View {
             HouseholdTile(tile: tile)
         } else if GadgetTile.handles(tile, device) {
             GadgetTile(tile: tile, device: device)
+        } else if tile.kind == "camera" {
+            CameraTile(tile: tile, snapshot: snapshot)
         } else if let link = tile.link, link.hasPrefix("scene:") {
             if let scene = snapshot.scenes.first(where: { "scene:\($0.id)" == link }) { SceneTile(tile: tile, scene: scene) } else { PlaceholderTile(tile: tile, device: nil) }
         } else if let device {
             switch device {
             case .light, .switch, .fan: ToggleTile(tile: tile, device: device)
             case .thermostat(let thermostat): ThermostatTile(tile: tile, device: thermostat)
+            case .event(let event) where event.eventClass == "doorbell": DoorbellTile(tile: tile, doorbell: event)
             case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device)
+            case .mediaPlayer(let player): MusicTile(tile: tile, player: player)
             case .other, .person, .vacuum, .alarm, .todo: PlaceholderTile(tile: tile, device: device)
             }
         } else {

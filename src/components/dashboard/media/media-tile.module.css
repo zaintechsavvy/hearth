@@ -1596,6 +1596,16 @@ button.recentItem:active:not(:disabled) {
   .tile .footButton:not([data-where]) > span { display: none; }
 }
 
+/* A phone's player tile keeps its transport to the width of the screen, and Up next stacks the queue under the song. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .tile .ops[data-size="large"] { gap: 0; }
+  .tile .ops[data-size="large"] .mode { display: none; }
+  .tile .ops[data-size="large"] .op[data-side] { width: 48px; height: 48px; }
+  .tile .ops[data-size="large"] .op[data-lead] { width: 64px; height: 64px; }
+  .face[data-face="upnext"] { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
+  .upList { padding: 12px 0 0; border-top: 1px solid oklch(50% 0 0 / .14); border-left: 0; }
+}
+
 /* No blur behind the open player: it covers the screen, and a live blur redrawn on every frame of the morph is
    what made opening and closing stutter. */
 .scrim {

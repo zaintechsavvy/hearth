@@ -9,6 +9,7 @@ final class DemoHome {
     /// What the demo areas keep between calls, such as reminders and a shopping list, by key.
     var data: [String: JSONValue]
     private let areas = [DemoHome.everyday, DemoHome.household, DemoHome.gadgets, DemoHome.rules]
+    let templates: [LayoutTemplate]
 
     init() {
         let integration = "demo"
@@ -37,7 +38,7 @@ final class DemoHome {
             .binarySensor(Entity(base: base("hall-motion", "Hallway motion", "Entry"), state: BinarySensor(sensorClass: "motion", active: false))),
             .sensor(Entity(base: base("hall-temp", "Hallway", "Entry"), state: Sensor(sensorClass: "temperature", value: 21.4, unit: "°C"))),
             .scene(Entity(base: base("evening", "Evening", nil), state: SceneEntity(variant: "scene"))),
-        ]
+        ] + DemoCameras.devices + DemoMusic.devices(integration: integration)
         func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil) -> SavedTile {
             let link = kind == "activity" ? nil : id.hasPrefix("scene:") ? id : "\(integration):\(id)"
             return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
@@ -60,6 +61,28 @@ final class DemoHome {
             tile("bedroom-window", "binary_sensor", TileSize(2, 1), at: (4, 4)),
             tile("office-plug", "switch", TileSize(1, 1), at: (6, 4)),
             tile("tv", "switch", TileSize(1, 1), at: (7, 4)),
+        ] + DemoCameras.tiles + DemoMusic.homeTiles
+        let minimal = [
+            tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
+            tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
+            tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)),
+            tile("dining", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)),
+        ]
+        let security = [
+            tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
+            tile("activity", "activity", TileSize(2, 2), at: (6, 0)),
+            tile("back-door", "binary_sensor", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(1, 1)),
+            tile("hall-motion", "binary_sensor", TileSize(1, 1)), tile("porch", "light", TileSize(1, 1)),
+        ]
+        templates = [
+            LayoutTemplate(id: "home", name: "Home", description: "Front door, climate, and garage up top, lights in the middle", tiles: layout, usable: true),
+            LayoutTemplate(id: "minimal", name: "Minimal", description: "A large thermostat, the locks, and a few lights", tiles: minimal, usable: true),
+            LayoutTemplate(id: "media", name: "Media room", description: "Climate, the lights, and scenes, one tap each", tiles: [
+                tile("thermostat", "thermostat", TileSize(2, 2), at: (4, 0)), tile("kitchen-pendants", "light", TileSize(2, 2), at: (0, 0)),
+                tile("living-lamp", "light", TileSize(1, 1)), tile("dining", "light", TileSize(1, 1)), tile("tv", "switch", TileSize(2, 1)),
+                tile("scene:good-night", "scene", TileSize(2, 1)), tile("evening", "scene", TileSize(2, 1)),
+            ], usable: true),
+            LayoutTemplate(id: "security", name: "Security", description: "Every way in and what just happened", tiles: security, usable: true),
         ]
         let scenes = [
             HearthScene(id: "good-night", name: "Good night", icon: "moon", actions: [
@@ -70,7 +93,7 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout)] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
                                 openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true, sun: Self.sampleSun())
         data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }
 
@@ -92,7 +115,7 @@ final class DemoHome {
 
     func send(_ id: String, _ command: DeviceCommand) {
         guard let index = snapshot.devices.firstIndex(where: { $0.id == id }) else { return }
-        var next = snapshot.devices[index].applying(command)
+        var next = DemoMusic.apply(command, to: snapshot.devices[index]) ?? snapshot.devices[index].applying(command)
         if case .cover(var cover) = next, cover.state == "opening" || cover.state == "closing" {
             cover.state = cover.state == "opening" ? "open" : "closed"
             cover.position = cover.state == "open" ? 100 : 0
@@ -110,10 +133,7 @@ final class DemoHome {
 
     func setWidgets(_ items: [WidgetItem]) { snapshot.widgets = items }
 
-    func setLayout(_ layout: [SavedTile], page: String) {
-        guard let index = snapshot.pages.firstIndex(where: { $0.id == page }) else { return }
-        snapshot.pages[index].layout = layout
-    }
+    func setLayout(_ layout: [SavedTile], page: String) { saveLayout(pageId: page, tiles: layout) }
 
     func setScenes(_ scenes: [HearthScene]) { snapshot.scenes = scenes }
 
@@ -121,10 +141,32 @@ final class DemoHome {
 
     func set(_ key: String, _ value: some Encodable) { data[key] = JSONValue(value) }
 
+    func saveLayout(pageId: String, tiles: [SavedTile]) {
+        guard let index = snapshot.pages.firstIndex(where: { $0.id == pageId }) else { return }
+        snapshot.pages[index].layout = tiles
+    }
+
+    func setRooms(_ rooms: [String]) { snapshot.rooms = rooms }
+
+    /// Moves every device in a room, or out of it when `to` is nil, as the server does with its overrides.
+    func moveRoom(_ from: String, to: String?) {
+        for index in snapshot.devices.indices where snapshot.devices[index].room == from {
+            snapshot.devices[index] = snapshot.devices[index].inRoom(to)
+        }
+    }
+
     func runScene(_ id: String) -> SceneRun {
         guard let scene = snapshot.scenes.first(where: { $0.id == id }) else { return SceneRun(ran: 0, failed: []) }
         for action in scene.actions { if let command = action.command { send(action.deviceId, command) } }
         return SceneRun(ran: scene.actions.count, failed: [])
+    }
+
+    func ring(_ id: String) {
+        guard let index = snapshot.devices.firstIndex(where: { $0.id == id }), case .event(var bell) = snapshot.devices[index] else { return }
+        let at = ISO8601.string(Date())
+        bell.last = at
+        snapshot.devices[index] = .event(bell)
+        activity.insert(ActivityEntry(id: UUID().uuidString, at: at, deviceId: id, name: bell.name, room: bell.room, what: "rang", category: "doors", tone: "info", by: nil), at: 0)
     }
 
     private func log(_ device: Device, _ what: String) {

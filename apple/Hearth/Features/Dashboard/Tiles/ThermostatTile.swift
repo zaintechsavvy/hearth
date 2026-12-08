@@ -33,7 +33,8 @@ enum ThermostatModes {
     static let symbols = ["off": "power", "heat": "flame", "cool": "snowflake", "auto": "thermometer.sun", "dry": "drop", "fan": "fan"]
 }
 
-/// The thermostat with arrows: the target in large digits, nudged a step at a time and sent once the taps stop.
+/// The thermostat: a dial when the tile is three cells tall, otherwise arrows beside the target in large digits.
+/// A change is sent once the taps or the drag stop.
 struct ThermostatTile: View {
     let tile: Tile
     let device: Entity<Thermostat>
@@ -46,12 +47,16 @@ struct ThermostatTile: View {
     private var target: Double? { draft ?? device.target }
     private var wide: Bool { tile.size.columns >= 4 }
     private var large: Bool { tile.size == TileSize(3, 3) }
+    /// Ports `hasDial`: tiles three cells tall have room for a dial a finger can drag.
+    private var dialed: Bool { tile.size.rows >= 3 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Spacer(minLength: 4)
-            if large {
+            if dialed, let target {
+                dial(target)
+            } else if large {
                 VStack(spacing: 2) {
                     step(1)
                     reading
@@ -80,6 +85,44 @@ struct ThermostatTile: View {
         .tileSurface(.rest)
         .opacity(device.available ? 1 : 0.55)
         .tileGesture(onTap: nil, onHold: { open(tile.id) })
+    }
+
+    private func dial(_ target: Double) -> some View {
+        HStack(spacing: 24) {
+            ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, accent: device.accent, disabled: device.off, armDelay: 0.25) { value in
+                draft = value
+                pending?.cancel()
+                pending = nil
+            } onCommit: { value in
+                schedule(value)
+            } label: {
+                VStack(spacing: 0) {
+                    Text(pending != nil ? "Setting" : device.actionText).font(.footnote.weight(.medium)).foregroundStyle(device.accent ?? .secondary)
+                    HStack(alignment: .top, spacing: 1) {
+                        Text(Temperature.format(target))
+                            .font(.system(size: 54, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: target))
+                        Text("°").font(.system(size: 24, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                    if !wide, let indoor = device.indoor { Text(indoor).font(.caption).foregroundStyle(.secondary) }
+                }
+                .minimumScaleFactor(0.6)
+            }
+            .aspectRatio(1, contentMode: .fit)
+            if wide {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let current = device.current {
+                        Text("Indoor").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                        Text("\(Temperature.format(current))°").font(.system(size: 40, weight: .medium, design: .rounded)).monospacedDigit()
+                    }
+                    if let humidity = device.humidity { Text("Humidity \(Int(humidity.rounded()))%").font(.footnote).foregroundStyle(.secondary) }
+                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var header: some View {
@@ -166,6 +209,10 @@ struct ThermostatTile: View {
         guard next != current else { return }
         Haptics.tick()
         draft = next
+        schedule(next)
+    }
+
+    private func schedule(_ next: Double) {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .milliseconds(700))

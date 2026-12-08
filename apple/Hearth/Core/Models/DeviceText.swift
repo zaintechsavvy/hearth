@@ -60,6 +60,8 @@ extension Device {
             return (Self.alarmText[e.state] ?? e.state.capitalized, e.state != "disarmed")
         case .todo(let e):
             return (e.open == 0 ? "All done" : "\(e.open) to get", e.open > 0)
+        case .mediaPlayer(let e):
+            return (e.title ?? (e.state == "playing" ? "Playing" : "Not playing"), e.playing)
         case .other:
             return ("", false)
         }

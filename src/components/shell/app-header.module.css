@@ -106,26 +106,57 @@
   color: var(--foreground);
 }
 
-.pageMenu {
+.icon {
   display: none;
 }
 
-/* Phones: the logo on the left and one menu for the sections on the right. Search and the account menu live
-   in Settings here. Selectors are doubled so a component's own display rule can never bring the desktop bar back. */
-@media (max-width: 640px) {
+/* Phones: the logo, search and account along the top, and the sections as a tab bar floating over the foot of the
+   screen, in reach of a thumb. Selectors are doubled so a component's own display rule can never bring the desktop bar back. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
   .header.header {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding-block: var(--space-3);
+    padding-block: max(var(--space-2), env(safe-area-inset-top)) var(--space-2);
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
 
-  .header .nav,
-  .header .account {
+  .header .nav {
+    position: fixed;
+    inset: auto max(var(--space-3), env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--space-2)) max(var(--space-3), env(safe-area-inset-left));
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin-inline: auto;
+    max-width: 480px;
+    padding: 5px;
+    box-shadow: 0 10px 30px -12px oklch(20% .02 260 / .3);
+  }
+
+  .header .nav:has(> .link:only-child) {
     display: none;
   }
 
-  .header .pageMenu {
+  .header .link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 54px;
+    padding-inline: 0;
+    font-size: 11px;
+  }
+
+  .header .icon {
     display: block;
-    justify-self: end;
+    position: relative;
+  }
+
+  @media (orientation: landscape) {
+    .header .link { flex-direction: row; gap: var(--space-2); height: 44px; font-size: var(--text-sm); }
+    .header .icon { width: 18px; height: 18px; }
+  }
+
+  .header .search {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -146,7 +177,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
   .household { display: none; }
 }
 

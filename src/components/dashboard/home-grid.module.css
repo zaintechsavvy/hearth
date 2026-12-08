@@ -69,6 +69,11 @@
   touch-action: none;
 }
 
+/* A phone's tiles stay put while editing, so the page still scrolls under a finger. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .grid[data-editing] .cell { cursor: auto; touch-action: auto; }
+}
+
 /* Where the held tile will land: its exact footprint, outlined, with the tile itself faded inside. */
 .cell[data-held] .content {
   opacity: .18;

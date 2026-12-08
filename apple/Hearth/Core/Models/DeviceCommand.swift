@@ -19,6 +19,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
     case alarm(action: String, mode: String?, code: String?)
     case todo(action: String, item: String)
     case announce(String)
+    case media(MediaCommand)
 
     private enum Key: String, CodingKey { case type, on, value, hue, saturation, kelvin, mode, preset, locked, action, speed, areas, code, item, message }
 
@@ -44,6 +45,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case "alarm": self = .alarm(action: try c.decode(String.self, forKey: .action), mode: try c.decodeIfPresent(String.self, forKey: .mode), code: try c.decodeIfPresent(String.self, forKey: .code))
         case "todo": self = .todo(action: try c.decode(String.self, forKey: .action), item: try c.decode(String.self, forKey: .item))
         case "announce": self = .announce(try c.decode(String.self, forKey: .message))
+        case let type where MediaCommand.types.contains(type): self = .media(try MediaCommand(from: decoder))
         case let type: throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unsupported command \(type)")
         }
     }
@@ -71,6 +73,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
             try c.encode("alarm", forKey: .type); try c.encode(action, forKey: .action); try c.encodeIfPresent(mode, forKey: .mode); try c.encodeIfPresent(code, forKey: .code)
         case .todo(let action, let item): try c.encode("todo", forKey: .type); try c.encode(action, forKey: .action); try c.encode(item, forKey: .item)
         case .announce(let message): try c.encode("announce", forKey: .type); try c.encode(message, forKey: .message)
+        case .media(let command): try command.encode(to: encoder)
         }
     }
 }
@@ -118,6 +121,7 @@ extension Device {
         case (.alarm(var e), .alarm(let action, let mode, _)):
             e.state = action == "disarm" ? "disarmed" : "armed_\(mode ?? "away")"
             return .alarm(e)
+        case (.mediaPlayer(let e), .media(let command)): return .mediaPlayer(e.applying(command))
         default: return self
         }
     }

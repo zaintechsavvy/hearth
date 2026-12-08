@@ -9,7 +9,7 @@ struct LeakTile: View {
     static let alert = Color(hex: "#d8443c")
     private var wet: Bool { sensor.available && sensor.active }
     private var name: String { tile.label ?? sensor.name }
-    private var room: String? { tile.options.hideRoom == true ? nil : sensor.room }
+    private var room: String? { tile.options.flag("hideRoom") ? nil : sensor.room }
     private var state: String { !sensor.available ? "Offline" : wet ? "Leak detected" : "Dry" }
 
     var body: some View {

@@ -8,7 +8,7 @@ extension DemoHome {
             WidgetItem(id: "demo-\(id)", kind: kind, data: JSONValue(data), position: position, createdAt: at(-24 * 30))
         }
         func tile(_ kind: String, _ size: TileSize, _ column: Int, _ row: Int, item: String? = nil) -> SavedTile {
-            SavedTile(id: "tile-\(kind)", kind: kind, size: size, options: item.map { TileOptions(itemId: "demo-\($0)") }, at: ["8": Cell(column: column, row: row)])
+            SavedTile(id: "tile-\(kind)", kind: kind, size: size, options: item.map { ["itemId": .string("demo-\($0)")] }, at: ["8": Cell(column: column, row: row)])
         }
         let weekday = Calendar.current.component(.weekday, from: now) - 1
         let widgets = [
