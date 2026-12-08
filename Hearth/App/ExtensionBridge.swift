@@ -24,6 +24,7 @@ struct ExtensionBridge: ViewModifier {
                 guard !Task.isCancelled else { return }
                 AppGroup.cache(snapshot)
                 ControlCenter.shared.reloadAllControls()
+                WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in
@@ -32,6 +33,11 @@ struct ExtensionBridge: ViewModifier {
                         .environment(store)
                 }
             }
+            #if DEBUG
+            .fullScreenCover(isPresented: .constant(UserDefaults.standard.string(forKey: "gallery") == "widgets")) {
+                if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
+            }
+            #endif
     }
 
     /// Lists the home's devices in Spotlight, again only when the set of devices changes.

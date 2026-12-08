@@ -117,13 +117,3 @@ extension DeviceItem {
 extension SceneItem {
     static let placeholder = SceneItem(id: "", name: "Scene", symbol: "sparkles")
 }
-
-extension DeviceActionIntent.Action {
-    init(_ command: DeviceCommand) {
-        switch command {
-        case .lock(let locked): self = locked ? .lock : .unlock
-        case .cover(let action): self = Self(rawValue: action) ?? .open
-        default: self = .toggle
-        }
-    }
-}
