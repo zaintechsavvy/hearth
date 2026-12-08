@@ -66,7 +66,10 @@ final class AppModel {
 
     func signOut() async {
         store?.stop()
-        if let client { await client.signOut() }
+        if let client {
+            await Push.unregister(client)
+            await client.signOut()
+        }
         Keychain.clear()
         HomeStore.clearCache()
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
