@@ -1,5 +1,5 @@
-import { SIZE_OPTIONS, spanOf, type TileConfig, type TileSize } from "./layout";
-import { arrange, byPosition } from "./placement";
+import { SIZE_OPTIONS, spanOf, type TileConfig, type TileKind, type TileSize } from "./layout";
+import { arrange, byPosition, type Span } from "./placement";
 
 /** What a narrow tile grows into on a phone, first allowed for its kind wins; the rest keep their size. */
 const WIDER: Partial<Record<TileSize, TileSize[]>> = {
@@ -9,9 +9,40 @@ const WIDER: Partial<Record<TileSize, TileSize[]>> = {
   "3x3": ["4x3", "4x2"],
 };
 
+/** What a kind shows instead on a phone: a sensor's chart gets the wide one, and Activity and energy keep one column. */
+const INSTEAD: Partial<Record<TileKind, Partial<Record<TileSize, TileSize>>>> = {
+  sensor: { "2x2": "4x2" },
+  activity: { "4x2": "2x2" },
+  energy: { "4x2": "2x2" },
+};
+
+/** Tiles that are mostly rows of text, which a phone gives the whole width at the height they were given. */
+const LISTS = new Set<TileKind>([
+  "activity", "calendar", "reminders", "todo", "timers", "medications", "plants", "packages", "departures", "bins", "appliances", "notes",
+  "people", "announce", "energy", "wifi",
+]);
+
+/** Sizes of other kinds that truncate at half a phone's width. */
+const CRAMPED: Partial<Record<TileKind, TileSize[]>> = {
+  light: ["2x1"],
+  leak: ["2x1"],
+  clock: ["2x2"],
+  countdown: ["2x2"],
+  vacuum: ["2x2"],
+  media_player: ["2x2"],
+};
+
+export function phoneSpan({ kind, size, options }: Pick<TileConfig, "kind" | "size" | "options">): Span {
+  const span = spanOf(size);
+  if (kind === "media_player" && size === "4x2") return { columns: 4, rows: options?.variant === "upnext" ? 4 : 3 };
+  return LISTS.has(kind) || CRAMPED[kind]?.includes(size) ? { columns: 4, rows: span.rows } : span;
+}
+
 export function phoneSize({ kind, size }: Pick<TileConfig, "kind" | "size">): TileSize {
   if (kind === "camera") return "4x2";
   if (kind === "thermostat") return "4x3";
+  const instead = INSTEAD[kind]?.[size];
+  if (instead) return instead;
   const allowed = SIZE_OPTIONS[kind].map(option => option.size);
   return WIDER[size]?.find(wider => allowed.includes(wider)) ?? size;
 }

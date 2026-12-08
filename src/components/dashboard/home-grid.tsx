@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { glassClass } from "@/components/glass/glass";
 import { haptic } from "@/lib/haptics";
 import { spanOf, type TileConfig } from "@/lib/dashboard/layout";
-import { arrange, byPosition, GRID_COLUMNS, moveTo, type Cell, type GridColumns } from "@/lib/dashboard/placement";
+import { arrange, byPosition, GRID_COLUMNS, moveTo, type Cell, type GridColumns, type Span } from "@/lib/dashboard/placement";
 import styles from "./home-grid.module.css";
 
 interface HomeGridProps {
@@ -19,6 +19,8 @@ interface HomeGridProps {
   placed?: boolean;
   /** Off on a phone, whose arrangement is derived from the saved one: tiles can be customized there but not moved. */
   movable?: boolean;
+  /** The cells a tile covers; its size's own unless a phone stretches it wider. */
+  spanFor?: (tile: TileConfig) => Span;
   renderTile: (tile: TileConfig) => ReactNode;
   nameOf: (tile: TileConfig) => string;
   onTilesChange: (tiles: TileConfig[]) => void;
@@ -33,6 +35,8 @@ interface Metrics {
   stepX: number;
   stepY: number;
 }
+
+const spanOfTile = (tile: TileConfig) => spanOf(tile.size);
 
 function measure(grid: HTMLElement): Metrics {
   const style = getComputedStyle(grid), { width } = grid.getBoundingClientRect();
@@ -67,7 +71,7 @@ function useFitHeight() {
   return frame;
 }
 
-export function HomeGrid({ tiles, editing, placed = true, movable = true, renderTile, nameOf, onTilesChange, onCustomize, selected = null, onToggle }: HomeGridProps) {
+export function HomeGrid({ tiles, editing, placed = true, movable = true, spanFor = spanOfTile, renderTile, nameOf, onTilesChange, onCustomize, selected = null, onToggle }: HomeGridProps) {
   const frame = useFitHeight();
   const grid = useRef<HTMLDivElement>(null);
   const metrics = useRef<Metrics | null>(null);
@@ -90,11 +94,11 @@ export function HomeGrid({ tiles, editing, placed = true, movable = true, render
   const byId = new Map(tiles.map(tile => [tile.id, tile]));
   const dragged = active ? byId.get(active) : undefined;
   const layouts = useMemo(() => {
-    const ids = tiles.map(tile => tile.id), sizes = new Map(tiles.map(tile => [tile.id, spanOf(tile.size)]));
+    const ids = tiles.map(tile => tile.id), sizes = new Map(tiles.map(tile => [tile.id, spanFor(tile)]));
     const places = new Map(tiles.map(tile => [tile.id, tile.at]));
     return new Map(GRID_COLUMNS.map(columns => [columns, arrange(ids, id => sizes.get(id)!, columns, placed ? id => places.get(id)?.[columns] : undefined)]));
-  }, [tiles, placed]);
-  const sizeOf = (id: string) => spanOf(byId.get(id)?.size ?? "1x1");
+  }, [tiles, placed, spanFor]);
+  const sizeOf = (id: string) => spanFor(byId.get(id)!);
 
   const start = ({ active: from }: DragStartEvent) => {
     if (!grid.current) return;
@@ -135,7 +139,7 @@ export function HomeGrid({ tiles, editing, placed = true, movable = true, render
       <DndContext sensors={sensors} onDragStart={start} onDragMove={move} onDragEnd={end} onDragCancel={cancel}>
         <div ref={grid} className={styles.grid} data-editing={editing || undefined}>
           {tiles.map((tile, index) => (
-            <GridTile key={tile.id} tile={tile} index={index} cells={GRID_COLUMNS.map(columns => [columns, cellsAt(columns).get(tile.id)!])}
+            <GridTile key={tile.id} tile={tile} span={spanFor(tile)} index={index} cells={GRID_COLUMNS.map(columns => [columns, cellsAt(columns).get(tile.id)!])}
               editing={editing} movable={movable} name={nameOf(tile)} held={tile.id === active} onCustomize={() => onCustomize(tile.id)}
               picked={selected ? selected.has(tile.id) : null} onToggle={() => onToggle?.(tile.id)}>
               {renderTile(tile)}
@@ -152,6 +156,7 @@ export function HomeGrid({ tiles, editing, placed = true, movable = true, render
 
 interface GridTileProps {
   tile: TileConfig;
+  span: Span;
   index: number;
   /** Its cell at each grid width; CSS picks the one for the width showing. */
   cells: [GridColumns, Cell][];
@@ -167,10 +172,10 @@ interface GridTileProps {
   children: ReactNode;
 }
 
-function GridTile({ tile, index, cells, editing, movable, name, held, onCustomize, picked, onToggle, children }: GridTileProps) {
+function GridTile({ tile, span, index, cells, editing, movable, name, held, onCustomize, picked, onToggle, children }: GridTileProps) {
   const selecting = picked !== null;
   const { attributes, listeners, setNodeRef } = useDraggable({ id: tile.id, disabled: !editing || selecting || !movable });
-  const { columns, rows } = spanOf(tile.size);
+  const { columns, rows } = span;
   const style = { "--w": columns, "--h": rows } as CSSProperties & Record<string, number>;
   for (const [count, cell] of cells) {
     style[`--col-${count}`] = cell.column + 1;

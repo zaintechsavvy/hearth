@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TileConfig } from "./layout";
-import { phoneSize, phoneTiles } from "./phone";
+import { phoneSize, phoneSpan, phoneTiles } from "./phone";
 
 const tile = (id: string, kind: TileConfig["kind"], size: TileConfig["size"], at?: TileConfig["at"]): TileConfig => ({ id, kind, link: null, size, at });
 
@@ -8,7 +8,6 @@ describe("phone layout", () => {
   it("widens small tiles to sizes their kind allows", () => {
     expect(phoneSize(tile("a", "switch", "1x1"))).toBe("2x1");
     expect(phoneSize(tile("a", "light", "1x2"))).toBe("2x2");
-    expect(phoneSize(tile("a", "media_player", "1x1"))).toBe("2x2");
     expect(phoneSize(tile("a", "notes", "2x3"))).toBe("4x3");
     expect(phoneSize(tile("a", "activity", "2x3"))).toBe("2x3");
     expect(phoneSize(tile("a", "alarm", "2x3"))).toBe("2x3");
@@ -19,6 +18,16 @@ describe("phone layout", () => {
     expect(phoneSize(tile("a", "camera", "3x3"))).toBe("4x2");
     expect(phoneSize(tile("a", "thermostat", "2x2"))).toBe("4x3");
     expect(phoneSize(tile("a", "thermostat", "4x2"))).toBe("4x3");
+  });
+
+  it("stretches list tiles across the screen at their own height", () => {
+    expect(phoneSpan(tile("a", "activity", "2x3"))).toEqual({ columns: 4, rows: 3 });
+    expect(phoneSpan(tile("a", "reminders", "2x2"))).toEqual({ columns: 4, rows: 2 });
+    expect(phoneSpan(tile("a", "lock", "2x2"))).toEqual({ columns: 2, rows: 2 });
+    expect(phoneSpan(tile("a", "light", "2x1"))).toEqual({ columns: 4, rows: 1 });
+    expect(phoneSpan({ ...tile("a", "media_player", "4x2"), options: { variant: "upnext" } })).toEqual({ columns: 4, rows: 4 });
+    expect(phoneSize(tile("a", "activity", "4x2"))).toBe("2x2");
+    expect(phoneSize(tile("a", "sensor", "2x2"))).toBe("4x2");
   });
 
   it("keeps the four-column reading order and leaves the saved tiles alone", () => {

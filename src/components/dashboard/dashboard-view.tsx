@@ -24,7 +24,7 @@ import {
   type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
 import { cameraLayoutTiles } from "@/lib/dashboard/camera-pages";
-import { phoneTiles } from "@/lib/dashboard/phone";
+import { phoneSpan, phoneTiles } from "@/lib/dashboard/phone";
 import { idealTiles, TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
 import { arrange } from "@/lib/dashboard/placement";
 import { hasLevel, tileSources } from "@/lib/dashboard/sources";
@@ -716,7 +716,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
             description={`Add a tile for one of its devices, or give a device this room under Settings, Rooms.`} />
         </Glass>
       ) : tiles.length > 0 ? (
-        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={setCustomizing}
+        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} spanFor={phone ? phoneSpan : undefined} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={setCustomizing}
           selected={selected} onToggle={id => setSelected(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} />
       ) : (
         <Glass className={styles.placeholder}>
