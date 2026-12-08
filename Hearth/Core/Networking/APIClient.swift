@@ -106,6 +106,18 @@ struct APIClient: Sendable {
         return (token, try Self.decoder.decode(Reply.self, from: body).user)
     }
 
+    func saveLayout(pageId: String, tiles: [SavedTile]) async throws {
+        struct Body: Encodable { var pageId: String; var tiles: [SavedTile] }
+        _ = try await data(request("/api/v1/layout", method: "PUT", body: try Self.encoder.encode(Body(pageId: pageId, tiles: tiles))))
+    }
+
+    func templates() async throws -> [LayoutTemplate] { try await get("/api/v1/templates") }
+
+    /// `POST` adds `{ name }`, `PATCH` renames `{ from, to }`, `PUT` orders `{ order }`, and `DELETE` removes `{ name }`.
+    func rooms(_ method: String, _ body: [String: JSONValue]) async throws {
+        _ = try await data(request("/api/v1/rooms", method: method, body: try Self.encoder.encode(body)))
+    }
+
     func signOut() async {
         _ = try? await data(request("/api/auth/sign-out", method: "POST", body: Data("{}".utf8)))
     }

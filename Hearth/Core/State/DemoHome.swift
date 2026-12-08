@@ -6,6 +6,7 @@ final class DemoHome {
     private(set) var snapshot: HomeSnapshot
     private(set) var activity: [ActivityEntry]
     let automations: [Automation]
+    let templates: [LayoutTemplate]
 
     init() {
         let integration = "demo"
@@ -57,6 +58,23 @@ final class DemoHome {
             tile("office-plug", "switch", TileSize(1, 1), at: (6, 4)),
             tile("tv", "switch", TileSize(1, 1), at: (7, 4)),
         ]
+        let minimal = [
+            tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
+            tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
+            tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)),
+            tile("dining", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)),
+        ]
+        let security = [
+            tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
+            tile("activity", "activity", TileSize(2, 2), at: (6, 0)),
+            tile("back-door", "binary_sensor", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(1, 1)),
+            tile("hall-motion", "binary_sensor", TileSize(1, 1)), tile("porch", "light", TileSize(1, 1)),
+        ]
+        templates = [
+            LayoutTemplate(id: "home", name: "Home", description: "Front door, climate, and garage up top, lights in the middle", tiles: layout, usable: true),
+            LayoutTemplate(id: "minimal", name: "Minimal", description: "A large thermostat, the locks, and a few lights", tiles: minimal, usable: true),
+            LayoutTemplate(id: "security", name: "Security", description: "Every way in and what just happened", tiles: security, usable: true),
+        ]
         let scenes = [
             HearthScene(id: "good-night", name: "Good night", icon: "moon", actions: [
                 SceneAction(deviceId: "demo:kitchen-pendants", command: .power(false)),
@@ -99,6 +117,20 @@ final class DemoHome {
         let before = snapshot.devices[index]
         snapshot.devices[index] = next
         if let what = Self.describe(before, next) { log(next, what) }
+    }
+
+    func saveLayout(pageId: String, tiles: [SavedTile]) {
+        guard let index = snapshot.pages.firstIndex(where: { $0.id == pageId }) else { return }
+        snapshot.pages[index].layout = tiles
+    }
+
+    func setRooms(_ rooms: [String]) { snapshot.rooms = rooms }
+
+    /// Moves every device in a room, or out of it when `to` is nil, as the server does with its overrides.
+    func moveRoom(_ from: String, to: String?) {
+        for index in snapshot.devices.indices where snapshot.devices[index].room == from {
+            snapshot.devices[index] = snapshot.devices[index].inRoom(to)
+        }
     }
 
     func runScene(_ id: String) -> SceneRun {

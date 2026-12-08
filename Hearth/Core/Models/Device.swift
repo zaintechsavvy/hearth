@@ -169,6 +169,23 @@ enum Device: Hashable, Sendable, Identifiable {
     var room: String? { base.room }
     var available: Bool { base.available }
 
+    func inRoom(_ room: String?) -> Device {
+        func moved<S>(_ entity: Entity<S>) -> Entity<S> { var entity = entity; entity.base.room = room; return entity }
+        switch self {
+        case .light(let e): return .light(moved(e))
+        case .switch(let e): return .switch(moved(e))
+        case .fan(let e): return .fan(moved(e))
+        case .thermostat(let e): return .thermostat(moved(e))
+        case .lock(let e): return .lock(moved(e))
+        case .cover(let e): return .cover(moved(e))
+        case .binarySensor(let e): return .binarySensor(moved(e))
+        case .sensor(let e): return .sensor(moved(e))
+        case .event(let e): return .event(moved(e))
+        case .scene(let e): return .scene(moved(e))
+        case .other(let kind, var base): base.room = room; return .other(kind: kind, base)
+        }
+    }
+
     /// Lights, switches, and fans that are on.
     var isOn: Bool {
         switch self {
