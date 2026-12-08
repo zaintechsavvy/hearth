@@ -73,6 +73,11 @@ final class DemoHome {
         templates = [
             LayoutTemplate(id: "home", name: "Home", description: "Front door, climate, and garage up top, lights in the middle", tiles: layout, usable: true),
             LayoutTemplate(id: "minimal", name: "Minimal", description: "A large thermostat, the locks, and a few lights", tiles: minimal, usable: true),
+            LayoutTemplate(id: "media", name: "Media room", description: "Climate, the lights, and scenes, one tap each", tiles: [
+                tile("thermostat", "thermostat", TileSize(2, 2), at: (4, 0)), tile("kitchen-pendants", "light", TileSize(2, 2), at: (0, 0)),
+                tile("living-lamp", "light", TileSize(1, 1)), tile("dining", "light", TileSize(1, 1)), tile("tv", "switch", TileSize(2, 1)),
+                tile("scene:good-night", "scene", TileSize(2, 1)), tile("evening", "scene", TileSize(2, 1)),
+            ], usable: true),
             LayoutTemplate(id: "security", name: "Security", description: "Every way in and what just happened", tiles: security, usable: true),
         ]
         let scenes = [

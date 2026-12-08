@@ -143,6 +143,19 @@ enum DashboardLayout {
         "departures": options([("2x2", "Next few"), ("2x3", "List"), ("4x2", "Board")]),
     ]
 
+    /// Ports `KIND_INFO`'s icon and colour for each kind, as tiles look before they link to anything.
+    static let kindInfo: [String: (icon: String, color: String)] = [
+        "light": ("lightbulb", "amber"), "switch": ("plug", "green"), "fan": ("fan", "teal"), "thermostat": ("thermometer", "orange"),
+        "lock": ("lock", "blue"), "cover": ("garage", "graphite"), "binary_sensor": ("door-closed", "orange"), "leak": ("droplets", "blue"),
+        "sensor": ("gauge", "teal"), "camera": ("camera", "graphite"), "event": ("bell-ring", "rose"), "scene": ("clapperboard", "violet"),
+        "person": ("user", "blue"), "vacuum": ("circle-dot", "teal"), "alarm": ("siren", "rose"), "todo": ("shopping-cart", "green"),
+        "media_player": ("music", "rose"), "energy": ("zap", "amber"), "people": ("users", "blue"), "activity": ("activity", "graphite"),
+        "appliances": ("washing-machine", "blue"), "announce": ("megaphone", "violet"), "departures": ("bus", "green"), "weather": ("sun", "blue"),
+        "calendar": ("calendar", "rose"), "reminders": ("list-checks", "amber"), "clock": ("clock", "graphite"), "bins": ("recycle", "green"),
+        "medications": ("pill", "rose"), "countdown": ("hourglass", "violet"), "notes": ("sticky-note", "amber"), "wifi": ("wifi", "blue"),
+        "timers": ("timer", "orange"), "plants": ("sprout", "green"), "packages": ("package", "amber"),
+    ]
+
     /// Ports `KIND_INFO`'s names for the widgets, which link to nothing.
     static let widgets: [(kind: String, label: String, icon: String)] = [
         ("weather", "Weather", "sun"), ("calendar", "Calendar", "calendar"), ("reminders", "Reminders", "list-checks"), ("clock", "Clock", "clock"),
