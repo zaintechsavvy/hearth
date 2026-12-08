@@ -24,6 +24,7 @@ struct RootView: View {
                 MainTabs()
                     .environment(store)
                     .task(id: ObjectIdentifier(store)) { store.start() }
+                    .extensionBridge(store)
             } else {
                 SignInView()
             }
