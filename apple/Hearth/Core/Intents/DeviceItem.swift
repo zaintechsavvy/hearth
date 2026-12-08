@@ -27,13 +27,6 @@ struct DeviceItem: AppEntity, IndexedEntity {
     let room: String?
     let symbol: String
 
-    init(_ device: Device) {
-        id = device.id
-        name = device.name
-        room = device.room
-        symbol = TileIcons.symbol(TileIcons.defaultStyle(device).icon)
-    }
-
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(name)", subtitle: room.map { "\($0)" }, image: .init(systemName: symbol))
     }
@@ -46,6 +39,12 @@ struct DeviceItem: AppEntity, IndexedEntity {
 
     static func all(_ filter: Filter) async throws -> [DeviceItem] {
         try await HomeService.snapshot(cached: true).devices.filter { $0.available && filter.matches($0) }.map(DeviceItem.init)
+    }
+}
+
+extension DeviceItem {
+    init(_ device: Device) {
+        self.init(id: device.id, name: device.name, room: device.room, symbol: TileIcons.symbol(TileIcons.defaultStyle(device).icon))
     }
 }
 
