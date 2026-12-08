@@ -64,7 +64,7 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { Wallpaper(background: .studio, photo: nil) }
+        .background { Wallpaper(background: .lake, photo: nil) }
         #if DEBUG
         .task {
             let defaults = UserDefaults.standard
