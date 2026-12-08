@@ -233,12 +233,12 @@ enum Placement {
 
     static func within(_ span: TileSize, _ columns: Int) -> TileSize { TileSize(min(span.columns, columns), span.rows) }
 
-    static func arrange(_ tiles: [Tile], columns: Int, placed: Bool) -> [String: Cell] {
+    static func arrange(_ tiles: [Tile], columns: Int, placed: Bool, span spanOf: (Tile) -> TileSize = \.size) -> [String: Cell] {
         var board = Board(columns: columns)
         var cells: [String: Cell] = [:]
         if placed {
             for tile in tiles {
-                let span = within(tile.size, columns)
+                let span = within(spanOf(tile), columns)
                 if let cell = tile.at[String(columns)], board.fits(cell, span) {
                     board.take(cell, span)
                     cells[tile.id] = cell
@@ -246,7 +246,7 @@ enum Placement {
             }
         }
         for tile in tiles where cells[tile.id] == nil {
-            let span = within(tile.size, columns)
+            let span = within(spanOf(tile), columns)
             let cell = board.first(span)
             board.take(cell, span)
             cells[tile.id] = cell
@@ -284,4 +284,48 @@ enum Placement {
 
     /// Reading order, top row first.
     static func order(_ a: Cell, _ b: Cell) -> Bool { a.row != b.row ? a.row < b.row : a.column < b.column }
+}
+
+/// Ports `phone.ts`: a phone's arrangement, worked out when drawn and never saved. Tiles keep the order they read on
+/// the four-column grid; narrow ones grow to the next size their kind allows, and lists and cramped sizes take the full width.
+enum PhoneLayout {
+    private static let wider: [String: [TileSize]] = [
+        "1x1": [TileSize(2, 1), TileSize(2, 2)], "1x2": [TileSize(2, 2)], "2x3": [TileSize(4, 3)], "3x3": [TileSize(4, 3), TileSize(4, 2)],
+    ]
+    private static let instead: [String: [String: TileSize]] = [
+        "sensor": ["2x2": TileSize(4, 2)], "activity": ["4x2": TileSize(2, 2)], "energy": ["4x2": TileSize(2, 2)],
+    ]
+    private static let lists: Set<String> = [
+        "activity", "calendar", "reminders", "todo", "timers", "medications", "plants", "packages", "departures", "bins", "appliances", "notes",
+        "people", "announce", "energy", "wifi",
+    ]
+    private static let cramped: [String: Set<String>] = [
+        "light": ["2x1"], "leak": ["2x1"], "clock": ["2x2"], "countdown": ["2x2"], "vacuum": ["2x2"], "media_player": ["2x2"],
+    ]
+
+    /// The cells a tile covers on a phone, which can be wider than the template it draws.
+    static func span(_ tile: Tile) -> TileSize {
+        if tile.kind == "media_player", tile.size == TileSize(4, 2) { return TileSize(4, tile.options.text("variant") == "upnext" ? 4 : 3) }
+        return lists.contains(tile.kind) || cramped[tile.kind]?.contains(tile.size.description) == true ? TileSize(4, tile.size.rows) : tile.size
+    }
+
+    static func size(_ tile: Tile) -> TileSize {
+        if tile.kind == "camera" { return TileSize(4, 2) }
+        if tile.kind == "thermostat" { return TileSize(4, 3) }
+        if let replaced = instead[tile.kind]?[tile.size.description] { return replaced }
+        let allowed = DashboardLayout.sizeOptions[tile.kind]?.map(\.size) ?? []
+        return wider[tile.size.description]?.first { allowed.contains($0) } ?? tile.size
+    }
+
+    static func tiles(_ tiles: [Tile]) -> [Tile] {
+        let cells = Placement.arrange(tiles, columns: 4, placed: true)
+        return tiles
+            .sorted { Placement.order(cells[$0.id] ?? Cell(column: 0, row: 0), cells[$1.id] ?? Cell(column: 0, row: 0)) }
+            .map { tile in
+                var tile = tile
+                tile.size = size(tile)
+                tile.at = [:]
+                return tile
+            }
+    }
 }

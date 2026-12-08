@@ -7,6 +7,7 @@ struct EditableTile<Content: View>: View {
     let editor: DashboardEditor
     let step: CGSize
     let columns: Int
+    var movable = true
     @ViewBuilder var content: () -> Content
     @Environment(\.scrollLock) private var lock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,7 +24,7 @@ struct EditableTile<Content: View>: View {
             .offset(dragging ? editor.dragOffset : .zero)
             .contentShape(Tiles.shape)
             .onTapGesture { editor.sheet = .tile(tile.id) }
-            .gesture(move)
+            .gesture(move, including: movable ? .all : .subviews)
             .overlay(alignment: .topLeading) {
                 if !dragging {
                     Button {

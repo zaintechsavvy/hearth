@@ -27,6 +27,8 @@ struct HomeView: View {
     @Namespace private var zoom
 
     private var shownRoom: String? { room ?? chosenRoom }
+    /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
+    private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
     private var padding: CGFloat { min(32, max(16, width * 0.04)) }
     private var gridWidth: CGFloat { min(1240, width - padding * 2) }
 
@@ -42,7 +44,7 @@ struct HomeView: View {
                         if tiles.isEmpty {
                             empty(snapshot)
                         } else if gridWidth > 0 {
-                            DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor)
+                            DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone)
                         }
                     } else if let error = store.loadError {
                         ContentUnavailableView {
