@@ -23,6 +23,7 @@ final class AppModel {
 
     init() {
         let defaults = UserDefaults.standard
+        Keychain.share()
         if ProcessInfo.processInfo.arguments.contains("-demo") || defaults.bool(forKey: Self.demoKey) {
             startDemo()
         } else if Keychain.token() != nil, let data = defaults.data(forKey: Self.accountKey), let account = try? JSONDecoder().decode(Account.self, from: data) {
@@ -60,6 +61,7 @@ final class AppModel {
         background = .demo
         photo = nil
         phase = .demo
+        AppGroup.publish(.demo)
     }
 
     func signOut() async {
@@ -73,11 +75,13 @@ final class AppModel {
         background = .studio
         photo = nil
         phase = .signedOut
+        AppGroup.publish(.signedOut)
     }
 
     private func begin(_ account: Account) {
         phase = .signedIn(account)
         guard let client else { return }
+        AppGroup.publish(.server(client.server))
         let store = HomeStore(backend: .server(client))
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
         self.store = store
