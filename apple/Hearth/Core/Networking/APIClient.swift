@@ -67,6 +67,20 @@ struct APIClient: Sendable {
         try Self.decoder.decode(T.self, from: try await data(request(path)).0)
     }
 
+    @discardableResult
+    func post(_ path: String, _ body: some Encodable) async throws -> Data {
+        try await data(request(path, method: "POST", body: try Self.encoder.encode(body))).0
+    }
+
+    /// An image the server names: its own paths with the bearer token, anywhere else, such as Spotify's covers, without it.
+    func image(_ address: String) async throws -> Data {
+        if address.hasPrefix("/") { return try await data(request(address)).0 }
+        guard let url = URL(string: address), url.scheme == "https" else { throw APIError(status: 0, message: "Not an image address.") }
+        return try await Self.session.data(from: url).0
+    }
+
+    static func query(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? value }
+
     func home() async throws -> HomeSnapshot { try await get("/api/home") }
 
     func send(_ deviceId: String, _ command: DeviceCommand, pin: String?) async throws {
