@@ -335,7 +335,7 @@ final class HomeStore {
 
     // MARK: Cache
 
-    private static var cacheURL: URL { URL.cachesDirectory.appending(path: "home.json") }
+    private static var cacheURL: URL { AppGroup.snapshotURL }
 
     private static func cached() -> HomeSnapshot? {
         guard let data = try? Data(contentsOf: cacheURL) else { return nil }
