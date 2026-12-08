@@ -38,4 +38,4 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
+`-tab activity|automations|settings` starts on a tab, `-page <page id>` picks a dashboard page (the demo home has `everyday`, `household` and `gadgets`), `-tile <tile id>` opens a tile's sheet, and `-automation <id|new|scene>` opens the automation or scene editor. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch.
