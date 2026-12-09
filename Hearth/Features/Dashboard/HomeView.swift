@@ -3,13 +3,11 @@ import SwiftUI
 enum HomeSheet: Identifiable {
     case tile(String)
     case confirm(Device, DeviceCommand)
-    case newScene
 
     var id: String {
         switch self {
         case .tile(let id): "tile:\(id)"
         case .confirm(let device, _): "confirm:\(device.id)"
-        case .newScene: "scene"
         }
     }
 }
@@ -42,13 +40,13 @@ struct HomeView: View {
     private var shownRoom: String? { chosenRoom.wrappedValue }
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
     private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
-    private var padding: CGFloat { min(32, max(16, width * 0.04)) }
+    private var padding: CGFloat { Space.margin(width) }
     private var gridWidth: CGFloat { min(1240, width - padding * 2) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: Space.m) {
                     if !welcoming { PageHeader(title: title, subtitle: subtitle, cornerClearance: phone && wall.settings.enabled ? 150 : 0) { HeaderStatus() } }
                     if welcoming {
                         WelcomeView { welcome = false }
@@ -62,13 +60,16 @@ struct HomeView: View {
                                 RoomBar(rooms: snapshot.rooms, selection: chosenRoom).onBackground()
                             }
                         }
-                        .transition(.opacity.animation(.easeInOut(duration: 0.15)))
+                        .transition(.opacity.animation(Motion.fade))
                         if let error = editor?.error { Text(error).font(.footnote).foregroundStyle(.red) }
-                        if tiles.isEmpty {
-                            empty(snapshot)
-                        } else if gridWidth > 0 {
-                            DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone)
+                        Group {
+                            if tiles.isEmpty {
+                                empty(snapshot)
+                            } else if gridWidth > 0 {
+                                DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone)
+                            }
                         }
+                        .transition(Motion.arrive)
                     } else if let error = store.loadError {
                         ContentUnavailableView {
                             Label("Could not load your home", systemImage: "wifi.exclamationmark")
@@ -79,9 +80,11 @@ struct HomeView: View {
                         }
                         .padding(.top, 80)
                     } else {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 120).transition(.opacity)
                     }
                 }
+                .animation(Motion.gentle, value: store.snapshot == nil)
+                .animation(Tiles.spring, value: shownRoom)
                 .frame(width: max(0, gridWidth))
                 .padding(.bottom, phone ? 96 : 40)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
@@ -114,7 +117,6 @@ struct HomeView: View {
                     switch sheet {
                     case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
                     case .confirm(let device, let command): ConfirmSheet(device: device, command: command, openMethod: store.snapshot?.openMethod ?? "hold")
-                    case .newScene: SceneEditor(scene: nil)
                     }
                 }
                 .environment(store)
@@ -260,32 +262,24 @@ struct HomeView: View {
                     .foregroundStyle(Color(uiColor: .systemBackground))
             }
         } else if store.snapshot != nil {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("A tile", systemImage: "square.grid.2x2") { startEditing(); editor?.sheet = .add }
-                    Button("A scene", systemImage: "theatermasks") { sheet = .newScene }
-                    Button("A template", systemImage: "rectangle.3.group") { startEditing(); editor?.sheet = .templates }
-                } label: {
-                    Label("Add", systemImage: "plus")
+            if let pages = store.snapshot?.pages, pages.count > 1 {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
+                            ForEach(pages) { Text($0.name).tag($0.id) }
+                        }
+                    } label: {
+                        HStack(spacing: Space.xxs) {
+                            Text(page?.name ?? "Pages").font(.headline)
+                            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, Space.xxs)
+                    }
+                    .accessibilityLabel("Page: \(page?.name ?? "")")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { Haptics.tap(); startEditing() }
-            }
-        }
-        if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
-                        ForEach(pages) { Text($0.name).tag($0.id) }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(page?.name ?? "Pages")
-                        Image(systemName: "chevron.down").font(.caption.weight(.medium))
-                    }
-                }
-                .accessibilityLabel("Page: \(page?.name ?? "")")
             }
         }
     }
