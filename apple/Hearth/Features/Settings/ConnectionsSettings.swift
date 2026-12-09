@@ -5,52 +5,34 @@ struct ConnectionsSettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(HomeStore.self) private var store
     @State private var adding = UserDefaults.standard.bool(forKey: "addConnection")
-    @State private var removing: HomeSettings.Integration?
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: "Connections", description: "Where Hearth finds your devices.") {
+            Button("Add", systemImage: "plus") { adding = true }.buttonStyle(.settings())
+        } content: {
+            SettingsPanel {
                 if let integrations = model.settings?.integrations, !integrations.isEmpty {
                     ForEach(integrations) { integration in
                         let status = store.snapshot?.integrations.first { $0.id == integration.id }
-                        HStack(spacing: 12) {
-                            Image(systemName: integration.kind == "home-assistant" ? "house" : integration.kind == "matter" ? "dot.radiowaves.left.and.right" : "sparkles")
-                                .frame(width: 28)
-                                .foregroundStyle(.secondary)
-                            SettingRow(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind))) {
-                                if let status {
-                                    Text(status.ok ? "Connected" : "Not responding")
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(status.ok ? .green : .red)
-                                }
+                        PanelRow(icon: integration.kind == "home-assistant" ? "house" : integration.kind == "matter" ? "dot.radiowaves.left.and.right" : "sparkles",
+                                 title: integration.name, meta: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind))) {
+                            if let status {
+                                SettingsBadge(text: !status.ok ? "Not responding" : status.deviceCount.map { "\($0) \($0 == 1 ? "device" : "devices")" } ?? "Connected", tone: status.ok ? .success : .danger)
+                            }
+                            ConfirmButton(label: "Remove", prompt: "Remove \(integration.name)?") {
+                                await model.send("integrations", "DELETE", ["id": .string(integration.id)]) { $0.integrations.removeAll { $0.id == integration.id } }
                             }
                         }
-                        .swipeActions { Button("Remove", role: .destructive) { removing = integration } }
-                        .contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { removing = integration } }
                     }
                 } else if model.settings != nil {
-                    ContentUnavailableView("Nothing connected yet", systemImage: "cpu", description: Text("Add Home Assistant or a Matter server, or try the demo home to look around."))
+                    SettingsEmpty(icon: "cpu", title: "Nothing connected yet", description: "Add Home Assistant or a Matter server, or try the demo home to look around.")
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
-            } footer: {
-                Text("Where Hearth finds your devices. Swipe a connection to remove it.")
             }
             SettingsError()
         }
-        .navigationTitle("Connections")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adding = true } }
-        }
         .sheet(isPresented: $adding) { AddConnectionSheet().environment(model) }
-        .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
-                guard let removing else { return }
-                Task { await model.send("integrations", "DELETE", ["id": .string(removing.id)]) { $0.integrations.removeAll { $0.id == removing.id } } }
-            }
-        } message: {
-            Text("Its tiles and Hearth's names for its devices go with it.")
-        }
     }
 }
 
