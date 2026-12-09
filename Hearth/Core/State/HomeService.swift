@@ -29,35 +29,52 @@ enum HomeService {
     }
 
     static func send(_ deviceId: String, _ command: DeviceCommand, pin: String? = nil) async throws {
-        if let store, let device = store.snapshot?.device(deviceId) { return try await store.send(device, command, pin: pin) }
+        if let store, let device = store.snapshot?.device(deviceId) {
+            try await store.send(device, command, pin: pin)
+            return share(store)
+        }
         switch AppGroup.connection {
         case .server(let url): try await client(url).send(deviceId, command, pin: pin)
-        case .demo: try await demo { $0.apply(command, to: deviceId) }
+        case .demo: try await demo([PendingCommand(deviceId: deviceId, command: command)])
         case .signedOut: throw signedOut
         }
     }
 
     @discardableResult
     static func run(_ scene: HearthScene) async throws -> SceneRun {
-        if let store { return try await store.run(scene) }
+        if let store {
+            let result = try await store.run(scene)
+            share(store)
+            return result
+        }
         switch AppGroup.connection {
         case .server(let url):
             return try await client(url).runScene(scene.id)
         case .demo:
-            try await demo { snapshot in for action in scene.actions { if let command = action.command { snapshot.apply(command, to: action.deviceId) } } }
+            try await demo(scene.actions.compactMap { action in action.command.map { PendingCommand(deviceId: action.deviceId, command: $0) } })
             return SceneRun(ran: scene.actions.count, failed: [])
         case .signedOut:
             throw signedOut
         }
     }
 
+    /// Saves the change for the widget or control that asked, which reloads as soon as the intent returns, before the
+    /// app's own debounced save, and while the app is in the background.
+    private static func share(_ store: HomeStore) {
+        if let snapshot = store.snapshot { AppGroup.cache(snapshot) }
+    }
+
     private static var signedOut: APIError { APIError(status: 401, message: "Open Hearth and sign in first.") }
 
     private static func client(_ url: URL) -> APIClient { APIClient(server: url, token: Keychain.token()) }
 
-    private static func demo(_ change: (inout HomeSnapshot) -> Void) async throws {
+    /// Shows the change in the extensions at once and leaves it for the app's demo home, which takes it as it comes to the front.
+    private static func demo(_ commands: [PendingCommand]) async throws {
         var snapshot = try await snapshot()
-        change(&snapshot)
+        for command in commands {
+            snapshot.apply(command.command, to: command.deviceId)
+            AppGroup.queueDemo(command)
+        }
         AppGroup.cache(snapshot)
     }
 }
