@@ -13,8 +13,9 @@ struct SceneItem: AppEntity, Hashable {
         DisplayRepresentation(title: "\(name)", image: .init(systemName: symbol))
     }
 
-    static func all() async throws -> [SceneItem] {
-        let snapshot = try await HomeService.snapshot(cached: true)
+    static func all() async throws -> [SceneItem] { all(in: try await HomeService.snapshot(cached: true)) }
+
+    static func all(in snapshot: HomeSnapshot) -> [SceneItem] {
         let own = snapshot.scenes.map { SceneItem(id: "scene:\($0.id)", name: $0.name, symbol: TileIcons.symbol($0.icon ?? "sparkles")) }
         let devices = snapshot.devices.filter { $0.kind == "scene" && $0.available }.map { SceneItem(id: $0.id, name: $0.name, symbol: TileIcons.symbol(TileIcons.defaultStyle($0).icon)) }
         return own + devices

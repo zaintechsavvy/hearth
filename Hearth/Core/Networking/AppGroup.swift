@@ -63,5 +63,23 @@ enum AppGroup {
 
     static func clearCache() {
         try? FileManager.default.removeItem(at: snapshotURL)
+        try? FileManager.default.removeItem(at: activityURL)
+    }
+
+    private static var activityURL: URL { container.appending(path: "activity.json") }
+
+    /// The demo home's latest Activity, which lives in the app, for the Activity widget while the app is closed.
+    static func cachedActivity() -> [ActivityEntry] {
+        (try? Data(contentsOf: activityURL)).flatMap { try? JSONDecoder().decode([ActivityEntry].self, from: $0) } ?? []
+    }
+
+    static func cache(_ activity: [ActivityEntry]) {
+        try? JSONEncoder().encode(activity).write(to: activityURL, options: .atomic)
+    }
+
+    /// The speakers starred in Music, whose playing the Now Playing widget shows.
+    static var favouriteSpeakers: [String] {
+        get { defaults.stringArray(forKey: "favouriteSpeakers") ?? [] }
+        set { defaults.set(newValue, forKey: "favouriteSpeakers") }
     }
 }
