@@ -35,7 +35,6 @@ struct LightDetail: View {
                     .contentTransition(.numericText())
                 Spacer(minLength: 8)
                 Toggle("Power", isOn: Binding(get: { light.on }, set: { on in Haptics.tap(); send(.power(on)) }))
-                    .tint(Color(uiColor: .label))
                     .fixedSize()
             }
             if light.dimmable {
