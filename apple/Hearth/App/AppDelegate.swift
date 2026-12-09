@@ -23,8 +23,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     @MainActor
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
-        if response.actionIdentifier == Push.openGarage, let deviceId = info["deviceId"] as? String {
-            IntentInbox.post(PendingCommand(deviceId: deviceId, command: .cover("open")))
+        let deviceId = info["deviceId"] as? String
+        switch response.actionIdentifier {
+        case Push.openGarage: if let deviceId { IntentInbox.post(PendingCommand(deviceId: deviceId, command: .cover("open"))) }
+        case Push.viewCamera: IntentInbox.shared.camera = info["cameraId"] as? String ?? deviceId
+        default: break
         }
     }
 }
