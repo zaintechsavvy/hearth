@@ -118,8 +118,7 @@ struct ToggleTile: View {
     private func symbol(_ size: CGFloat, ink: TileTone? = nil) -> some View {
         let ink = ink ?? tone
         return Image(systemName: TileIcons.symbol(icon))
-            .font(.system(size: size, weight: .regular))
-            .symbolVariant(on ? .fill : .none)
+            .font(.system(size: size, weight: .light))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spinning)
             .contentTransition(.symbolEffect(.replace))

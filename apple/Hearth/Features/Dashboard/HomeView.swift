@@ -16,6 +16,7 @@ enum HomeSheet: Identifiable {
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("page") private var pageId = "home"
     @Environment(\.homeRoom) private var chosenRoom
@@ -186,10 +187,10 @@ struct HomeView: View {
     }
 
     private var subtitle: String {
-        let date = Date().formatted(.dateTime.weekday(.wide).month(.wide).day())
-        guard let devices = store.snapshot?.devices else { return date }
+        let date = wall.settings.enabled ? Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
+        guard let devices = store.snapshot?.devices else { return date ?? "" }
         let lights = devices.filter { $0.kind == "light" && $0.isOn }.count
-        var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"]
+        var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
         if let current = devices.lazy.compactMap({ if case .thermostat(let e) = $0 { e.current } else { nil } }).first {
             parts.append("\(Temperature.format(current))° inside")
         }

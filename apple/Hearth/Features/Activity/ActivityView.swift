@@ -32,7 +32,7 @@ struct ActivityView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .top) {
-                        PageHeader(title: "Activity", subtitle: "What happened at home, and who did it")
+                        PageHeader(title: "Activity", subtitle: "What happened at home, and who did it.")
                         if !muted.isEmpty { mutedMenu.onBackground() }
                     }
                     filters.onBackground()
@@ -43,11 +43,16 @@ struct ActivityView: View {
                     }
                     ForEach(days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(label(day.day)).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4).onBackground()
-                            VStack(alignment: .leading, spacing: 14) {
-                                ForEach(day.entries) { entry in row(entry) }
+                            dayTitle(label(day.day))
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(day.entries) { entry in
+                                    if entry.id != day.entries.first?.id { Divider() }
+                                    row(entry)
+                                }
                             }
-                            .padding(16)
+                            .padding(.vertical, 8)
+                            .padding(.leading, 16)
+                            .padding(.trailing, 8)
                             .glassEffect(.regular, in: .rect(cornerRadius: Tiles.radius))
                         }
                     }
@@ -122,46 +127,54 @@ struct ActivityView: View {
         .padding(.top, 8)
     }
 
-    @ViewBuilder private func row(_ entry: ActivityEntry) -> some View {
+    private func row(_ entry: ActivityEntry) -> some View {
         let device = store.snapshot?.device(entry.deviceId)
-        VStack(alignment: .leading, spacing: 10) {
-            if let group = entry.group, !group.isEmpty {
-                Button {
-                    withAnimation(Tiles.spring) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        ActivityRow(entry: entry, device: device)
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(opened.contains(entry.id) ? 180 : 0))
+        let group = entry.group ?? []
+        let open = opened.contains(entry.id)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                if group.isEmpty {
+                    ActivityRow(entry: entry, device: device)
+                } else {
+                    Button {
+                        withAnimation(.smooth(duration: 0.25)) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
+                    } label: {
+                        ActivityRow(entry: entry, device: device, expanded: open).contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(open ? "Hides each change" : "Shows each change")
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint(opened.contains(entry.id) ? "Hides each change" : "Shows each change")
-                if opened.contains(entry.id) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(group) { step in
-                            HStack(spacing: 10) {
-                                Circle().fill(step.lit ? Color.litBottom : Color.secondary.opacity(0.5)).frame(width: 6, height: 6)
-                                Text(step.what).font(.footnote)
-                                Spacer()
-                                Text(step.date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                            }
+                if device != nil {
+                    Button("Mute \(entry.name) in Activity", systemImage: "bell.slash") { quiet(entry.deviceIds ?? [entry.deviceId ?? ""], name: entry.name, true) }
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, height: 40)
+                        .contentShape(.circle)
+                        .opacity(0.55)
+                        .buttonStyle(.plain)
+                } else {
+                    Color.clear.frame(width: 40, height: 1)
+                }
+            }
+            if open {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(group) { step in
+                        HStack(spacing: 8) {
+                            Circle().fill(step.lit ? Color.activityLit : Color.secondary.opacity(0.6)).frame(width: 6, height: 6)
+                            Text(step.what).font(.subheadline).foregroundStyle(.secondary)
+                            Spacer(minLength: 8)
+                            Text(step.date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
-                    .padding(.leading, 44)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-            } else {
-                ActivityRow(entry: entry, device: device)
+                .padding(.leading, 32)
+                .padding(.trailing, 44)
+                .padding(.bottom, 4)
+                .transition(.opacity)
             }
         }
-        .contextMenu {
-            if device != nil {
-                Button("Mute \(entry.name) in Activity", systemImage: "bell.slash") { quiet(entry.deviceIds ?? [entry.deviceId ?? ""], name: entry.name, true) }
-            }
-        }
+        .padding(.vertical, 10)
     }
 
     private func quiet(_ ids: [String], name: String, _ on: Bool, offer: Bool = true) {
@@ -178,6 +191,16 @@ struct ActivityView: View {
                 Haptics.error()
                 self.error = error.localizedDescription
             }
+        }
+    }
+
+    /// Over a photo the day sits on a small frosted chip in the theme's own colours, as on the web; elsewhere it is plain text on the wall.
+    @ViewBuilder private func dayTitle(_ text: String) -> some View {
+        let title = Text(text).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        if ["photo", "lake"].contains(app.background.wallpaper) {
+            title.padding(.horizontal, 12).padding(.vertical, 4).glassEffect(.regular, in: .capsule)
+        } else {
+            title.padding(.leading, 4).onBackground()
         }
     }
 

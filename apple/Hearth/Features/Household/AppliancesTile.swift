@@ -10,7 +10,7 @@ struct AppliancesTile: View {
         } else {
             let wide = tile.size == TileSize(4, 1)
             VStack(alignment: .leading, spacing: 8) {
-                if tile.size.rows > 1 { Text(tile.label ?? "Laundry and dishes").font(.subheadline.weight(.semibold)) }
+                if tile.size.rows > 1 { Text(tile.label ?? "Laundry and dishes").font(.subheadline.weight(.medium)) }
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 layout {
                     ForEach(appliances.prefix(tile.size.rows == 1 ? (wide ? 2 : 1) : 3), id: \.item.id) { ApplianceRow(item: $0.item, appliance: $0.data) }
@@ -66,7 +66,7 @@ struct ApplianceRow: View {
                             Label("Emptied", systemImage: "checkmark")
                             Image(systemName: "checkmark")
                         }
-                        .font(.caption.weight(.semibold))
+                        .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.glass)
                         .accessibilityLabel("Emptied the \(Self.noun[appliance.type] ?? "cycle")")

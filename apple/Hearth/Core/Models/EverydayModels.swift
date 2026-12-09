@@ -137,6 +137,11 @@ enum Sky {
         default: "cloud.bolt.rain.fill"
         }
     }
+
+    /// The same sky as a line drawing, as the web's icons are.
+    static func outline(_ code: Int, day: Bool = true) -> String {
+        symbol(code, day: day).replacingOccurrences(of: ".fill", with: "")
+    }
 }
 
 enum LocalDay {

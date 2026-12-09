@@ -66,7 +66,7 @@ struct ParcelRow: View {
             Haptics.tap()
             Task { try? await store.perform("setPackageStatus", .string(item.id), .string(status)) }
         } label: {
-            Label(title, systemImage: symbol).font(.caption.weight(.semibold)).labelStyle(.iconOnly)
+            Label(title, systemImage: symbol).font(.caption.weight(.medium)).labelStyle(.iconOnly)
                 .frame(width: 30, height: 30)
                 .foregroundStyle(prominent ? .white : .primary)
                 .background(Circle().fill(prominent ? Color(hex: "#f59e0b") : Color.primary.opacity(0.08)))
