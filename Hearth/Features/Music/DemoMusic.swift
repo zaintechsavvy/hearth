@@ -31,12 +31,14 @@ enum DemoMusic {
         ("Deep Blue Hours", "Ilse Marr", [("Deep Blue Hours", 274), ("Undertow", 239), ("Moon Pool", 251), ("Night Swim", 226), ("Tidal", 262)]),
         ("Velvet Static", "Lumen", [("Velvet Static", 208), ("Afterglow", 223), ("Cassette", 197), ("Neon Haze", 241), ("Slow Motion", 230)]),
         ("Orchard", "Fen & Fable", [("Orchard", 199), ("Cider Press", 212), ("Windfall", 186), ("Bramble", 224), ("Harvest Moon", 247)]),
+        ("Small Towns", "Wilder Coast", [("Small Towns", 207), ("Main Street", 194), ("Water Tower", 228), ("Porch Swing", 213), ("County Line", 239)]),
+        ("Orbit", "Kaleida", [("Orbit", 236), ("Satellite", 219), ("Weightless", 247), ("Perigee", 205), ("Splashdown", 262)]),
     ]
 
     private static func cover(_ number: Int) -> String { "/demo/covers/\(number).svg" }
 
     private static let albums: [Collection] = records.enumerated().map { index, record in
-        let art = cover(index + 1)
+        let art = cover(index < 10 ? index + 1 : index + 6)
         return Collection(id: "demo:album:\(index)", title: record.title, subtitle: record.artist, kind: "album", artwork: art, tracks: record.songs.enumerated().map { number, song in
             Track(id: "demo:track:\(index):\(number)", title: song.0, artist: record.artist, album: record.title, duration: song.1, artwork: art)
         })
