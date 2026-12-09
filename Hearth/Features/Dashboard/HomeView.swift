@@ -29,6 +29,7 @@ struct HomeView: View {
     @State private var launchTile = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : $0 }
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
+    @State private var safeTop: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
@@ -42,23 +43,30 @@ struct HomeView: View {
     private var shownRoom: String? { chosenRoom.wrappedValue }
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
     private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
-    private var padding: CGFloat { min(32, max(16, width * 0.04)) }
-    private var gridWidth: CGFloat { min(1240, width - padding * 2) }
+    /// A wall tablet uses the whole screen with the corner menu's even margin, as the web's wall does.
+    private var padding: CGFloat { wall.settings.enabled ? WallCorner.inset : min(32, max(16, width * 0.04)) }
+    private var gridWidth: CGFloat { wall.settings.enabled ? width - padding * 2 : min(1240, width - padding * 2) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if !welcoming { PageHeader(title: title, subtitle: subtitle, cornerClearance: phone && wall.settings.enabled ? 150 : 0) { HeaderStatus() } }
+                    if !welcoming {
+                        if wall.settings.enabled {
+                            WallHeader(title: title, subtitle: subtitle, safeTop: safeTop) { HeaderStatus() }
+                        } else {
+                            PageHeader(title: title, subtitle: subtitle) { HeaderStatus() }
+                        }
+                    }
                     if welcoming {
                         WelcomeView { welcome = false }
                     } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
                         Group {
                             if let editor {
-                                EditActions(editor: editor)
+                                EditActions(editor: editor, done: wall.settings.enabled ? { finishEditing() } : nil)
                                 PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
-                            } else if snapshot.rooms.count > 1 {
+                            } else if snapshot.rooms.count > 1, !wall.settings.enabled {
                                 RoomBar(rooms: snapshot.rooms, selection: chosenRoom).onBackground()
                             }
                         }
@@ -83,7 +91,7 @@ struct HomeView: View {
                     }
                 }
                 .frame(width: max(0, gridWidth))
-                .padding(.bottom, phone ? 96 : 40)
+                .padding(.bottom, wall.settings.enabled ? WallCorner.inset : phone ? 96 : 40)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
                 .background {
                     if editor != nil {
@@ -96,10 +104,11 @@ struct HomeView: View {
             }
             .scrollDisabled(lock.locked)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .toolbarVisibility(editor == nil && (welcoming || wall.settings.enabled) ? .hidden : .automatic, for: .navigationBar)
+            .toolbarVisibility(wall.settings.enabled || (editor == nil && welcoming) ? .hidden : .automatic, for: .navigationBar)
             .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
             .refreshable { await store.refresh() }
             .task(id: store.snapshot == nil) {
@@ -234,14 +243,14 @@ struct HomeView: View {
     }
 
     private var title: String {
-        let hour = Calendar.current.component(.hour, from: Date())
+        let hour = Calendar.current.component(.hour, from: WallClock.now)
         let words = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
         guard !wall.settings.enabled else { return words }
         return app.account.map { "\(words), \($0.firstName)" } ?? words
     }
 
     private var subtitle: String {
-        let date = wall.settings.enabled ? Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
+        let date = wall.settings.enabled ? WallClock.now.formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
         guard let devices = store.snapshot?.devices else { return date ?? "" }
         let lights = devices.filter { $0.kind == "light" && $0.isOn }.count
         var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
@@ -349,6 +358,8 @@ struct RoomBar: View {
 /// What editing offers beside the page, as the web's header does: picking several tiles, a template, and adding a tile.
 struct EditActions: View {
     let editor: DashboardEditor
+    /// On a wall tablet, which hides the navigation bar, Done sits here instead.
+    var done: (() -> Void)?
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
@@ -360,6 +371,7 @@ struct EditActions: View {
                     Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
                 }
+                if let done { Button("Done", action: done).buttonStyle(.glassProminent).tint(.primary).foregroundStyle(Color(uiColor: .systemBackground)) }
             }
             .font(.subheadline.weight(.medium))
         }
