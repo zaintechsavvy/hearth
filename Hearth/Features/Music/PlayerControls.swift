@@ -136,13 +136,13 @@ struct Transport: View {
                 Spacer(minLength: 0)
             }
             if player.can.previous, size != .bar {
-                button("backward.fill", font: sideFont, label: "Previous") { music.act(player, .previous) }
+                button("backward.end.fill", font: sideFont, label: "Previous") { music.act(player, .previous) }
                 Spacer(minLength: 0)
             }
             play
             if player.can.next {
                 Spacer(minLength: 0)
-                button("forward.fill", font: sideFont, label: "Next") { music.act(player, .next) }
+                button("forward.end.fill", font: sideFont, label: "Next") { music.act(player, .next) }
             }
             if let onSkip, size != .bar {
                 Spacer(minLength: 0)
@@ -170,11 +170,14 @@ struct Transport: View {
         } label: {
             Image(systemName: player.playing ? "pause.fill" : "play.fill")
                 .font(.system(size: side * 0.4))
+                .foregroundStyle(Color(uiColor: .systemBackground))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: side, height: side)
+                .background(Color(uiColor: .label), in: .circle)
+                .shadow(color: .black.opacity(size == .large ? 0.18 : 0.1), radius: size == .large ? 12 : 6, y: size == .large ? 6 : 3)
                 .contentShape(.circle)
         }
-        .glassEffect(.regular.interactive(), in: .circle)
+        .buttonStyle(PressStyle())
         .accessibilityLabel(player.playing ? "Pause" : "Play")
     }
 

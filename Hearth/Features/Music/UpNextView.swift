@@ -12,26 +12,17 @@ struct UpNextRows: View {
         let current = music.live(player)
         Group {
             if let queue = music.queue, !queue.isEmpty {
-                VStack(spacing: compact ? 2 : 4) {
+                VStack(spacing: 2) {
                     ForEach(Array(queue.prefix(limit).enumerated()), id: \.offset) { index, track in
-                        Button { skip(index) } label: {
-                            HStack(spacing: compact ? 10 : 12) {
-                                ArtworkView(address: track.artwork, radius: 6).frame(width: compact ? 34 : 44, height: compact ? 34 : 44)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(track.title).font((compact ? Font.footnote : .body).weight(.medium)).lineLimit(1)
-                                    if let artist = track.artist { Text(artist).font(compact ? .caption : .footnote).foregroundStyle(.secondary).lineLimit(1) }
-                                }
-                                Spacer(minLength: 0)
-                                if !compact, let duration = track.duration { Text(Clock.string(duration)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary) }
-                            }
-                            .padding(.vertical, compact ? 2 : 4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(skipping || !current.can.next)
-                        .accessibilityLabel("Play \(track.title)\(track.artist.map { " by \($0)" } ?? "")")
+                        Button { skip(index) } label: { row(track) }
+                            .buttonStyle(PressStyle())
+                            .disabled(skipping || !current.can.next)
+                            .accessibilityLabel("Play \(track.title)\(track.artist.map { " by \($0)" } ?? "")")
                     }
                 }
+                .padding(.horizontal, compact ? 0 : -10)
+            } else if music.queue == nil, !compact {
+                LoadingRows(count: 4)
             } else {
                 Text(music.queue == nil ? "Asking what plays next…" : current.title == nil ? "Play something to see what follows." : "Nothing is queued after this.")
                     .font(compact ? .footnote : .subheadline)
@@ -40,6 +31,21 @@ struct UpNextRows: View {
             }
         }
         .task(id: current.media?.id) { await music.loadQueue(for: player) }
+    }
+
+    private func row(_ track: QueuedTrack) -> some View {
+        HStack(spacing: compact ? 10 : 12) {
+            ArtworkView(address: track.artwork, radius: 6).frame(width: compact ? 34 : 44, height: compact ? 34 : 44)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(track.title).font(compact ? .footnote.weight(.medium) : .body).lineLimit(1)
+                if let artist = track.artist { Text(artist).font(compact ? .caption : .footnote).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 8)
+            if !compact, let duration = track.duration { Text(Clock.string(duration)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, compact ? 0 : 10)
+        .padding(.vertical, compact ? 2 : 6)
+        .contentShape(Rectangle())
     }
 
     private func skip(_ index: Int) {
@@ -54,31 +60,36 @@ struct UpNextRows: View {
 
 struct UpNextView: View {
     let player: Player
+    let onClose: () -> Void
     @Environment(MusicStore.self) private var music
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let current = music.live(player)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     if current.title != nil {
                         Text("Now playing").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                        HStack(spacing: 12) {
-                            ArtworkView(address: current.artwork, radius: 8).frame(width: 54, height: 54)
-                            TrackText(player: current, titleFont: .body.weight(.semibold), detailFont: .subheadline)
-                            Spacer(minLength: 0)
-                            Image(systemName: "waveform").symbolEffect(.variableColor.iterative, isActive: current.playing).foregroundStyle(.secondary)
+                        HStack(spacing: 14) {
+                            ArtworkView(address: current.artwork, radius: 10).frame(width: 60, height: 60)
+                            TrackText(player: current, titleFont: .headline, detailFont: .subheadline)
+                            Spacer(minLength: 8)
+                            PlayingBars(paused: !current.playing)
                         }
+                        .padding(12)
+                        .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+                        .padding(.bottom, 14)
                     }
-                    Text(music.spotifyPlays(on: player) ? "Next from Spotify" : "Next").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+                    Text(music.spotifyPlays(on: player) ? "Next from Spotify" : "Next").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                     UpNextRows(player: player)
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
             }
             .navigationTitle("Up next")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(role: .close, action: onClose) } }
+            .containerBackground(.clear, for: .navigation)
         }
     }
 }

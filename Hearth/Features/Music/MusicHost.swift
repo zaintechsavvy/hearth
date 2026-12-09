@@ -22,7 +22,7 @@ struct MusicHost: ViewModifier {
         if let playing = music.nowPlaying { return playing }
         guard case .mediaPlayer(let player)? = music.home.snapshot?.device(shownId) else { return nil }
         let live = music.shown(player)
-        return live.title == nil ? nil : live
+        return live.title != nil && live.state == "paused" ? live : nil
     }
 
     func body(content: Content) -> some View {
@@ -81,7 +81,7 @@ private struct NowPlayingAccessory: View {
                 .accessibilityLabel(player.playing ? "Pause" : "Play")
                 if placement != .inline, player.can.next {
                     Button { music.act(player, .next) } label: {
-                        Image(systemName: "forward.fill").font(.system(size: 17)).frame(width: 36, height: 36)
+                        Image(systemName: "forward.end.fill").font(.system(size: 17)).frame(width: 36, height: 36)
                     }
                     .accessibilityLabel("Next")
                 }
