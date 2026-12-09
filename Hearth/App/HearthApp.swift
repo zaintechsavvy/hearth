@@ -91,8 +91,8 @@ struct MainTabs: View {
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
     }
 
-    /// The web's line icons, kept as outlines where the tab bar would otherwise fill them.
+    /// The web's line icons. A symbol name would take the tab bar's fill variant, so each is handed over as a finished image.
     private func outline(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol).environment(\.symbolVariants, .none)
+        Label { Text(title) } icon: { Image(uiImage: UIImage(systemName: symbol) ?? UIImage()) }
     }
 }
