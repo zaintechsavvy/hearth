@@ -2,13 +2,11 @@ import SwiftUI
 
 enum HomeSheet: Identifiable {
     case tile(String)
-    case confirm(Device, DeviceCommand)
     case newScene
 
     var id: String {
         switch self {
         case .tile(let id): "tile:\(id)"
-        case .confirm(let device, _): "confirm:\(device.id)"
         case .newScene: "scene"
         }
     }
@@ -113,7 +111,6 @@ struct HomeView: View {
                 Group {
                     switch sheet {
                     case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
-                    case .confirm(let device, let command): ConfirmSheet(device: device, command: command, openMethod: store.snapshot?.openMethod ?? "hold")
                     case .newScene: SceneEditor(scene: nil)
                     }
                 }
@@ -150,7 +147,6 @@ struct HomeView: View {
             .animation(Tiles.fade, value: editor?.selected == nil)
         }
         .environment(\.openTile, EnvironmentAction { open($0) })
-        .environment(\.confirmCommand, EnvironmentAction { sheet = .confirm($0.0, $0.1) })
         .environment(\.tileNamespace, zoom)
         .environment(\.scrollLock, lock)
         .environment(\.startEditing, EnvironmentAction { _ in startEditing() })

@@ -1,0 +1,181 @@
+import SwiftUI
+
+/// Where a press and hold to open the home has got to, kept by the view that draws it.
+struct HoldState {
+    var progress: Double = 0
+    var hint = false
+    var done = false
+    var faded = false
+    var confirming = false
+
+    /// A tap shows how to act instead; VoiceOver, which cannot hold, asks first.
+    @MainActor mutating func tapped() {
+        if UIAccessibility.isVoiceOverRunning { confirming = true } else { hint = true }
+    }
+}
+
+/// Opening the home in one deliberate press: held for `duration` it acts, let go early it rewinds, and a tap shows a hint.
+/// Haptics build while it fills. The dashboard's hold to edit yields to it through the scroll lock. Disabled, it lets
+/// every touch through, so a button keeps its identity, and its animations, as its command changes.
+struct HoldToAct: ViewModifier {
+    static let duration = 0.6
+    static let calm = Animation.smooth(duration: 0.4)
+    /// `-holdHint <seconds>` keeps the hint up longer, for UI tests on a busy machine.
+    static let hintDuration = UserDefaults.standard.object(forKey: "holdHint") as? Double ?? 1.5
+
+    let verb: String
+    let name: String
+    var enabled = true
+    @Binding var state: HoldState
+    let perform: () -> Void
+
+    @Environment(\.scrollLock) private var lock
+    @State private var pressedAt: Date?
+    @State private var build: Task<Void, Never>?
+    @State private var settle: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .onLongPressGesture(minimumDuration: Self.duration, maximumDistance: 12) {
+                guard pressedAt != nil else { return }
+                stop()
+                succeed()
+            } onPressingChanged: { pressing in
+                pressing ? begin() : end()
+            }
+            .task(id: state.hint) {
+                guard state.hint else { return }
+                try? await Task.sleep(for: .seconds(Self.hintDuration))
+                withAnimation(Self.calm) { state.hint = false }
+            }
+            .alert("\(verb) \(name)?", isPresented: enabled ? $state.confirming : .constant(false)) {
+                Button(verb) { succeed() }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+
+    private func begin() {
+        guard enabled, pressedAt == nil else { return }
+        settle?.cancel()
+        pressedAt = Date()
+        lock?.holding = true
+        withAnimation(Self.calm) { state.hint = false; state.done = false; state.faded = false }
+        withAnimation(.linear(duration: Self.duration * (1 - state.progress))) { state.progress = 1 }
+        build = Task {
+            for step in 0..<4 {
+                Haptics.build(0.35 + Double(step) * 0.18)
+                try? await Task.sleep(for: .seconds(Self.duration / 4))
+                if Task.isCancelled { return }
+            }
+        }
+    }
+
+    private func end() {
+        guard let pressedAt else { return }
+        let tapped = Date().timeIntervalSince(pressedAt) < 0.25
+        stop()
+        withAnimation(Self.calm) {
+            state.progress = 0
+            if tapped { state.hint = true }
+        }
+    }
+
+    private func stop() {
+        build?.cancel()
+        build = nil
+        pressedAt = nil
+        lock?.holding = false
+    }
+
+    /// The fill stays full under a checkmark, then fades away while the button settles on what it does next.
+    private func succeed() {
+        Haptics.success()
+        perform()
+        withAnimation(Self.calm) { state.progress = 1; state.done = true }
+        settle = Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            guard !Task.isCancelled else { return }
+            withAnimation(Self.calm) { state.done = false; state.faded = true }
+            try? await Task.sleep(for: .seconds(0.45))
+            guard !Task.isCancelled else { return }
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { state.progress = 0; state.faded = false }
+        }
+    }
+}
+
+/// The fill that sweeps across whatever is held, from the leading edge; with Reduce Motion it fades in instead.
+struct HoldFill<S: Shape>: View {
+    let state: HoldState
+    let shape: S
+    var color: Color = .primary.opacity(0.14)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        shape.fill(color)
+            .scaleEffect(x: reduceMotion ? 1 : state.progress, anchor: .leading)
+            .opacity(state.faded ? 0 : reduceMotion ? state.progress : 1)
+            .clipShape(shape)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What a held button says: its action, how to do it after a tap, and a checkmark once done, each blending into the next.
+struct HoldLabel: View {
+    let word: String
+    let state: HoldState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let change = reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace)
+        ZStack {
+            if state.done {
+                Image(systemName: "checkmark").fontWeight(.semibold).transition(change)
+            } else if state.hint {
+                Text("Hold to \(word.lowercased())").transition(change)
+            } else {
+                Text(word).contentTransition(.opacity).transition(change)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+}
+
+/// A sheet's action button. With `holds` it opens the home on a press and hold; without, a tap does it, so the same
+/// button carries on as the command changes.
+struct HoldButton: View {
+    let verb: String
+    let name: String
+    var holds = true
+    let action: () -> Void
+    @State private var hold = HoldState()
+
+    var body: some View {
+        HoldLabel(word: verb, state: hold)
+            .font(.headline.weight(.medium))
+            .foregroundStyle(.white)
+            .frame(maxWidth: 260, minHeight: 50)
+            .padding(.horizontal, 20)
+            .background { HoldFill(state: hold, shape: Capsule(), color: .white.opacity(0.22)) }
+            .glassEffect(.regular.tint(.onInk).interactive(), in: .capsule)
+            .contentShape(.capsule)
+            .onTapGesture { if !holds { Haptics.tap(); action() } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(verb) \(name)")
+            .accessibilityValue(hold.hint ? "Hold to \(verb.lowercased())" : "")
+            .accessibilityHint(holds ? "Touch and hold to \(verb.lowercased())." : "")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if holds { hold.tapped() } else { action() } }
+            .accessibilityIdentifier("action-\(verb.lowercased())")
+            .holdToAct(verb, name, enabled: holds, state: $hold, perform: action)
+    }
+}
+
+extension View {
+    func holdToAct(_ verb: String, _ name: String, enabled: Bool = true, state: Binding<HoldState>, perform: @escaping () -> Void) -> some View {
+        modifier(HoldToAct(verb: verb, name: name, enabled: enabled, state: state, perform: perform))
+    }
+}

@@ -8,9 +8,12 @@ struct AlarmTile: View {
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
     @State private var error: String?
+    @State private var hold = HoldState()
 
     private var armed: Bool { alarm.state != "disarmed" }
     private var triggered: Bool { alarm.state == "triggered" }
+    /// Disarming opens the home, so without a code of its own it takes a hold, unless the household uses the PIN.
+    private var holdsToDisarm: Bool { armed && alarm.available && alarm.codeFormat == nil && store.snapshot?.openMethod != "pin" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -24,7 +27,9 @@ struct AlarmTile: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if tile.size.rows == 1 {
+                if tile.size.rows == 1, holdsToDisarm {
+                    disarm(RoundedRectangle(cornerRadius: 12, style: .continuous), fill: .gray.opacity(0.1), ink: .primary, inset: 16, height: 36)
+                } else if tile.size.rows == 1 {
                     Button(armed ? "Disarm" : "Arm") { next() }
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(armed ? Color.primary : Color.activityDanger)
@@ -36,7 +41,9 @@ struct AlarmTile: View {
             }
             if tile.size.rows == 2 {
                 Spacer(minLength: 0)
-                if armed {
+                if holdsToDisarm {
+                    disarm(Capsule(), fill: .primary, ink: Color(uiColor: .systemBackground), inset: 12, height: 34, symbol: true)
+                } else if armed {
                     ChoiceChip(label: "Disarm", symbol: "shield.slash", selected: true) { open(tile.id) }
                 } else {
                     FlowLayout(spacing: 8) {
@@ -63,6 +70,34 @@ struct AlarmTile: View {
         .opacity(alarm.available ? 1 : 0.55)
         .tileGesture(onTap: { open(tile.id) }, onHold: { open(tile.id) })
         .accessibilityElement(children: .contain)
+        .animation(HoldToAct.calm, value: alarm.state)
+    }
+
+    /// The tile's Disarm, held to disarm in place.
+    private func disarm(_ shape: some Shape, fill: Color, ink: Color, inset: CGFloat, height: CGFloat, symbol: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            if symbol, !hold.done, !hold.hint { Image(systemName: "shield.slash").transition(.opacity) }
+            HoldLabel(word: "Disarm", state: hold)
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(ink)
+        .padding(.horizontal, inset)
+        .frame(height: height)
+        .background { HoldFill(state: hold, shape: shape, color: ink.opacity(0.25)) }
+        .background(shape.fill(fill))
+        .contentShape(shape)
+        .onTapGesture { withAnimation(HoldToAct.calm) { hold.hint = true } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Disarm \(alarm.name)")
+        .accessibilityValue(hold.hint ? "Hold to disarm" : "")
+        .accessibilityHint("Touch and hold to disarm.")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { hold.tapped() }
+        .holdToAct("Disarm", alarm.name, state: $hold) { Task { await disarmNow() } }
+    }
+
+    private func disarmNow() async {
+        do { try await store.send(.alarm(alarm), .alarm(action: "disarm", mode: nil, code: nil)); error = nil } catch { Haptics.error(); self.error = error.localizedDescription }
     }
 
     private func next() {
@@ -136,7 +171,7 @@ struct AlarmKeypad: View {
                     PinEntry(verb: "Disarm") { try await send(.alarm(action: "disarm", mode: nil, code: nil), pin: $0) }
                 }
             } else {
-                HoldButton(label: "Hold to disarm") { Task { try? await send(.alarm(action: "disarm", mode: nil, code: nil)) } }
+                HoldButton(verb: "Disarm", name: alarm.name) { Task { try? await send(.alarm(action: "disarm", mode: nil, code: nil)) } }
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }

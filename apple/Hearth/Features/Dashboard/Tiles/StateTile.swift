@@ -6,10 +6,10 @@ struct StateTile: View {
     let device: Device
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
-    @Environment(\.confirmCommand) private var confirm
     @Environment(\.colorScheme) private var scheme
     @State private var error: String?
     @State private var ran = false
+    @State private var hold = HoldState()
 
     private var style: (icon: String, color: String) { TileIcons.defaultStyle(device) }
     private var icon: String { TileIcons.stateSymbol(device, icon: tile.icon ?? style.icon) }
@@ -19,17 +19,31 @@ struct StateTile: View {
         return tile.options.flag("glow") ? .lit(tint) : .on
     }
     private var text: String { error.map { _ in "Try again" } ?? (ran ? "Done" : device.state.text) }
+    /// The command, when it opens the home and the household opens with a hold rather than the PIN.
+    private var held: DeviceCommand? {
+        guard device.available, let command = device.tapCommand, device.isSensitive(command), store.snapshot?.openMethod != "pin" else { return nil }
+        return command
+    }
+    private var tall: Bool { tile.size.rows >= 2 && ["lock", "cover"].contains(device.kind) }
+    private var hintText: String? { hold.hint ? held.map { "Hold to \($0.actionWord.lowercased())" } : nil }
     private var meta: String {
-        error ?? [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") && device.kind != "sensor" ? nil : text].compactMap(\.self).joined(separator: " · ")
+        hintText ?? error ?? [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") && device.kind != "sensor" ? nil : text].compactMap(\.self).joined(separator: " · ")
     }
 
     var body: some View {
         content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { if !tall { HoldFill(state: hold, shape: Tiles.shape) } }
             .tileSurface(tone)
             .opacity(device.available ? 1 : 0.55)
-            .tileGesture(onTap: device.tapCommand == nil ? { open(tile.id) } : tap, onHold: { open(tile.id) })
+            .holdable(!tall, enabled: held != nil, verb: held?.actionWord ?? "", name: device.name, state: $hold, perform: act)
+            .tileGesture(onTap: held != nil ? { withAnimation(HoldToAct.calm) { hold.tapped() } } : device.tapCommand == nil ? { open(tile.id) } : tap, onHold: { open(tile.id) })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(device.name), \(device.state.text)")
+            .accessibilityValue(hintText ?? "")
+            .accessibilityHint(held.map { tall ? "Touch and hold \($0.actionWord) to \($0.actionWord.lowercased())." : "Touch and hold to \($0.actionWord.lowercased())." } ?? "")
+            .accessibilityActions { if let held { Button(held.actionWord) { hold.confirming = true } } }
+            .animation(HoldToAct.calm, value: device.state.text)
             .onChange(of: ran) { _, value in
                 guard value else { return }
                 Task { try? await Task.sleep(for: .seconds(2)); ran = false }
@@ -37,7 +51,6 @@ struct StateTile: View {
     }
 
     @ViewBuilder private var content: some View {
-        let tall = tile.size.rows >= 2 && ["lock", "cover"].contains(device.kind)
         if tall, let command = device.tapCommand {
             let large = tile.size.columns >= 2
             VStack(alignment: .leading, spacing: large ? 10 : 6) {
@@ -50,13 +63,17 @@ struct StateTile: View {
                     Text(tile.label ?? device.name).font(large ? .headline.weight(.medium) : .subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
                     if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
                 }
-                Text(command.actionWord)
+                let button = RoundedRectangle(cornerRadius: Tiles.radius - 14, style: .continuous)
+                HoldLabel(word: command.actionWord, state: hold)
                     .font(large ? .body.weight(.medium) : .subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
                     .frame(height: large ? 46 : 38)
                     .foregroundStyle(tone == .rest ? Color.primary : Color.white)
-                    .background(RoundedRectangle(cornerRadius: Tiles.radius - 14, style: .continuous).fill(actionFill))
-                    .overlay(RoundedRectangle(cornerRadius: Tiles.radius - 14, style: .continuous).strokeBorder(Color.primary.opacity(tone == .rest ? 0.08 : 0), lineWidth: 1))
+                    .background { HoldFill(state: hold, shape: button) }
+                    .background(button.fill(actionFill))
+                    .overlay(button.strokeBorder(Color.primary.opacity(tone == .rest ? 0.08 : 0), lineWidth: 1))
+                    .contentShape(button)
+                    .holdToAct(command.actionWord, device.name, enabled: held != nil, state: $hold, perform: act)
             }
             .foregroundStyle(tone.primary)
             .padding(large ? 20 : 14)
@@ -71,8 +88,8 @@ struct StateTile: View {
                         .foregroundStyle(tone == .rest ? Color.secondary : tint)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                Text(tile.label ?? device.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).wordLines(tile.label ?? device.name, 2)
-                if device.kind != "sensor" { Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1) }
+                Text(hintText ?? tile.label ?? device.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).wordLines(hintText ?? tile.label ?? device.name, 2).contentTransition(.opacity)
+                if device.kind != "sensor", hintText == nil { Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1) }
             }
             .foregroundStyle(tone.primary)
             .padding(8)
@@ -81,7 +98,7 @@ struct StateTile: View {
                 TileBadge(symbol: icon, tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
-                    Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(meta).contentTransition(.opacity).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
             }
@@ -95,10 +112,19 @@ struct StateTile: View {
         return scheme == .dark ? Color.white.opacity(0.1) : Color.white.opacity(0.7)
     }
 
+    /// With the PIN, a tap opens the tile's sheet straight to the PIN pad, which the server checks.
     private func tap() {
         guard device.available, let command = device.tapCommand else { return }
-        if device.isSensitive(command) { return confirm((device, command)) }
+        if device.isSensitive(command) { return open(tile.id) }
         Haptics.tap()
+        send(command)
+    }
+
+    private func act() {
+        if let held { send(held) }
+    }
+
+    private func send(_ command: DeviceCommand) {
         Task {
             do {
                 try await store.send(device, command)
@@ -109,5 +135,11 @@ struct StateTile: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+private extension View {
+    @ViewBuilder func holdable(_ whole: Bool, enabled: Bool, verb: String, name: String, state: Binding<HoldState>, perform: @escaping () -> Void) -> some View {
+        if whole { holdToAct(verb, name, enabled: enabled, state: state, perform: perform) } else { self }
     }
 }

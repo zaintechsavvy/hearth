@@ -42,6 +42,7 @@ enum Haptics {
 
     static func tap() { guard phone else { return }; UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func press() { guard phone else { return }; UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func build(_ intensity: Double) { guard phone else { return }; UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: intensity) }
     static func tick() { guard phone else { return }; UISelectionFeedbackGenerator().selectionChanged() }
     static func success() { guard phone else { return }; UINotificationFeedbackGenerator().notificationOccurred(.success) }
     static func error() { guard phone else { return }; UINotificationFeedbackGenerator().notificationOccurred(.error) }
