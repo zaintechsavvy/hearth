@@ -1,81 +1,45 @@
 import SwiftUI
 
+/// The web's sign-in card, led by the demo home, which needs no server or account.
 struct SignInView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var server = AppModel.defaultServer
     @State private var name = ""
     @State private var creating = false
     @State private var email = ""
     @State private var password = ""
+    @State private var revealed = false
     @State private var busy = false
     @State private var error: String?
+    @State private var shown = false
     @FocusState private var field: Field?
 
     private enum Field { case server, name, email, password }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
-                VStack(spacing: 10) {
-                    Image(systemName: "house")
-                        .font(.system(size: 34, weight: .medium))
-                        .frame(width: 76, height: 76)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 22))
-                    Text(creating ? "Make your Hearth account" : "Sign in to Hearth").font(.title.weight(.medium)).contentTransition(.interpolate)
-                    Text(creating ? "Your home, rooms, and dashboard live on your Hearth server." : "Use the account you made on your Hearth server.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }
-                .padding(.top, 60)
-
-                VStack(spacing: 14) {
-                    field("Hearth address", text: $server, focus: .server, content: .URL, keyboard: .URL)
-                    if creating { field("Name", text: $name, focus: .name, content: .name, keyboard: .default) }
-                    field("Email", text: $email, focus: .email, content: .username, keyboard: .emailAddress)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Password").font(.footnote.weight(.medium))
-                        SecureField("", text: $password)
-                            .textContentType(creating ? .newPassword : .password)
-                            .focused($field, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit(submit)
-                            .padding(14)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                    }
-                }
-
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                VStack(spacing: 12) {
-                    Button(action: submit) {
-                        Text(busy ? (creating ? "Making your account" : "Signing in") : creating ? "Make my account" : "Sign in").font(.headline.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(.primary)
-                    .controlSize(.large)
-                    .disabled(busy || email.isEmpty || password.isEmpty || (creating && name.isEmpty))
-
-                    Button { app.startDemo() } label: {
-                        Text("Open the demo home").font(.headline.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
-
-                    Button(creating ? "Have an account? Sign in" : "New to Hearth? Make an account") {
-                        withAnimation(Tiles.spring) { creating.toggle() }
-                        error = nil
-                    }
-                    .font(.subheadline)
-                    .padding(.top, 4)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                Label("Hearth", systemImage: "house")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white)
+                    .padding(.top, 12)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 40)
+                card
+                    .frame(maxWidth: 440)
+                    .frame(maxWidth: .infinity)
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown || reduceMotion ? 0 : 12)
+                Spacer(minLength: 40)
             }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .containerRelativeFrame(.vertical, alignment: .top)
         }
         .scrollDismissesKeyboard(.interactively)
-        .onBackground()
+        .scrollBounceBehavior(.basedOnSize)
         .background { Wallpaper(background: .lake, photo: nil) }
+        .onAppear { withAnimation(.smooth(duration: 0.5)) { shown = true } }
         #if DEBUG
         .task {
             let defaults = UserDefaults.standard
@@ -88,9 +52,104 @@ struct SignInView: View {
         #endif
     }
 
-    private func field(_ title: String, text: Binding<String>, focus: Field, content: UITextContentType, keyboard: UIKeyboardType) -> some View {
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(creating ? "Make your account" : "Welcome home").font(.largeTitle.weight(.medium)).contentTransition(.opacity)
+                Text(creating ? "Your home, rooms, and dashboard live on your Hearth server." : "Sign in to see your rooms, cameras, and climate.")
+                    .font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
+            }
+
+            if !creating {
+                Button { app.startDemo() } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "sparkles").font(.title3).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Try the demo home").font(.body.weight(.medium))
+                            Text("A sample home on this device. No account needed.").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .contentShape(.rect(cornerRadius: 20))
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
+                .accessibilityIdentifier("tryDemo")
+
+                HStack(spacing: 12) {
+                    line
+                    Text("or sign in").font(.footnote).foregroundStyle(.secondary).fixedSize()
+                    line
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                input("Hearth address", text: $server, focus: .server, content: .URL, keyboard: .URL)
+                if creating { input("Name", text: $name, focus: .name, content: .name, keyboard: .default) }
+                input("Email", text: $email, focus: .email, content: .username, keyboard: .emailAddress)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Password").font(.subheadline.weight(.medium))
+                    HStack {
+                        Group {
+                            if revealed { TextField("", text: $password) } else { SecureField("", text: $password) }
+                        }
+                        .textContentType(creating ? .newPassword : .password)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($field, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
+                        .accessibilityLabel("Password")
+                        Button(revealed ? "Hide password" : "Show password", systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(.secondary)
+                    }
+                    .fieldBox()
+                }
+            }
+
+            if let error {
+                Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red).transition(.opacity)
+            }
+
+            Button(action: submit) {
+                Text(busy ? (creating ? "Making your account" : "Signing in") : creating ? "Make my account" : "Sign in")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Capsule().fill(Color.primary))
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .opacity(canSubmit ? 1 : 0.4)
+            .disabled(!canSubmit)
+
+            HStack(spacing: 4) {
+                Text(creating ? "Have an account?" : "New to Hearth?").foregroundStyle(.secondary)
+                Button(creating ? "Sign in" : "Create an account") {
+                    withAnimation(.smooth) { creating.toggle() }
+                    error = nil
+                }
+                .foregroundStyle(.primary)
+                .underline()
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity)
+        }
+        .padding(24)
+        .glassEffect(.regular, in: .rect(cornerRadius: 32))
+        .animation(.smooth, value: error)
+    }
+
+    private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty && (!creating || !name.isEmpty) }
+
+    private var line: some View { Rectangle().fill(.primary.opacity(0.12)).frame(height: 1) }
+
+    private func input(_ title: String, text: Binding<String>, focus: Field, content: UITextContentType, keyboard: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.footnote.weight(.medium))
+            Text(title).font(.subheadline.weight(.medium))
             TextField("", text: text)
                 .textContentType(content)
                 .keyboardType(keyboard)
@@ -99,13 +158,13 @@ struct SignInView: View {
                 .focused($field, equals: focus)
                 .submitLabel(.next)
                 .onSubmit { field = focus == .server ? (creating ? .name : .email) : focus == .name ? .email : .password }
-                .padding(14)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .accessibilityLabel(title)
+                .fieldBox()
         }
     }
 
     private func submit() {
-        guard !busy, !email.isEmpty, !password.isEmpty else { return }
+        guard canSubmit else { return }
         if creating, password.count < 10 { error = "Use a password of at least 10 characters."; return }
         busy = true
         error = nil
@@ -117,4 +176,21 @@ struct SignInView: View {
             busy = false
         }
     }
+}
+
+private struct SignInField: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        content
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .background(shape.fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.75)))
+            .overlay(shape.strokeBorder(.primary.opacity(0.1)))
+    }
+}
+
+private extension View {
+    func fieldBox() -> some View { modifier(SignInField()) }
 }
