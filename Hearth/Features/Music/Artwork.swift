@@ -76,17 +76,25 @@ final class ArtworkCache {
 struct ArtworkView: View {
     let address: String?
     var radius: CGFloat = 8
+    var symbol = "music.note"
+    var liked = false
     @Environment(HomeStore.self) private var store
     @State private var art: LoadedArt?
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        Color.primary.opacity(0.07)
+        Rectangle()
+            .fill(liked ? AnyShapeStyle(LinearGradient(colors: [Color(hex: "#4b3fb8"), Color(hex: "#9f8cf0")], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color.primary.opacity(0.07)))
             .overlay {
                 if let art = ArtworkCache.shared.cached(address) ?? art {
                     Image(uiImage: art.image).resizable().scaledToFill().transition(.opacity)
                 } else {
-                    Image(systemName: "music.note").font(.system(size: 18, weight: .medium)).foregroundStyle(.secondary)
+                    GeometryReader { proxy in
+                        Image(systemName: symbol)
+                            .font(.system(size: max(16, proxy.size.width * 0.28), weight: .medium))
+                            .foregroundStyle(liked ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             }
             .clipShape(shape)

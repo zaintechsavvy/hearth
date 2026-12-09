@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The when, only if, and then of one rule, with the sentence it makes shown as it is built. Unlocking and opening are left to people.
+/// One rule written as sentences: when it starts, only if, and then each step, every choice a token in the prose. Unlocking and opening are left to people.
 struct AutomationEditor: View {
     @State var rule: Automation
     let hasLocation: Bool
@@ -17,63 +17,48 @@ struct AutomationEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text(AutomationOptions.summary(rule, devices: devices, scenes: scenes))
-                        .font(.title3.weight(.medium))
-                        .contentTransition(.interpolate)
-                        .animation(.smooth, value: rule)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                }
-                Section("Name") {
-                    TextField("Name", text: $rule.name).textInputAutocapitalization(.sentences)
-                }
-                Section("When") { trigger }
-                Section {
-                    ForEach(rule.conditions.indices, id: \.self) { index in
-                        ConditionFields(condition: $rule.conditions[index], devices: watchable)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TextField("Name this automation", text: $rule.name)
+                        .font(.title2.weight(.medium))
+                        .textInputAutocapitalization(.sentences)
+                        .accessibilityIdentifier("automationName")
+                        .padding(.horizontal, 4)
+                    card {
+                        trigger
+                        ForEach(rule.conditions.indices, id: \.self) { index in
+                            removable({ rule.conditions.remove(at: index) }) { condition(index) }
+                        }
+                        if rule.conditions.count < 6 { addCondition }
                     }
-                    .onDelete { rule.conditions.remove(atOffsets: $0) }
-                    Menu {
-                        Button("After dark", systemImage: "moon") { rule.conditions.append(Automation.Condition(type: "sun", when: "night")) }
-                        Button("Between times", systemImage: "clock") { rule.conditions.append(Automation.Condition(type: "time", after: "22:00", before: "06:00")) }
-                        if let device = watchable.first, let match = AutomationOptions.matches(device).first {
-                            Button("A device is", systemImage: "sensor") { rule.conditions.append(Automation.Condition(type: "device", deviceId: device.id, match: match.match)) }
+                    card {
+                        ForEach(rule.actions.indices, id: \.self) { index in
+                            removable(rule.actions.count > 1 ? { rule.actions.remove(at: index) } : nil) { step(index) }
                         }
-                    } label: { Label("Add a condition", systemImage: "plus") }
-                        .disabled(rule.conditions.count >= 6)
-                } header: { Text("Only if") } footer: { Text("Optional. Swipe a condition to remove it.") }
-                Section("Then") {
-                    ForEach(rule.actions.indices, id: \.self) { index in
-                        ActionFields(action: $rule.actions[index], devices: controllable, scenes: scenes)
+                        if rule.actions.count < 12 { addStep }
                     }
-                    .onDelete { offsets in if rule.actions.count > offsets.count { rule.actions.remove(atOffsets: offsets) } }
-                    Menu {
-                        if let device = controllable.first, let option = AutomationOptions.commands(device).first {
-                            Button("Control a device", systemImage: "lightswitch.on") { rule.actions.append(Automation.Action(type: "device", deviceId: device.id, command: option.command)) }
-                        }
-                        if let scene = scenes.first {
-                            Button("Run a scene", systemImage: "theatermasks") { rule.actions.append(Automation.Action(type: "scene", sceneId: scene.id)) }
-                        }
-                        Button("Send an alert", systemImage: "bell") { rule.actions.append(Automation.Action(type: "notify", title: rule.name, body: "")) }
-                    } label: { Label("Add a step", systemImage: "plus") }
-                        .disabled(rule.actions.count >= 12)
-                }
-                if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
-                }
-                if !rule.isNew {
-                    Section {
+                    if rule.trigger.type == "sun", !hasLocation {
+                        Label("Set your home's location in Hearth on the web so it knows when the sun rises and sets.", systemImage: "mappin.slash")
+                            .font(.footnote).foregroundStyle(.orange).padding(.horizontal, 4)
+                    }
+                    Text("Unlocking and opening are left to people.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    if let error { Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red).padding(.horizontal, 4) }
+                    if !rule.isNew {
                         Button("Delete automation", role: .destructive) { deleting = true }
-                            .frame(maxWidth: .infinity)
+                            .font(.subheadline)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 8)
                             .confirmationDialog("Delete \(rule.name)?", isPresented: $deleting, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) { Task { await remove() } }
                             }
                     }
                 }
+                .padding(20)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+                .animation(.smooth, value: rule)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(rule.isNew ? "New automation" : "Edit automation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -81,6 +66,7 @@ struct AutomationEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { Task { await save() } } label: { Text(rule.isNew ? "Create" : "Save") }
                         .disabled(saving || rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("saveAutomation")
                 }
             }
         }
@@ -88,42 +74,95 @@ struct AutomationEditor: View {
         .presentationSizing(.page)
     }
 
-    @ViewBuilder private var trigger: some View {
-        Picker("Starts", selection: Binding(get: { rule.trigger.type }, set: pickTrigger)) {
-            Text("A time").tag("time")
-            Text("Sun").tag("sun")
-            if !watchable.isEmpty { Text("A device").tag("device") }
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) { content() }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Tiles.radius, style: .continuous).fill(.primary.opacity(0.05)))
+    }
+
+    private func removable<Content: View>(_ remove: (() -> Void)?, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            content()
+            if let remove {
+                Button("Remove", systemImage: "xmark") { Haptics.tick(); remove() }
+                    .labelStyle(.iconOnly)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, Token.inset + 4)
+            }
         }
-        .pickerStyle(.segmented)
+        .transition(.opacity)
+    }
+
+    private func add<Items: View>(_ title: String, @ViewBuilder items: () -> Items) -> some View {
+        Menu { items() } label: { Label(title, systemImage: "plus").font(.subheadline).foregroundStyle(.secondary) }
+            .buttonStyle(.plain)
+    }
+
+    // MARK: When
+
+    @ViewBuilder private var trigger: some View {
+        let days = Binding(get: { rule.trigger.days ?? [] }, set: { rule.trigger.days = $0 })
         switch rule.trigger.type {
         case "time":
-            DatePicker("Time", selection: RuleClock.binding($rule.trigger.at, default: "07:00"), displayedComponents: .hourAndMinute)
-            RuleWeekdays(days: Binding(get: { rule.trigger.days ?? [] }, set: { rule.trigger.days = $0 }))
+            Sentence {
+                MenuToken("At", label: "Starts") { kinds }
+                TimeToken(label: "Time", text: $rule.trigger.at, fallback: "07:00")
+                DaysToken(days: days)
+            }
         case "sun":
-            if !hasLocation {
-                Label("Set your home's location in Hearth on the web so it knows when the sun rises and sets.", systemImage: "mappin.slash").font(.footnote).foregroundStyle(.orange)
+            let offset = rule.trigger.offset ?? 0
+            Sentence {
+                MenuToken(Self.offsetWords(offset), label: "Starts") {
+                    Picker("When", selection: Binding(get: { offset }, set: { rule.trigger.offset = $0 })) {
+                        ForEach(Self.offsets(including: offset), id: \.self) { Text(Self.offsetWords($0)).tag($0) }
+                    }
+                    Section("Start on something else") { kinds }
+                }
+                MenuToken(rule.trigger.event ?? "sunset", label: "Sun") {
+                    Picker("Sun", selection: Binding(get: { rule.trigger.event ?? "sunset" }, set: { rule.trigger.event = $0 })) {
+                        Text("sunrise").tag("sunrise")
+                        Text("sunset").tag("sunset")
+                    }
+                }
+                DaysToken(days: days)
             }
-            Picker("Event", selection: Binding(get: { rule.trigger.event ?? "sunset" }, set: { rule.trigger.event = $0 })) {
-                Label("Sunrise", systemImage: "sunrise").tag("sunrise")
-                Label("Sunset", systemImage: "sunset").tag("sunset")
-            }
-            .pickerStyle(.segmented)
-            RuleSlider(title: "Offset", value: Binding(get: { Double(rule.trigger.offset ?? 0) }, set: { rule.trigger.offset = Int($0) }), range: -120...120, step: 5) { value in
-                value == 0 ? "Right then" : "\(Int(abs(value))) min \(value < 0 ? "before" : "after")"
-            }
-            RuleWeekdays(days: Binding(get: { rule.trigger.days ?? [] }, set: { rule.trigger.days = $0 }))
         default:
-            RuleDevicePicker(title: "Device", devices: watchable, selection: Binding(get: { rule.trigger.deviceId ?? "" }, set: { id in
-                rule.trigger.deviceId = id
-                rule.trigger.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first?.match }
-            }))
-            MatchFields(device: devices.first { $0.id == rule.trigger.deviceId }, match: Binding(get: { rule.trigger.match ?? .init(is: "offline") }, set: { rule.trigger.match = $0 }))
-            if rule.trigger.match?.is != "rang" {
-                RuleSlider(title: "And stays that way for", value: Binding(get: { Double(rule.trigger.forMinutes ?? 0) }, set: { rule.trigger.forMinutes = Int($0) }), range: 0...60, step: 1) { value in
-                    value == 0 ? "Straight away" : "\(Int(value)) min"
+            let device = devices.first { $0.id == rule.trigger.deviceId }
+            let held = rule.trigger.forMinutes ?? 0
+            Sentence {
+                MenuToken("When", label: "Starts") { kinds }
+                DeviceToken(devices: watchable, selection: rule.trigger.deviceId, label: "Device") { id in
+                    rule.trigger.deviceId = id
+                    rule.trigger.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first?.match }
+                }
+                MatchTokens(device: device, match: Binding(get: { rule.trigger.match ?? .init(is: "offline") }, set: { rule.trigger.match = $0 }))
+                if rule.trigger.match?.is != "rang" {
+                    MenuToken(held == 0 ? "right away" : "for \(held) min", label: "For") {
+                        Picker("For", selection: Binding(get: { held }, set: { rule.trigger.forMinutes = $0 })) {
+                            ForEach(Array(Set([0, 1, 5, 10, 15, 30, 60, held])).sorted(), id: \.self) { Text($0 == 0 ? "right away" : "for \($0) min").tag($0) }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    @ViewBuilder private var kinds: some View {
+        Picker("Starts", selection: Binding(get: { rule.trigger.type }, set: pickTrigger)) {
+            Label("At a time", systemImage: "clock").tag("time")
+            Label("At sunrise or sunset", systemImage: "sunset").tag("sun")
+            if !watchable.isEmpty { Label("When a device changes", systemImage: "sensor").tag("device") }
+        }
+    }
+
+    private static func offsets(including value: Int) -> [Int] { Array(Set([-60, -30, -15, 0, 15, 30, 60, value])).sorted() }
+
+    private static func offsetWords(_ offset: Int) -> String {
+        guard offset != 0 else { return "At" }
+        let amount = abs(offset) % 60 == 0 ? "\(abs(offset) / 60) hr" : "\(abs(offset)) min"
+        return "\(amount) \(offset < 0 ? "before" : "after")"
     }
 
     private func pickTrigger(_ type: String) {
@@ -135,6 +174,124 @@ struct AutomationEditor: View {
         default:
             guard let device = watchable.first, let match = AutomationOptions.matches(device).first else { return }
             rule.trigger = .device(device.id, match.match)
+        }
+    }
+
+    // MARK: Only if
+
+    @ViewBuilder private func condition(_ index: Int) -> some View {
+        let condition = $rule.conditions[index]
+        switch condition.wrappedValue.type {
+        case "sun":
+            Sentence {
+                Words("Only")
+                MenuToken(condition.wrappedValue.when == "day" ? "in daylight" : "after dark", label: "Only") {
+                    Picker("Only", selection: Binding(get: { condition.wrappedValue.when ?? "night" }, set: { condition.wrappedValue.when = $0 })) {
+                        Text("after dark").tag("night")
+                        Text("in daylight").tag("day")
+                    }
+                }
+            }
+        case "time":
+            Sentence {
+                Words("Only between")
+                TimeToken(label: "From", text: condition.after, fallback: "22:00")
+                Words("and")
+                TimeToken(label: "Until", text: condition.before, fallback: "06:00")
+            }
+        default:
+            let device = devices.first { $0.id == condition.wrappedValue.deviceId }
+            Sentence {
+                Words("Only if")
+                DeviceToken(devices: watchable, selection: condition.wrappedValue.deviceId, label: "Device") { id in
+                    condition.wrappedValue.deviceId = id
+                    condition.wrappedValue.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first { $0.key != "rang" }?.match }
+                }
+                Words("is")
+                MatchTokens(device: device, match: Binding(get: { condition.wrappedValue.match ?? .init(is: "offline") }, set: { condition.wrappedValue.match = $0 }), conditional: true)
+            }
+        }
+    }
+
+    private var addCondition: some View {
+        add("Only if") {
+            Button("After dark", systemImage: "moon") { rule.conditions.append(Automation.Condition(type: "sun", when: "night")) }
+            Button("Between two times", systemImage: "clock") { rule.conditions.append(Automation.Condition(type: "time", after: "22:00", before: "06:00")) }
+            if let device = watchable.first, let match = AutomationOptions.matches(device).first(where: { $0.key != "rang" }) {
+                Button("A device is in a state", systemImage: "sensor") { rule.conditions.append(Automation.Condition(type: "device", deviceId: device.id, match: match.match)) }
+            }
+        }
+    }
+
+    // MARK: Then
+
+    @ViewBuilder private func step(_ index: Int) -> some View {
+        let action = $rule.actions[index]
+        let lead = index == 0 ? "Then" : "and"
+        switch action.wrappedValue.type {
+        case "scene":
+            Sentence {
+                Words("\(lead) run")
+                MenuToken(scenes.first { $0.id == action.wrappedValue.sceneId }?.name ?? "a scene", label: "Scene") {
+                    Picker("Scene", selection: Binding(get: { action.wrappedValue.sceneId ?? "" }, set: { action.wrappedValue.sceneId = $0 })) {
+                        ForEach(scenes) { Text($0.name).tag($0.id) }
+                    }
+                }
+            }
+        case "notify":
+            VStack(alignment: .leading, spacing: 8) {
+                Sentence {
+                    Words("\(lead) send")
+                    FieldToken("Alert", text: Binding(get: { action.wrappedValue.title ?? "" }, set: { action.wrappedValue.title = String($0.prefix(80)) }))
+                }
+                TextField("Add details", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        default:
+            let device = devices.first { $0.id == action.wrappedValue.deviceId }
+            let options = device.map(AutomationOptions.commands) ?? []
+            let key = AutomationOptions.key(options, action.wrappedValue.command)
+            let option = options.first { $0.key == key }
+            Sentence {
+                Words(lead)
+                MenuToken(option?.label.lowercased() ?? "control", label: "Do") {
+                    Picker("Do", selection: Binding(get: { key ?? "" }, set: { next in action.wrappedValue.command = options.first { $0.key == next }?.command })) {
+                        ForEach(options, id: \.key) { Text($0.label).tag($0.key) }
+                    }
+                }
+                if option?.value != nil { Words("of") }
+                DeviceToken(devices: controllable, selection: action.wrappedValue.deviceId, label: "Device") { id in
+                    action.wrappedValue.deviceId = id
+                    action.wrappedValue.command = devices.first { $0.id == id }.flatMap { AutomationOptions.commands($0).first?.command }
+                }
+                if let range = option?.value, let command = action.wrappedValue.command {
+                    let value = command.amount ?? range.min
+                    Words("to")
+                    MenuToken("\(AutomationOptions.number(value))\(range.unit)", label: option?.label ?? "Value") {
+                        Picker("Value", selection: Binding(get: { value }, set: { action.wrappedValue.command = command.with(amount: $0) })) {
+                            ForEach(Self.stops(range, including: value), id: \.self) { Text("\(AutomationOptions.number($0))\(range.unit)").tag($0) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static func stops(_ range: AutomationOptions.ValueRange, including value: Double) -> [Double] {
+        let stride = range.step * max(1, ((range.max - range.min) / range.step / 20).rounded(.up))
+        return Array(Set(Swift.stride(from: range.min, through: range.max, by: stride).map { $0 } + [range.max, value])).sorted()
+    }
+
+    private var addStep: some View {
+        add("Add a step") {
+            if let device = controllable.first, let option = AutomationOptions.commands(device).first {
+                Button("Control a device", systemImage: "lightswitch.on") { rule.actions.append(Automation.Action(type: "device", deviceId: device.id, command: option.command)) }
+            }
+            if let scene = scenes.first {
+                Button("Run a scene", systemImage: "theatermasks") { rule.actions.append(Automation.Action(type: "scene", sceneId: scene.id)) }
+            }
+            Button("Send an alert", systemImage: "bell") { rule.actions.append(Automation.Action(type: "notify", title: rule.name, body: "")) }
         }
     }
 
@@ -161,168 +318,68 @@ struct AutomationEditor: View {
     }
 }
 
-/// `HH:mm` text as a `Date` for a time picker.
-enum RuleClock {
-    static func binding(_ text: Binding<String?>, default fallback: String) -> Binding<Date> {
-        Binding {
-            let parts = (text.wrappedValue ?? fallback).split(separator: ":").compactMap { Int($0) }
-            return Calendar.current.date(bySettingHour: parts.first ?? 7, minute: parts.dropFirst().first ?? 0, second: 0, of: Date()) ?? Date()
-        } set: { date in
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-            text.wrappedValue = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-        }
-    }
-}
-
-/// The seven days as round toggles; none chosen means every day.
-struct RuleWeekdays: View {
+/// The days a rule runs, from a menu of the usual sets and each day on its own; none chosen means every day.
+private struct DaysToken: View {
     @Binding var days: [Int]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(days.isEmpty ? "Every day" : AutomationOptions.dayWords(days).capitalizedFirst).font(.subheadline).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
+        MenuToken(AutomationOptions.dayWords(days), label: "Days") {
+            Button("Every day") { days = [] }
+            Button("On weekdays") { days = [1, 2, 3, 4, 5] }
+            Button("On weekends") { days = [0, 6] }
+            Section {
                 ForEach(0..<7, id: \.self) { day in
-                    let on = days.contains(day)
-                    Button {
-                        Haptics.tick()
-                        days = on ? days.filter { $0 != day } : (days + [day]).sorted()
-                    } label: {
-                        Text(Calendar.current.veryShortWeekdaySymbols[day])
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                            .foregroundStyle(on ? Color(uiColor: .systemBackground) : .primary)
-                            .background(Circle().fill(on ? Color.primary : Color.primary.opacity(0.07)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Calendar.current.weekdaySymbols[day])
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                    Toggle(Calendar.current.weekdaySymbols[day], isOn: Binding(get: { days.contains(day) }, set: { on in days = on ? (days + [day]).sorted() : days.filter { $0 != day } }))
                 }
             }
         }
-        .padding(.vertical, 4)
     }
 }
 
-struct RuleSlider: View {
-    let title: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
-    let format: (Double) -> String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent(title) { Text(format(value)).monospacedDigit().contentTransition(.numericText(value: value)) }
-            Slider(value: $value, in: range, step: step)
-        }
-    }
-}
-
-struct RuleDevicePicker: View {
-    let title: String
+/// A device, picked from a menu grouped by room.
+private struct DeviceToken: View {
     let devices: [Device]
-    @Binding var selection: String
+    let selection: String?
+    let label: String
+    let pick: (String) -> Void
 
     var body: some View {
-        Picker(title, selection: $selection) {
-            ForEach(devices) { device in
-                Text(device.room.map { "\(device.name) · \($0)" } ?? device.name).tag(device.id)
+        let rooms = Dictionary(grouping: devices) { $0.room ?? "Other" }.sorted { $0.key < $1.key }
+        MenuToken(devices.first { $0.id == selection }?.name ?? "a device", label: label) {
+            ForEach(rooms, id: \.key) { room, members in
+                Section(room) {
+                    ForEach(members) { device in
+                        Button(device.name) { Haptics.tick(); pick(device.id) }
+                    }
+                }
             }
         }
     }
 }
 
-private struct MatchFields: View {
+/// What a device does or is, and the number when the state is above or below one.
+private struct MatchTokens: View {
     let device: Device?
     @Binding var match: Automation.Match
     var conditional = false
 
     var body: some View {
         let options = device.map(AutomationOptions.matches)?.filter { !conditional || $0.key != "rang" } ?? []
-        Picker(conditional ? "Is" : "State", selection: Binding(get: { match.is }, set: { key in if let option = options.first(where: { $0.key == key }) { match = option.match } })) {
-            ForEach(options, id: \.key) { option in Text(conditional ? Self.state(option.label) : option.label).tag(option.key) }
+        let current = options.first { $0.key == match.is }
+        MenuToken(current.map { words($0.label) } ?? "changes", label: "State") {
+            Picker("State", selection: Binding(get: { match.is }, set: { key in if let option = options.first(where: { $0.key == key }) { match = option.match } })) {
+                ForEach(options, id: \.key) { Text(words($0.label)).tag($0.key) }
+            }
         }
         if let value = match.value {
-            LabeledContent("Value") {
-                TextField("Value", value: Binding(get: { value }, set: { match.value = $0 }), format: .number)
-                    .keyboardType(.numbersAndPunctuation)
-                    .multilineTextAlignment(.trailing)
-            }
+            FieldToken("Value", value: Binding(get: { value }, set: { match.value = $0 }))
+                .keyboardType(.numbersAndPunctuation)
         }
     }
 
-    private static func state(_ label: String) -> String {
-        ["opens": "open", "closes": "closed", "locks": "locked", "unlocks": "unlocked"][label] ?? label.replacingOccurrences(of: "turns ", with: "")
-    }
-}
-
-private struct ConditionFields: View {
-    @Binding var condition: Automation.Condition
-    let devices: [Device]
-
-    var body: some View {
-        switch condition.type {
-        case "sun":
-            Picker("Only", selection: Binding(get: { condition.when ?? "night" }, set: { condition.when = $0 })) {
-                Text("After dark").tag("night")
-                Text("In daylight").tag("day")
-            }
-            .pickerStyle(.segmented)
-        case "time":
-            VStack {
-                DatePicker("From", selection: RuleClock.binding($condition.after, default: "22:00"), displayedComponents: .hourAndMinute)
-                DatePicker("Until", selection: RuleClock.binding($condition.before, default: "06:00"), displayedComponents: .hourAndMinute)
-            }
-        default:
-            VStack {
-                RuleDevicePicker(title: "Device", devices: devices, selection: Binding(get: { condition.deviceId ?? "" }, set: { id in
-                    condition.deviceId = id
-                    condition.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first { $0.key != "rang" }?.match }
-                }))
-                MatchFields(device: devices.first { $0.id == condition.deviceId }, match: Binding(get: { condition.match ?? .init(is: "offline") }, set: { condition.match = $0 }), conditional: true)
-            }
-        }
-    }
-}
-
-private struct ActionFields: View {
-    @Binding var action: Automation.Action
-    let devices: [Device]
-    let scenes: [HearthScene]
-
-    var body: some View {
-        switch action.type {
-        case "scene":
-            Picker("Run scene", selection: Binding(get: { action.sceneId ?? "" }, set: { action.sceneId = $0 })) {
-                ForEach(scenes) { Text($0.name).tag($0.id) }
-            }
-        case "notify":
-            VStack(alignment: .leading) {
-                TextField("Alert", text: Binding(get: { action.title ?? "" }, set: { action.title = String($0.prefix(80)) }))
-                    .font(.body.weight(.medium))
-                Divider()
-                TextField("Details", text: Binding(get: { action.body ?? "" }, set: { action.body = String($0.prefix(200)) }), axis: .vertical)
-                    .foregroundStyle(.secondary)
-            }
-        default:
-            let device = devices.first { $0.id == action.deviceId }
-            let options = device.map(AutomationOptions.commands) ?? []
-            let key = AutomationOptions.key(options, action.command)
-            VStack {
-                RuleDevicePicker(title: "Device", devices: devices, selection: Binding(get: { action.deviceId ?? "" }, set: { id in
-                    action.deviceId = id
-                    action.command = devices.first { $0.id == id }.flatMap { AutomationOptions.commands($0).first?.command }
-                }))
-                Picker("Do", selection: Binding(get: { key ?? "" }, set: { next in action.command = options.first { $0.key == next }?.command })) {
-                    ForEach(options, id: \.key) { Text($0.label).tag($0.key) }
-                }
-                if let option = options.first(where: { $0.key == key }), let range = option.value, let command = action.command {
-                    RuleSlider(title: option.label.replacingOccurrences(of: "Set ", with: "").capitalizedFirst, value: Binding(get: { command.amount ?? range.min }, set: { action.command = command.with(amount: $0) }),
-                                  range: range.min...range.max, step: range.step) { "\(AutomationOptions.number($0))\(range.unit)" }
-                }
-            }
-        }
+    private func words(_ label: String) -> String {
+        guard conditional else { return label }
+        return ["opens": "open", "closes": "closed", "locks": "locked", "unlocks": "unlocked"][label] ?? label.replacingOccurrences(of: "turns ", with: "")
     }
 }
 

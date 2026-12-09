@@ -24,9 +24,13 @@ struct AutomationsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .center) {
                         PageHeader(title: "Automations", subtitle: "Rules that run your home on their own")
-                        Button { editing = Self.blank } label: { Label("New", systemImage: "plus").font(.subheadline.weight(.medium)) }
-                            .buttonStyle(.glass)
-                            .accessibilityLabel("New automation")
+                        Button("New automation", systemImage: "plus") { editing = Self.blank }
+                            .labelStyle(.iconOnly)
+                            .font(.title3)
+                            .frame(width: 48, height: 48)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .onBackground()
+                            .accessibilityIdentifier("newAutomation")
                     }
                     rules
                     if listing != nil, !ideas.isEmpty { ideasSection }
@@ -77,7 +81,7 @@ struct AutomationsView: View {
             Panel {
                 ForEach(listing.automations) { rule in
                     AutomationRow(rule: rule, summary: AutomationOptions.summary(rule, devices: devices, scenes: scenes), open: { editing = rule }, act: act)
-                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, 70) }
+                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, 54) }
                 }
             }
         } else {
@@ -136,11 +140,7 @@ struct AutomationsView: View {
                         let count = Set(item.actions.map(\.deviceId)).count
                         Button { scene = SceneDraft(scene: item) } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: TileIcons.symbol(item.icon ?? "clapperboard"))
-                                    .font(.system(size: 17))
-                                    .frame(width: 40, height: 40)
-                                    .background(Circle().fill(Color.tile("violet").opacity(0.16)))
-                                    .foregroundStyle(Color.tile("violet"))
+                                Image(systemName: TileIcons.symbol(item.icon ?? "clapperboard")).foregroundStyle(.secondary).frame(width: 24)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.name).font(.body.weight(.medium))
                                     Text(count == 1 ? "1 device" : "\(count) devices").font(.subheadline).foregroundStyle(.secondary)
@@ -149,11 +149,11 @@ struct AutomationsView: View {
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 14)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        if item.id != scenes.last?.id { Divider().padding(.leading, 70) }
+                        if item.id != scenes.last?.id { Divider().padding(.leading, 54) }
                     }
                 }
             }
@@ -232,14 +232,10 @@ private struct AutomationRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             Button(action: open) {
-                HStack(spacing: 14) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 17))
-                        .foregroundStyle(enabled ? Color.primary : .secondary)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(Color.primary.opacity(0.07)))
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(rule.name).font(.body.weight(.medium))
                         Text(summary).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -250,7 +246,7 @@ private struct AutomationRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            Menu {
+            .contextMenu {
                 Button("Run now", systemImage: "play") { Haptics.tap(); act("runAutomation", [.string(rule.id)]) }
                 if rule.enabled {
                     Section {
@@ -260,17 +256,12 @@ private struct AutomationRow: View {
                         if snoozed != nil { Button("Resume now", systemImage: "play.circle") { act("snoozeAutomation", [.string(rule.id), .null]) } }
                     }
                 }
-            } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.medium)).frame(width: 30, height: 30).contentShape(.circle)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("More for \(rule.name)")
             Toggle(rule.name, isOn: $enabled).labelsHidden().tint(Color.tile("green"))
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .opacity(enabled && snoozed == nil ? 1 : 0.72)
+        .padding(.vertical, 14)
+        .opacity(enabled && snoozed == nil ? 1 : 0.6)
         .onChange(of: enabled) { _, value in
             guard value != rule.enabled else { return }
             Haptics.tick()

@@ -183,8 +183,7 @@ struct TileBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.46, weight: .medium))
-            .symbolVariant(tone == .rest ? .none : .fill)
+            .font(.system(size: size * 0.46))
             .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
             .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spin)
             .contentTransition(.symbolEffect(.replace))

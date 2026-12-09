@@ -111,7 +111,7 @@ struct DepartureRows: View {
             }
             Spacer(minLength: 4)
             HStack(spacing: 3) {
-                if item.live { Image(systemName: "dot.radiowaves.up.forward").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(hex: "#16a34a")).accessibilityLabel("Live time") }
+                if item.live { Image(systemName: "dot.radiowaves.up.forward").font(.system(size: 10, weight: .medium)).foregroundStyle(Color(hex: "#16a34a")).accessibilityLabel("Live time") }
                 Text(Self.minutes(item.at, now)).font(.footnote.weight(.medium)).monospacedDigit()
             }
         }

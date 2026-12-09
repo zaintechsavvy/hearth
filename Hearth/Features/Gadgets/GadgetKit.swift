@@ -51,19 +51,21 @@ struct ChoiceChip: View {
     let action: () -> Void
 
     var body: some View {
-        let button = Button {
+        Button {
             Haptics.tick()
             action()
         } label: {
             Label { Text(label) } icon: { if let symbol { Image(systemName: symbol) } }
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
+                .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.secondary)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Capsule().fill(selected ? Color.primary : Color.gray.opacity(0.1)))
+                .contentShape(.capsule)
         }
-        if selected {
-            button.buttonStyle(.glassProminent).tint(Color(uiColor: .label)).foregroundStyle(Color(uiColor: .systemBackground))
-        } else {
-            button.buttonStyle(.glass)
-        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

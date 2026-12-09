@@ -113,7 +113,7 @@ struct EnergyBars: View {
                     Text(EnergyMeters.shortName(part)).font(.caption).lineLimit(1).frame(width: 74, alignment: .leading)
                     GeometryReader { proxy in
                         Capsule().fill(Color.primary.opacity(0.08))
-                            .overlay(alignment: .leading) { Capsule().fill(Color.tile("amber").gradient).frame(width: max(6, proxy.size.width * (part.value ?? 0) / biggest)) }
+                            .overlay(alignment: .leading) { Capsule().fill(Color.activityWarning).frame(width: max(6, proxy.size.width * (part.value ?? 0) / biggest)) }
                     }
                     .frame(height: 6)
                     Text(Reading.watts(part.value ?? 0)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)

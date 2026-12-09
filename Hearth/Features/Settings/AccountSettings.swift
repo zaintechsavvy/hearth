@@ -9,32 +9,25 @@ struct AccountSettings: View {
     @State private var signingOut = false
 
     var body: some View {
-        Form {
-            if let account = app.account {
-                Section {
-                    LabeledContent("Name", value: account.name)
-                    LabeledContent("Email", value: account.email)
+        SettingsPage(title: "Account", description: store.isDemo ? "The demo home lives on this device." : "Sign out, change your password, or delete your account.") {
+            SettingsPanel {
+                if let account = app.account {
+                    PanelRow(title: account.name, meta: account.email) {
+                        Button(store.isDemo ? "Leave the demo home" : "Sign out") { signingOut = true }.buttonStyle(.settings())
+                    }
                 }
-            }
-            if store.isDemo {
-                Section {
-                    Button("Leave the demo home") { signingOut = true }
-                } footer: {
-                    Text("The demo home lives on this device. Sign in to your own Hearth to change a password or delete an account.")
-                }
-            } else {
-                Section {
-                    Button("Change password") { changing = true }
-                    Button("Sign out") { signingOut = true }
-                }
-                Section {
-                    Button("Delete account", role: .destructive) { deleting = true }
-                } footer: {
-                    Text("Removes your connections, cameras, and preferences from this Hearth.")
+                if store.isDemo {
+                    PanelRow(title: "Your own Hearth", meta: "Sign in to your own Hearth to change a password or delete an account.")
+                } else {
+                    PanelRow(title: "Password", meta: "At least 10 characters. Other devices stay signed in.") {
+                        Button("Change password") { changing = true }.buttonStyle(.settings())
+                    }
+                    PanelRow(title: "Delete account", meta: "Removes your connections, cameras, and preferences from this Hearth.") {
+                        Button("Delete account") { deleting = true }.buttonStyle(.settings(.danger))
+                    }
                 }
             }
         }
-        .navigationTitle("Account")
         .confirmationDialog(store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?", isPresented: $signingOut, titleVisibility: .visible) {
             Button(store.isDemo ? "Leave" : "Sign out") { Task { await app.signOut() } }
         }

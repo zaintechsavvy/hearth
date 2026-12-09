@@ -62,7 +62,7 @@ struct WeatherTile: View {
                     ForEach(Array(forecast.daily.enumerated()), id: \.element.date) { index, day in
                         VStack(spacing: 6) {
                             Text(index == 0 ? "Today" : LocalDay.date(day.date)?.formatted(.dateTime.weekday(.abbreviated)) ?? "").font(.caption).foregroundStyle(.secondary)
-                            Image(systemName: Sky.symbol(day.code)).symbolRenderingMode(.multicolor).font(.system(size: 20))
+                            Image(systemName: Sky.outline(day.code)).font(.system(size: 20, weight: .light)).frame(height: 26)
                             Text(Degrees.format(day.high, units)).font(.subheadline.weight(.medium)).monospacedDigit()
                             Text(Degrees.format(day.low, units)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         }
@@ -78,12 +78,11 @@ struct WeatherTile: View {
 
     private func reading(_ forecast: Forecast, _ units: String?) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: Sky.symbol(forecast.current.code, day: forecast.current.day))
-                .symbolRenderingMode(.multicolor)
-                .font(.system(size: tile.size.rows == 1 ? 28 : 34))
+            Image(systemName: Sky.outline(forecast.current.code, day: forecast.current.day))
+                .font(.system(size: tile.size.rows == 1 ? 28 : 34, weight: .light))
             VStack(alignment: .leading, spacing: 0) {
                 Text(Degrees.format(forecast.current.temperature, units))
-                    .font(.system(size: tile.size == TileSize(4, 2) ? 44 : tile.size.rows == 1 ? 26 : 32, weight: .medium, design: .rounded))
+                    .font(.system(size: tile.size == TileSize(4, 2) ? 44 : tile.size.rows == 1 ? 26 : 32, weight: .medium))
                     .monospacedDigit()
                     .lineLimit(1)
                 Text(Sky.words(forecast.current.code, day: forecast.current.day)).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
@@ -104,7 +103,7 @@ struct WeatherTile: View {
             ForEach(forecast.hourly.dropFirst().prefix(count), id: \.time) { hour in
                 VStack(spacing: 6) {
                     Text(LocalDay.wall(hour.time)?.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated))) ?? "").font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-                    Image(systemName: Sky.symbol(hour.code)).symbolRenderingMode(.multicolor).font(.system(size: 17))
+                    Image(systemName: Sky.outline(hour.code)).font(.system(size: 17, weight: .light)).frame(height: 22)
                     Text(Degrees.format(hour.temperature, units)).font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 .frame(maxWidth: .infinity)

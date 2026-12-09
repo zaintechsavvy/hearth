@@ -8,7 +8,6 @@ struct SceneEditor: View {
     @State private var name: String
     @State private var icon: String
     @State private var chosen: [Chosen]
-    @State private var query = ""
     @State private var error: String?
     @State private var saving = false
     @State private var deleting = false
@@ -35,10 +34,7 @@ struct SceneEditor: View {
     private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !SceneState.capture($0).isEmpty } }
     private var rooms: [(String, [Device])] {
         let included = Set(chosen.map(\.deviceId))
-        let terms = query.lowercased().split(separator: " ").map(String.init)
-        let left = candidates.filter { device in
-            !included.contains(device.id) && terms.allSatisfy { term in [device.name, device.room ?? "", device.kind].contains { $0.lowercased().contains(term) } }
-        }
+        let left = candidates.filter { !included.contains($0.id) }
         return Dictionary(grouping: left) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
     }
 
@@ -68,7 +64,7 @@ struct SceneEditor: View {
                 }
                 Section {
                     if chosen.isEmpty {
-                        Text("Nothing yet. Add a device below, then choose what it does.").foregroundStyle(.secondary)
+                        Text("Nothing yet. Add a device, then choose what it does.").foregroundStyle(.secondary)
                     }
                     ForEach($chosen, id: \.deviceId) { $item in
                         if let device = store.snapshot?.device(item.deviceId) {
@@ -86,28 +82,26 @@ struct SceneEditor: View {
                         }
                     }
                     .onDelete { chosen.remove(atOffsets: $0) }
+                    if !rooms.isEmpty {
+                        Menu {
+                            ForEach(rooms, id: \.0) { room, devices in
+                                Section(room) {
+                                    ForEach(devices) { device in
+                                        Button(device.name) {
+                                            Haptics.tap()
+                                            withAnimation(.smooth) { chosen.append(Chosen(deviceId: device.id, commands: SceneState.capture(device))) }
+                                        }
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label("Add a device", systemImage: "plus")
+                        }
+                    }
                 } header: {
                     Text(chosen.isEmpty ? "In this scene" : "In this scene · \(chosen.count)")
                 } footer: {
                     if !chosen.isEmpty { Text("Swipe a device to take it out.") }
-                }
-                Section("Add devices") {
-                    TextField("Lamp, kitchen, fan", text: $query).textInputAutocapitalization(.never)
-                    if rooms.isEmpty { Text(query.isEmpty ? "Every device is in the scene." : "Nothing matches that.").foregroundStyle(.secondary) }
-                }
-                ForEach(rooms, id: \.0) { room, devices in
-                    Section(room) {
-                        ForEach(devices) { device in
-                            Button {
-                                Haptics.tap()
-                                withAnimation { chosen.append(Chosen(deviceId: device.id, commands: SceneState.capture(device))) }
-                            } label: {
-                                LabeledContent(device.name) { Image(systemName: "plus.circle.fill").foregroundStyle(Color.tile("violet")) }
-                            }
-                            .foregroundStyle(.primary)
-                            .accessibilityLabel("Add \(device.name)")
-                        }
-                    }
                 }
                 if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
                 if let scene {
@@ -237,5 +231,20 @@ private struct SceneState: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+    }
+}
+
+struct RuleSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let format: (Double) -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent(title) { Text(format(value)).monospacedDigit().contentTransition(.numericText(value: value)) }
+            Slider(value: $value, in: range, step: step)
+        }
     }
 }

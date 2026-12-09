@@ -48,46 +48,49 @@ struct RootView: View {
 
 enum AppTab: Hashable {
     case home, activity, automations, settings, search
-    case room(String)
 
-    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab.
-    init(launch: String?) {
-        switch launch {
+    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-search` and `-ask` start on Search.
+    init(launch defaults: UserDefaults) {
+        switch defaults.string(forKey: "tab") {
         case "activity": self = .activity
         case "automations": self = .automations
         case "settings": self = .settings
         case "search": self = .search
-        default: self = .home
+        default: self = defaults.string(forKey: "search") != nil || defaults.bool(forKey: "ask") ? .search : .home
         }
     }
 }
 
-/// Liquid Glass tabs: a bar at the bottom on iPhone, and on iPad a top bar that opens into a sidebar holding the rooms.
+/// The web's four places plus Search: a bar at the bottom on iPhone, and on iPad a bar at the top that opens into a sidebar.
+/// Rooms stay on Home as its room filter, and Ask Hearth lives in Search, so neither needs an entry of its own.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var tab = AppTab(launch: UserDefaults.standard.string(forKey: "tab"))
+    @State private var tab = AppTab(launch: .standard)
+    @State private var room: String?
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "house", value: AppTab.home) { HomeView() }
-            Tab("Activity", systemImage: "clock.arrow.circlepath", value: AppTab.activity) { ActivityView() }
-            Tab("Automations", systemImage: "point.3.filled.connected.trianglepath.dotted", value: AppTab.automations) { AutomationsView() }
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
+            Tab(value: AppTab.home) { HomeView() } label: { Self.label("Home", "house") }
+            Tab(value: AppTab.activity) { ActivityView() } label: { Self.label("Activity", "waveform.path.ecg") }
+            Tab(value: AppTab.automations) { AutomationsView() } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
+            Tab(value: AppTab.settings) { SettingsView() } label: { Self.label("Settings", "gearshape") }
             Tab(value: AppTab.search, role: .search) { SearchView() }
-            if sizeClass == .regular, let rooms = store.snapshot?.rooms, !rooms.isEmpty {
-                TabSection("Rooms") {
-                    ForEach(rooms, id: \.self) { room in
-                        Tab(room, systemImage: "square.split.bottomrightquarter", value: AppTab.room(room)) { HomeView(room: room) }
-                            .defaultVisibility(.hidden, for: .tabBar)
-                    }
-                }
-            }
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .music(store)
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
+        .environment(\.homeRoom, $room)
+    }
+
+    /// Outlined like the web's icons. The tab bar swaps any symbol for its filled variant, so it gets the outline drawn as a plain image.
+    private static func label(_ title: String, _ symbol: String) -> some View {
+        Label { Text(title) } icon: { Image(uiImage: outline(symbol)) }
+    }
+
+    private static func outline(_ name: String) -> UIImage {
+        guard let symbol = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)) else { return UIImage() }
+        return UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
     }
 }

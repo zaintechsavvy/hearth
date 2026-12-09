@@ -6,20 +6,23 @@ struct PersonAvatar: View {
     var size: CGFloat = 40
     @Environment(HomeStore.self) private var store
 
-    private static let hues: [Double] = [252, 148, 12, 295, 52, 192]
-    private var hue: Double { Self.hues[person.name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.hues.count] }
+    /// The web's `oklch(78% .08 hue)` faces with `oklch(28% .06 hue)` initials, for its six hues in order.
+    private static let faces: [(fill: String, ink: String)] = [("#92bbea", "#102a45"), ("#95c69b", "#113117"), ("#e6a3aa", "#411b21"), ("#bbaee6", "#2b2243"), ("#e1a988", "#3f1f09"), ("#77c8c4", "#003230")]
+    private var face: (fill: String, ink: String) { Self.faces[person.name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.faces.count] }
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(hue: hue / 360, saturation: 0.42, brightness: 0.86).gradient)
-            Text(person.name.prefix(1).uppercased()).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(.white)
+            Circle().fill(Color(hex: face.fill))
+            Text(person.name.prefix(1).uppercased()).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Color(hex: face.ink))
             if let url = pictureURL {
                 AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }.clipShape(.circle)
             }
         }
         .frame(width: size, height: size)
-        .overlay(Circle().strokeBorder(person.home ? Color.green : Color.primary.opacity(0.12), lineWidth: person.home ? 2.5 : 1).padding(-3))
-        .padding(3)
+        .saturation(person.home ? 1 : 0.3)
+        .opacity(person.home ? 1 : 0.62)
+        .overlay(Circle().strokeBorder(person.home ? Color.green : Color.gray.opacity(0.45), lineWidth: 1.5).padding(-3.5))
+        .padding(3.5)
         .accessibilityHidden(true)
     }
 

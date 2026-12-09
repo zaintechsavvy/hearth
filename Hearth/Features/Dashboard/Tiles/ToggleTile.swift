@@ -48,6 +48,7 @@ struct ToggleTile: View {
     var body: some View {
         content
             .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill)
+            .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { swatch }
             .opacity(device.available ? 1 : 0.55)
             .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction)
             .accessibilityElement(children: .ignore)
@@ -56,22 +57,6 @@ struct ToggleTile: View {
                 guard adjustable else { return }
                 commit(min(100, max(0, level + (direction == .increment ? 10 : -10))))
             }
-            .overlay(alignment: .topTrailing) { swatch }
-    }
-
-    @ViewBuilder private var swatch: some View {
-        if case .light(let light) = device, light.supportsColor || light.temperatureRange != nil, device.available {
-            Button { open(tile.id) } label: {
-                Circle()
-                    .fill(light.on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(Color.primary.opacity(0.15)))
-                    .frame(width: 14, height: 14)
-                    .frame(width: 30, height: 30)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(.plain)
-            .padding(6)
-            .accessibilityLabel("Colour and brightness for \(device.name)")
-        }
     }
 
     @ViewBuilder private var content: some View {
@@ -95,7 +80,7 @@ struct ToggleTile: View {
                         .contentTransition(.numericText(value: level))
                     Spacer()
                     symbol(22, ink: ink)
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .foregroundStyle(ink.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,13 +115,30 @@ struct ToggleTile: View {
         }
     }
 
+    /// A coloured or tunable light carries a dot of its colour, a rainbow while it has none, which opens its controls.
+    @ViewBuilder private var swatch: some View {
+        if case .light(let light) = device, light.supportsColor || light.temperatureRange != nil, device.available, tile.size != TileSize(1, 1) {
+            let shown: Color? = !light.on ? nil : light.colorMode == "color" ? Color.light(light.color) : light.colorMode == "white" ? light.temperature.map(LightColor.kelvin) : nil
+            Button { open(tile.id) } label: {
+                Circle()
+                    .fill(shown.map(AnyShapeStyle.init) ?? AnyShapeStyle(AngularGradient(colors: [Color(hex: "#ff5f6d"), Color(hex: "#ffc371"), Color(hex: "#a8ff78"), Color(hex: "#3ad1ff"), Color(hex: "#8b5cf6"), Color(hex: "#ff5f6d")], center: .center)))
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.12)))
+                    .frame(width: 16, height: 16)
+                    .frame(width: 32, height: 32)
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .padding(12)
+            .accessibilityLabel("Colour and brightness for \(device.name)")
+        }
+    }
+
     private var spinning: Bool { device.kind == "fan" && on && icon == "fan" }
 
     private func symbol(_ size: CGFloat, ink: TileTone? = nil) -> some View {
         let ink = ink ?? tone
         return Image(systemName: TileIcons.symbol(icon))
-            .font(.system(size: size, weight: .regular))
-            .symbolVariant(on ? .fill : .none)
+            .font(.system(size: size, weight: .light))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spinning)
             .contentTransition(.symbolEffect(.replace))
