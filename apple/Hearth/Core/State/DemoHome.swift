@@ -96,7 +96,7 @@ final class DemoHome {
                 SceneAction(deviceId: "demo:front-lock", command: .lock(true)),
             ]),
         ]
-        snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true)], cameras: [], scenes: scenes,
+        snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true, deviceCount: devices.count)], cameras: [], scenes: scenes,
                                 pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
                                 openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true, sun: Self.sampleSun())
         data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }

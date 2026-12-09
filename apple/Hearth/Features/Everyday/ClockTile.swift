@@ -7,21 +7,22 @@ struct ClockTile: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            VStack(alignment: tile.size.rows == 1 ? .leading : .center, spacing: tile.size.rows == 1 ? 0 : 4) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(context.date.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: tile.size.rows == 1 ? 30 : 52, weight: .medium, design: .rounded))
+                    .font(.system(size: tile.size.rows == 1 ? 30 : 52))
+                    .tracking(tile.size.rows == 1 ? -0.9 : -1.6)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 Text(context.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                    .font(tile.size.rows == 1 ? .caption : .subheadline)
+                    .font(tile.size.columns == 1 ? .caption : .subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
-            .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: tile.size.rows == 1 ? .leading : .center)
+            .padding(tile.size.rows == 1 ? 18 : 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: tile.size.rows == 1 ? .leading : .bottomLeading)
         }
         .tileSurface(.rest)
         .tileGesture(onTap: { open(tile.id) }, onHold: nil)
@@ -38,7 +39,7 @@ struct ClockSheet: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 VStack(spacing: 6) {
                     Text(context.date.formatted(.dateTime.hour().minute().second()))
-                        .font(.system(size: 64, weight: .medium, design: .rounded))
+                        .font(.system(size: 64))
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     Text(context.date.formatted(.dateTime.weekday(.wide).month(.wide).day().year())).font(.title3).foregroundStyle(.secondary)

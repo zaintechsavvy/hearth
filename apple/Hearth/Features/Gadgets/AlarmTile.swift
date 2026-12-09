@@ -18,13 +18,20 @@ struct AlarmTile: View {
                 AlarmBadge(alarm: alarm)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? alarm.name).font(.subheadline.weight(.medium)).lineLimit(1)
-                    Text(error ?? Device.alarm(alarm).state.text).font(.caption).foregroundStyle(error == nil ? (triggered ? Color.white.opacity(0.85) : .secondary) : .red).lineLimit(1)
+                    Text(error ?? Device.alarm(alarm).state.text)
+                        .font(.caption.weight(armed ? .regular : .medium))
+                        .foregroundStyle(error != nil || !armed ? Color.activityDanger : triggered ? Color.white.opacity(0.85) : .secondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if tile.size.rows == 1 {
                     Button(armed ? "Disarm" : "Arm") { next() }
                         .font(.subheadline.weight(.medium))
-                        .buttonStyle(.glass)
+                        .foregroundStyle(armed ? Color.primary : Color.activityDanger)
+                        .padding(.horizontal, 16)
+                        .frame(height: 36)
+                        .background((armed ? Color.gray.opacity(0.1) : Color.activityDanger.opacity(0.12)), in: .rect(cornerRadius: 12))
+                        .buttonStyle(.plain)
                 }
             }
             if tile.size.rows == 2 {
@@ -82,14 +89,14 @@ struct AlarmBadge: View {
 
     var body: some View {
         let armed = alarm.state != "disarmed", triggered = alarm.state == "triggered"
-        let tint = triggered ? Color.white : armed ? Color.tile("green") : Color.tile("rose")
-        Image(systemName: triggered ? "light.beacon.max.fill" : armed ? "checkmark.shield.fill" : "shield.slash")
-            .font(.system(size: size * 0.46, weight: .medium))
+        let tint = triggered ? Color.white : armed ? Color.tile("green") : Color.activityDanger
+        Image(systemName: triggered ? "light.beacon.max.fill" : armed ? "checkmark.shield" : "shield.slash")
+            .font(.system(size: size * 0.46))
             .foregroundStyle(tint)
             .symbolEffect(.pulse, options: .repeat(.continuous), isActive: triggered)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
-            .background(Circle().fill(tint.opacity(0.18)))
+            .background(Circle().fill(tint.opacity(0.15)))
     }
 }
 

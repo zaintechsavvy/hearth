@@ -30,62 +30,62 @@ struct BedtimeSettings: View {
     }
 
     var body: some View {
-        Form {
-            if !settings.chosen {
-                Section {
-                    SettingRow(title: "Nothing chosen yet", detail: "Start from the usual: lock up, close the garage, turn off the lights, arm the alarm, and check the windows.")
-                    Button("Use the usual") { save(.usual) }
-                }
-            }
-            ForEach(Self.choices, id: \.title) { choice in
-                Section {
-                    Picker(choice.title, selection: Binding(get: { settings[keyPath: choice.key] }, set: { value in var next = settings; next[keyPath: choice.key] = value; save(next) })) {
-                        ForEach(choice.options, id: \.0) { Text($0.1).tag($0.0) }
+        SettingsPage(title: "Good night", description: "What one hold of Good night does, for everyone.") {
+            SettingsPanel {
+                if !settings.chosen {
+                    PanelRow(title: "Nothing chosen yet", meta: "Start from the usual: lock up, close the garage, turn off the lights, arm the alarm, and check the windows.") {
+                        Button("Use the usual") { save(.usual) }.buttonStyle(.settings())
                     }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text(choice.title)
-                } footer: {
-                    Text(choice.detail)
                 }
+                ForEach(Self.choices, id: \.title) { choice in
+                    ChoiceRow(title: choice.title, meta: choice.detail, options: choice.options,
+                              selection: Binding(get: { settings[keyPath: choice.key] }, set: { value in var next = settings; next[keyPath: choice.key] = value; save(next) }))
+                }
+                MoreOptions {
+                    list("Also turn on", "A porch light or a night light, turned on for the night.", \.turnOn, switched) { next in var b = settings; b.turnOn = next; b.turnOff.removeAll(where: next.contains); return b }
+                    list("Also turn off", "Switches and fans, as well as the lights.", \.turnOff, switched.filter { $0.kind != "light" || settings.lights == "skip" }) { next in var b = settings; b.turnOff = next; b.turnOn.removeAll(where: next.contains); return b }
+                    list("Never touch", "Left exactly as they are, and never reported.", \.keep, keepable) { next in var b = settings; b.keep = next; return b }
+                }
+                if !owner { Text("Only the owner can change this.").font(.subheadline).foregroundStyle(.secondary).rowInsets() }
             }
             .disabled(!owner)
-            MoreOptions {
-                list("Also turn on", "A porch light or a night light, turned on for the night.", \.turnOn, switched) { next in var b = settings; b.turnOn = next; b.turnOff.removeAll(where: next.contains); return b }
-                list("Also turn off", "Switches and fans, as well as the lights.", \.turnOff, switched.filter { $0.kind != "light" || settings.lights == "skip" }) { next in var b = settings; b.turnOff = next; b.turnOn.removeAll(where: next.contains); return b }
-                list("Never touch", "Left exactly as they are, and never reported.", \.keep, keepable) { next in var b = settings; b.keep = next; return b }
-            }
-            .disabled(!owner)
-            if !owner { Section { Text("Only the owner can change this.").foregroundStyle(.secondary) } }
             SettingsError()
         }
-        .navigationTitle("Good night")
     }
 
-    @ViewBuilder private func list(_ title: String, _ detail: String, _ key: KeyPath<Bedtime, [String]>, _ choices: [Device], change: @escaping ([String]) -> Bedtime) -> some View {
+    private func list(_ title: String, _ detail: String, _ key: KeyPath<Bedtime, [String]>, _ choices: [Device], change: @escaping ([String]) -> Bedtime) -> some View {
         let ids = settings[keyPath: key]
-        VStack(alignment: .leading, spacing: 8) {
-            SettingRow(title: title, detail: detail)
-            ForEach(ids.compactMap { id in devices.first { $0.id == id } }) { device in
-                HStack {
-                    Text([device.name, device.room].compactMap(\.self).joined(separator: " · ")).font(.subheadline)
-                    Spacer()
-                    Button("Take \(device.name) off \(title.lowercased())", systemImage: "xmark.circle.fill") { save(change(ids.filter { $0 != device.id })) }
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(.secondary)
-                        .buttonStyle(.plain)
-                }
-            }
-            let left = choices.filter { !ids.contains($0.id) }
-            if !left.isEmpty {
-                Menu("Add a device") {
-                    ForEach(left) { device in
-                        Button([device.name, device.room].compactMap(\.self).joined(separator: " · ")) { save(change(ids + [device.id])) }
+        let label = { (device: Device) in [device.name, device.room, device.state.text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ") }
+        let left = choices.filter { !ids.contains($0.id) }
+        return StackedRow(title: title, meta: detail) {
+            let chosen = ids.compactMap { id in devices.first { $0.id == id } }
+            if !chosen.isEmpty {
+                FlowLayout(spacing: 8) {
+                    ForEach(chosen) { device in
+                        HStack(spacing: 4) {
+                            let rest = [device.room, device.state.text].compactMap(\.self).filter { !$0.isEmpty }.map { " · \($0)" }.joined()
+                            Text("\(device.name)\(Text(rest).foregroundStyle(.secondary))")
+                            Button("Take \(device.name) off \(title.lowercased())", systemImage: "xmark") { save(change(ids.filter { $0 != device.id })) }
+                                .labelStyle(.iconOnly)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                                .buttonStyle(.plain)
+                        }
+                        .font(.subheadline)
+                        .padding(.leading, 12)
+                        .padding(.trailing, 4)
+                        .frame(minHeight: 32)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(SettingsInk.well))
                     }
                 }
             }
+            if !left.isEmpty, owner {
+                SettingsMenu(title: "Choose a device") {
+                    ForEach(left) { device in Button(label(device)) { save(change(ids + [device.id])) } }
+                }
+            }
         }
-        .padding(.vertical, 4)
     }
 
     private func save(_ next: Bedtime) {

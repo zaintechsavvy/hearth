@@ -43,6 +43,7 @@ struct ThermostatTile: View {
     @State private var draft: Double?
     @State private var pending: Task<Void, Never>?
     @State private var error: String?
+    @State private var roomy = false
 
     private var target: Double? { draft ?? device.target }
     private var wide: Bool { tile.size.columns >= 4 }
@@ -78,9 +79,10 @@ struct ThermostatTile: View {
                 }
             }
             Spacer(minLength: 4)
-            if wide || large { modes }
+            if wide || large { modes } else if !dialed, roomy { compactModes }
         }
         .padding(tile.size.columns >= 3 ? 22 : 16)
+        .onGeometryChange(for: Bool.self) { $0.size.height > 240 } action: { roomy = $0 }
         .background { glow }
         .tileSurface(.rest)
         .opacity(device.available ? 1 : 0.55)
@@ -100,7 +102,7 @@ struct ThermostatTile: View {
                     Text(pending != nil ? "Setting" : device.actionText).font(.footnote.weight(.medium)).foregroundStyle(device.accent ?? .secondary)
                     HStack(alignment: .top, spacing: 1) {
                         Text(Temperature.format(target))
-                            .font(.system(size: 54, weight: .medium, design: .rounded))
+                            .font(.system(size: 54, weight: .medium))
                             .monospacedDigit()
                             .contentTransition(.numericText(value: target))
                         Text("°").font(.system(size: 24, weight: .medium)).foregroundStyle(.secondary)
@@ -114,7 +116,7 @@ struct ThermostatTile: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let current = device.current {
                         Text("Indoor").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                        Text("\(Temperature.format(current))°").font(.system(size: 40, weight: .medium, design: .rounded)).monospacedDigit()
+                        Text("\(Temperature.format(current))°").font(.system(size: 40, weight: .medium)).monospacedDigit()
                     }
                     if let humidity = device.humidity { Text("Humidity \(Int(humidity.rounded()))%").font(.footnote).foregroundStyle(.secondary) }
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
@@ -135,7 +137,7 @@ struct ThermostatTile: View {
                     Haptics.tap()
                     send(.thermostatMode(device.off ? device.modeOrder.first ?? "heat" : "off"))
                 } label: {
-                    Image(systemName: "power").font(.footnote.weight(.semibold)).frame(width: 28, height: 28)
+                    Image(systemName: "power").font(.footnote.weight(.medium)).frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(device.off ? Color.secondary : Color.primary)
@@ -147,11 +149,12 @@ struct ThermostatTile: View {
     private var reading: some View {
         HStack(alignment: .top, spacing: 2) {
             Text(target.map(Temperature.format) ?? "--")
-                .font(.system(size: tile.size.columns >= 3 ? 72 : 46, weight: .medium, design: .rounded))
+                .font(.system(size: tile.size.columns >= 3 ? 72 : 46))
+                .tracking(tile.size.columns >= 3 ? -2.2 : -1.4)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: target ?? 0))
                 .animation(.snappy(duration: 0.3), value: target)
-            Text("°").font(.system(size: tile.size.columns >= 3 ? 32 : 22, weight: .medium)).foregroundStyle(.secondary)
+            Text("°").font(.system(size: tile.size.columns >= 3 ? 32 : 22)).foregroundStyle(.secondary)
         }
         .foregroundStyle(device.off ? Color.secondary : Color.primary)
         .onTapGesture { open(tile.id) }
@@ -168,7 +171,7 @@ struct ThermostatTile: View {
             }
         }
         .font(.footnote)
-        .lineLimit(2)
+        .lineLimit(1)
     }
 
     private func step(_ direction: Double) -> some View {
@@ -198,8 +201,30 @@ struct ThermostatTile: View {
         }
     }
 
+    /// A two-by-two tile with the height for it keeps the modes as a row of round icons, as the web's compact tile does.
+    private var compactModes: some View {
+        HStack(spacing: 4) {
+            ForEach(device.modeOrder, id: \.self) { mode in
+                let selected = device.mode == mode && !device.off
+                Button {
+                    Haptics.tap()
+                    if !selected { send(.thermostatMode(mode)) }
+                } label: {
+                    Image(systemName: ThermostatModes.symbols[mode] ?? "circle")
+                        .font(.system(size: 14))
+                        .frame(width: 34, height: 34)
+                        .foregroundStyle(!selected ? Color.secondary : ["heat", "cool"].contains(mode) ? Color.white : Color(uiColor: .systemBackground))
+                        .background(Circle().fill(selected ? (mode == "cool" ? Color.cool : mode == "heat" ? Color.warm : Color.primary) : Color.gray.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(mode.capitalized)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+
     private var glow: some View {
-        RadialGradient(colors: [(device.accent ?? .clear).opacity(device.heating || device.cooling ? 0.42 : 0.16), .clear], center: .topTrailing, startRadius: 0, endRadius: 360)
+        RadialGradient(colors: [(device.accent ?? .clear).opacity(device.heating || device.cooling ? 0.42 : 0.16), .clear], center: device.cooling ? .bottom : .top, startRadius: 0, endRadius: 360)
             .animation(.smooth(duration: 0.6), value: device.accent)
     }
 

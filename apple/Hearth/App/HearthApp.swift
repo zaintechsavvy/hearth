@@ -70,10 +70,10 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "house", value: AppTab.home) { HomeView() }
-            Tab("Activity", systemImage: "clock.arrow.circlepath", value: AppTab.activity) { ActivityView() }
-            Tab("Automations", systemImage: "point.3.filled.connected.trianglepath.dotted", value: AppTab.automations) { AutomationsView() }
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
+            Tab(value: AppTab.home) { HomeView() } label: { outline("Home", "house") }
+            Tab(value: AppTab.activity) { ActivityView() } label: { outline("Activity", "waveform.path.ecg") }
+            Tab(value: AppTab.automations) { AutomationsView() } label: { outline("Automations", "arrow.triangle.branch") }
+            Tab(value: AppTab.settings) { SettingsView() } label: { outline("Settings", "gearshape") }
             Tab(value: AppTab.search, role: .search) { SearchView() }
             if sizeClass == .regular, let rooms = store.snapshot?.rooms, !rooms.isEmpty {
                 TabSection("Rooms") {
@@ -89,5 +89,10 @@ struct MainTabs: View {
         .music(store)
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
+    }
+
+    /// The web's line icons. A symbol name would take the tab bar's fill variant, so each is handed over as a finished image.
+    private func outline(_ title: String, _ symbol: String) -> some View {
+        Label { Text(title) } icon: { Image(uiImage: UIImage(systemName: symbol) ?? UIImage()) }
     }
 }
