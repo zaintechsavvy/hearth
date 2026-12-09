@@ -546,3 +546,35 @@ struct CheckToggle: ToggleStyle {
         .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }
+
+/// The web's switch: a track in the accent, or ink, with a knob in the page colour, so it reads in dark mode, where the
+/// system switch's white knob would vanish into the ink accent.
+struct InkSwitch: ToggleStyle {
+    var tint: Color?
+
+    func makeBody(configuration: Configuration) -> some View { Switch(configuration: configuration, tint: tint) }
+
+    private struct Switch: View {
+        let configuration: Configuration
+        let tint: Color?
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            HStack(spacing: 12) {
+                configuration.label
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(Color.primary.opacity(0.16)))
+                    .frame(width: 51, height: 31)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(Color(uiColor: .systemBackground)).padding(2.5).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                    }
+                    .animation(.smooth(duration: 0.2), value: configuration.isOn)
+                    .opacity(enabled ? 1 : 0.4)
+            }
+            .contentShape(.rect)
+            .onTapGesture { if enabled { configuration.isOn.toggle() } }
+            .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+        }
+    }
+}
