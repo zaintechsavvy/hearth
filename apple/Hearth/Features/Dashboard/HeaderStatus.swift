@@ -4,6 +4,7 @@ import SwiftUI
 /// the tab bar's accessory), and a quiet note while live updates reconnect.
 struct HeaderStatus: View {
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @Environment(MusicStore.self) private var music: MusicStore?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var playing: String?
@@ -25,7 +26,7 @@ struct HeaderStatus: View {
                 .accessibilityLabel("Now playing \(title). Open the player")
                 .transition(.opacity)
             }
-            if !store.live { LiveMarker().fixedSize().transition(.opacity) }
+            if !wall.settings.enabled && !store.live { LiveMarker().fixedSize().transition(.opacity) }
         }
         .animation(Motion.fade, value: store.live)
         .animation(Motion.gentle, value: music?.nowPlaying?.title)
