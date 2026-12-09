@@ -16,16 +16,32 @@ struct CameraWidgetView: View {
 
     var body: some View {
         if let content = entry.content {
-            Button(intent: OpenCameraIntent(camera: content.camera)) {
+            Group {
                 switch family {
                 case .accessoryCircular, .accessoryRectangular, .accessoryInline: CameraAccessory(content: content, family: family)
                 default: CameraFrame(content: content, family: family)
                 }
             }
-            .buttonStyle(.plain)
+            .widgetURL(CameraLink.url(content.camera.id))
         } else {
             AccessoryOr(family: family, symbol: "video", text: entry.message ?? "Choose a camera in Edit Widget.").padding(family.isAccessory ? 0 : 16)
         }
+    }
+}
+
+/// The link a camera widget opens, which the app answers by showing that camera live.
+enum CameraLink {
+    static func url(_ id: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "hearth"
+        components.host = "camera"
+        components.queryItems = [URLQueryItem(name: "id", value: id)]
+        return components.url
+    }
+
+    static func camera(_ url: URL) -> String? {
+        guard url.scheme == "hearth", url.host == "camera" else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
     }
 }
 
@@ -54,6 +70,7 @@ private struct CameraFrame: View {
 
     var body: some View {
         Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay { Still(data: content.still) }
             .clipped()
             .overlay(alignment: .bottom) {

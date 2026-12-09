@@ -15,7 +15,7 @@ struct PendingCommand: Codable, Hashable, Sendable, Identifiable {
 @Observable
 final class IntentInbox {
     static let shared = IntentInbox()
-    private static let key = "pendingCommand", cameraKey = "pendingCamera"
+    private static let key = "pendingCommand"
 
     var pending: PendingCommand?
     /// A camera to open full screen, named by a notification's `cameraId` or by the doorbell or camera it is about.
@@ -29,20 +29,8 @@ final class IntentInbox {
         }
     }
 
-    static func show(camera id: String) {
-        if Bundle.main.bundleURL.pathExtension == "appex" {
-            AppGroup.defaults.set(id, forKey: cameraKey)
-        } else {
-            shared.camera = id
-        }
-    }
-
     func collect() {
         let defaults = AppGroup.defaults
-        if let id = defaults.string(forKey: Self.cameraKey) {
-            defaults.removeObject(forKey: Self.cameraKey)
-            camera = id
-        }
         guard let data = defaults.data(forKey: Self.key) else { return }
         defaults.removeObject(forKey: Self.key)
         pending = try? JSONDecoder().decode(PendingCommand.self, from: data)

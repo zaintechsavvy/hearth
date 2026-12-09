@@ -23,6 +23,7 @@ struct ExtensionBridge: ViewModifier {
                 #endif
             }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
+            .onOpenURL { url in if let camera = CameraLink.camera(url) { inbox.camera = camera } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
