@@ -4,16 +4,11 @@ extension SyncedBackground {
     var showsPhoto: Bool { ["lake", "photo"].contains(wallpaper) }
 }
 
-extension Animation {
-    /// Settings' one motion: a spring with no bounce, or a short dissolve when Reduce Motion is on.
-    static func calm(reduced: Bool) -> Animation { reduced ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35) }
-}
-
 private struct CalmChange<Value: Equatable>: ViewModifier {
     let value: Value
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    func body(content: Content) -> some View { content.animation(.calm(reduced: reduced), value: value) }
+    func body(content: Content) -> some View { content.animation(reduced ? .easeInOut(duration: 0.2) : Motion.spring, value: value) }
 }
 
 extension View {
@@ -193,7 +188,7 @@ struct SettingsPanel<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { Rows { content } }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 26, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: Radius.card())
     }
 }
 
@@ -298,7 +293,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                 let chosen = value == selection
                 Button {
                     Haptics.tick()
-                    withAnimation(.calm(reduced: reduced)) { selection = value }
+                    withAnimation(reduced ? .easeInOut(duration: 0.2) : Motion.snappy) { selection = value }
                 } label: {
                     Text(label)
                         .font(.subheadline.weight(.medium))
@@ -358,7 +353,7 @@ struct SettingsButton: ButtonStyle {
             .contentShape(shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.smooth(duration: 0.2), value: configuration.isPressed)
+            .animation(Motion.reduced(Motion.snappy), value: configuration.isPressed)
     }
 
     private func foreground(_ dark: Bool) -> Color {
@@ -387,7 +382,7 @@ struct MoreOptions<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.calm(reduced: reduced)) { open.toggle() }
+                withAnimation(reduced ? .easeInOut(duration: 0.2) : Motion.spring) { open.toggle() }
             } label: {
                 HStack(spacing: 6) {
                     Text(label)
@@ -463,7 +458,7 @@ struct CheckToggle: ToggleStyle {
 }
 
 /// The web's switch: a track in the accent, or ink, with a knob in the page colour, so it reads in dark mode, where the
-/// system switch's white knob would vanish into the ink accent.
+/// system switch's white knob would vanish into the ink accent. `LabeledContent` is what makes `labelsHidden()` hide its label.
 struct InkSwitch: ToggleStyle {
     var tint: Color?
 
@@ -475,17 +470,17 @@ struct InkSwitch: ToggleStyle {
         @Environment(\.isEnabled) private var enabled
 
         var body: some View {
-            HStack(spacing: 12) {
-                configuration.label
-                Spacer(minLength: 0)
+            LabeledContent {
                 Capsule()
                     .fill(configuration.isOn ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(Color.primary.opacity(0.16)))
                     .frame(width: 51, height: 31)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Circle().fill(Color(uiColor: .systemBackground)).padding(2.5).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                     }
-                    .animation(.smooth(duration: 0.2), value: configuration.isOn)
+                    .animation(Motion.reduced(Motion.snappy), value: configuration.isOn)
                     .opacity(enabled ? 1 : 0.4)
+            } label: {
+                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
             }
             .contentShape(.rect)
             .onTapGesture { if enabled { configuration.isOn.toggle() } }
