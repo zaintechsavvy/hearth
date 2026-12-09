@@ -138,14 +138,13 @@ private struct LibraryHome: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 50)
-        .background(Color.primary.opacity(searching ? 0.1 : 0.07), in: .rect(cornerRadius: 16, style: .continuous))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16, style: .continuous))
         .contentShape(.rect)
         .onTapGesture { searching = true }
         .padding(.horizontal, 20)
         .padding(.top, 4)
         .padding(.bottom, 10)
         .animation(.calm, value: query.isEmpty)
-        .animation(.calm, value: searching)
     }
 }
 
