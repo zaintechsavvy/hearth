@@ -75,6 +75,7 @@ struct PlayerView: View {
                         cover(player, side: side)
                             .frame(maxHeight: wide ? nil : .infinity)
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            .zIndex(1)
                     }
                     VStack(spacing: 0) {
                         if showsCover { titleRow(player) } else { bare(player).frame(maxHeight: .infinity) }
