@@ -57,31 +57,35 @@ struct PlayerView: View {
     // MARK: Layout
 
     @ViewBuilder private func content(_ player: Player, size: CGSize, wide: Bool) -> some View {
-        let side = wide ? min(size.height * 0.62, size.width * 0.42) : min(size.width - 56, size.height * 0.5)
+        let column = min(size.width, 560)
+        let side = wide ? min(size.height * 0.62, size.width * 0.42) : min(column - 56, size.height * 0.5)
         VStack(spacing: 0) {
             header(player)
-            if wide {
-                HStack(spacing: 56) {
-                    if showsCover { cover(player, side: side).transition(.scale(scale: 0.8).combined(with: .opacity)) }
-                    VStack(spacing: 0) {
-                        if showsCover { titleRow(player) } else { bare(player) }
-                        controls(player)
+            VStack(spacing: 0) {
+                if wide {
+                    HStack(spacing: 56) {
+                        if showsCover { cover(player, side: side).transition(.scale(scale: 0.8).combined(with: .opacity)) }
+                        VStack(spacing: 0) {
+                            if showsCover { titleRow(player) } else { bare(player) }
+                            controls(player)
+                        }
+                        .frame(maxWidth: 480)
                     }
-                    .frame(maxWidth: 480)
-                }
-                .frame(maxHeight: .infinity)
-            } else {
-                if showsCover {
-                    Spacer(minLength: 8)
-                    cover(player, side: side).transition(.scale(scale: 0.8).combined(with: .opacity))
-                    Spacer(minLength: 8)
-                    titleRow(player)
+                    .frame(maxHeight: .infinity)
                 } else {
-                    bare(player).frame(maxHeight: .infinity)
+                    if showsCover {
+                        Spacer(minLength: 8)
+                        cover(player, side: side).transition(.scale(scale: 0.8).combined(with: .opacity))
+                        Spacer(minLength: 8)
+                        titleRow(player)
+                    } else {
+                        bare(player).frame(maxHeight: .infinity)
+                    }
+                    controls(player)
                 }
-                controls(player)
+                footer(player, roomy: column > 500).padding(.top, wide ? 8 : 22)
             }
-            footer(player, roomy: size.width > 500).padding(.top, wide ? 8 : 22)
+            .frame(maxWidth: wide ? .infinity : 560)
         }
         .padding(.horizontal, wide ? 48 : 28)
         .padding(.bottom, 12)
@@ -224,7 +228,7 @@ struct PlayerView: View {
             }
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
-                .frame(maxWidth: iconOnly ? nil : .infinity)
+                .frame(maxWidth: panel == .speakers ? .infinity : nil)
                 .frame(minWidth: iconOnly ? 30 : nil)
                 .padding(.vertical, 6)
         }
