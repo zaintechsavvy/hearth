@@ -46,13 +46,13 @@ struct BinsTile: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(Bin.words(group.days, now)).font(.headline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(Bin.words(group.days, now)).font(.headline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.7)
                 Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(compact ? 1 : 2)
             }
             Spacer(minLength: 0)
             if group.days > 1, !compact {
                 VStack(spacing: 0) {
-                    Text("\(group.days)").font(.title2.weight(.semibold)).monospacedDigit()
+                    Text("\(group.days)").font(.title2.weight(.medium)).monospacedDigit()
                     Text(Day.noon(group.date).formatted(.dateTime.weekday(.abbreviated))).font(.caption2).foregroundStyle(.secondary)
                 }
             }
