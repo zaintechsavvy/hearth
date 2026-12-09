@@ -28,11 +28,9 @@ struct LightDetail: View {
                     .fill(light.on ? AnyShapeStyle(RadialGradient(colors: [.white, tint], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 30)) : AnyShapeStyle(Color.gray.opacity(0.2)))
                     .frame(width: 44, height: 44)
                     .shadow(color: light.on ? tint.opacity(0.55) : .clear, radius: 12)
-                Text(light.on ? (light.dimmable ? "On · \(Int(light.brightness))%" : "On") : "Off")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
+                Text(light.on ? "On" : "Off")
+                    .font(.title3.weight(.semibold))
+                    .contentTransition(.interpolate)
                 Spacer(minLength: 8)
                 Toggle("Power", isOn: Binding(get: { light.on }, set: { on in Haptics.tap(); send(.power(on)) }))
                     .fixedSize()
@@ -72,6 +70,8 @@ struct LightDetail: View {
             kelvin = light.temperature ?? light.temperatureRange.map { min($0.max, max($0.min, 2700)) } ?? 2700
             level = max(1, light.brightness)
         }
+        .animation(Motion.snappy, value: mode)
+        .animation(Motion.fade, value: light.on)
         .onChange(of: light.brightness) { _, next in if !sliding { level = max(1, next) } }
     }
 
