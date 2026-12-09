@@ -77,24 +77,15 @@ struct Wallpaper: View {
 struct PageHeader<Accessory: View>: View {
     let title: String
     let subtitle: String
-    /// Room kept clear at the trailing edge of the title, for something drawn over the corner such as the wall tablet's
-    /// clock; the accessory then takes a line of its own under the lede.
-    var cornerClearance: CGFloat = 0
     /// Sits after the lede on its line, as the dashboard's now playing and live marker do.
     @ViewBuilder var accessory: Accessory
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if cornerClearance > 0 {
-                heading.padding(.trailing, cornerClearance)
-                lede
-                accessory.padding(.top, 6)
-            } else {
-                heading
-                HStack(spacing: 10) {
-                    lede.layoutPriority(1)
-                    accessory
-                }
+            heading
+            HStack(spacing: 10) {
+                lede.layoutPriority(1)
+                accessory
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

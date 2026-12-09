@@ -4,6 +4,7 @@ import SwiftUI
 /// whether changes made elsewhere arrive as they happen.
 struct HeaderStatus: View {
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @Environment(MusicStore.self) private var music: MusicStore?
     @State private var playing: String?
 
@@ -24,7 +25,7 @@ struct HeaderStatus: View {
                 .accessibilityLabel("Now playing \(title). Open the player")
                 .transition(.opacity)
             }
-            LiveMarker(live: store.live).fixedSize()
+            if !wall.settings.enabled { LiveMarker(live: store.live).fixedSize() }
         }
         .animation(.smooth(duration: 0.3), value: music?.nowPlaying?.title)
         .fullScreenCover(isPresented: Binding(get: { playing != nil }, set: { if !$0 { playing = nil } })) {
