@@ -5,6 +5,7 @@ struct WelcomeView: View {
     var onDone: () -> Void = {}
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model: SettingsModel?
     @State private var connecting = false
     @State private var templates: [LayoutTemplate] = []
@@ -20,8 +21,9 @@ struct WelcomeView: View {
             .multilineTextAlignment(.center)
             .padding(.top, 24)
             .onBackground()
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 16) { choices }.frame(minWidth: 620)
+            if sizeClass == .regular {
+                HStack(alignment: .top, spacing: 16) { choices }
+            } else {
                 VStack(spacing: 16) { choices }
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
@@ -77,7 +79,7 @@ struct WelcomeView: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(prominent ? Color(uiColor: .systemBackground) : .primary)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Capsule().fill(prominent ? Color.primary : Color(uiColor: .systemBackground).opacity(0.8)))
+                    .background(Capsule().fill(prominent ? Color(uiColor: .label) : Color(uiColor: .systemBackground).opacity(0.8)))
                     .contentShape(.capsule)
             }
             .buttonStyle(.plain)
