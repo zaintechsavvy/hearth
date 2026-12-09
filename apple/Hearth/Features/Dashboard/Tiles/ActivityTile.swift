@@ -16,16 +16,16 @@ struct ActivityTile: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Activity").font(.subheadline.weight(.medium))
                 Spacer()
-                Text("See all").font(.caption).foregroundStyle(.secondary)
+                Text("See all").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
             }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.secondary)
             } else if let entries, entries.isEmpty {
                 Text("Nothing yet today.").font(.caption).foregroundStyle(.secondary)
             } else if let entries {
-                rows(entries)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .topLeading) { rows(entries).fixedSize(horizontal: false, vertical: true) }
                     .clipped()
                     .mask {
                         VStack(spacing: 0) {
@@ -33,7 +33,6 @@ struct ActivityTile: View {
                             LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 36)
                         }
                     }
-                    .animation(.smooth(duration: 0.3), value: entries.map(\.id))
             }
         }
         .padding(18)
