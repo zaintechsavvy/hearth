@@ -86,6 +86,14 @@ final class DashboardEditor {
         update(id) { $0.options[key] = on ? .bool(true) : nil }
     }
 
+    func setValue(_ id: String, _ key: String, _ value: JSONValue?) {
+        update(id) { $0.options[key] = value }
+    }
+
+    func relink(_ id: String, to link: String) {
+        update(id) { $0.link = link }
+    }
+
     func add(_ tile: Tile) {
         tiles.append(tile)
         save()

@@ -66,7 +66,7 @@ final class EditingUITests: XCTestCase {
         tile("tile-kitchen-pendants").tap()
         XCTAssertTrue(app.buttons["remove-tile"].waitForExistence(timeout: 3))
         snap("tile-settings")
-        app.buttons["Close"].firstMatch.tap()
+        app.buttons["settings-done"].tap()
         XCTAssertTrue(done.waitForExistence(timeout: 3))
     }
 
@@ -75,6 +75,7 @@ final class EditingUITests: XCTestCase {
         let add = app.buttons["Add tile"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
+        XCTAssertTrue(app.buttons["kind-light"].waitForExistence(timeout: 3))
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         snap("add-tile")
