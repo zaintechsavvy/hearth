@@ -56,7 +56,7 @@ struct TodoList: View {
                         .frame(height: 36)
                         .background(Capsule().fill(Color.primary.opacity(0.06)))
                     Button(action: add) {
-                        Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
+                        Image(systemName: "plus").font(.subheadline.weight(.medium)).frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: .circle)

@@ -30,7 +30,7 @@ struct NoteBoard: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
             ForEach(Array(notes.prefix(limit).enumerated()), id: \.element.item.id) { index, note in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(note.data.text).font(.system(size: 13, weight: .medium, design: .rounded)).lineLimit(4).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, removable ? 14 : 0)
+                    Text(note.data.text).font(.system(size: 13, weight: .medium)).lineLimit(4).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, removable ? 14 : 0)
                     if !note.data.author.isEmpty { Text(note.data.author).font(.caption2).opacity(0.6) }
                 }
                 .foregroundStyle(Color.black.opacity(0.78))

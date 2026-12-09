@@ -37,7 +37,7 @@ struct VacuumTile: View {
                 }
                 Spacer(minLength: 0)
                 if tile.size.rows == 1 {
-                    Image(systemName: "ellipsis").font(.subheadline.weight(.semibold)).frame(width: 32, height: 32).background(Circle().fill(Color.primary.opacity(0.08)))
+                    Image(systemName: "ellipsis").font(.subheadline.weight(.medium)).frame(width: 32, height: 32).background(Circle().fill(Color.primary.opacity(0.08)))
                 }
             }
             if tile.size.rows >= 2 {

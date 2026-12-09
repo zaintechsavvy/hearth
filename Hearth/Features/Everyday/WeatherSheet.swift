@@ -46,11 +46,10 @@ struct WeatherSheet: View {
 
     private func now(_ forecast: Forecast) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: Sky.symbol(forecast.current.code, day: forecast.current.day))
-                .symbolRenderingMode(.multicolor)
-                .font(.system(size: 64))
+            Image(systemName: Sky.outline(forecast.current.code, day: forecast.current.day))
+                .font(.system(size: 64, weight: .thin))
                 .frame(height: 80)
-            Text(Degrees.format(forecast.current.temperature, units)).font(.system(size: 64, weight: .medium, design: .rounded)).monospacedDigit()
+            Text(Degrees.format(forecast.current.temperature, units)).font(.system(size: 64, weight: .medium)).monospacedDigit()
             Text(Sky.words(forecast.current.code, day: forecast.current.day)).font(.title3).foregroundStyle(.secondary)
             HStack(spacing: 18) {
                 Label("Feels \(Degrees.format(forecast.current.feelsLike, units))", systemImage: "thermometer.medium")
@@ -69,7 +68,7 @@ struct WeatherSheet: View {
                 ForEach(Array(forecast.hourly.enumerated()), id: \.element.time) { index, hour in
                     VStack(spacing: 8) {
                         Text(index == 0 ? "Now" : LocalDay.wall(hour.time)?.formatted(.dateTime.hour()) ?? "").font(.caption).foregroundStyle(.secondary)
-                        Image(systemName: Sky.symbol(hour.code)).symbolRenderingMode(.multicolor).font(.title3).frame(height: 24)
+                        Image(systemName: Sky.outline(hour.code)).font(.title3.weight(.light)).frame(height: 24)
                         Text(Degrees.format(hour.temperature, units)).font(.subheadline.weight(.medium)).monospacedDigit()
                     }
                 }
@@ -85,7 +84,7 @@ struct WeatherSheet: View {
             ForEach(Array(forecast.daily.enumerated()), id: \.element.date) { index, day in
                 HStack(spacing: 12) {
                     Text(index == 0 ? "Today" : LocalDay.date(day.date)?.formatted(.dateTime.weekday(.wide)) ?? "").frame(width: 96, alignment: .leading)
-                    Image(systemName: Sky.symbol(day.code)).symbolRenderingMode(.multicolor).frame(width: 28)
+                    Image(systemName: Sky.outline(day.code)).fontWeight(.light).frame(width: 28)
                     Text(day.rain.map { $0 >= 20 ? "\(Int($0))%" : "" } ?? "").font(.caption).foregroundStyle(Color.cool).frame(width: 34, alignment: .leading)
                     Text(Degrees.format(day.low, units)).foregroundStyle(.secondary).monospacedDigit().frame(width: 38, alignment: .trailing)
                     RangeBar(low: (day.low - low) / max(1, high - low), high: (day.high - low) / max(1, high - low))
