@@ -18,6 +18,8 @@ final class IntentInbox {
     private static let key = "pendingCommand"
 
     var pending: PendingCommand?
+    /// A camera to open full screen, named by a notification's `cameraId` or by the doorbell or camera it is about.
+    var camera: String?
 
     static func post(_ command: PendingCommand) {
         if Bundle.main.bundleURL.pathExtension == "appex" {

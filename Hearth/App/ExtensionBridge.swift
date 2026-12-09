@@ -23,6 +23,7 @@ struct ExtensionBridge: ViewModifier {
                 #endif
             }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
+            .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
@@ -37,6 +38,13 @@ struct ExtensionBridge: ViewModifier {
                 if let device = store.snapshot?.device(pending.deviceId) {
                     ConfirmSheet(device: device, command: pending.command, openMethod: store.snapshot?.openMethod ?? "hold")
                         .environment(store)
+                }
+            }
+            .fullScreenCover(isPresented: Binding { inbox.camera != nil } set: { if !$0 { inbox.camera = nil } }) {
+                if let id = inbox.camera, let snapshot = store.snapshot, let source = CameraSource(notifying: id, in: snapshot) {
+                    NotifiedCamera(feed: CameraFeed(source: source, backend: store.backend))
+                } else {
+                    ContentUnavailableView("This camera is no longer connected", systemImage: "video.slash")
                 }
             }
             #if DEBUG
@@ -67,6 +75,14 @@ struct ExtensionBridge: ViewModifier {
         try? await CSSearchableIndex.default().deleteAppEntities(ofType: DeviceItem.self)
         try? await CSSearchableIndex.default().indexAppEntities(items)
         HearthShortcuts.updateAppShortcutParameters()
+    }
+}
+
+private struct NotifiedCamera: View {
+    @State var feed: CameraFeed
+
+    var body: some View {
+        CameraFullScreen(feed: feed).task(id: feed.attempt) { await feed.run() }
     }
 }
 
