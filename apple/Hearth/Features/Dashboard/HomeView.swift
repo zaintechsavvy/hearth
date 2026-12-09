@@ -188,6 +188,7 @@ struct HomeView: View {
         if let shownRoom, room != nil { return shownRoom }
         let hour = Calendar.current.component(.hour, from: Date())
         let words = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
+        guard !wall.settings.enabled else { return words }
         return app.account.map { "\(words), \($0.firstName)" } ?? words
     }
 

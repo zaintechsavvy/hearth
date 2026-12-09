@@ -7,6 +7,7 @@ struct RestScreen: View {
     let night: Bool
     @Environment(HomeStore.self) private var store
     @State private var frameEmpty = false
+    @State private var weather: String?
     /// How far the clock wanders from the middle, in points; the face is drawn this much larger so its edges never show.
     private static let drift: CGFloat = 10
 
@@ -23,7 +24,7 @@ struct RestScreen: View {
                 GeometryReader { proxy in
                     TimelineView(.everyMinute) { context in
                         let minute = context.date.timeIntervalSince1970 / 60
-                        RestFace(settings: settings, night: night, sun: store.snapshot?.sun, photos: photos && !frameEmpty, size: proxy.size)
+                        RestFace(settings: settings, night: night, sun: store.snapshot?.sun, photos: photos && !frameEmpty, size: proxy.size, weather: weather)
                             .padding(-Self.drift)
                             .offset(x: sin(minute * 0.7) * Self.drift, y: cos(minute * 0.53) * Self.drift * 0.8)
                             .animation(.easeInOut(duration: 6), value: Int(minute))
@@ -37,12 +38,70 @@ struct RestScreen: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 24)
             }
+            if let player = Speakers.players(store.snapshot?.devices ?? []).first(where: { $0.playing && $0.title != nil }) {
+                RestNowPlaying(player: player)
+                    .opacity(max(0.3, settings.restBrightness(night: night)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(24)
+                    .transition(.opacity)
+            }
         }
         .ignoresSafeArea()
+        .task(id: weatherTile?.options.place) { await loadWeather() }
         .animation(.easeInOut(duration: 1.5), value: night)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Wake the screen")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The first weather tile with a place, whose reading sits under the digital clock as on the web.
+    private var weatherTile: Tile? {
+        guard let snapshot = store.snapshot else { return nil }
+        return snapshot.pages.lazy.flatMap { DashboardLayout.resolve($0.layout, devices: snapshot.devices) }.first { $0.kind == "weather" && $0.options.place != nil }
+    }
+
+    private func loadWeather() async {
+        guard let tile = weatherTile, let place = tile.options.place else { weather = nil; return }
+        while !Task.isCancelled {
+            if let forecast = try? await store.fetch("/api/weather?lat=\(place.latitude)&lon=\(place.longitude)", demo: { _ in DemoHome.forecast(place) }) {
+                weather = "\(Degrees.format(forecast.current.temperature, tile.options.units)) · \(Sky.words(forecast.current.code, day: forecast.current.day))"
+            }
+            try? await Task.sleep(for: .seconds(600))
+        }
+    }
+}
+
+/// What plays now, small in the corner, so music left on is easy to notice from across the room.
+private struct RestNowPlaying: View {
+    let player: Player
+    @State private var bouncing = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(0..<3, id: \.self) { index in
+                    Capsule().frame(width: 2.5, height: 12)
+                        .scaleEffect(y: bouncing ? 1 : 0.3, anchor: .bottom)
+                        .animation(.easeInOut(duration: 1.1).repeatForever().delay(Double(index) * 0.35), value: bouncing)
+                }
+            }
+            .frame(height: 12)
+            ArtworkView(address: player.artwork, radius: 8).frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(player.title ?? "").font(.subheadline)
+                if let artist = player.artist { Text(artist).font(.caption).opacity(0.65) }
+            }
+            .lineLimit(1)
+        }
+        .foregroundStyle(Color.white.opacity(0.78))
+        .padding(.vertical, 6)
+        .padding(.leading, 10)
+        .padding(.trailing, 14)
+        .frame(maxWidth: 340, alignment: .leading)
+        .background(Capsule().fill(Color.white.opacity(0.07)).strokeBorder(Color.white.opacity(0.08)))
+        .fixedSize(horizontal: true, vertical: false)
+        .onAppear { bouncing = true }
+        .accessibilityLabel("Now playing \(player.title ?? "")")
     }
 }
 
@@ -53,10 +112,11 @@ struct RestFace: View {
     let sun: SunTimes?
     var photos = false
     let size: CGSize
+    var weather: String?
 
     var body: some View {
         if photos || settings.clockFace == .digital {
-            DigitalGlance(settings: settings, night: night, size: size, frame: photos ? settings.frameClock : nil)
+            DigitalGlance(settings: settings, night: night, size: size, frame: photos ? settings.frameClock : nil, weather: weather)
         } else {
             switch settings.clockFace {
             case .analog: AnalogFace(settings: settings, night: night)
@@ -74,6 +134,7 @@ struct DigitalGlance: View {
     let night: Bool
     let size: CGSize
     var frame: WallSettings.FrameClock?
+    var weather: String?
 
     var body: some View {
         let red = night && settings.nightRed
@@ -87,6 +148,12 @@ struct DigitalGlance: View {
                 DigitalTime(date: date, size: size, layout: frame == nil ? settings.digitLayout : .inline, scale: settings.digitScale,
                             sizeOverride: frame == nil ? nil : ClockWords.clamp(64, size.width * 0.11, 168))
                     .foregroundStyle(ink)
+                if let weather {
+                    Label(weather, systemImage: "thermometer.medium")
+                        .font(.system(size: ClockWords.clamp(18, size.width * 0.022, 26)))
+                        .foregroundStyle(ink.opacity(0.8))
+                        .padding(.top, ClockWords.clamp(8, size.height * 0.016, 22))
+                }
             }
             .shadow(color: frame == nil ? .clear : .black.opacity(0.5), radius: 14, y: 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frame == nil ? .center : corner ? .bottomLeading : .bottom)
