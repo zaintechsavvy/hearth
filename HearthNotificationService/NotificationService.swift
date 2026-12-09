@@ -33,13 +33,7 @@ private final class Delivery: @unchecked Sendable {
             return (self.content, self.handler)
         }
         guard let content, let handler else { return }
-        if let snapshot, let attachment = Self.attachment(snapshot) { content.attachments = [attachment] }
+        if let snapshot, let attachment = UNNotificationAttachment.snapshot(snapshot) { content.attachments = [attachment] }
         handler(content)
-    }
-
-    private static func attachment(_ data: Data) -> UNNotificationAttachment? {
-        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
-        guard (try? data.write(to: url)) != nil else { return nil }
-        return try? UNNotificationAttachment(identifier: "snapshot", url: url)
     }
 }

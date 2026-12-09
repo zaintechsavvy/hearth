@@ -8,6 +8,7 @@ final class LiveActivityCenter {
     private static let doorbellShown: TimeInterval = 3 * 60
     private var previous: HomeSnapshot?
     private var previousTimers: Set<String> = []
+    private var started: [String: Date] = [:]
 
     func update(_ snapshot: HomeSnapshot) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -41,13 +42,15 @@ final class LiveActivityCenter {
         }
     }
 
+    /// Started when a countdown begins or changes, so one ended from the Lock Screen stays ended.
     private func countdown(_ kind: HearthActivity.Kind, id: String, name: String, until: Date?) {
-        let current = activity(kind, id)
+        let current = activity(kind, id), key = "\(kind.rawValue):\(id)", before = started[key]
+        started[key] = until
         guard let until, until > Date() else { if let current { end(current) }; return }
         if let current {
             guard current.content.state.endsAt != until else { return }
             change(current, to: .init(state: "Running", since: Date(), endsAt: until), stale: until)
-        } else {
+        } else if until != before {
             start(HearthActivity(kind: kind, sourceId: id, name: name), .init(state: "Running", since: Date(), endsAt: until), stale: until)
         }
     }
@@ -61,6 +64,10 @@ final class LiveActivityCenter {
 
     func start(_ attributes: HearthActivity, _ state: HearthActivity.ContentState, stale: Date? = nil) {
         _ = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: stale), pushType: nil)
+    }
+
+    static func endAll() {
+        Task { for activity in Activity<HearthActivity>.activities { await activity.end(nil, dismissalPolicy: .immediate) } }
     }
 
     private func activities(_ kind: HearthActivity.Kind) -> [Activity<HearthActivity>] {
@@ -87,11 +94,16 @@ final class LiveActivityCenter {
     }
 
     #if DEBUG
-    /// `-activity garage,timer` starts samples of garage, fan, doorbell or timer, for screenshots.
+    /// `-activity garage,timer` starts samples of garage, fan, doorbell or timer, for screenshots. The garage opens over a few seconds.
     func sample(_ name: String) {
         let now = Date()
         switch name {
-        case "garage": start(HearthActivity(kind: .garage, sourceId: "sample:garage", name: "Garage door"), .init(state: "Open", since: now))
+        case "garage":
+            start(HearthActivity(kind: .garage, sourceId: "sample:garage", name: "Garage door"), .init(state: "Opening", since: now, moving: true))
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                if let activity = activity(.garage, "sample:garage") { change(activity, to: .init(state: "Open", since: Date())) }
+            }
         case "fan": start(HearthActivity(kind: .fanTimer, sourceId: "sample:thermostat", name: "Living room fan"), .init(state: "Running", since: now, endsAt: now.addingTimeInterval(25 * 60)))
         case "doorbell": start(HearthActivity(kind: .doorbell, sourceId: "sample:doorbell", name: "Front door"), .init(state: "Rang", since: now))
         case "timer": start(HearthActivity(kind: .timer, sourceId: "pasta", name: "Pasta"), .init(state: "Running", since: now, endsAt: now.addingTimeInterval(9 * 60)))
