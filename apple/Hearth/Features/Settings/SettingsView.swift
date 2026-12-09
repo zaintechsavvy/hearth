@@ -32,18 +32,18 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
-        case .connections: "powerplug"
+        case .connections: "powerplug.portrait"
         case .rooms: "square.grid.2x2"
         case .security: "checkmark.shield"
         case .bedtime: "moon"
         case .appearance: "paintpalette"
-        case .wall: "rectangle.inset.filled"
+        case .wall: "ipad"
         case .alerts: "bell"
         case .spotify: "music.note"
         case .calendars: "calendar"
-        case .cameras: "video"
+        case .cameras: "camera"
         case .household: "person.2"
-        case .account: "person.crop.circle"
+        case .account: "person"
         }
     }
 
@@ -51,14 +51,19 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     var ownerOnly: Bool { [.connections, .spotify, .cameras].contains(self) }
 }
 
-/// Settings as the web groups them: Your home, This screen, Extras, and People, each section with a line on what is set now.
+/// Settings as the web lays them out: a glass list of described groups (Your home, This screen, Extras, People) over the
+/// background, beside the open section on iPad, and on iPhone a list whose sections push in with a way back.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
+    @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var model: SettingsModel?
     /// `-settings <section>` opens a section on launch, for screenshots and UI tests.
     @State private var selection = SettingsSection(rawValue: UserDefaults.standard.string(forKey: "settings") ?? "")
+    @State private var path: [SettingsSection] = SettingsSection(rawValue: UserDefaults.standard.string(forKey: "settings") ?? "").map { [$0] } ?? []
 
     private static let groups: [(title: String, description: String, items: [SettingsSection])] = [
         ("Your home", "Your devices, rooms, and safety.", [.connections, .rooms, .security, .bedtime]),
@@ -67,61 +72,139 @@ struct SettingsView: View {
         ("People", "Your household and account.", [.household, .account]),
     ]
 
+    private var visible: [(title: String, description: String, items: [SettingsSection])] {
+        Self.groups.map { ($0.title, $0.description, $0.items.filter { !$0.ownerOnly || model?.settings?.owner != false }) }
+    }
+
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                ForEach(Self.groups, id: \.title) { group in
-                    Section {
-                        ForEach(group.items.filter { !$0.ownerOnly || model?.settings?.owner != false }) { item in
-                            NavigationLink(value: item) {
-                                Label {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.title)
-                                        Text(summary(item)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                                    }
-                                } icon: {
-                                    Image(systemName: item.symbol)
-                                }
-                            }
-                        }
-                    } header: {
-                        Text(group.title)
-                    } footer: {
-                        Text(group.description)
-                    }
-                }
-                if store.isDemo {
-                    Section {
-                        Button("Ring the doorbell", systemImage: "bell.and.waves.left.and.right") { Task { await DemoCameras.ring(store) } }
-                    } header: {
-                        Text("Demo")
-                    } footer: {
-                        Text("Shows what happens when someone rings: the front door camera, full screen.")
-                    }
-                }
-                Section {
-                    if !store.isDemo, let url = URL(string: app.server) {
-                        Link("Setting up Hearth", destination: url.appending(path: "guide"))
-                        Link("How Hearth works", destination: url.appending(path: "how-it-works"))
-                    }
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                }
-            }
-            .navigationTitle("Settings")
-        } detail: {
-            NavigationStack {
-                if let model, let selection {
-                    detail(selection).environment(model).id(selection)
-                } else {
-                    ContentUnavailableView("Choose a setting", systemImage: "gearshape")
-                }
-            }
+        Group {
+            if size == .regular { wide } else { narrow }
         }
         .task {
             let model = model ?? SettingsModel(store: store)
             self.model = model
             await model.load()
         }
+    }
+
+    private var wide: some View {
+        let open = selection ?? visible.first?.items.first ?? .rooms
+        return HStack(alignment: .top, spacing: 32) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    list(wide: true, open: open)
+                    footer
+                }
+                .padding(.vertical, 24)
+            }
+            .scrollIndicators(.hidden)
+            .frame(width: 248)
+            ScrollView {
+                section(open)
+                    .padding(.vertical, 24)
+                    .id(open)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 1048)
+        .frame(maxWidth: .infinity)
+        .background { Wallpaper(background: app.background, photo: app.photo) }
+    }
+
+    private var narrow: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    PageHeader(title: "Settings", subtitle: "Your home, this screen, and the people in it")
+                    list(wide: false, open: nil)
+                    footer
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 32)
+            }
+            .background { Wallpaper(background: app.background, photo: app.photo) }
+            .navigationTitle("Settings")
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: SettingsSection.self) { item in
+                ScrollView {
+                    section(item).padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
+                }
+                .background { Wallpaper(background: app.background, photo: app.photo) }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
+            }
+        }
+    }
+
+    /// The open section, on its own pane of glass when the background is a photo, as the web's `.sections` is.
+    @ViewBuilder private func section(_ item: SettingsSection) -> some View {
+        if let model {
+            let content = detail(item).environment(model).tint(accent.color ?? Color(white: scheme == .dark ? 0.62 : 0.14))
+            if app.background.showsPhoto {
+                content.padding(size == .regular ? 20 : 16).padding(.horizontal, size == .regular ? 0 : -8).settingsGlass(.surface)
+            } else {
+                content
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+        }
+    }
+
+    private func list(wide: Bool, open: SettingsSection?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(visible.enumerated()), id: \.element.title) { index, group in
+                if index > 0 { SettingsInk.hairline.frame(height: 1).padding(.vertical, 8) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(group.title).font(.caption.weight(.medium))
+                    Text(group.description).font(.caption)
+                }
+                .foregroundStyle(SettingsInk.muted)
+                .padding(.horizontal, 8)
+                .padding(.top, 2)
+                .padding(.bottom, 6)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                ForEach(group.items) { item in
+                    if wide {
+                        Button {
+                            Haptics.tick()
+                            selection = item
+                        } label: {
+                            SidebarItem(item: item, summary: nil, chosen: item == open)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.bottom, 2)
+                    } else {
+                        NavigationLink(value: item) { SidebarItem(item: item, summary: summary(item), chosen: false) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(6)
+        .settingsGlass(.pane)
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if store.isDemo {
+                Button("Ring the doorbell", systemImage: "bell.and.waves.left.and.right") { Task { await DemoCameras.ring(store) } }
+                    .buttonStyle(.settings(small: true))
+                    .padding(.bottom, 4)
+            }
+            if !store.isDemo, let url = URL(string: app.server) {
+                Link("Setting up Hearth", destination: url.appending(path: "guide")).underline()
+                Link("How Hearth works", destination: url.appending(path: "how-it-works")).underline()
+            }
+            Text("Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                .foregroundStyle(SettingsInk.muted)
+                .monospacedDigit()
+        }
+        .font(.caption)
+        .tint(.secondary)
+        .padding(.horizontal, 12)
+        .onBackground()
     }
 
     @ViewBuilder private func detail(_ section: SettingsSection) -> some View {
@@ -164,6 +247,45 @@ struct SettingsView: View {
     }
 }
 
+/// A section in the list: its icon in a small tile, its name, and on iPhone a line on what is set now and a chevron.
+private struct SidebarItem: View {
+    let item: SettingsSection
+    let summary: String?
+    let chosen: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let roomy = summary != nil
+        HStack(spacing: 12) {
+            Image(systemName: item.symbol)
+                .font(.system(size: roomy ? 15 : 14, weight: .regular))
+                .foregroundStyle(chosen ? (dark ? Color.black : .white) : .secondary)
+                .frame(width: roomy ? 32 : 28, height: roomy ? 32 : 28)
+                .background(RoundedRectangle(cornerRadius: roomy ? 9 : 8, style: .continuous).fill(chosen ? Color.primary : Color.primary.opacity(0.08)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(roomy ? .callout.weight(.medium) : .subheadline.weight(.medium)).foregroundStyle(.primary)
+                if let summary { Text(summary).font(.caption).foregroundStyle(.secondary) }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            if roomy { Image(systemName: "chevron.right").font(.footnote.weight(.medium)).foregroundStyle(SettingsInk.muted) }
+        }
+        .padding(roomy ? 8 : 4)
+        .padding(.horizontal, roomy ? 0 : 4)
+        .frame(minHeight: roomy ? 56 : 40)
+        .background {
+            if chosen {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(dark ? Color.white.opacity(0.13) : .white.opacity(0.95))
+                    .shadow(color: Color(hex: "#1c2433").opacity(dark ? 0 : 0.1), radius: 4, y: 2)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
 /// A row's title over a line on what it does, as the web's settings rows read.
 struct SettingRow<Trailing: View>: View {
     let title: String
@@ -184,28 +306,4 @@ struct SettingRow<Trailing: View>: View {
 
 extension SettingRow where Trailing == EmptyView {
     init(title: String, detail: String) { self.init(title: title, detail: detail) { EmptyView() } }
-}
-
-/// The model's last error, in red, as each web section shows "Could not save".
-struct SettingsError: View {
-    @Environment(SettingsModel.self) private var model
-
-    var body: some View {
-        if let error = model.error {
-            Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.footnote) }
-        }
-    }
-}
-
-/// The web's "More options": settings most people never change, folded away until asked for.
-struct MoreOptions<Content: View>: View {
-    var label = "More options"
-    @ViewBuilder var content: Content
-    @State private var open = false
-
-    var body: some View {
-        Section {
-            DisclosureGroup(label, isExpanded: $open) { content }
-        }
-    }
 }

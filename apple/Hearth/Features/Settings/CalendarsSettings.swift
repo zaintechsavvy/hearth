@@ -6,30 +6,29 @@ struct CalendarsSettings: View {
     @State private var adding = false
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: "Calendars", description: "Show your calendars on a tile.") {
+            Button("Add", systemImage: "plus") { adding = true }.buttonStyle(.settings())
+        } content: {
+            SettingsPanel {
                 if let calendars = model.settings?.calendars, !calendars.isEmpty {
                     ForEach(calendars) { calendar in
-                        HStack(spacing: 12) {
-                            Circle().fill(Color.tile(calendar.color)).frame(width: 12, height: 12)
-                            SettingRow(title: calendar.name, detail: calendar.host)
-                        }
-                        .swipeActions {
-                            Button("Remove", role: .destructive) {
-                                Task { await model.send("calendars", "DELETE", ["id": .string(calendar.id)]) { $0.calendars.removeAll { $0.id == calendar.id } } }
+                        HStack(spacing: 16) {
+                            Circle().fill(Color.tile(calendar.color)).frame(width: 14, height: 14).padding(.horizontal, 3)
+                            RowText(title: calendar.name, meta: calendar.host)
+                            ConfirmButton(label: "Remove", prompt: "Remove \(calendar.name)?") {
+                                await model.send("calendars", "DELETE", ["id": .string(calendar.id)]) { $0.calendars.removeAll { $0.id == calendar.id } }
                             }
                         }
+                        .rowInsets()
                     }
                 } else if model.settings != nil {
-                    ContentUnavailableView("No calendars yet", systemImage: "calendar", description: Text("Add your Google Calendar with its secret iCal address."))
+                    SettingsEmpty(icon: "calendar", title: "No calendars yet", description: "Add your Google Calendar with its secret iCal address.")
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
-            } footer: {
-                Text("Show your calendars on a tile. Swipe one to remove it.")
             }
             SettingsError()
         }
-        .navigationTitle("Calendars")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adding = true } } }
         .sheet(isPresented: $adding) { AddCalendarSheet().environment(model) }
     }
 }
