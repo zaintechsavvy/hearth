@@ -29,6 +29,8 @@ final class DashboardEditor {
     private(set) var dragging: String?
     var dragOffset: CGSize = .zero
     var sheet: Sheet?
+    /// The tiles picked in select mode, or nil outside it.
+    var selected: Set<String>?
     private(set) var undo: Undo?
     private(set) var error: String?
 
@@ -49,6 +51,28 @@ final class DashboardEditor {
         if undoable { offerUndo("Tile removed") }
         tiles.removeAll { $0.id == id }
         save()
+    }
+
+    func toggleSelected(_ id: String) {
+        guard var picked = selected else { return }
+        if picked.remove(id) == nil { picked.insert(id) }
+        selected = picked
+    }
+
+    func removeSelected() {
+        guard let picked = selected, !picked.isEmpty else { return }
+        offerUndo(picked.count == 1 ? "Tile removed" : "\(picked.count) tiles removed")
+        tiles.removeAll { picked.contains($0.id) }
+        selected = nil
+        save()
+    }
+
+    func style(_ id: String, label: String? = nil, icon: String? = nil, color: String? = nil) {
+        update(id) { tile in
+            if let label { tile.label = label.trimmingCharacters(in: .whitespaces).isEmpty ? nil : label }
+            if let icon { tile.icon = icon }
+            if let color { tile.color = color }
+        }
     }
 
     func resize(_ id: String, to option: SizeOption) {
@@ -100,22 +124,37 @@ final class DashboardEditor {
 
     @ObservationIgnored private var origin: [String: Cell]?
 
-    /// Where every tile lands if the dragged one is dropped `offset` from where it started, given the cells they were drawn at.
+    @ObservationIgnored private var target: Cell?
+    @ObservationIgnored private var replan: Task<Void, Never>?
+    @ObservationIgnored private var plan: (() -> [String: Cell])?
+
+    /// Follows the finger, and moves the other tiles only once the cell under it has held for a moment, so passing over
+    /// tiles on the way does not shuffle them.
     func drag(_ id: String, offset: CGSize, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int) {
         let start = origin ?? cells
         guard let from = start[id] else { return }
         origin = start
         dragging = id
         dragOffset = offset
-        let target = Cell(column: from.column + Int((offset.width / step.width).rounded()), row: max(0, from.row + Int((offset.height / step.height).rounded())))
-        let next = Placement.move(start, id: id, to: target, spans: spans, columns: columns)
-        if next != preview { preview = next }
+        let cell = Cell(column: from.column + Int((offset.width / step.width).rounded()), row: max(0, from.row + Int((offset.height / step.height).rounded())))
+        guard cell != target else { return }
+        target = cell
+        plan = { Placement.move(start, id: id, to: cell, spans: spans, columns: columns) }
+        replan?.cancel()
+        replan = Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, dragging == id, let next = plan?() else { return }
+            plan = nil
+            if next != preview { preview = next }
+        }
     }
 
     /// Keeps each tile at its new cell for this width and lists them in reading order. A phone's arrangement is derived
     /// from that order, so there the new order is packed into the four-column layout instead.
     func drop(columns: Int, phone: Bool) {
-        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil }
+        replan?.cancel()
+        if let plan { preview = plan() }
+        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil; target = nil; plan = nil }
         guard let preview, preview != origin else { return }
         let sorted = tiles.sorted { Placement.order(preview[$0.id] ?? Cell(column: 0, row: 0), preview[$1.id] ?? Cell(column: 0, row: 0)) }
         let cells = phone ? Placement.flow(sorted, columns: 4) : preview

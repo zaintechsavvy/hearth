@@ -31,7 +31,7 @@ enum Tiles {
     static let radius: CGFloat = 26
     static let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     static let spring = Animation.spring(response: 0.35, dampingFraction: 0.9)
-    static let fade = Animation.smooth(duration: 0.3)
+    static let fade = Animation.easeOut(duration: 0.2)
 }
 
 /// The glass every tile wears, with what lights it drawn on the glass beneath the content.

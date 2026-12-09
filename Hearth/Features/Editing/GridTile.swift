@@ -17,38 +17,63 @@ struct GridTile<Content: View>: View {
     @State private var heldUntil = Date.distantPast
 
     private var dragging: Bool { editor?.dragging == tile.id }
+    private var picked: Bool? { editor?.selected.map { $0.contains(tile.id) } }
     private var name: String { tile.label ?? KindInfo.label(tile.kind) }
 
     var body: some View {
         content()
             .allowsHitTesting(editor == nil)
-            .modifier(Wobble(active: editor != nil && !dragging && !reduceMotion))
+            .modifier(Wobble(active: editor != nil && picked == nil && !dragging && !reduceMotion))
             .scaleEffect(dragging ? 1.03 : 1)
-            .shadow(color: .black.opacity(dragging ? 0.18 : 0), radius: 16, y: 8)
+            .shadow(color: .black.opacity(dragging ? 0.28 : 0), radius: 20, y: 10)
             .offset(dragging ? editor?.dragOffset ?? .zero : .zero)
             .animation(Tiles.spring, value: dragging)
-            .overlay(alignment: .topLeading) {
-                if let editor, !dragging {
+            .overlay {
+                if picked == true { Tiles.shape.strokeBorder(Color.primary, lineWidth: 2) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let picked {
+                    Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(picked ? Color.primary : Color.secondary)
+                        .background(Circle().fill(.background).padding(2))
+                        .padding(8)
+                        .accessibilityHidden(true)
+                } else if let editor, !dragging {
                     Button {
                         Haptics.tap()
                         withAnimation(Tiles.spring) { editor.remove(tile.id, undoable: true) }
                     } label: {
-                        Image(systemName: "minus").font(.system(size: 11, weight: .medium)).frame(width: 22, height: 22)
+                        Image(systemName: "minus")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color(uiColor: .systemGray)))
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .offset(x: -8, y: -8)
+                    .buttonStyle(.plain)
+                    .offset(x: -2, y: -8)
                     .accessibilityLabel("Remove \(name)")
                     .accessibilityIdentifier("remove-\(tile.id)")
                     .transition(.opacity)
                 }
             }
             .contentShape(Tiles.shape)
-            .gesture(TapGesture().onEnded { if Date() > heldUntil { editor?.sheet = .tile(tile.id) } }, including: editor != nil ? .all : .subviews)
-            .simultaneousGesture(hold)
+            .gesture(TapGesture().onEnded(tap), including: editor != nil ? .all : .subviews)
+            .simultaneousGesture(hold, including: picked == nil ? .all : .subviews)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(tile.id)
+            .accessibilityAddTraits(picked == true ? .isSelected : [])
             .accessibilityAction(named: "Customize") { editor?.sheet = .tile(tile.id) }
+    }
+
+    private func tap() {
+        guard let editor, Date() > heldUntil else { return }
+        if picked != nil {
+            Haptics.tick()
+            editor.toggleSelected(tile.id)
+        } else {
+            editor.sheet = .tile(tile.id)
+        }
     }
 
     /// Holding still starts editing, and the same touch then moves the tile. A level already being dragged keeps the touch.
@@ -71,7 +96,7 @@ struct GridTile<Content: View>: View {
                 guard lock?.dimming != true else { return }
                 heldUntil = Date().addingTimeInterval(0.3)
                 lock?.locked = false
-                withAnimation(Tiles.spring) { editor?.drop(columns: columns, phone: phone) }
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { editor?.drop(columns: columns, phone: phone) }
             }
     }
 }
