@@ -68,7 +68,7 @@ final class HomeStore {
         stream = nil
         watchdog = nil
         live = false
-        if let snapshot { Self.cache(snapshot) }
+        if !isDemo, let snapshot { Self.cache(snapshot) }
     }
 
     /// Waking loads the home at once and reopens the stream unless it was heard from lately.
