@@ -19,6 +19,12 @@ xcodebuild -project Hearth.xcodeproj -scheme Hearth \
 
 The project uses Xcode's synchronized folders, so a file added under `Hearth/` is in the target without touching `project.pbxproj`.
 
+`HearthUITests` drives the dashboard's editing in the demo home (hold to edit, moving, customizing, adding, leaving, and dimming a light), and attaches a screenshot at each step:
+
+```bash
+xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)'
+```
+
 ## Signing in
 
 The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by default), an email and a password. The server must have better-auth's `bearer` plugin enabled, as `src/lib/auth.ts` does. Sign-in returns a signed token, which the app keeps in the Keychain and sends as `Authorization: Bearer`. Cookies are never stored. A plain `http://` address works only on the local network.
