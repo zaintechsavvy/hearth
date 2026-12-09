@@ -64,7 +64,7 @@ enum TileIcons {
         "flame": "flame", "snowflake": "snowflake", "droplets": "drop", "leaf": "leaf", "flower": "camera.macro", "router": "wifi.router",
         "car": "car", "baby": "figure.and.child.holdinghands", "dog": "dog", "cat": "cat", "bell": "bell", "house": "house", "lock-open": "lock.open",
         "door-closed": "door.left.hand.closed", "garage": "door.garage.closed", "activity": "figure.walk.motion", "thermometer": "thermometer.medium",
-        "battery": "battery.75percent", "gauge": "gauge.with.dots.needle.50percent", "clapperboard": "theatermasks", "play": "play", "shield": "shield",
+        "battery": "battery.75percent", "gauge": "gauge.with.dots.needle.50percent", "clapperboard": "movieclapper", "play": "play", "shield": "shield",
         "bell-ring": "bell.and.waves.left.and.right", "camera": "video", "calendar": "calendar", "list-checks": "checklist", "clock": "clock",
         "trash": "trash", "recycle": "arrow.3.trianglepath", "pill": "pills", "hourglass": "hourglass", "sticky-note": "note.text", "wifi": "wifi",
         "timer": "timer", "sprout": "leaf", "package": "shippingbox", "user": "person", "users": "person.2", "circle-dot": "circle.circle",
