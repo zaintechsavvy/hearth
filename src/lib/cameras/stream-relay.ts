@@ -64,6 +64,15 @@ export class StreamRelay {
     return body.sdp;
   }
 
+  /** Starts an HLS session, as fMP4 so H.265 and AAC play too. Its playlists name every part relative to `api/hls/`. */
+  hls(name: string) {
+    return this.fetch(`api/stream.m3u8?${new URLSearchParams({ src: name, mp4: "" })}`);
+  }
+
+  hlsPart(file: string, search: URLSearchParams) {
+    return this.fetch(`api/hls/${file}?${search}`);
+  }
+
   snapshot(name: string) {
     return this.fetch(`api/frame.jpeg?${new URLSearchParams({ src: name, cache: "2s" })}`);
   }

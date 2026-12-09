@@ -268,6 +268,16 @@ export const pushSubscription = pgTable("push_subscription", {
   createdAt: createdAt(),
 }, t => [index("push_subscription_user_idx").on(t.userId)]);
 
+/** The native app's APNs device tokens, per person like Web Push subscriptions. Nothing sends to them until the server has an Apple key. */
+export const apnsDevice = pgTable("apns_device", {
+  token: text("token").primaryKey(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  bundleId: text("bundle_id").notNull(),
+  environment: text("environment").$type<"sandbox" | "production">().notNull(),
+  label: text("label").notNull(),
+  createdAt: createdAt(),
+}, t => [index("apns_device_user_idx").on(t.userId)]);
+
 /** Values the server makes once and keeps, such as its Web Push keys. Sealed. */
 export const serverSecret = pgTable("server_secret", {
   key: text("key").primaryKey(),
