@@ -21,14 +21,22 @@ enum DemoMusic {
     }
 
     private static let records: [(title: String, artist: String, songs: [(String, Double)])] = [
-        ("Slow Tide", "Harbor Lights", [("Slow Tide", 222), ("Lanterns", 201), ("Low Water", 238), ("Salt Air", 189), ("Harbour Wall", 254)]),
-        ("Paper Planes in June", "Margo Vale", [("Paper Planes in June", 245), ("Kite String", 198), ("Sunroom", 212), ("Open Window", 231)]),
-        ("Night Bus", "The Quiet Hours", [("Night Bus", 198), ("Last Stop", 224), ("Sodium Light", 207), ("Rain on Glass", 243)]),
-        ("Fieldnotes", "Ada Rowe", [("Fieldnotes", 176), ("Hedgerow", 204), ("Morning Frost", 191), ("Pressed Flowers", 219)]),
+        ("Slow Tide", "Harbor Lights", [("Slow Tide", 222), ("Lanterns", 201), ("Low Water", 238), ("Salt Air", 189), ("Harbour Wall", 254), ("Breakwater", 231), ("Lighthouse Keeper", 268)]),
+        ("Paper Planes in June", "Margo Vale", [("Paper Planes in June", 245), ("Kite String", 198), ("Sunroom", 212), ("Open Window", 231), ("Lemonade Stand", 187), ("Ribbons", 224)]),
+        ("Night Bus", "The Quiet Hours", [("Night Bus", 198), ("Last Stop", 224), ("Sodium Light", 207), ("Rain on Glass", 243), ("Terminal", 256), ("Home by Four", 219)]),
+        ("Fieldnotes", "Ada Rowe", [("Fieldnotes", 176), ("Hedgerow", 204), ("Morning Frost", 191), ("Pressed Flowers", 219), ("Wren", 183), ("Long Grass", 236)]),
+        ("Copper Sky", "Juniper Lane", [("Copper Sky", 214), ("Canyon Road", 247), ("Dust and Gold", 203), ("Mesa", 229), ("Sundown Motel", 258)]),
+        ("Glasshouse", "Nova Reed", [("Glasshouse", 201), ("Fern", 188), ("Condensation", 232), ("Orchid", 215), ("Skylight", 244)]),
+        ("Polaroid Summer", "The Weekend Kids", [("Polaroid Summer", 193), ("Sprinkler", 176), ("Ice Cream Truck", 202), ("Pool Lights", 221), ("Last Day of August", 249)]),
+        ("Deep Blue Hours", "Ilse Marr", [("Deep Blue Hours", 274), ("Undertow", 239), ("Moon Pool", 251), ("Night Swim", 226), ("Tidal", 262)]),
+        ("Velvet Static", "Lumen", [("Velvet Static", 208), ("Afterglow", 223), ("Cassette", 197), ("Neon Haze", 241), ("Slow Motion", 230)]),
+        ("Orchard", "Fen & Fable", [("Orchard", 199), ("Cider Press", 212), ("Windfall", 186), ("Bramble", 224), ("Harvest Moon", 247)]),
     ]
 
+    private static func cover(_ number: Int) -> String { "/demo/covers/\(number).svg" }
+
     private static let albums: [Collection] = records.enumerated().map { index, record in
-        let art = "/demo/covers/\(index + 1).svg"
+        let art = cover(index + 1)
         return Collection(id: "demo:album:\(index)", title: record.title, subtitle: record.artist, kind: "album", artwork: art, tracks: record.songs.enumerated().map { number, song in
             Track(id: "demo:track:\(index):\(number)", title: song.0, artist: record.artist, album: record.title, duration: song.1, artwork: art)
         })
@@ -37,10 +45,12 @@ enum DemoMusic {
     private static func pick(_ picks: [(Int, Int)]) -> [Track] { picks.map { albums[$0.0].tracks[$0.1] } }
 
     private static let playlists: [Collection] = [
-        Collection(id: "demo:playlist:liked", title: "Liked songs", kind: "playlist", tracks: pick([(2, 0), (0, 1), (3, 2), (1, 0), (2, 3)])),
-        Collection(id: "demo:playlist:0", title: "Sunday morning", subtitle: "Alex", kind: "playlist", artwork: "/demo/covers/2.svg", tracks: pick([(1, 2), (3, 0), (0, 3), (1, 3), (3, 3)])),
-        Collection(id: "demo:playlist:1", title: "Late drives", subtitle: "Sam", kind: "playlist", artwork: "/demo/covers/3.svg", tracks: pick([(2, 1), (0, 0), (2, 2), (0, 4)])),
-        Collection(id: "demo:playlist:2", title: "Focus", subtitle: "Alex", kind: "playlist", artwork: "/demo/covers/4.svg", tracks: pick([(3, 1), (0, 2), (3, 2), (1, 1)])),
+        Collection(id: "demo:playlist:liked", title: "Liked songs", kind: "playlist", tracks: pick([(2, 0), (0, 1), (3, 2), (1, 0), (7, 1), (4, 2), (8, 1), (5, 3), (9, 0), (6, 4)])),
+        Collection(id: "demo:playlist:0", title: "Sunday morning", subtitle: "Alex", kind: "playlist", artwork: cover(13), tracks: pick([(1, 2), (3, 0), (0, 3), (5, 1), (1, 3), (3, 3), (9, 2), (6, 0)])),
+        Collection(id: "demo:playlist:1", title: "Late drives", subtitle: "Sam", kind: "playlist", artwork: cover(14), tracks: pick([(2, 1), (0, 0), (8, 0), (2, 2), (7, 3), (4, 4), (0, 4), (8, 3)])),
+        Collection(id: "demo:playlist:2", title: "Focus", subtitle: "Alex", kind: "playlist", artwork: cover(15), tracks: pick([(3, 1), (0, 2), (5, 2), (3, 2), (7, 0), (1, 1), (9, 3)])),
+        Collection(id: "demo:playlist:3", title: "Rainy day", subtitle: "Sam", kind: "playlist", artwork: cover(11), tracks: pick([(2, 3), (7, 2), (3, 4), (5, 4), (0, 5), (9, 1)])),
+        Collection(id: "demo:playlist:4", title: "Vinyl evenings", subtitle: "Alex", kind: "playlist", artwork: cover(12), tracks: pick([(8, 2), (4, 0), (0, 6), (6, 3), (2, 5), (7, 4), (1, 5)])),
     ]
 
     private static var collections: [Collection] { albums + playlists }
@@ -52,6 +62,9 @@ enum DemoMusic {
     private static func item(_ track: Track, in context: String) -> MediaItem {
         MediaItem(title: track.title, subtitle: track.artist, kind: "track", media: MediaRef(id: track.id, type: context), artwork: track.artwork, playable: true, expandable: false, duration: track.duration)
     }
+
+    /// A demo album or playlist by id, which `-libraryOpen` opens for screenshots.
+    static func collection(_ id: String) -> MediaItem? { collections.first { $0.id == id }.map(item) }
 
     private static func tracks(in context: String) -> [Track]? { collections.first { $0.id == context }?.tracks }
 
@@ -139,8 +152,8 @@ enum DemoMusic {
     // MARK: Library
 
     static var recent: RecentPlays {
-        RecentPlays(items: [albums[2], playlists[1], albums[0], playlists[2], albums[3], albums[1]].map(item), tracks: [
-            item(albums[2].tracks[0], in: albums[2].id), item(albums[0].tracks[1], in: albums[0].id), item(albums[3].tracks[2], in: albums[3].id),
+        RecentPlays(items: [albums[2], playlists[2], albums[0], playlists[1], albums[7], playlists[3], albums[4], albums[8]].map(item), tracks: [
+            item(albums[2].tracks[0], in: albums[2].id), item(albums[0].tracks[1], in: albums[0].id), item(albums[3].tracks[2], in: albums[3].id), item(albums[7].tracks[1], in: albums[7].id),
         ])
     }
 
