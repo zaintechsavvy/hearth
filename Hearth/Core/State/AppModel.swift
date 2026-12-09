@@ -13,7 +13,8 @@ final class AppModel {
     }
 
     static let defaultServer = "https://hearth-kappa-six.vercel.app"
-    private static let serverKey = "server", accountKey = "account", demoKey = "demo"
+    private static let serverKey = "server", accountKey = "account", demoKey = "demo", backgroundKey = "background"
+    private static var photoURL: URL { URL.cachesDirectory.appending(path: "background-photo") }
 
     private(set) var phase: Phase = .signedOut
     private(set) var store: HomeStore?
@@ -74,6 +75,8 @@ final class AppModel {
         }
         Keychain.clear()
         HomeStore.clearCache()
+        UserDefaults.standard.removeObject(forKey: Self.backgroundKey)
+        try? FileManager.default.removeItem(at: Self.photoURL)
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
         store = nil
@@ -87,6 +90,7 @@ final class AppModel {
         phase = .signedIn(account)
         guard let client else { return }
         AppGroup.publish(.server(client.server))
+        restoreBackground()
         let store = HomeStore(backend: .server(client))
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
         self.store = store
@@ -107,6 +111,8 @@ final class AppModel {
         background = next
         if let image { photo = image } else if next.wallpaper != "photo" { photo = nil }
         guard let client else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: Self.backgroundKey)
+        if let data = image?.jpegData(compressionQuality: 0.9) { try? data.write(to: Self.photoURL, options: .atomic) }
         var saved: [String: JSONValue] = [:]
         if case .object(let object)? = try? await client.savedBackground() { saved = object }
         var gradients: [JSONValue] = []
@@ -121,13 +127,29 @@ final class AppModel {
         try await client.change("background", "PUT", saved)
     }
 
+    /// Brings back the last background and photo before the server answers, so a launch never flashes the default.
+    private func restoreBackground() {
+        guard let data = UserDefaults.standard.data(forKey: Self.backgroundKey), let saved = try? JSONDecoder().decode(SyncedBackground.self, from: data) else { return }
+        if saved.wallpaper == "photo" {
+            guard let image = UIImage(contentsOfFile: Self.photoURL.path()) else { return }
+            photo = image
+        }
+        background = saved
+    }
+
+    /// Swaps the background only once its photo is ready, and fetches the photo only when it changed, so waking up redraws nothing.
     func loadBackground() async {
         guard let client, let saved = try? await client.background() else { return }
-        background = saved
-        if saved.wallpaper == "photo", let id = saved.photo?.id, let data = try? await client.photo(id) {
-            photo = await Task.detached { UIImage(data: data)?.preparingForDisplay() }.value
+        if saved.wallpaper == "photo", let id = saved.photo?.id {
+            if photo == nil || id != background.photo?.id {
+                guard let data = try? await client.photo(id), let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value else { return }
+                try? data.write(to: Self.photoURL, options: .atomic)
+                photo = image
+            }
         } else {
             photo = nil
         }
+        if saved != background { background = saved }
+        UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.backgroundKey)
     }
 }

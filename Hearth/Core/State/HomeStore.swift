@@ -67,7 +67,6 @@ final class HomeStore {
         watchdog?.cancel()
         stream = nil
         watchdog = nil
-        live = false
         if case .server(let client) = backend, let snapshot { Self.cache(snapshot, for: client.server) }
     }
 
@@ -86,7 +85,6 @@ final class HomeStore {
     private func restartStream() {
         guard case .server(let client) = backend else { return }
         stream?.cancel()
-        live = false
         stream = Task { await run(client) }
     }
 
@@ -105,6 +103,7 @@ final class HomeStore {
                 onUnauthorized?()
                 return
             } catch {}
+            guard !Task.isCancelled else { return }
             live = false
             attempt += 1
             let delay = min(30, pow(2, Double(attempt - 1))) * Double.random(in: 0.8...1.2)
