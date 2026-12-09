@@ -74,20 +74,31 @@ struct Wallpaper: View {
 }
 
 /// A page's title and lede on the background, light over a dark one, as the web header turns.
-struct PageHeader: View {
+struct PageHeader<Accessory: View>: View {
     let title: String
     let subtitle: String
+    /// Sits after the lede on its line, as the dashboard's now playing and live marker do.
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.largeTitle.weight(.medium)).contentTransition(.interpolate)
-            Text(subtitle).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText())
+            HStack(spacing: 10) {
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText()).layoutPriority(1)
+                accessory
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
         .onBackground()
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension PageHeader where Accessory == EmptyView {
+    init(title: String, subtitle: String) {
+        self.init(title: title, subtitle: subtitle) { EmptyView() }
     }
 }
 

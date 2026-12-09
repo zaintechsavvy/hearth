@@ -8,47 +8,48 @@ struct CamerasSettings: View {
     @State private var relaySaved = false
 
     var body: some View {
-        Form {
-            let settings = model.settings
-            if let settings, settings.homeAssistants.isEmpty { relaySection }
-            Section {
+        let settings = model.settings
+        let viaHomeAssistant = settings?.homeAssistants.isEmpty == false
+        SettingsPage(title: "Cameras", description: viaHomeAssistant ? "RTSP cameras, streamed by Home Assistant." : "RTSP cameras, streamed by your go2rtc relay.") {
+            Button("Add", systemImage: "plus") { adding = true }.buttonStyle(.settings())
+        } content: {
+            SettingsPanel {
+                if settings != nil, !viaHomeAssistant { relayRow }
                 if let cameras = settings?.cameras, !cameras.isEmpty {
                     ForEach(cameras) { camera in
-                        HStack(spacing: 12) {
-                            Image(systemName: "video").frame(width: 28).foregroundStyle(.secondary)
-                            SettingRow(title: camera.name, detail: camera.host)
-                        }
-                        .swipeActions {
-                            Button("Remove", role: .destructive) {
-                                Task { await model.send("cameras", "DELETE", ["id": .string(camera.id)]) { $0.cameras.removeAll { $0.id == camera.id } } }
+                        PanelRow(icon: "video", title: camera.name, meta: camera.host) {
+                            ConfirmButton(label: "Remove", prompt: "Remove \(camera.name)?") {
+                                await model.send("cameras", "DELETE", ["id": .string(camera.id)]) { $0.cameras.removeAll { $0.id == camera.id } }
                             }
                         }
                     }
                 } else if settings != nil {
-                    ContentUnavailableView("No cameras yet", systemImage: "video", description: Text("Add an RTSP camera with its address, username, and password."))
+                    SettingsEmpty(icon: "video", title: "No cameras yet", description: "Add an RTSP camera with its address, username, and password.")
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
-            } footer: {
-                Text(settings?.homeAssistants.isEmpty == false ? "RTSP cameras, streamed by Home Assistant." : "RTSP cameras, streamed by your go2rtc relay.")
+                if viaHomeAssistant { MoreOptions { relayRow } }
             }
-            if let settings, !settings.homeAssistants.isEmpty { MoreOptions { relayRows } }
             SettingsError()
         }
-        .navigationTitle("Cameras")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adding = true } } }
         .sheet(isPresented: $adding) { AddCameraSheet().environment(model) }
         .onAppear { relay = model.settings?.relayUrl ?? "" }
     }
 
-    private var relaySection: some View {
-        Section { relayRows } footer: { Text(relaySaved ? "Connected. Cameras will stream through this relay." : "The go2rtc address, reachable from this server.") }
-    }
-
-    @ViewBuilder private var relayRows: some View {
-        TextField("http://192.168.1.10:1984", text: $relay).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-        Button(relaySaved ? "Saved" : "Save stream relay") {
-            let url = relay
-            Task { relaySaved = await model.send("cameras", "PUT", ["url": .string(url)]) { $0.relayUrl = url } != nil }
+    private var relayRow: some View {
+        HStack(alignment: .top, spacing: 12) {
+            SettingsField(label: "Stream relay", help: relaySaved ? "Connected. Cameras will stream through this relay." : "The go2rtc address, reachable from this server.") {
+                TextField("http://192.168.1.10:1984", text: $relay).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onChange(of: relay) { relaySaved = false }
+            }
+            Button(relaySaved ? "Saved" : "Save") {
+                let url = relay
+                Task { relaySaved = await model.send("cameras", "PUT", ["url": .string(url)]) { $0.relayUrl = url } != nil }
+            }
+            .buttonStyle(.settings())
+            .padding(.top, 26)
         }
+        .rowInsets()
     }
 }
 

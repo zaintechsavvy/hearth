@@ -17,71 +17,57 @@ struct AppearanceSettings: View {
     @State private var bottom = Color(hex: "#7fb2f0")
     @State private var blur = 8.0
     @State private var dim = 0.15
+    @State private var ownGradient = false
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Theme", selection: $theme) {
-                    ForEach(ThemePreference.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Theme")
-            } footer: {
-                Text("System follows your device.")
-            }
-            Section {
-                BackgroundGrid { choose($0, gradient: $1) }
-                    .padding(.vertical, 6)
-                let title = uploading ? "Uploading photo" : "Choose a photo"
-                PhotosPicker(selection: $picked, matching: .images) { Label(title, systemImage: "photo.on.rectangle") }
-                .disabled(uploading)
-                if app.background.wallpaper == "photo" {
-                    LabeledContent("Blur", value: "\(Int(blur)) px")
-                    Slider(value: $blur, in: 0...24, step: 1) { if !$0 { tunePhoto() } }
-                    LabeledContent("Dim", value: "\(Int(dim * 100))%")
-                    Slider(value: $dim, in: 0...0.7, step: 0.05) { if !$0 { tunePhoto() } }
-                }
-                DisclosureGroup("Your own gradient") {
-                    ColorPicker("Top", selection: $top, supportsOpacity: false)
-                    ColorPicker("Bottom", selection: $bottom, supportsOpacity: false)
-                    Button("Use this gradient") { chooseOwnGradient() }
-                }
-                if model.settings?.owner == true {
-                    Toggle("Share my background with the household", isOn: Binding(get: { model.settings?.shareBackground == true }, set: { share in
-                        Task { await model.send("background", "PATCH", ["share": .bool(share)]) { $0.shareBackground = share } }
-                    }))
-                }
-            } header: {
-                Text("Background")
-            } footer: {
-                Text(error ?? "Drifting backgrounds show in dark mode. Your background follows you to every screen you sign in on.")
-                    .foregroundStyle(error == nil ? Color.secondary : .red)
-            }
-            Section {
-                Picker("Accent", selection: $accent) {
-                    ForEach(Accent.allCases) { option in
-                        Label { Text(option.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(option.color ?? .primary) }.tag(option)
+        SettingsPage(title: "Appearance", description: "Theme, background, and tiles on this screen.") {
+            SettingsPanel {
+                ChoiceRow(title: "Theme", meta: "System follows your device.", options: ThemePreference.allCases.map { ($0, $0.title) }, selection: $theme)
+                StackedRow(title: "Background", meta: error ?? "Moving ones hold still when reduced motion is on.") {
+                    BackgroundGrid(photoPicker: $picked, uploading: uploading, ownGradient: $ownGradient) { choose($0, gradient: $1) }
+                    if ownGradient {
+                        HStack(spacing: 16) {
+                            ColorPicker("Top", selection: $top, supportsOpacity: false).fixedSize()
+                            ColorPicker("Bottom", selection: $bottom, supportsOpacity: false).fixedSize()
+                            Spacer(minLength: 0)
+                            Button("Use this gradient") { chooseOwnGradient(); ownGradient = false }.buttonStyle(.settings(small: true))
+                        }
+                        .font(.subheadline.weight(.medium))
+                    }
+                    if app.background.wallpaper == "photo" {
+                        SettingsSlider(title: "Blur", value: "\(Int(blur)) px", amount: $blur, range: 0...24, onCommit: tunePhoto)
+                        SettingsSlider(title: "Dim", value: "\(Int(dim * 100))%", amount: $dim, range: 0...0.7, step: 0.05, onCommit: tunePhoto)
+                    }
+                    if model.settings?.owner == true {
+                        SettingsToggle(title: "Share my background with the household", isOn: Binding(get: { model.settings?.shareBackground == true }, set: { share in
+                            Task { await model.send("background", "PATCH", ["share": .bool(share)]) { $0.shareBackground = share } }
+                        }))
                     }
                 }
-                Toggle("Vibrate on taps", isOn: $haptics)
-            } footer: {
-                Text("The accent tints switches, sliders, and selected controls.")
-            }
-            MoreOptions {
-                Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
-                    ForEach(TileStyle.allCases) { Text($0.title).tag($0) }
+                PanelRow(title: "Accent", meta: "Switches, sliders, and selected controls.") {
+                    SettingsMenu(title: accent.title) {
+                        Picker("Accent", selection: $accent) {
+                            ForEach(Accent.allCases) { option in
+                                Label { Text(option.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(option.color ?? .primary) }.tag(option)
+                            }
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
-                LabeledContent("Tile opacity", value: "\(Int((opacity > 0 ? opacity : style.opacity) * 100))%")
-                Slider(value: Binding(get: { opacity > 0 ? opacity : style.opacity }, set: { opacity = $0 }), in: 0.1...1, step: 0.05)
-                Text("How much of the background shows through tiles that are off. Clear lets more through; solid is easiest to read. Picking a style resets it.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                PageTimes()
+                PanelRow(title: "Vibrate on taps", meta: "On phones that can.") {
+                    Toggle("Vibrate on taps", isOn: $haptics).labelsHidden()
+                }
+                MoreOptions {
+                    StackedRow(title: "Tiles", meta: "Clear lets more of the background through; solid is easiest to read.") {
+                        SegmentedChoice(options: TileStyle.allCases.map { ($0, $0.title) }, selection: Binding(get: { style }, set: { style = $0; opacity = 0 }))
+                        SettingsSlider(title: "Tile opacity", value: "\(Int(((opacity > 0 ? opacity : style.opacity) * 100).rounded()))%",
+                                       amount: Binding(get: { opacity > 0 ? opacity : style.opacity }, set: { opacity = $0 }), range: 0.1...1, step: 0.05)
+                        Text("How much of the background shows through tiles that are off. Picking a style resets it.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    PageTimes()
+                }
             }
             SettingsError()
         }
-        .navigationTitle("Appearance")
         .onAppear {
             blur = app.background.photo?.blur ?? 8
             dim = app.background.photo?.dim ?? 0.15
@@ -129,15 +115,21 @@ struct AppearanceSettings: View {
     }
 }
 
-/// The built-in backgrounds and the gradient samples, each a small swatch of itself.
+/// The web's background picker: the presets, the gradient samples, and your own, each a swatch with its name and a note.
 private struct BackgroundGrid: View {
+    @Binding var photoPicker: PhotosPickerItem?
+    let uploading: Bool
+    @Binding var ownGradient: Bool
     let choose: (SyncedBackground, JSONValue?) -> Void
+    @State private var choosingPhoto = false
     @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
 
-    private static let presets: [(id: String, name: String)] = [
-        ("lake", "Lake"), ("studio", "Studio"), ("linen", "Linen"), ("slate", "Slate"),
-        ("graphite", "Graphite"), ("nightfall", "Nightfall"), ("orchid", "Orchid"), ("blush", "Blush"),
+    private static let presets: [(id: String, name: String, note: String)] = [
+        ("lake", "Lake", "Dusk over the water"), ("studio", "Studio", "Neutral grey"), ("linen", "Linen", "Warm stone"), ("slate", "Slate", "Cool blue grey"),
+        ("graphite", "Graphite", "Drifting charcoal"), ("nightfall", "Nightfall", "Drifting blue"), ("orchid", "Orchid", "Drifting violet"), ("blush", "Blush", "Drifting rose"),
     ]
+    private static let meshes: Set = ["graphite", "nightfall", "orchid", "blush"]
     private static let samples: [(name: String, colors: [String])] = [("Ocean", ["#0f2a5c", "#7fb2f0"]), ("Forest", ["#1d3b2a", "#a9c5a0"]), ("Sunset", ["#9a3412", "#fdba74"])]
 
     /// A gradient as the web saves it, with darker night colours worked out the way the web dims them.
@@ -151,33 +143,99 @@ private struct BackgroundGrid: View {
         return (SyncedBackground(wallpaper: "gradient", gradient: .init(colors: colors, dimAtNight: true, night: night), photo: nil), json)
     }
 
+    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 120), spacing: 12, alignment: .top)] }
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], spacing: 12) {
-            ForEach(Self.presets, id: \.id) { preset in
-                let next = SyncedBackground(wallpaper: preset.id, gradient: nil, photo: nil)
-                swatch(preset.name, Wallpaper(background: next, photo: nil).environment(\.colorScheme, ["graphite", "nightfall", "orchid", "blush"].contains(preset.id) ? .dark : .light),
-                       selected: app.background.wallpaper == preset.id) { choose(next, nil) }
+        let dark = scheme == .dark
+        let current = app.background
+        let own = current.wallpaper == "gradient" && !Self.samples.contains { $0.colors == current.gradient?.colors }
+        VStack(alignment: .leading, spacing: 16) {
+            group("Presets") {
+                ForEach(Self.presets.filter { dark || !Self.meshes.contains($0.id) }, id: \.id) { preset in
+                    let next = SyncedBackground(wallpaper: preset.id, gradient: nil, photo: nil)
+                    swatch(preset.name, preset.note, selected: current.wallpaper == preset.id) { preview(preset.id, dark: dark) } action: { choose(next, nil) }
+                }
+            } note: {
+                if !dark { Text("The drifting backgrounds appear in dark mode.").font(.caption).foregroundStyle(.secondary) }
             }
-            ForEach(Self.samples, id: \.name) { sample in
-                let made = Self.gradient(id: sample.name.lowercased(), name: sample.name, colors: sample.colors)
-                swatch(sample.name, Wallpaper(background: made.background, photo: nil), selected: app.background.wallpaper == "gradient" && app.background.gradient?.colors == sample.colors) { choose(made.background, made.json) }
-            }
+            group("Gradients") {
+                ForEach(Self.samples, id: \.name) { sample in
+                    let made = Self.gradient(id: sample.name.lowercased(), name: sample.name, colors: sample.colors)
+                    swatch(sample.name, "Two-tone", selected: current.wallpaper == "gradient" && current.gradient?.colors == sample.colors) { Wallpaper(background: made.background, photo: nil) } action: { choose(made.background, made.json) }
+                }
+            } note: { EmptyView() }
+            group("Yours") {
+                if own { swatch("My gradient", "Gradient", selected: true) { Wallpaper(background: current, photo: nil) } action: { ownGradient = true } }
+                if current.wallpaper == "photo", let photo = app.photo {
+                    swatch("Photo", "\(Int(photo.size.width)) × \(Int(photo.size.height))", selected: true) { Image(uiImage: photo).resizable().scaledToFill() } action: {}
+                }
+                swatch("New gradient", "Pick the colours", selected: ownGradient, dashed: true) { Image(systemName: "sparkles").font(.title3).foregroundStyle(.secondary) } action: { ownGradient.toggle() }
+                swatch(uploading ? "Uploading" : "Upload a photo", "JPEG, PNG, or HEIC", selected: false, dashed: true) {
+                    Image(systemName: "photo.badge.plus").font(.title3).foregroundStyle(.secondary)
+                } action: { choosingPhoto = true }
+                .disabled(uploading)
+            } note: { EmptyView() }
+        }
+        .photosPicker(isPresented: $choosingPhoto, selection: $photoPicker, matching: .images)
+    }
+
+    /// Each preset as the web's swatch draws it, rather than the full background squeezed down.
+    @ViewBuilder private func preview(_ id: String, dark: Bool) -> some View {
+        let stills: [String: (top: String, bottom: String, glow: String)] = dark
+            ? ["studio": ("#0d0e0f", "#0d0e0f", "#3c3d3f"), "linen": ("#120f0c", "#120f0c", "#47403a"), "slate": ("#0b0e13", "#0b0e13", "#2f3a47")]
+            : ["studio": ("#fdfdfe", "#f4f5f6", "#ffffff"), "linen": ("#f7f3ee", "#e6ddd2", "#ffffff"), "slate": ("#f0f3f7", "#dbe1e9", "#ffffff")]
+        if id == "lake" {
+            Image("Lake").resizable().scaledToFill()
+        } else if let still = stills[id] {
+            LinearGradient(colors: [Color(hex: still.top), Color(hex: still.bottom)], startPoint: .top, endPoint: .bottom)
+                .overlay(RadialGradient(colors: [Color(hex: still.glow), Color(hex: still.glow).opacity(0)], center: .top, startRadius: 0, endRadius: 110))
+        } else {
+            Wallpaper(background: SyncedBackground(wallpaper: id, gradient: nil, photo: nil), photo: nil).environment(\.colorScheme, .dark)
         }
     }
 
-    private func swatch(_ name: String, _ preview: some View, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                preview
-                    .frame(height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: selected ? 3 : 1))
-                Text(name).font(.caption).foregroundStyle(selected ? .primary : .secondary)
-            }
+    private func group(_ title: String, @ViewBuilder items: () -> some View, @ViewBuilder note: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12, content: items)
+            note()
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func swatch(_ name: String, _ note: String, selected: Bool, dashed: Bool = false, @ViewBuilder preview: () -> some View, action: @escaping () -> Void) -> some View {
+        Button(action: action) { SwatchTile(name: name, note: note, selected: selected, dashed: dashed, preview: preview) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A background as a small swatch of itself, its name, and a note, ringed when chosen; dashed for one still to make.
+private struct SwatchTile<Preview: View>: View {
+    let name: String
+    let note: String
+    let selected: Bool
+    let dashed: Bool
+    @ViewBuilder var preview: Preview
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        VStack(alignment: .leading, spacing: 2) {
+            Color.clear
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .overlay { preview }
+                .background { if dashed { shape.fill(SettingsInk.well.opacity(0.8)) } }
+                .clipShape(shape)
+                .overlay {
+                    if dashed { shape.strokeBorder(Color.primary.opacity(0.28), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) } else { shape.strokeBorder(Color.primary.opacity(0.1)) }
+                }
+                .padding(3)
+                .overlay { if selected && !dashed { RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.75) } }
+                .padding(.bottom, 4)
+            Text(name).font(.subheadline.weight(.medium)).lineLimit(1).padding(.leading, 3)
+            Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.leading, 3)
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -189,24 +247,27 @@ private struct PageTimes: View {
     private var pages: [DashboardPage] { store.snapshot?.pages ?? [] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingRow(title: "Pages by time of day", detail: pages.count > 1 ? "This screen switches to a page while its time lasts, then back to the first page." : "Add a second dashboard page, such as Night, to switch pages by time.")
+        StackedRow(title: "Pages by time of day", meta: pages.count > 1 ? "This screen switches to a page while its time lasts, then back to the first page." : "Add a second dashboard page, such as Night, to switch pages by time.") {
             if pages.count > 1 {
                 ForEach($rules) { $rule in
-                    HStack {
-                        Picker("Page", selection: $rule.pageId) { ForEach(pages) { Text($0.name).tag($0.id) } }.labelsHidden()
+                    HStack(spacing: 8) {
+                        SettingsMenu(title: pages.first { $0.id == rule.pageId }?.name ?? "Page") {
+                            Picker("Page", selection: $rule.pageId) { ForEach(pages) { Text($0.name).tag($0.id) } }
+                        }
                         DatePicker("From", selection: time($rule.from), displayedComponents: .hourAndMinute).labelsHidden()
-                        Text("to").foregroundStyle(.secondary)
+                        Text("to").font(.subheadline).foregroundStyle(.secondary)
                         DatePicker("Until", selection: time($rule.to), displayedComponents: .hourAndMinute).labelsHidden()
                         Spacer(minLength: 0)
-                        Button("Remove this time", systemImage: "xmark.circle.fill") { rules.removeAll { $0.id == rule.id } }
-                            .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+                        Button("Remove this time", systemImage: "xmark") { rules.removeAll { $0.id == rule.id } }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.settings(.ghost, small: true))
                     }
                 }
                 Button("Add a time") { rules.append(PageRule(pageId: pages[pages.count - 1].id, from: "22:00", to: "07:00")) }
+                    .buttonStyle(.settings(small: true))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .padding(.vertical, 4)
         .onChange(of: rules) { _, next in PageSchedule.rules = next }
     }
 

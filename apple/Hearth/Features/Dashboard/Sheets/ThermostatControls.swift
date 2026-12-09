@@ -24,7 +24,7 @@ struct ThermostatControls: View {
                         Text(device.actionText).font(.subheadline.weight(.medium)).foregroundStyle(device.accent ?? .secondary)
                         HStack(alignment: .top, spacing: 2) {
                             Text(Temperature.format(target))
-                                .font(.system(size: 76, weight: .medium, design: .rounded))
+                                .font(.system(size: 76, weight: .medium))
                                 .monospacedDigit()
                                 .contentTransition(.numericText(value: target))
                             Text("°").font(.system(size: 32, weight: .medium)).foregroundStyle(.secondary)

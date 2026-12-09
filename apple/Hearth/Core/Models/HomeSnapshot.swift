@@ -26,6 +26,7 @@ struct IntegrationStatus: Codable, Hashable, Sendable {
     var name: String
     var ok: Bool
     var error: String?
+    var deviceCount: Int?
 }
 
 struct HomeCamera: Codable, Hashable, Sendable {
