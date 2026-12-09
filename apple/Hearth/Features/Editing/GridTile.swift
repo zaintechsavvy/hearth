@@ -1,0 +1,90 @@
+import SwiftUI
+
+/// One tile in the grid, in and out of editing, so a press and hold that starts editing carries on into dragging it.
+/// While editing it wobbles, shows a remove badge, opens its settings on a tap, and drags to a new cell.
+struct GridTile<Content: View>: View {
+    let tile: Tile
+    var editor: DashboardEditor?
+    let step: CGSize
+    let columns: Int
+    let cells: [String: Cell]
+    let spans: [String: TileSize]
+    var phone = false
+    @ViewBuilder var content: () -> Content
+    @Environment(\.scrollLock) private var lock
+    @Environment(\.startEditing) private var startEditing
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var heldUntil = Date.distantPast
+
+    private var dragging: Bool { editor?.dragging == tile.id }
+    private var name: String { tile.label ?? KindInfo.label(tile.kind) }
+
+    var body: some View {
+        content()
+            .allowsHitTesting(editor == nil)
+            .modifier(Wobble(active: editor != nil && !dragging && !reduceMotion))
+            .scaleEffect(dragging ? 1.03 : 1)
+            .shadow(color: .black.opacity(dragging ? 0.18 : 0), radius: 16, y: 8)
+            .offset(dragging ? editor?.dragOffset ?? .zero : .zero)
+            .animation(Tiles.spring, value: dragging)
+            .overlay(alignment: .topLeading) {
+                if let editor, !dragging {
+                    Button {
+                        Haptics.tap()
+                        withAnimation(Tiles.spring) { editor.remove(tile.id, undoable: true) }
+                    } label: {
+                        Image(systemName: "minus").font(.system(size: 11, weight: .medium)).frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .offset(x: -8, y: -8)
+                    .accessibilityLabel("Remove \(name)")
+                    .accessibilityIdentifier("remove-\(tile.id)")
+                    .transition(.opacity)
+                }
+            }
+            .contentShape(Tiles.shape)
+            .gesture(TapGesture().onEnded { if Date() > heldUntil { editor?.sheet = .tile(tile.id) } }, including: editor != nil ? .all : .subviews)
+            .simultaneousGesture(hold)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(tile.id)
+            .accessibilityAction(named: "Customize") { editor?.sheet = .tile(tile.id) }
+    }
+
+    /// Holding still starts editing, and the same touch then moves the tile. A level already being dragged keeps the touch.
+    private var hold: some Gesture {
+        LongPressGesture(minimumDuration: 0.5)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let drag) = value, lock?.dimming != true else { return }
+                guard let editor else {
+                    lock?.locked = true
+                    return startEditing(tile.id)
+                }
+                if editor.dragging == nil {
+                    lock?.locked = true
+                    Haptics.tap()
+                }
+                editor.drag(tile.id, offset: drag?.translation ?? .zero, step: step, cells: cells, spans: spans, columns: columns)
+            }
+            .onEnded { _ in
+                guard lock?.dimming != true else { return }
+                heldUntil = Date().addingTimeInterval(0.3)
+                lock?.locked = false
+                withAnimation(Tiles.spring) { editor?.drop(columns: columns, phone: phone) }
+            }
+    }
+}
+
+/// A slow, barely there sway, each tile starting at its own point in the swing. The angle is set frame by frame rather
+/// animated, because an animated rotation leaves the tile's glass a frame behind its content.
+private struct Wobble: ViewModifier {
+    var active: Bool
+    @State private var phase = Double.random(in: 0..<(2 * .pi))
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active)) { context in
+            content.rotationEffect(.degrees(active ? 0.4 * sin(context.date.timeIntervalSinceReferenceDate * .pi / 0.32 + phase) : 0))
+        }
+    }
+}

@@ -45,7 +45,8 @@ final class DashboardEditor {
 
     // MARK: Changes
 
-    func remove(_ id: String) {
+    func remove(_ id: String, undoable: Bool = false) {
+        if undoable { offerUndo("Tile removed") }
         tiles.removeAll { $0.id == id }
         save()
     }
@@ -97,32 +98,33 @@ final class DashboardEditor {
 
     // MARK: Dragging
 
-    /// Where every tile lands if the dragged one is dropped `offset` from where it started, at this many columns.
-    func drag(_ id: String, offset: CGSize, step: CGSize, columns: Int) {
-        let cells = Placement.arrange(tiles, columns: columns, placed: true)
-        guard let origin = cells[id] else { return }
+    @ObservationIgnored private var origin: [String: Cell]?
+
+    /// Where every tile lands if the dragged one is dropped `offset` from where it started, given the cells they were drawn at.
+    func drag(_ id: String, offset: CGSize, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int) {
+        let start = origin ?? cells
+        guard let from = start[id] else { return }
+        origin = start
         dragging = id
         dragOffset = offset
-        let target = Cell(column: origin.column + Int((offset.width / step.width).rounded()), row: max(0, origin.row + Int((offset.height / step.height).rounded())))
-        let spans = Dictionary(uniqueKeysWithValues: tiles.map { ($0.id, $0.size) })
-        let next = Placement.move(cells, id: id, to: target, spans: spans, columns: columns)
-        if next != preview {
-            if preview != nil { Haptics.tick() }
-            preview = next
-        }
+        let target = Cell(column: from.column + Int((offset.width / step.width).rounded()), row: max(0, from.row + Int((offset.height / step.height).rounded())))
+        let next = Placement.move(start, id: id, to: target, spans: spans, columns: columns)
+        if next != preview { preview = next }
     }
 
-    /// Keeps each tile at its new cell for this width, and lists them in reading order so narrower grids follow.
-    func drop(columns: Int) {
-        defer { preview = nil; dragging = nil; dragOffset = .zero }
-        guard let preview, preview != Placement.arrange(tiles, columns: columns, placed: true) else { return }
-        let key = String(columns)
-        tiles = tiles.map { tile in
+    /// Keeps each tile at its new cell for this width and lists them in reading order. A phone's arrangement is derived
+    /// from that order, so there the new order is packed into the four-column layout instead.
+    func drop(columns: Int, phone: Bool) {
+        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil }
+        guard let preview, preview != origin else { return }
+        let sorted = tiles.sorted { Placement.order(preview[$0.id] ?? Cell(column: 0, row: 0), preview[$1.id] ?? Cell(column: 0, row: 0)) }
+        let cells = phone ? Placement.flow(sorted, columns: 4) : preview
+        let key = phone ? "4" : String(columns)
+        tiles = sorted.map { tile in
             var tile = tile
-            if let cell = preview[tile.id] { tile.at[key] = cell }
+            if let cell = cells[tile.id] { tile.at[key] = cell }
             return tile
         }
-        .sorted { Placement.order(preview[$0.id] ?? Cell(column: 0, row: 0), preview[$1.id] ?? Cell(column: 0, row: 0)) }
         Haptics.tap()
         save()
     }

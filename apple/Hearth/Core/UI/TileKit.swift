@@ -30,7 +30,8 @@ enum TileTone: Equatable {
 enum Tiles {
     static let radius: CGFloat = 26
     static let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.82)
+    static let spring = Animation.spring(response: 0.35, dampingFraction: 0.9)
+    static let fade = Animation.smooth(duration: 0.3)
 }
 
 /// The glass every tile wears, with what lights it drawn on the glass beneath the content.
@@ -45,9 +46,9 @@ struct TileSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            .background { surface.animation(Tiles.spring, value: fill).animation(Tiles.spring, value: tone) }
+            .background { surface.animation(Tiles.fade, value: fill).animation(Tiles.fade, value: tone) }
             .clipShape(Tiles.shape)
-            .glassEffect(style == .clear ? .clear.interactive() : .regular.interactive(), in: Tiles.shape)
+            .glassEffect(style == .clear ? .clear : .regular, in: Tiles.shape)
             .contentShape(Tiles.shape)
     }
 
@@ -73,11 +74,13 @@ extension View {
     func tileSurface(_ tone: TileTone, fill: Double? = nil) -> some View { modifier(TileSurface(tone: tone, fill: fill)) }
 }
 
-/// Set while a finger drags a level, so the dashboard holds still under it.
+/// Set while a finger drags a level or a tile, so the dashboard holds still under it. `dimming` marks a level drag,
+/// which the dashboard's hold to edit then leaves alone.
 @MainActor
 @Observable
 final class ScrollLock {
     var locked = false
+    var dimming = false
 }
 
 /// A closure in the environment that compares equal to any other, so setting it never re-renders the views that read it.
@@ -96,10 +99,12 @@ extension EnvironmentValues {
     @Entry var confirmCommand = EnvironmentAction<(Device, DeviceCommand)> { _ in }
     @Entry var tileNamespace: Namespace.ID?
     @Entry var scrollLock: ScrollLock?
+    @Entry var startEditing = EnvironmentAction<String> { _ in }
+    @Entry var tilesEditing = false
 }
 
-/// Tap to act, press and hold for more. With a level, holding readies a drag up or down that sets it; letting go
-/// without dragging opens the tile instead.
+/// Tap to act. With a level, a short press then a drag up or down sets it. Holding still is left to the dashboard, which
+/// starts editing, so `onHold` (the tile's controls) is reached by VoiceOver and by whatever button the tile draws.
 struct TileGesture: ViewModifier {
     var onTap: (() -> Void)?
     var onHold: (() -> Void)?
@@ -107,48 +112,54 @@ struct TileGesture: ViewModifier {
     @Binding var draft: Double?
     var onLevel: ((Double) -> Void)?
 
-    @GestureState private var pressing = false
     @State private var from: Double?
     @State private var moved = false
     @State private var height: CGFloat = 1
     @Environment(\.scrollLock) private var lock
+    @Environment(\.tilesEditing) private var editing
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(pressing || from != nil ? 0.97 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: pressing || from != nil)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = max(1, $0) }
-            .onTapGesture { onTap?() }
-            .gesture(hold, including: onHold != nil || onLevel != nil ? .all : .subviews)
+            .onTapGesture { if !editing { onTap?() } }
+            .gesture(dim, including: onLevel != nil && !editing ? .all : .subviews)
+            .onChange(of: editing) { reset() }
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             .accessibilityAction { onTap?() }
             .accessibilityAction(named: "Show controls") { onHold?() }
     }
 
-    private var hold: some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .updating($pressing) { value, state, _ in state = value }
+    private var dim: some Gesture {
+        LongPressGesture(minimumDuration: 0.25)
             .sequenced(before: DragGesture(minimumDistance: 0))
             .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
+                guard !editing, case .second(true, let drag) = value else { return }
+                let start = from ?? level
                 if from == nil {
-                    from = level
-                    Haptics.press()
-                    if onLevel != nil { lock?.locked = true }
+                    from = start
+                    lock?.locked = true
                 }
-                guard let drag, onLevel != nil, let start = from else { return }
-                if abs(drag.translation.height) > 6 { moved = true }
-                guard moved else { return }
+                guard let drag else { return }
+                if !moved {
+                    guard abs(drag.translation.height) > 6 else { return }
+                    moved = true
+                    lock?.dimming = true
+                }
                 let next = min(100, max(0, (start - drag.translation.height / height * 100).rounded()))
-                if Int(next / 10) != Int((draft ?? start) / 10) { Haptics.tick() }
+                if Int(next / 25) != Int((draft ?? start) / 25) { Haptics.tick() }
                 draft = next
             }
             .onEnded { _ in
-                lock?.locked = false
-                if moved, let value = draft, let onLevel { onLevel(value) } else { onHold?() }
-                from = nil
-                moved = false
+                if moved, !editing, let value = draft, let onLevel { onLevel(value) }
+                reset()
             }
+    }
+
+    private func reset() {
+        if from != nil, !editing { lock?.locked = false }
+        lock?.dimming = false
+        from = nil
+        moved = false
     }
 }
 

@@ -84,7 +84,7 @@ struct ThermostatTile: View {
         .background { glow }
         .tileSurface(.rest)
         .opacity(device.available ? 1 : 0.55)
-        .tileGesture(onTap: nil, onHold: { open(tile.id) })
+        .tileGesture(onTap: { open(tile.id) }, onHold: { open(tile.id) })
     }
 
     private func dial(_ target: Double) -> some View {
