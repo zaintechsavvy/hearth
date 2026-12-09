@@ -50,15 +50,16 @@ struct HouseholdPanel<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tile.label ?? title).font(.subheadline.weight(.semibold))
-                if let meta { Text(meta).font(.caption).foregroundStyle(warn ? Color(hex: "#e5546e") : .secondary).lineLimit(1) }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(tile.label ?? title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 0)
+                if let meta { Text(meta).font(.caption).foregroundStyle(warn ? Color.activityWarning : .secondary).lineLimit(1) }
             }
             content
             Spacer(minLength: 0)
         }
-        .padding(14)
+        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .householdSurface(tile)
     }
@@ -74,21 +75,21 @@ struct SetupTile: View {
 
     var body: some View {
         let wide = tile.size.rows == 1
-        let layout = wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
         layout {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 18))
                 .foregroundStyle(Color(hex: tone))
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(Color(hex: tone).opacity(0.16)))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: wide ? .leading : .center, spacing: 2) {
                 Text(title).font(.subheadline.weight(.medium))
                 Text(hint).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
+            .multilineTextAlignment(wide ? .leading : .center)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .leading : .topLeading)
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .householdSurface(tile)
     }
 }

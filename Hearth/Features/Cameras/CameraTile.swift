@@ -49,7 +49,7 @@ private struct CameraTileContent: View {
             .overlay(alignment: .center) {
                 if feed.every != nil, !feed.watching, feed.status == .picture {
                     Label("Live", systemImage: "play.fill")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14)
                         .frame(height: 34)
                         .glassEffect(.regular, in: .capsule)

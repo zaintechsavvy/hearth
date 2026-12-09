@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Wall tablet mode for this device, laid out like the web's Wall tablet section: the resting screen, waking, and night.
+/// Wall tablet mode for this device, laid out like the web's Wall tablet section: the switch, then the resting screen, waking, and night.
 struct WallSettingsView: View {
     @Environment(WallController.self) private var wall
     @Environment(HomeStore.self) private var store
@@ -10,104 +10,83 @@ struct WallSettingsView: View {
     var body: some View {
         @Bindable var wall = wall
         let settings = wall.settings
-        Form {
-            Section {
-                Toggle("Use this screen as a wall tablet", isOn: $wall.settings.enabled)
-            } footer: {
-                Text("Always on, dimmed at night, and resting on a clock. These settings stay on this device, so each tablet can behave differently.")
+        SettingsPage(title: "Wall tablet", description: "A calm screen that stays on the wall.") {
+            SettingsPanel {
+                PanelRow(icon: "ipad", title: "Use this screen as a wall tablet",
+                         meta: "Always on, dimmed at night, and resting on a clock. These settings stay on this device, so each tablet can behave differently.") {
+                    Toggle("Use this screen as a wall tablet", isOn: $wall.settings.enabled.animation(.smooth)).labelsHidden()
+                }
             }
             if settings.enabled {
-                resting($wall.settings)
-                waking($wall.settings)
-                night($wall.settings)
-                moments($wall.settings)
+                SettingsPanel { resting($wall.settings) }
+                SettingsPanel { waking($wall.settings) }
+                SettingsPanel {
+                    night($wall.settings)
+                    MoreOptions { moments($wall.settings) }
+                }
                 if store.isDemo { tryIt }
             }
         }
-        .navigationTitle("Wall tablet")
-        .navigationBarTitleDisplayMode(.inline)
-        .animation(.default, value: settings.enabled)
     }
 
     // MARK: Resting screen
 
     @ViewBuilder private func resting(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
-        Section {
-            FacePreview(settings: value, night: false)
-                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-            Labelled("Rest after", value.idleMinutes == 0 ? "Never" : "\(Int(value.idleMinutes)) min") {
-                Slider(value: settings.idleMinutes, in: 0...30, step: 1)
-            }
-            Picker("Rest on", selection: settings.restOn) {
-                ForEach(WallSettings.RestOn.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
+        StackedRow(title: "Resting screen", meta: value.idleMinutes == 0 ? "It rests only when you choose Rest the screen now."
+                   : value.restOn == .dark ? "A near-black screen. Moments still show over it."
+                   : value.restOn == .photos ? (value.frameAtNight ? "Your photos drift by, with the time over them." : "Your photos by day, with the time over them, and a clock at night.")
+                   : "What this screen shows when no one is using it. The backlight dims while it rests.") {
+            SettingsSlider(title: "Rest after", value: value.idleMinutes == 0 ? "Never" : "\(Int(value.idleMinutes)) min", amount: settings.idleMinutes, range: 0...30)
+            SegmentedChoice(options: WallSettings.RestOn.allCases.map { ($0, $0.title) }, selection: settings.restOn)
             if value.restOn == .clock { clockOptions(settings) }
-            if value.restOn == .photos {
-                Picker("Photos from", selection: settings.frameSource) {
-                    Text("Your photos").tag(WallSettings.PhotoSource.uploads)
-                    Text("Immich album").tag(WallSettings.PhotoSource.immich)
-                }
-                Labelled("Each photo", "\(Int(value.frameSeconds)) s") { Slider(value: settings.frameSeconds, in: 10...120, step: 5) }
-                Picker("Clock over photos", selection: settings.frameClock) {
-                    Text("Lower left").tag(WallSettings.FrameClock.corner)
-                    Text("Centre").tag(WallSettings.FrameClock.center)
-                }
-                Toggle("Photos at night too", isOn: settings.frameAtNight)
-            }
-            Button("Rest the screen now") { wall.rest() }
-        } header: {
-            Text("Resting screen")
-        } footer: {
-            Text(value.idleMinutes == 0 ? "It rests only when you choose Rest the screen now."
-                 : value.restOn == .dark ? "A near-black screen. Moments still show over it."
-                 : value.restOn == .photos ? "Add photos or connect an Immich album in Hearth on the web. \(value.frameAtNight ? "They drift by, with the time over them." : "Photos by day, with the time over them, and a clock at night.")"
-                 : "What this screen shows when no one is using it. The backlight dims while it rests.")
+            Button("Rest the screen now") { wall.rest() }.buttonStyle(.settings())
         }
-        if value.restOn == .photos && !value.frameAtNight {
-            Section("Clock at night") { clockOptions(settings) }
+        if value.restOn == .photos {
+            StackedRow(title: "Photos", meta: "Add photos or connect an Immich album in Hearth on the web.") {
+                SegmentedChoice(options: [(WallSettings.PhotoSource.uploads, "Your photos"), (.immich, "Immich album")], selection: settings.frameSource)
+                SettingsSlider(title: "Each photo", value: "\(Int(value.frameSeconds)) s", amount: settings.frameSeconds, range: 10...120, step: 5)
+                Text("Clock over photos").font(.subheadline).foregroundStyle(.secondary)
+                SegmentedChoice(options: [(WallSettings.FrameClock.corner, "Lower left"), (.center, "Centre")], selection: settings.frameClock)
+                SettingsToggle(title: "Photos at night too", isOn: settings.frameAtNight)
+            }
+            if !value.frameAtNight {
+                StackedRow(title: "Clock at night", meta: "Shown instead of photos at night.") { clockOptions(settings) }
+            }
         }
     }
 
     @ViewBuilder private func clockOptions(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
         let hands = value.clockFace == .analog || value.clockFace == .luxury
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(WallSettings.Face.allCases, id: \.self) { face in
-                    Button { settings.wrappedValue.clockFace = face } label: {
-                        VStack(spacing: 6) {
-                            FacePreview(settings: value.showing(face), night: false, width: 132)
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(value.clockFace == face ? Color.accentColor : .clear, lineWidth: 3))
-                            Text(face.rawValue.capitalized).font(.footnote).foregroundStyle(value.clockFace == face ? .primary : .secondary)
-                        }
+        FacePreview(settings: value.showing(value.clockFace), night: false)
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 12)], spacing: 12) {
+            ForEach(WallSettings.Face.allCases, id: \.self) { face in
+                let chosen = value.clockFace == face
+                Button { Haptics.tick(); settings.wrappedValue.clockFace = face } label: {
+                    VStack(spacing: 8) {
+                        FacePreview(settings: value.showing(face), night: false, width: 132)
+                            .padding(3)
+                            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(chosen ? Color.primary : .clear, lineWidth: 1.75))
+                        Text(face.rawValue.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? .primary : .secondary)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(value.clockFace == face ? .isSelected : [])
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
-            .padding(.vertical, 4)
         }
         Swatches(title: value.clockFace == .luxury ? "Dial" : value.clockFace == .analog ? "Face" : "Colour",
                  palette: value.clockFace == .luxury ? WallPalette.dial : value.clockFace == .analog ? WallPalette.face : WallPalette.clock, settings: settings)
-        DisclosureGroup("More clock options") {
+        MoreOptions(label: "More clock options", inline: true) {
             if value.clockFace == .digital {
-                Picker("Digits", selection: settings.digitLayout) {
-                    Text("Side by side").tag(WallSettings.DigitLayout.inline)
-                    Text("Stacked").tag(WallSettings.DigitLayout.stacked)
-                }
-                Labelled("Size", "\(Int((value.digitScale * 100).rounded()))%") { Slider(value: settings.digitScale, in: 0.7...1.3, step: 0.05) }
+                SegmentedChoice(options: [(WallSettings.DigitLayout.inline, "Side by side"), (.stacked, "Stacked")], selection: settings.digitLayout)
+                SettingsSlider(title: "Size", value: "\(Int((value.digitScale * 100).rounded()))%", amount: settings.digitScale, range: 0.7...1.3, step: 0.05)
             }
             if hands {
                 HandSwatches(hand: settings.handColor)
-                Picker("Seconds hand", selection: settings.secondHand) {
-                    Text("Ticks").tag(WallSettings.SecondHand.tick)
-                    Text("Sweeps").tag(WallSettings.SecondHand.smooth)
-                    Text("None").tag(WallSettings.SecondHand.off)
-                }
+                SegmentedChoice(options: [(WallSettings.SecondHand.tick, "Ticks"), (.smooth, "Sweeps"), (.off, "None")], selection: settings.secondHand)
             }
-            Labelled("Brightness by day", "\(Int((value.clockBrightness * 100).rounded()))%") { Slider(value: settings.clockBrightness, in: 0.15...1, step: 0.05) }
+            SettingsSlider(title: "Brightness by day", value: "\(Int((value.clockBrightness * 100).rounded()))%", amount: settings.clockBrightness, range: 0.15...1, step: 0.05)
         }
     }
 
@@ -119,40 +98,25 @@ struct WallSettingsView: View {
             guard case .binarySensor(let sensor) = device, let words = Self.wakeClasses[sensor.sensorClass] else { return nil }
             return (device, words)
         }
-        Section {
-            Picker("Keep the screen awake", selection: settings.keepAwake) {
-                Text("Always").tag(WallSettings.KeepAwake.always)
-                Text("While in use").tag(WallSettings.KeepAwake.inUse)
-                Text("Never").tag(WallSettings.KeepAwake.never)
-            }
+        StackedRow(title: "Keep the screen awake",
+                   meta: value.keepAwake == .always ? "The screen stays on while Hearth is open. A touch, a door, lock, or garage changing, or a ring wakes it from rest."
+                   : value.keepAwake == .inUse ? "Stays on while in use and after the doorbell or a door, lock, or garage change, then the tablet's Auto-Lock takes over."
+                   : "The tablet's own Auto-Lock decides.") {
+            SegmentedChoice(options: [(WallSettings.KeepAwake.always, "Always"), (.inUse, "While in use"), (.never, "Never")], selection: settings.keepAwake)
             if value.keepAwake == .inUse {
-                Labelled("Stay awake for", "\(Int(value.awakeMinutes)) min") { Slider(value: settings.awakeMinutes, in: 1...30, step: 1) }
+                SettingsSlider(title: "Stay awake for", value: "\(Int(value.awakeMinutes)) min", amount: settings.awakeMinutes, range: 1...30)
             }
-            Toggle("A doorbell ring wakes the screen", isOn: settings.doorbellCall)
-        } header: {
-            Text("Waking")
-        } footer: {
-            Text(value.keepAwake == .always ? "The screen stays on while Hearth is open. A touch, a door, lock, or garage changing, or a ring wakes it from rest."
-                 : value.keepAwake == .inUse ? "Stays on while in use and after the doorbell or a door, lock, or garage change, then the tablet's Auto-Lock takes over."
-                 : "The tablet's own Auto-Lock decides.")
         }
         if !sensors.isEmpty {
-            Section {
-                ForEach(sensors, id: \.0.id) { device, words in
-                    Checkmark(title: device.name, detail: [device.room, words].compactMap(\.self).joined(separator: " · "), on: value.wakeSensors.contains(device.id)) {
-                        settings.wrappedValue.wakeSensors.toggle(device.id)
-                    }
-                }
-            } header: {
-                Text("Wake when someone walks by")
-            } footer: {
-                Text("Tick the sensors near this screen.")
+            StackedRow(title: "Wake when someone walks by", meta: "Tick the sensors near this screen.") {
+                Checklist(items: sensors.map { ($0.0, $0.1) }, chosen: settings.wakeSensors)
             }
         }
-        Section {
-            Toggle("Wake on approach", isOn: settings.wakeOnApproach)
-        } footer: {
-            Text("While the screen rests, the front camera looks twice a second for someone in front of it, and wakes for them. Nothing is recorded or sent, and the camera light stays on while it watches.")
+        PanelRow(title: "A doorbell ring wakes the screen", meta: "And shows the camera.") {
+            Toggle("A doorbell ring wakes the screen", isOn: settings.doorbellCall).labelsHidden()
+        }
+        PanelRow(title: "Wake on approach", meta: "While the screen rests, the front camera looks twice a second for someone in front of it. Nothing is recorded or sent, and the camera light stays on while it watches.") {
+            Toggle("Wake on approach", isOn: settings.wakeOnApproach).labelsHidden()
         }
     }
 
@@ -160,20 +124,27 @@ struct WallSettingsView: View {
 
     @ViewBuilder private func night(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
-        Section {
-            DatePicker("From", selection: time(settings.dimFrom), displayedComponents: .hourAndMinute)
-            DatePicker("Until", selection: time(settings.dimTo), displayedComponents: .hourAndMinute)
-            FacePreview(settings: value.showing(value.clockFace), night: true)
-                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-            Toggle("Red at night", isOn: settings.nightRed)
-            if value.nightRed {
-                Labelled("Red brightness", "\(Int((value.redBrightness * 100).rounded()))%") { Slider(value: settings.redBrightness, in: 0.05...0.6, step: 0.05) }
+        StackedRow(title: "At night", meta: value.nightRed ? "The dashboard dims and the clock turns a dim red, to light the room as little as possible." : "The dashboard and the clock dim.") {
+            HStack(spacing: 40) {
+                time("From", settings.dimFrom)
+                time("Until", settings.dimTo)
             }
-            Labelled("Dim the dashboard", "\(Int((value.dimLevel * 100).rounded()))%") { Slider(value: settings.dimLevel, in: 0...0.85, step: 0.05) }
-        } header: {
-            Text("At night")
-        } footer: {
-            Text(value.nightRed ? "The dashboard dims and the clock turns a dim red, to light the room as little as possible." : "The dashboard and the clock dim.")
+            FacePreview(settings: value.showing(value.clockFace), night: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            SettingsToggle(title: "Red at night", isOn: settings.nightRed)
+            MoreOptions(label: "Brightness at night", inline: true) {
+                if value.nightRed {
+                    SettingsSlider(title: "Red brightness", value: "\(Int((value.redBrightness * 100).rounded()))%", amount: settings.redBrightness, range: 0.05...0.6, step: 0.05)
+                }
+                SettingsSlider(title: "Dim the dashboard", value: "\(Int((value.dimLevel * 100).rounded()))%", amount: settings.dimLevel, range: 0...0.85, step: 0.05)
+            }
+        }
+    }
+
+    private func time(_ title: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.medium))
+            DatePicker(title, selection: date(text), displayedComponents: .hourAndMinute).labelsHidden()
         }
     }
 
@@ -190,43 +161,33 @@ struct WallSettingsView: View {
             default: false
             }
         }
-        Section {
-            Picker("Full-screen moments", selection: settings.moments) {
-                Text("Every device").tag(WallSettings.Moments.all)
-                Text("Chosen").tag(WallSettings.Moments.chosen)
-                Text("Off").tag(WallSettings.Moments.off)
-            }
-            if value.moments != .off { Toggle("Also while the screen rests", isOn: settings.momentsResting) }
+        StackedRow(title: "Full-screen moments",
+                   meta: (value.moments == .all ? "A light, lock, door, or garage changed elsewhere plays a short scene across the screen." : value.moments == .chosen ? "Only the devices ticked below play a scene across the screen." : "Changes stay on their tiles.") + " A water leak always shows.") {
+            SegmentedChoice(options: [(WallSettings.Moments.all, "Every device"), (.chosen, "Chosen devices"), (.off, "Off")], selection: settings.moments)
+            if value.moments != .off { SettingsToggle(title: "Also while the screen rests", isOn: settings.momentsResting) }
             if value.moments == .chosen {
-                ForEach(devices) { device in
-                    Checkmark(title: device.name, detail: [device.room, kinds[device.kind]].compactMap(\.self).joined(separator: " · "), on: value.momentDevices.contains(device.id)) {
-                        settings.wrappedValue.momentDevices.toggle(device.id)
-                    }
-                }
+                Checklist(items: devices.map { ($0, kinds[$0.kind] ?? "") }, chosen: settings.momentDevices)
             }
-        } header: {
-            Text("Full-screen moments")
-        } footer: {
-            Text((value.moments == .all ? "A light, lock, door, or garage changed elsewhere plays a short scene across the screen." : value.moments == .chosen ? "Only the devices ticked play a scene across the screen." : "Changes stay on their tiles.") + " A water leak always shows.")
         }
     }
 
     // MARK: Demo
 
     private var tryIt: some View {
-        Section {
-            Button("Motion in the hallway") { wall.simulate(.motion) }
-            Button("A doorbell ring") { wall.simulate(.doorbell) }
-            Button("The garage door, from another phone") { wall.simulate(.garage) }
-            Button("A light, from another phone") { wall.simulate(.light) }
-        } header: {
-            Text("Try it")
-        } footer: {
-            Text("The screen rests, then four seconds later wakes or plays its moment as it would at home.")
+        SettingsPanel {
+            StackedRow(title: "Try it", meta: "The screen rests, then four seconds later wakes or plays its moment as it would at home.") {
+                FlowLayout(spacing: 8) {
+                    Button("Motion in the hallway") { wall.simulate(.motion) }
+                    Button("A doorbell ring") { wall.simulate(.doorbell) }
+                    Button("The garage door, from another phone") { wall.simulate(.garage) }
+                    Button("A light, from another phone") { wall.simulate(.light) }
+                }
+                .buttonStyle(.settings(small: true))
+            }
         }
     }
 
-    private func time(_ text: Binding<String>) -> Binding<Date> {
+    private func date(_ text: Binding<String>) -> Binding<Date> {
         Binding {
             Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(WallSettings.minutes(text.wrappedValue)) * 60)
         } set: { date in
@@ -252,46 +213,32 @@ private extension Array where Element == String {
     }
 }
 
-/// A slider or other control under its title, with the value it is set to on the right.
-private struct Labelled<Control: View>: View {
-    let title: String
-    let value: String
-    @ViewBuilder var control: Control
-
-    init(_ title: String, _ value: String, @ViewBuilder control: () -> Control) {
-        self.title = title
-        self.value = value
-        self.control = control()
-    }
+/// Devices to tick, grouped by room as the web's device checklist, each with what it is under its name.
+private struct Checklist: View {
+    let items: [(Device, String)]
+    @Binding var chosen: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent(title, value: value)
-            control
-        }
-    }
-}
-
-private struct Checkmark: View {
-    let title: String
-    let detail: String
-    let on: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
-                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+        let rooms = Dictionary(grouping: items) { $0.0.room ?? "No room" }.sorted { $0.key < $1.key }
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(rooms, id: \.key) { room, list in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(room).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    ForEach(list, id: \.0.id) { device, detail in
+                        Toggle(isOn: Binding(get: { chosen.contains(device.id) }, set: { _ in chosen.toggle(device.id) })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(device.name)
+                                Text(detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .toggleStyle(CheckToggle())
+                    }
                 }
-                Spacer()
-                if on { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor) }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(SettingsInk.well))
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -303,7 +250,7 @@ private struct Swatches: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 ForEach(WallPalette.names, id: \.self) { name in
                     Swatch(color: palette[name]!.color, chosen: settings.clockColor == name) { settings.clockColor = name }
@@ -311,7 +258,7 @@ private struct Swatches: View {
                 }
                 ColorPicker("Your own colour", selection: Binding { Color(hex: settings.customColor) } set: { settings.customColor = WallPalette.hex($0); settings.clockColor = "custom" }, supportsOpacity: false)
                     .labelsHidden()
-                    .overlay(Circle().stroke(Color.accentColor, lineWidth: settings.clockColor == "custom" ? 2.5 : 0).padding(-4))
+                    .overlay(Circle().stroke(Color.primary, lineWidth: settings.clockColor == "custom" ? 2 : 0).padding(-4))
             }
         }
     }
@@ -322,7 +269,7 @@ private struct HandSwatches: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Hands")
+            Text("Hands").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 ForEach(WallPalette.handChoices, id: \.label) { choice in
                     Swatch(color: choice.hex.map(Color.init(hex:)), chosen: hand == choice.hex) { hand = choice.hex }
@@ -348,7 +295,7 @@ private struct Swatch: View {
                 .overlay(Circle().stroke(.primary.opacity(0.15), lineWidth: 1))
                 .frame(width: 28, height: 28)
                 .padding(3)
-                .overlay(Circle().stroke(chosen ? Color.accentColor : .clear, lineWidth: 2.5))
+                .overlay(Circle().stroke(chosen ? Color.primary : .clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
