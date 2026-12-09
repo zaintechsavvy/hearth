@@ -232,13 +232,13 @@ private struct AutomationRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 12) {
             Button(action: open) {
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 22)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(rule.name).font(.body.weight(.medium))
-                        Text(summary).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(rule.name).font(.body.weight(.medium)).lineLimit(1)
+                        Text(summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                         Text(meta).font(.caption).foregroundStyle(snoozed != nil && rule.enabled ? Color.tile("orange") : .secondary)
                     }
                     Spacer(minLength: 0)

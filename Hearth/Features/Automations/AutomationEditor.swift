@@ -70,8 +70,7 @@ struct AutomationEditor: View {
                 }
             }
         }
-        .presentationDetents([.large])
-        .presentationSizing(.page)
+        .presentationSizing(.form)
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
