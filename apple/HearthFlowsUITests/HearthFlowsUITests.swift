@@ -37,7 +37,7 @@ final class HearthFlowsUITests: XCTestCase {
         tab(app, "Activity").tap()
         XCTAssertFalse(app.buttons["newAutomation"].isHittable)
         tab(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Settings"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 5))
         tab(app, "Home").tap()
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 5))
     }
