@@ -42,6 +42,36 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 5))
     }
 
+    private func openSettings(_ app: XCUIApplication) {
+        let settings = tab(app, "Settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        if !settings.isSelected { settings.tap() }
+    }
+
+    func testSettingsOpensASection() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        openSettings(app)
+        let rooms = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Rooms'")).firstMatch
+        XCTAssertTrue(rooms.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Alex'")).firstMatch.exists)
+        rooms.tap()
+        XCTAssertTrue(app.buttons["Add Room"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kitchen'")).firstMatch.exists)
+    }
+
+    func testSettingsDeepLinkAndConfirmation() {
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "account")
+        openSettings(app)
+        let leave = app.buttons["Leave Demo Home"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 15))
+        leave.tap()
+        let confirm = app.buttons["Leave"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(leave.exists)
+    }
+
     func testSearchRunsAndOpens() {
         let app = launch("-demo", "YES")
         XCTAssertTrue(tab(app, "Search").waitForExistence(timeout: 10))
