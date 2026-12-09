@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The open player, over a backdrop drawn from the cover. A double tap on either half of the cover seeks ten seconds and
 /// further taps add to it; a single tap waits a moment, then hides the cover for the centred layout, whose title brings it
-/// back. Library, Up next, and the speakers open over it.
+/// back. Library, Up next, and the speakers open in a panel beside it where there is room, and in a sheet otherwise.
 struct PlayerView: View {
     enum Panel: String, Identifiable {
         case library, queue, speakers
@@ -18,6 +18,8 @@ struct PlayerView: View {
     @State private var seek = SeekController()
     @State private var art: LoadedArt?
     @State private var panel = UserDefaults.standard.string(forKey: "playerPanel").flatMap(Panel.init(rawValue:))
+    @State private var beside = UIDevice.current.userInterfaceIdiom == .pad
+    @State private var detent = PresentationDetent.large
 
     private var player: Player? {
         guard case .mediaPlayer(let player)? = store.snapshot?.device(playerId) else { return nil }
@@ -28,13 +30,20 @@ struct PlayerView: View {
         Group {
             if let player {
                 GeometryReader { proxy in
-                    let wide = proxy.size.width > 700 && proxy.size.width > proxy.size.height
-                    content(player, size: proxy.size, wide: wide)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    Group {
+                        if beside, let panel {
+                            besidePanel(panel, player, size: proxy.size)
+                        } else {
+                            content(player, size: proxy.size, wide: proxy.size.width > 700 && proxy.size.width > proxy.size.height)
+                        }
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .animation(.calm, value: panel)
                 }
+                .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { beside = $0 }
                 .background { backdrop }
                 .artwork(player.artwork, into: $art)
-                .sheet(item: $panel) { panel in sheet(panel, player) }
+                .sheet(item: Binding(get: { beside ? nil : panel }, set: { if !beside { panel = $0 } })) { panel in sheet(panel, player) }
             } else {
                 ContentUnavailableView("This player is gone", systemImage: "hifispeaker.slash")
                     .overlay(alignment: .topLeading) { closeButton.padding(20) }
@@ -76,7 +85,43 @@ struct PlayerView: View {
         }
         .padding(.horizontal, wide ? 48 : 28)
         .padding(.bottom, 12)
-        .animation(.spring(response: 0.5, dampingFraction: 0.86), value: showsCover)
+        .animation(.calm, value: showsCover)
+    }
+
+    /// The player in a column with the open panel beside it, as the web lays out a wide screen.
+    private func besidePanel(_ panel: Panel, _ player: Player, size: CGSize) -> some View {
+        let column = min(max(size.width * 0.4, 360), 460)
+        let side = min(column - 40, size.height * 0.4)
+        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
+        return HStack(spacing: 28) {
+            VStack(spacing: 0) {
+                header(player)
+                Spacer(minLength: 12)
+                if showsCover {
+                    cover(player, side: side).transition(.opacity)
+                    titleRow(player)
+                } else {
+                    bare(player).frame(maxHeight: .infinity)
+                }
+                controls(player)
+                Spacer(minLength: 12)
+                footer(player, roomy: column >= 440)
+            }
+            .frame(width: column)
+            panelContent(panel, player)
+                .environment(store)
+                .environment(music)
+                .background(.thinMaterial, in: shape)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Color.primary.opacity(0.08)) }
+                .shadow(color: .black.opacity(0.12), radius: 24, y: 10)
+                .padding(.vertical, 8)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .id(panel)
+        }
+        .padding(.horizontal, 32)
+        .padding(.bottom, 12)
+        .animation(.calm, value: showsCover)
     }
 
     private func header(_ player: Player) -> some View {
@@ -108,7 +153,7 @@ struct PlayerView: View {
             .overlay { SeekFlash(flash: seek.flash).clipShape(RoundedRectangle(cornerRadius: side * 0.06, style: .continuous)) }
             .shadow(color: (art?.tint ?? .black).opacity(scheme == .dark ? 0.55 : 0.4), radius: side * 0.12, y: side * 0.06)
             .scaleEffect(player.playing || player.title == nil ? 1 : 0.88)
-            .animation(.spring(response: 0.5, dampingFraction: 0.7), value: player.playing)
+            .animation(.smooth(duration: 0.45), value: player.playing)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { location in
                 seek.tap(SeekSide.of(location.x, width: side), player: player, music: music) { showsCover = false }
@@ -168,9 +213,11 @@ struct PlayerView: View {
     }
 
     private func footButton(_ title: String, symbol: String, panel: Panel, iconOnly: Bool = false) -> some View {
-        Button {
+        let open = beside && self.panel == panel
+        return Button {
             Haptics.tap()
-            self.panel = panel
+            self.panel = self.panel == panel ? nil : panel
+            detent = panel == .library ? .large : .medium
         } label: {
             Group {
                 if iconOnly { Image(systemName: symbol) } else { Label(title, systemImage: symbol) }
@@ -181,29 +228,36 @@ struct PlayerView: View {
                 .frame(minWidth: iconOnly ? 30 : nil)
                 .padding(.vertical, 6)
         }
-        .buttonStyle(.glass)
-        .controlSize(.large)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .glassEffect(open ? .regular.tint(Color.primary.opacity(0.22)).interactive() : .regular.interactive(), in: .capsule)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(open ? .isSelected : [])
     }
 
-    @ViewBuilder private func sheet(_ panel: Panel, _ player: Player) -> some View {
-        Group {
-            switch panel {
-            case .library: LibraryView(player: player)
-            case .queue: UpNextView(player: player)
-            case .speakers:
-                NavigationStack {
-                    ScrollView { SpeakerPicker(player: player).padding(20) }
-                        .navigationTitle("Play on")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { self.panel = nil } } }
-                }
+    @ViewBuilder private func panelContent(_ panel: Panel, _ player: Player) -> some View {
+        let close = { self.panel = nil }
+        switch panel {
+        case .library: LibraryView(player: player, onSpeakers: beside ? { self.panel = .speakers } : nil, onClose: close)
+        case .queue: UpNextView(player: player, onClose: close)
+        case .speakers:
+            NavigationStack {
+                ScrollView { SpeakerPicker(player: player).padding(.horizontal, 20).padding(.vertical, 12) }
+                    .navigationTitle(player.group.count > 1 ? "Playing on \(player.group.count) speakers" : "Play on")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { Button(role: .close, action: close) } }
+                    .containerBackground(.clear, for: .navigation)
             }
         }
-        .environment(store)
-        .environment(music)
-        .presentationDetents(panel == .library ? [.large] : [.medium, .large])
-        .presentationDragIndicator(.visible)
+    }
+
+    private func sheet(_ panel: Panel, _ player: Player) -> some View {
+        panelContent(panel, player)
+            .environment(store)
+            .environment(music)
+            .presentationDetents([.medium, .large], selection: $detent)
+            .presentationDragIndicator(.visible)
     }
 
     // MARK: Backdrop
