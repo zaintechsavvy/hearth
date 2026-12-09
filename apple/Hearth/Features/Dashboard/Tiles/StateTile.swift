@@ -25,6 +25,7 @@ struct StateTile: View {
 
     var body: some View {
         content
+            .animation(Motion.snappy, value: text)
             .tileSurface(tone)
             .opacity(device.available ? 1 : 0.55)
             .tileGesture(onTap: device.tapCommand == nil ? { open(tile.id) } : tap, onHold: { open(tile.id) })
@@ -45,9 +46,9 @@ struct StateTile: View {
                 Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(text)
-                        .font(large ? .title.weight(.medium) : .title3.weight(.medium))
+                        .font(large ? .title.weight(.semibold) : .title3.weight(.semibold))
                         .contentTransition(.interpolate)
-                    Text(tile.label ?? device.name).font(large ? .headline.weight(.medium) : .subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
+                    Text(tile.label ?? device.name).font(large ? .headline : .subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
                 }
                 Text(command.actionWord)
@@ -67,11 +68,11 @@ struct StateTile: View {
                     Text(text).font(.title3.weight(.medium)).monospacedDigit()
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: 28, weight: .light))
+                        .font(.system(size: 28, weight: .regular))
                         .foregroundStyle(tone == .rest ? Color.secondary : tint)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                Text(tile.label ?? device.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).wordLines(tile.label ?? device.name, 2)
+                Text(tile.label ?? device.name).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center).wordLines(tile.label ?? device.name, 2)
                 if device.kind != "sensor" { Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1) }
             }
             .foregroundStyle(tone.primary)
@@ -80,7 +81,7 @@ struct StateTile: View {
             HStack(spacing: 12) {
                 TileBadge(symbol: icon, tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
