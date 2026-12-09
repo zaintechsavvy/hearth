@@ -11,6 +11,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
     case thermostatMode(String)
     case thermostatPreset(String)
     case thermostatFan(String)
+    case thermostatFanTimer(Int?)
     case lock(Bool)
     case cover(String)
     case coverPosition(Double)
@@ -21,7 +22,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
     case announce(String)
     case media(MediaCommand)
 
-    private enum Key: String, CodingKey { case type, on, value, hue, saturation, kelvin, mode, preset, locked, action, speed, areas, code, item, message }
+    private enum Key: String, CodingKey { case type, on, value, hue, saturation, kelvin, mode, preset, locked, action, speed, areas, code, item, message, minutes }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -35,6 +36,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case "thermostatMode": self = .thermostatMode(try c.decode(String.self, forKey: .mode))
         case "thermostatPreset": self = .thermostatPreset(try c.decode(String.self, forKey: .preset))
         case "thermostatFan": self = .thermostatFan(try c.decode(String.self, forKey: .mode))
+        case "thermostatFanTimer": self = .thermostatFanTimer(try c.decodeIfPresent(Int.self, forKey: .minutes))
         case "lock": self = .lock(try c.decode(Bool.self, forKey: .locked))
         case "cover": self = .cover(try c.decode(String.self, forKey: .action))
         case "coverPosition": self = .coverPosition(try c.decode(Double.self, forKey: .value))
@@ -62,6 +64,7 @@ enum DeviceCommand: Codable, Hashable, Sendable {
         case .thermostatMode(let mode): try c.encode("thermostatMode", forKey: .type); try c.encode(mode, forKey: .mode)
         case .thermostatPreset(let preset): try c.encode("thermostatPreset", forKey: .type); try c.encode(preset, forKey: .preset)
         case .thermostatFan(let mode): try c.encode("thermostatFan", forKey: .type); try c.encode(mode, forKey: .mode)
+        case .thermostatFanTimer(let minutes): try c.encode("thermostatFanTimer", forKey: .type); try c.encode(minutes, forKey: .minutes)
         case .lock(let locked): try c.encode("lock", forKey: .type); try c.encode(locked, forKey: .locked)
         case .cover(let action): try c.encode("cover", forKey: .type); try c.encode(action, forKey: .action)
         case .coverPosition(let value): try c.encode("coverPosition", forKey: .type); try c.encode(value.rounded(), forKey: .value)
@@ -105,7 +108,11 @@ extension Device {
         case (.thermostat(var e), .targetTemperature(let value)): e.target = clamp(value, e.min, e.max); return .thermostat(e)
         case (.thermostat(var e), .thermostatMode(let mode)): e.mode = mode; return .thermostat(e)
         case (.thermostat(var e), .thermostatPreset(let preset)): e.preset = preset; return .thermostat(e)
-        case (.thermostat(var e), .thermostatFan(let mode)): e.fanMode = mode; return .thermostat(e)
+        case (.thermostat(var e), .thermostatFan(let mode)): e.fanMode = mode; e.fanUntil = nil; return .thermostat(e)
+        case (.thermostat(var e), .thermostatFanTimer(let minutes)):
+            e.fanMode = minutes == 0 ? FanTimer.rest(e.fanModes) ?? e.fanMode : "on"
+            e.fanUntil = minutes.flatMap { $0 > 0 ? ISO8601.string(Date().addingTimeInterval(Double($0) * 60)) : nil }
+            return .thermostat(e)
         case (.lock(var e), .lock(let locked)): e.state = locked ? "locked" : "unlocked"; return .lock(e)
         case (.cover(var e), .cover(let action)):
             e.state = action == "open" ? "opening" : action == "close" ? "closing" : "stopped"

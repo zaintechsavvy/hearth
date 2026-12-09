@@ -63,6 +63,7 @@ extension DemoHome {
 
     /// A made-up but steady history: a day's swing around the reading now, or a running total that climbs to it.
     static func history(_ device: Device, range: String) -> DeviceHistory {
+        if case .thermostat(let thermostat) = device, let value = thermostat.current { return indoor(value, target: thermostat.target ?? value, range: range) }
         guard case .sensor(let sensor) = device, let value = sensor.value else { return DeviceHistory(points: [], min: nil, max: nil, average: nil) }
         let span: Double = range == "30d" ? 30 * 86_400 : range == "7d" ? 7 * 86_400 : 86_400
         let step: Double = range == "30d" ? 6 * 3600 : range == "7d" ? 3600 : 900
@@ -76,6 +77,31 @@ extension DemoHome {
             default: value + sin((hours - 15 + seed) / 24 * 2 * .pi) * max(1.2, value * 0.06) + sin(hours * 1.3) * 0.25
             }
             return HistoryPoint(t: time * 1000, v: (v * 10).rounded() / 10)
+        }
+        let values = points.map(\.v)
+        return DeviceHistory(points: points, min: values.min(), max: values.max(), average: values.reduce(0, +) / Double(max(1, values.count)))
+    }
+
+    /// A room held near its setpoint: cooler overnight and through the early morning setback, warmer in the afternoon sun,
+    /// and the small ripple of the heating cycling on and off, ending at the reading now.
+    private static func indoor(_ value: Double, target: Double, range: String) -> DeviceHistory {
+        let span: Double = range == "30d" ? 30 * 86_400 : range == "7d" ? 7 * 86_400 : 86_400
+        let step: Double = range == "30d" ? 3 * 3600 : range == "7d" ? 3600 : 600
+        let end = Date().timeIntervalSince1970
+        let hour = { (time: Double) -> Double in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: time))
+            return Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60
+        }
+        let shape = { (time: Double) -> Double in
+            let h = hour(time), day = (time / 86_400).rounded(.down)
+            let setback = h < 6 ? -2.2 : h < 7.5 ? -2.2 * (7.5 - h) / 1.5 : h > 22.5 ? -2.2 * min(1, (h - 22.5) / 1.5) : 0
+            let sun = max(0, sin((h - 10) / 8 * .pi)) * 0.9
+            let cycle = sin(time / 2700 * 2 * .pi) * 0.12
+            return target - 0.4 + setback + sun + cycle + sin(day * 1.7) * 0.4
+        }
+        let shift = value - shape(end)
+        let points = stride(from: end - span, through: end, by: step).map { time in
+            HistoryPoint(t: time * 1000, v: ((shape(time) + shift * max(0, 1 - (end - time) / 7200)) * 10).rounded() / 10)
         }
         let values = points.map(\.v)
         return DeviceHistory(points: points, min: values.min(), max: values.max(), average: values.reduce(0, +) / Double(max(1, values.count)))

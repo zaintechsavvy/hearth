@@ -21,7 +21,7 @@ final class DemoHome {
         }
         let areas = [Self.everyday, Self.household, Self.gadgets]
         let devices: [Device] = areas.flatMap(\.devices) + [
-            .thermostat(Entity(base: base("thermostat", "Living room", "Living room"), state: Thermostat(unit: "C", current: 20.5, target: 22, min: 10, max: 30, step: 0.5, mode: "heat", modes: ["off", "heat", "cool", "auto"], action: "heating", humidity: 44, preset: "home", presets: ["home", "away", "eco", "sleep"], fanMode: "auto", fanModes: ["auto", "low", "medium", "high"]))),
+            .thermostat(Entity(base: base("thermostat", "Living room", "Living room"), state: Thermostat(unit: "C", current: 20.5, target: 22, min: 10, max: 30, step: 0.5, mode: "heat", modes: ["off", "heat", "cool", "auto"], action: "heating", humidity: 44, preset: "home", presets: ["home", "away", "eco", "sleep"], fanMode: "auto", fanModes: ["auto", "on"], fanTimer: "native"))),
             light("kitchen-pendants", "Pendants", "Kitchen", on: true, brightness: 80),
             light("living-lamp", "Floor lamp", "Living room", on: true, brightness: 45),
             light("porch", "Porch light", "Outside", on: false, brightness: 0, dimmable: false),
@@ -68,6 +68,14 @@ final class DemoHome {
             tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)),
             tile("dining", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)),
         ]
+        let climate = [
+            tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
+            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), at: ["8": Cell(column: 4, row: 0)]),
+            tile("front-lock", "lock", TileSize(2, 2), at: (6, 0)),
+            tile("kitchen-pendants", "light", TileSize(2, 1), at: (4, 2)), tile("living-lamp", "light", TileSize(2, 1), at: (6, 2)),
+            tile("dining", "light", TileSize(2, 2)), tile("bedroom-fan", "fan", TileSize(2, 2)), tile("garage", "cover", TileSize(2, 2)), tile("porch", "light", TileSize(2, 2)),
+            tile("activity", "activity", TileSize(4, 2)), tile("bedroom-window", "binary_sensor", TileSize(2, 2)), tile("back-door", "binary_sensor", TileSize(2, 2)),
+        ]
         let security = [
             tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
             tile("activity", "activity", TileSize(2, 2), at: (6, 0)),
@@ -97,7 +105,7 @@ final class DemoHome {
             ]),
         ]
         snapshot = HomeSnapshot(devices: devices, integrations: [IntegrationStatus(id: integration, name: "Demo home", ok: true, deviceCount: devices.count)], cameras: [], scenes: scenes,
-                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
+                                pages: [DashboardPage(id: "home", name: "Home", layout: layout), DashboardPage(id: "night", name: "Night", layout: night), DashboardPage(id: "climate", name: "Climate", layout: climate), DemoCameras.page, DemoMusic.page] + areas.compactMap(\.page), rooms: Array(Set(devices.compactMap(\.room))).sorted(),
                                 openMethod: "hold", pinLength: nil, widgets: areas.flatMap(\.widgets), transitReady: true, transitSample: true, sun: Self.sampleSun())
         data = areas.reduce(into: [:]) { $0.merge($1.data) { _, last in last } }
 
