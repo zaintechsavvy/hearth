@@ -92,3 +92,9 @@ Live Activities start locally from the stream. Push updates and push-to-start wo
 ## Cameras
 
 Cameras play live over HLS that Hearth relays, so AVPlayer sends the bearer token with every playlist and segment: Home Assistant cameras through `/api/devices/<id>/camera/hls`, and RTSP cameras through go2rtc's HLS at `/api/v1/cameras/<id>/hls/stream.m3u8`. When no frame plays, the tile shows a fresh still every two seconds and tries live again every two minutes, as the web does. iOS has no WebRTC without a package, so the doorbell's Talk is web only.
+
+### Apple Home
+
+Settings, Cameras, Apple Home has one switch per device, kept in `UserDefaults`, because HomeKit belongs to the device's Apple Account rather than the household. Turning it on makes the `HMHomeManager`, which asks for Home access; `Features/Cameras/HomeKit` lists every home's camera profiles with their room and reachability, streams with `HMCameraStreamControl` and takes stills with `HMCameraSnapshotControl`, both shown in `HMCameraView`. It lives under `Features` because HomeKit is not available to the extensions that share `Core`. Tiles link a camera as `homekit:<accessory UUID>`; on the web, and on a device that cannot see that home, the tile is a quiet stand-in rather than an error. An Apple Home doorbell rings the doorbell takeover while the app is open. HomeKit draws its video itself, so Picture in Picture is not offered for these cameras, and a saved snapshot is a drawing of the view.
+
+The simulator has no HomeKit cameras (the HomeKit Accessory Simulator does not stream video), so the demo home has a sample Apple Home camera, Garden, on its Cameras page once the switch is on; the permission prompt and its states are real. Signing needs the HomeKit capability on the App ID (`com.apple.developer.homekit` in `Config/Hearth.entitlements`).
