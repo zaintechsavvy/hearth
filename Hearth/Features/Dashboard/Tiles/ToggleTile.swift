@@ -61,13 +61,21 @@ struct ToggleTile: View {
     @ViewBuilder private var content: some View {
         switch (tile.size.columns, tile.size.rows) {
         case (1, 1):
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 symbol(28)
-                Text(tile.label ?? device.name)
-                    .font(.system(size: 12, weight: .medium))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.8)
+                VStack(spacing: 1) {
+                    Text(tile.label ?? device.name)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                    if !tile.options.flag("hideStatus") {
+                        Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
+                            .font(.system(size: 11))
+                            .foregroundStyle(error == nil ? tone.secondary : .red)
+                            .lineLimit(1)
+                    }
+                }
+                .multilineTextAlignment(.center)
             }
             .foregroundStyle(tone.primary)
             .padding(8)
@@ -105,7 +113,7 @@ struct ToggleTile: View {
                 TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
-                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1) }
+                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85) }
                 }
                 Spacer(minLength: 0)
             }
