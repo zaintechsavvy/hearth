@@ -3,6 +3,8 @@ import SwiftUI
 /// A camera filling the screen in either orientation, keeping the feed it was opened from so live video does not
 /// reconnect. A tap hides the controls; starting Picture in Picture closes it, and stopping one brings it back.
 struct CameraFullScreen: View {
+    static let zoomID = "camera"
+
     let feed: CameraFeed
     @Environment(\.dismiss) private var dismiss
     @State private var chrome = true
@@ -25,7 +27,7 @@ struct CameraFullScreen: View {
             }
             .overlay(alignment: .bottom) {
                 HStack(spacing: 14) {
-                    if !feed.isDemo {
+                    if feed.canListen {
                         CameraButton(label: feed.listening ? "Mute" : "Listen", symbol: feed.listening ? "speaker.wave.2.fill" : "speaker.slash", size: 50) { feed.listening.toggle() }
                     }
                     if feed.pictureInPicturePossible {
@@ -56,6 +58,8 @@ struct CameraPanel: View {
     var body: some View {
         if let snapshot = store.snapshot, let source = CameraSource(link: tile.link, in: snapshot) {
             CameraPanelContent(feed: CameraFeed(source: source, backend: store.backend)).id(source)
+        } else if HomeKitCameras.id(tile.link) != nil {
+            ContentUnavailableView("Apple Home camera", systemImage: "homekit", description: Text(HomeKitAwayTile.hint))
         } else {
             ContentUnavailableView("This camera is no longer connected", systemImage: "video.slash")
         }
@@ -66,6 +70,7 @@ private struct CameraPanelContent: View {
     @State var feed: CameraFeed
     @State private var fullScreen = false
     @State private var notice: CameraNotice?
+    @Namespace private var zoom
 
     var body: some View {
         VStack(spacing: 18) {
@@ -74,6 +79,7 @@ private struct CameraPanelContent: View {
                 .overlay(alignment: .bottomLeading) { CameraChip(feed: feed).padding(10) }
                 .overlay(alignment: .top) { CameraNoticeView(notice: notice).padding(10) }
                 .clipShape(.rect(cornerRadius: Tiles.radius, style: .continuous))
+                .matchedTransitionSource(id: CameraFullScreen.zoomID, in: zoom)
                 .onTapGesture { fullScreen = true }
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
@@ -92,7 +98,7 @@ private struct CameraPanelContent: View {
         }
         .padding(.top, 8)
         .task(id: feed.attempt) { await feed.run() }
-        .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed) }
+        .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed).navigationTransition(.zoom(sourceID: CameraFullScreen.zoomID, in: zoom)) }
         .onChange(of: feed.restore) { _, restore in
             guard restore else { return }
             feed.restore = false

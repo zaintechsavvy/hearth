@@ -1,6 +1,7 @@
 import Foundation
 
-/// The demo home's cameras, showing the sample stills the web demo uses, and its doorbell, which rings from Settings.
+/// The demo home's cameras, showing the sample stills the web demo uses, its doorbell, which rings from Settings, and a
+/// tile for the sample Apple Home camera, which shows once Apple Home is on in Settings, Cameras.
 enum DemoCameras {
     static let doorbell = "demo:doorbell"
     static let samples = ["demo:front-camera": "front-door-doorbell", "demo:backyard-camera": "backyard-wyze"]
@@ -22,6 +23,7 @@ enum DemoCameras {
         SavedTile(id: "cameras-front", kind: "camera", link: "demo:front-camera", size: TileSize(4, 3), at: ["8": Cell(column: 0, row: 0)]),
         SavedTile(id: "cameras-backyard", kind: "camera", link: "demo:backyard-camera", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 0)]),
         SavedTile(id: "cameras-doorbell", kind: "event", link: doorbell, size: TileSize(2, 1), at: ["8": Cell(column: 0, row: 3)]),
+        SavedTile(id: "cameras-garden", kind: "camera", link: "homekit:sample-garden", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 3)]),
     ])
 
     @MainActor static func ring(_ store: HomeStore) async {

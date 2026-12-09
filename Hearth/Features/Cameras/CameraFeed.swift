@@ -1,12 +1,14 @@
 import AVFoundation
 import AVKit
+import HomeKit
 import Observation
 import Photos
 import UIKit
 
 /// One camera's picture, as `integration-camera-tile.tsx` plays it: live HLS relayed through Hearth once a frame has
 /// actually played, falling back to a fresh still every two seconds that tries live again every two minutes. With
-/// `every`, it shows a still that often instead, and plays live for two minutes after `watch()`.
+/// `every`, it shows a still that often instead, and plays live for two minutes after `watch()`. An Apple Home camera
+/// streams through HomeKit the same way, shown by `HMCameraView` rather than a player.
 @MainActor
 @Observable
 final class CameraFeed {
@@ -28,6 +30,7 @@ final class CameraFeed {
 
     let source: CameraSource
     let every: Double?
+    let homeKit: HomeKitCamera?
     private(set) var status: Status = .connecting
     private(set) var still: UIImage?
     private(set) var player: AVPlayer?
@@ -40,6 +43,7 @@ final class CameraFeed {
     var listening = false {
         didSet {
             player?.isMuted = !listening
+            homeKit?.listening = listening
             if listening { Self.activateAudio(mixing: false) }
         }
     }
@@ -48,19 +52,32 @@ final class CameraFeed {
     @ObservationIgnored private var pip: AVPictureInPictureController?
     @ObservationIgnored private var pipDelegate: PictureInPictureDelegate?
     @ObservationIgnored private var watchTimer: Task<Void, Never>?
+    /// The camera view showing what the feed shows now, which saving draws, as HomeKit hands out no image data.
+    @ObservationIgnored weak var homeKitView: HMCameraView?
 
     init(source: CameraSource, backend: Backend, every: Double? = nil) {
         self.source = source
         self.backend = backend
         self.every = every
+        homeKit = if case .homeKit(let id) = source.origin { HomeKitCameras.shared.camera(id) } else { nil }
     }
 
-    var isDemo: Bool { if case .demo = backend { true } else { false } }
+    var isDemo: Bool {
+        if let homeKit { return homeKit.sample != nil }
+        if case .demo = backend { return true }
+        return false
+    }
+
+    var canListen: Bool { homeKit.map(\.canListen) ?? !isDemo }
     var pictureInPicturePossible: Bool { player != nil && status == .live && AVPictureInPictureController.isPictureInPictureSupported() }
 
     // MARK: Running
 
     func run() async {
+        if let homeKit {
+            await runHomeKit(homeKit)
+            return
+        }
         if isDemo {
             still = source.demoSample.flatMap(UIImage.init(named:))
             status = still == nil ? .offline : .picture
@@ -127,8 +144,41 @@ final class CameraFeed {
         }
     }
 
+    private func runHomeKit(_ camera: HomeKitCamera) async {
+        if let sample = camera.sample {
+            still = UIImage(named: sample)
+            status = still == nil ? .offline : .picture
+            return
+        }
+        if let every, !watching {
+            var failures = 0
+            while !Task.isCancelled {
+                if await camera.takeSnapshot() {
+                    failures = 0
+                    status = .picture
+                } else if camera.snapshot == nil || !camera.reachable {
+                    failures += 1
+                    guard failures < Self.pictureFailures else {
+                        status = .offline
+                        return
+                    }
+                }
+                try? await Task.sleep(for: .seconds(every))
+            }
+            return
+        }
+        camera.watch()
+        defer { camera.unwatch() }
+        if camera.snapshot == nil { Task { _ = await camera.takeSnapshot() } }
+        while !Task.isCancelled {
+            status = camera.stream != nil ? .live : !camera.reachable ? .offline : camera.snapshot != nil ? .picture : .connecting
+            if status == .offline { return }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+    }
+
     private func loadStill(_ client: APIClient) async -> Bool {
-        guard let data = try? await client.download(source.snapshotPath),
+        guard let path = source.snapshotPath, let data = try? await client.download(path),
               let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value else { return false }
         still = image
         return true
@@ -184,18 +234,27 @@ final class CameraFeed {
     /// Keeps a full-size picture from the camera in Photos, asking only to add to the library.
     func saveSnapshot() async throws {
         let data: Data
-        switch backend {
-        case .demo:
+        if homeKit != nil, !isDemo {
+            guard let view = homeKitView, view.cameraSource != nil, let jpeg = Self.render(view) else { throw Failure(errorDescription: "There is no picture to save.") }
+            data = jpeg
+        } else if case .server(let client) = backend, !isDemo, let path = source.snapshotPath {
+            data = try await client.download(path)
+        } else {
             guard let jpeg = still?.jpegData(compressionQuality: 0.92) else { throw Failure(errorDescription: "There is no picture to save.") }
             data = jpeg
-        case .server(let client):
-            data = try await client.download(source.snapshotPath)
         }
         let access = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard access == .authorized || access == .limited else { throw Failure(errorDescription: "Allow Hearth to add to Photos in Settings, then try again.") }
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
         }
+    }
+
+    private static func render(_ view: UIView) -> Data? {
+        let format = UIGraphicsImageRendererFormat(for: view.traitCollection)
+        return UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }.jpegData(compressionQuality: 0.92)
     }
 
     // MARK: Picture in Picture

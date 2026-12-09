@@ -31,6 +31,7 @@ struct CamerasSettings: View {
                 if viaHomeAssistant { MoreOptions { relayRow } }
             }
             SettingsError()
+            HomeKitSettings()
         }
         .sheet(isPresented: $adding) { AddCameraSheet().environment(model) }
         .onAppear { relay = model.settings?.relayUrl ?? "" }
