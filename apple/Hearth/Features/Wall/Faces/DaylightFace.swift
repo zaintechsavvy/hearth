@@ -21,6 +21,16 @@ struct DaylightFace: View {
         return (false, since / night, night - since)
     }
 
+    /// Sunrise or sunset with its time, side by side, or the label over the time where the screen is narrow.
+    private func moment(_ label: String, _ time: String, stacked: Bool, alignment: HorizontalAlignment) -> some View {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: alignment, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            Text(label).fontWeight(.regular).opacity(0.58)
+            Text(time)
+        }
+        .fixedSize()
+    }
+
     private static func span(_ minutes: Double) -> String {
         let hours = Int(minutes / 60), mins = Int((minutes.truncatingRemainder(dividingBy: 60)).rounded())
         return hours > 0 ? "\(hours) h \(mins) min" : "\(mins) min"
@@ -87,13 +97,13 @@ struct DaylightFace: View {
                     .frame(height: horizon - h * 0.04, alignment: .bottom)
                     HStack(alignment: .firstTextBaseline) {
                         Group {
-                            if sun != nil { HStack(spacing: 6) { Text("Sunrise").fontWeight(.regular).opacity(0.58); Text(ClockWords.time(rise)) } }
+                            if sun != nil { moment("Sunrise", ClockWords.time(rise), stacked: w < 520, alignment: .leading) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Text(sun == nil ? "Set the home's location to follow the sun" : position.up ? "\(Self.span(position.left)) of daylight left" : "Sunrise in \(Self.span(position.left))")
-                            .fontWeight(.regular).opacity(0.58).fixedSize()
+                            .fontWeight(.regular).opacity(0.58).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
                         Group {
-                            if sun != nil { HStack(spacing: 6) { Text("Sunset").fontWeight(.regular).opacity(0.58); Text(ClockWords.time(set)) } }
+                            if sun != nil { moment("Sunset", ClockWords.time(set), stacked: w < 520, alignment: .trailing) }
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }

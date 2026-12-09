@@ -42,7 +42,7 @@ final class HomeStore {
     init(backend: Backend) {
         self.backend = backend
         if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
-        else { snapshot = Self.cached() }
+        else if case .server(let client) = backend { snapshot = Self.cached(for: client.server) }
     }
 
     var isDemo: Bool { if case .demo = backend { true } else { false } }
@@ -68,7 +68,7 @@ final class HomeStore {
         stream = nil
         watchdog = nil
         live = false
-        if let snapshot { Self.cache(snapshot) }
+        if case .server(let client) = backend, let snapshot { Self.cache(snapshot, for: client.server) }
     }
 
     /// Waking loads the home at once and reopens the stream unless it was heard from lately.
@@ -452,16 +452,25 @@ final class HomeStore {
 
     private static var cacheURL: URL { AppGroup.snapshotURL }
 
-    private static func cached() -> HomeSnapshot? {
+    private static let cacheServerKey = "cachedHomeServer"
+
+    /// The last home this server sent; a cache written for another server, or by the demo, is dropped unread.
+    private static func cached(for server: URL) -> HomeSnapshot? {
+        guard UserDefaults.standard.string(forKey: cacheServerKey) == server.absoluteString else {
+            clearCache()
+            return nil
+        }
         guard let data = try? Data(contentsOf: cacheURL) else { return nil }
         return try? JSONDecoder().decode(HomeSnapshot.self, from: data)
     }
 
-    private static func cache(_ snapshot: HomeSnapshot) {
+    private static func cache(_ snapshot: HomeSnapshot, for server: URL) {
         try? JSONEncoder().encode(snapshot).write(to: cacheURL, options: .atomic)
+        UserDefaults.standard.set(server.absoluteString, forKey: cacheServerKey)
     }
 
     static func clearCache() {
         try? FileManager.default.removeItem(at: cacheURL)
+        UserDefaults.standard.removeObject(forKey: cacheServerKey)
     }
 }

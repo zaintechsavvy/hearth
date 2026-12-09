@@ -4,6 +4,7 @@ import SwiftUI
 struct WallSettingsView: View {
     @Environment(WallController.self) private var wall
     @Environment(HomeStore.self) private var store
+    @Environment(AppModel.self) private var app
 
     private static let wakeClasses = ["motion": "Motion sensor", "occupancy": "Presence sensor", "door": "Door sensor", "opening": "Opening sensor", "garage": "Garage door sensor"]
 
@@ -15,6 +16,15 @@ struct WallSettingsView: View {
                 PanelRow(icon: "ipad", title: "Use this screen as a wall tablet",
                          meta: "Always on, dimmed at night, and resting on a clock. These settings stay on this device, so each tablet can behave differently.") {
                     Toggle("Use this screen as a wall tablet", isOn: $wall.settings.enabled.animation(.smooth)).labelsHidden()
+                }
+                if !settings.enabled {
+                    StackedRow(title: "Resting on a clock", meta: "When no one is using it, the screen rests on a clock like this, then dims at night.") {
+                        FacePreview(settings: settings, night: false)
+                        if !store.isDemo, let url = URL(string: app.server) {
+                            Link("How it works", destination: URL(string: "guide#wall", relativeTo: url) ?? url)
+                                .font(.subheadline.weight(.medium)).underline().tint(.primary)
+                        }
+                    }
                 }
             }
             if settings.enabled {
