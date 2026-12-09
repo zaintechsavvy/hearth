@@ -2,14 +2,14 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Favourite devices and scenes as tappable tiles: four on a small widget or in StandBy, eight on a medium, twelve on a large.
+/// Favourite devices and scenes as tappable tiles: two on a small widget or in StandBy, four on a medium, eight on a large,
+/// each wide enough that its name reads in full.
 struct HomeWidgetView: View {
     let entry: HomeWidgetEntry
     let family: WidgetFamily
 
-    static func capacity(_ family: WidgetFamily) -> Int { family == .systemSmall ? 4 : family == .systemMedium ? 8 : 12 }
-
-    private var columns: Int { family == .systemMedium ? 4 : family == .systemLarge ? 3 : 2 }
+    private var capacity: Int { family == .systemSmall ? 2 : family == .systemMedium ? 4 : 8 }
+    private var columns: Int { family == .systemSmall ? 1 : 2 }
 
     var body: some View {
         Group {
@@ -21,13 +21,13 @@ struct HomeWidgetView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             } else {
-                let tiles = Array(entry.tiles.prefix(Self.capacity(family)))
+                let tiles = Array(entry.tiles.prefix(capacity))
                 Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                    ForEach(0..<(Self.capacity(family) / columns), id: \.self) { row in
+                    ForEach(0..<(capacity / columns), id: \.self) { row in
                         GridRow {
                             ForEach(0..<columns, id: \.self) { column in
                                 let index = row * columns + column
-                                if index < tiles.count { WidgetTileButton(tile: tiles[index], compact: family != .systemLarge) } else { Color.clear }
+                                if index < tiles.count { WidgetTileButton(tile: tiles[index]) } else { Color.clear }
                             }
                         }
                     }
@@ -43,29 +43,31 @@ struct HomeWidgetView: View {
 
 struct WidgetTileButton: View {
     let tile: WidgetTile
-    var compact = true
 
     var body: some View {
         switch tile.action {
         case .device(let device, let action): Button(intent: DeviceActionIntent(device: device, action: action)) { face }.buttonStyle(.plain)
-        case .scene(let scene): Button(intent: RunSceneIntent(scene: scene)) { face }.buttonStyle(.plain)
+        case .scene(let scene): Button(intent: SceneButtonIntent(scene: scene)) { face }.buttonStyle(.plain)
         case .none: face
         }
     }
 
     private var face: some View {
-        let shape = RoundedRectangle(cornerRadius: compact ? 16 : 18, style: .continuous)
-        return VStack(alignment: .leading, spacing: 2) {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return HStack(spacing: 8) {
             Image(systemName: tile.symbol)
-                .font(compact ? .subheadline : .title3)
+                .font(.subheadline)
                 .symbolVariant(tile.active ? .fill : .none)
+                .frame(width: 20)
                 .widgetAccentable()
-            Spacer(minLength: 0)
-            Text(tile.name).font(.caption.weight(.medium)).lineLimit(1)
-            Text(tile.state).font(.caption2).opacity(0.7).lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tile.name).font(.caption.weight(.medium)).lineLimit(2).minimumScaleFactor(0.8)
+                Text(tile.state).font(.caption2).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
         .foregroundStyle(tile.active ? Color.litInk : .white)
-        .padding(compact ? 8 : 10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background {
             if tile.active {

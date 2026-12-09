@@ -59,7 +59,7 @@ struct HearthActivityTrailing: View {
                 .font(.title2.monospacedDigit().weight(.medium))
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 110, alignment: .trailing)
-        } else if attributes.kind == .garage, state.state != "Closed", state.state != "Closing" {
+        } else if attributes.kind == .garage, !state.moving, state.state != "Closed" {
             Button(intent: CloseGarageActivityIntent(deviceId: attributes.sourceId)) {
                 Label("Close", systemImage: "chevron.down").font(.subheadline.weight(.medium))
             }

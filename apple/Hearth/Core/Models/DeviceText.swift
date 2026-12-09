@@ -28,7 +28,7 @@ extension Device {
         guard available else { return ("Not responding", false) }
         switch self {
         case .light, .fan:
-            return (!isOn || level == 0 ? "Off" : hasLevel ? "\(Int(level.rounded()))%" : "On", isOn)
+            return (!isOn || hasLevel && level == 0 ? "Off" : hasLevel ? "\(Int(level.rounded()))%" : "On", isOn)
         case .switch(let e):
             return (e.on ? "On" : "Off", e.on)
         case .lock(let e):

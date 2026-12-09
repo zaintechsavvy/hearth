@@ -89,14 +89,17 @@ struct StatusWidgetView: View {
         case .accessoryInline:
             Label(entry.kind == .temperature ? "\(entry.state) \(entry.name.lowercased() == "inside" ? "" : entry.name)" : "\(entry.name) \(entry.state.lowercased())", systemImage: entry.symbol)
         default:
-            HStack(spacing: 8) {
-                Image(systemName: entry.symbol).font(.title2).symbolVariant(entry.active ? .fill : .none).widgetAccentable()
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(entry.name).font(.headline).lineLimit(1).widgetAccentable()
-                    Text(detail).font(.subheadline).lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Label {
+                    Text(entry.name).lineLimit(1).minimumScaleFactor(0.8)
+                } icon: {
+                    Image(systemName: entry.symbol).symbolVariant(entry.active ? .fill : .none)
                 }
-                Spacer(minLength: 0)
+                .font(.headline)
+                .widgetAccentable()
+                Text(detail).font(.subheadline).lineLimit(2).minimumScaleFactor(0.8)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

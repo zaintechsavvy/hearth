@@ -24,6 +24,17 @@ struct CameraSource: Hashable, Sendable {
         }
     }
 
+    /// The camera a notification is about: a camera Hearth relays, a camera device, or the camera a doorbell shows.
+    init?(notifying id: String, in snapshot: HomeSnapshot) {
+        if snapshot.cameras.contains(where: { $0.id == id }) {
+            self.init(link: "camera:\(id)", in: snapshot)
+        } else if case .event(let bell)? = snapshot.device(id), let camera = bell.camera {
+            self.init(link: camera, in: snapshot)
+        } else {
+            self.init(link: id, in: snapshot)
+        }
+    }
+
     var snapshotPath: String {
         switch origin {
         case .relay(let id): "/api/cameras/\(APIClient.escape(id))/snapshot"
