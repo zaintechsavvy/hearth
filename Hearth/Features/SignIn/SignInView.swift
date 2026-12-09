@@ -13,6 +13,7 @@ struct SignInView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var shown = false
+    @State private var choosingServer = false
     @FocusState private var field: Field?
 
     private enum Field { case server, name, email, password }
@@ -55,8 +56,8 @@ struct SignInView: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(creating ? "Make your account" : "Welcome home").font(.largeTitle.weight(.medium)).contentTransition(.opacity)
-                Text(creating ? "Your home, rooms, and dashboard live on your Hearth server." : "Sign in to see your rooms, cameras, and climate.")
+                Text(creating ? "Make yourself at home" : "Welcome home").font(.largeTitle.weight(.medium)).contentTransition(.opacity)
+                Text(creating ? "Create an account to start connecting your devices." : "Sign in to see your rooms, cameras, and climate.")
                     .font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
             }
 
@@ -86,7 +87,7 @@ struct SignInView: View {
             }
 
             VStack(alignment: .leading, spacing: 14) {
-                input("Hearth address", text: $server, focus: .server, content: .URL, keyboard: .URL)
+                if choosingServer { input("Hearth address", text: $server, focus: .server, content: .URL, keyboard: .URL) }
                 if creating { input("Name", text: $name, focus: .name, content: .name, keyboard: .default) }
                 input("Email", text: $email, focus: .email, content: .username, keyboard: .emailAddress)
                 VStack(alignment: .leading, spacing: 6) {
@@ -107,6 +108,7 @@ struct SignInView: View {
                             .foregroundStyle(.secondary)
                     }
                     .fieldBox()
+                    if creating { PasswordRules(password: password) }
                 }
             }
 
@@ -115,7 +117,7 @@ struct SignInView: View {
             }
 
             Button(action: submit) {
-                Text(busy ? (creating ? "Making your account" : "Signing in") : creating ? "Make my account" : "Sign in")
+                Text(busy ? (creating ? "Creating your account" : "Signing in") : creating ? "Create account" : "Sign in")
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color(uiColor: .systemBackground))
                     .frame(maxWidth: .infinity, minHeight: 50)
@@ -127,7 +129,7 @@ struct SignInView: View {
             .disabled(!canSubmit)
 
             HStack(spacing: 4) {
-                Text(creating ? "Have an account?" : "New to Hearth?").foregroundStyle(.secondary)
+                Text(creating ? "Already have an account?" : "New to Hearth?").foregroundStyle(.secondary)
                 Button(creating ? "Sign in" : "Create an account") {
                     withAnimation(.smooth) { creating.toggle() }
                     error = nil
@@ -137,13 +139,25 @@ struct SignInView: View {
             }
             .font(.subheadline)
             .frame(maxWidth: .infinity)
+
+            if !choosingServer {
+                Button {
+                    withAnimation(.smooth) { choosingServer = true }
+                    field = .server
+                } label: {
+                    Text("Your own Hearth? \(Text("Use a different address").underline().foregroundStyle(.primary))").foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+            }
         }
         .padding(24)
         .glassEffect(.regular, in: .rect(cornerRadius: 32))
         .animation(.smooth, value: error)
     }
 
-    private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty && (!creating || !name.isEmpty) }
+    private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty && (!creating || (!name.isEmpty && PasswordRules.strong(password))) }
 
     private var line: some View { Rectangle().fill(.primary.opacity(0.12)).frame(height: 1) }
 
@@ -165,7 +179,6 @@ struct SignInView: View {
 
     private func submit() {
         guard canSubmit else { return }
-        if creating, password.count < 10 { error = "Use a password of at least 10 characters."; return }
         busy = true
         error = nil
         Task {
@@ -175,6 +188,37 @@ struct SignInView: View {
             }
             busy = false
         }
+    }
+}
+
+/// The web's password strength: what makes a good password, ticked off as it is typed.
+private struct PasswordRules: View {
+    let password: String
+
+    private static func checks(_ password: String) -> [(String, Bool)] {
+        [
+            ("At least 10 characters", password.count >= 10),
+            ("Upper and lower case letters", password.contains(where: \.isUppercase) && password.contains(where: \.isLowercase)),
+            ("A number or a symbol", password.contains { $0.isNumber || $0.isPunctuation || $0.isSymbol }),
+        ]
+    }
+
+    static func strong(_ password: String) -> Bool {
+        let met = checks(password)
+        return met[0].1 && met.filter(\.1).count >= 2
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Self.checks(password), id: \.0) { rule, met in
+                Label(rule, systemImage: met ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(met ? Color.primary : .secondary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .font(.footnote)
+        .padding(.top, 2)
+        .animation(.smooth(duration: 0.2), value: password)
     }
 }
 
