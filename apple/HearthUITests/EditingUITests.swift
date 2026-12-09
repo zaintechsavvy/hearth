@@ -10,24 +10,17 @@ final class EditingUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func launch() {
-        app.launchArguments = ["-demo", "YES", "-page", "home", "-tile", ""]
+    /// The night page keeps its lights above the fold on a phone, where the home page's thermostat would need scrolling past.
+    private func launch(page: String = "home") {
+        app.launchArguments = ["-demo", "YES", "-page", page, "-tile", ""]
         app.launch()
-        XCTAssertTrue(tile("tile-dining").waitForExistence(timeout: 15))
+        XCTAssertTrue(tile(page == "home" ? "tile-dining" : "tile-bedside").waitForExistence(timeout: 15))
     }
 
     private func edit() {
         launch()
         tile("tile-porch").press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
-    }
-
-    /// Scrolls until the element sits clear of the bars, since a press at a coordinate never scrolls by itself.
-    private func reveal(_ element: XCUIElement) {
-        let visible = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 140)
-        for _ in 0..<6 where !visible.contains(element.frame) {
-            element.frame.midY > visible.midY ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
-        }
     }
 
     private func tile(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
@@ -57,11 +50,11 @@ final class EditingUITests: XCTestCase {
 
     func testHoldThenDragReordersInOneTouch() {
         launch()
-        let moving = tile("tile-dining"), target = tile("tile-bedside")
-        reveal(target)
+        let moving = tile("tile-front-lock"), target = tile("tile-garage")
         let start = moving.frame, destination = target.frame
         let away = hypot(start.midX - destination.midX, start.midY - destination.midY)
-        moving.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.4)
+        moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.8, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.4)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
         let moved = expectation(for: NSPredicate { _, _ in hypot(moving.frame.midX - destination.midX, moving.frame.midY - destination.midY) < away / 2 }, evaluatedWith: nil)
         wait(for: [moved], timeout: 4)
@@ -108,15 +101,26 @@ final class EditingUITests: XCTestCase {
     }
 
     func testHoldAndDragDimsALight() {
-        launch()
-        let lamp = tile("tile-living-lamp")
-        reveal(lamp)
-        let before = light("tile-living-lamp", named: "Floor lamp").label
+        launch(page: "night")
+        let lamp = tile("tile-bedside")
+        let before = light("tile-bedside", named: "Bedside lamp").label
         lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
             .press(forDuration: 0.3, thenDragTo: lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)), withVelocity: .default, thenHoldForDuration: 0.1)
-        let changed = expectation(for: NSPredicate { _, _ in self.light("tile-living-lamp", named: "Floor lamp").label != before }, evaluatedWith: nil)
+        let changed = expectation(for: NSPredicate { _, _ in self.light("tile-bedside", named: "Bedside lamp").label != before }, evaluatedWith: nil)
         wait(for: [changed], timeout: 4)
         XCTAssertFalse(done.exists)
         snap("drag-to-dim")
+    }
+
+    func testSelectAndDelete() {
+        edit()
+        app.buttons["Select"].tap()
+        tile("tile-dining").tap()
+        tile("tile-bedside").tap()
+        XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 3))
+        snap("select")
+        app.buttons["Delete"].tap()
+        XCTAssertFalse(tile("tile-dining").waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
     }
 }
