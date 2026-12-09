@@ -44,6 +44,8 @@ struct ThermostatTile: View {
     @State private var pending: Task<Void, Never>?
     @State private var error: String?
     @State private var roomy = false
+    @State private var pulse: Color = .clear
+    @State private var pulsing = 0.0
 
     private var target: Double? { draft ?? device.target }
     private var wide: Bool { tile.size.columns >= 4 }
@@ -92,6 +94,7 @@ struct ThermostatTile: View {
     private func dial(_ target: Double) -> some View {
         HStack(spacing: 24) {
             ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, accent: device.accent, disabled: device.off, armDelay: 0.25) { value in
+                if value != target { flash(value > target ? 1 : -1) }
                 draft = value
                 pending?.cancel()
                 pending = nil
@@ -225,8 +228,18 @@ struct ThermostatTile: View {
     }
 
     private var glow: some View {
-        RadialGradient(colors: [(device.accent ?? .clear).opacity(device.heating || device.cooling ? 0.42 : 0.16), .clear], center: device.cooling ? .bottom : .top, startRadius: 0, endRadius: 360)
-            .animation(.smooth(duration: 0.6), value: device.accent)
+        ZStack {
+            RadialGradient(colors: [(device.accent ?? .clear).opacity(device.heating || device.cooling ? 0.42 : 0.16), .clear], center: device.cooling ? .bottom : .top, startRadius: 0, endRadius: 360)
+                .animation(.smooth(duration: 0.6), value: device.accent)
+            RadialGradient(colors: [pulse.opacity(0.5 * pulsing), .clear], center: pulse == .cool ? .bottom : .top, startRadius: 0, endRadius: 380)
+        }
+    }
+
+    /// Warms the tile while the target goes up and cools it while it goes down, fading over two seconds, as the web's does.
+    private func flash(_ direction: Double) {
+        pulse = direction > 0 ? .warm : .cool
+        withAnimation(.easeOut(duration: 0.15)) { pulsing = 1 }
+        withAnimation(.easeOut(duration: 1.7).delay(0.15)) { pulsing = 0 }
     }
 
     private func nudge(_ direction: Double) {
@@ -234,16 +247,19 @@ struct ThermostatTile: View {
         let next = min(device.max, max(device.min, ((current + direction * device.step) / device.step).rounded() * device.step))
         guard next != current else { return }
         Haptics.tick()
+        flash(direction)
         draft = next
         schedule(next)
     }
 
+    /// Waits for the taps or the drag to stop, then sends in a task of its own, so a newer change cancels only the wait
+    /// and never a request already on its way.
     private func schedule(_ next: Double) {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
-            await commit(next)
+            Task { await commit(next) }
         }
     }
 
@@ -252,17 +268,23 @@ struct ThermostatTile: View {
             try await store.send(.thermostat(device), .targetTemperature(value))
             error = nil
         } catch {
-            Haptics.error()
-            self.error = error.localizedDescription
+            show(error)
         }
+        guard draft == value else { return }
         pending = nil
         draft = nil
     }
 
     private func send(_ command: DeviceCommand) {
         Task {
-            do { try await store.send(.thermostat(device), command); error = nil } catch { self.error = error.localizedDescription }
+            do { try await store.send(.thermostat(device), command); error = nil } catch { show(error) }
         }
+    }
+
+    private func show(_ error: Error) {
+        guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
+        Haptics.error()
+        self.error = error.localizedDescription
     }
 }
 
