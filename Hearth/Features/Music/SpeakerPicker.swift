@@ -14,40 +14,56 @@ struct SpeakerPicker: View {
     var body: some View {
         let current = music.live(player)
         let speakers = Speakers.list(for: current, devices: store.snapshot?.devices ?? [], linked: music.linked)
-        VStack(alignment: .leading, spacing: 12) {
+        let playing = speakers.filter(\.checked)
+        let others = speakers.filter { !$0.checked }
+        VStack(alignment: .leading, spacing: 22) {
+            if speakers.isEmpty {
+                LibraryNote(title: "No other speakers yet", text: "Speakers added to this home show up here.", symbol: "hifispeaker")
+            }
+            group(current.group.count > 1 ? "Playing together" : "Playing on", playing, current: current, active: true)
+            group("Other speakers", others, current: current)
             if !music.favourites.isEmpty {
                 Label("Music shows only what plays on starred speakers.", systemImage: "star.fill")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if speakers.isEmpty {
-                Text("No other speakers in this home yet.").font(.subheadline).foregroundStyle(.secondary)
-            }
-            GlassEffectContainer(spacing: 8) {
-                VStack(spacing: 8) {
-                    ForEach(speakers) { speaker in row(speaker, current: current) }
-                }
-            }
             if let error {
-                Text(error).font(.footnote).foregroundStyle(.red)
+                Label(error, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.red)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.calm, value: why)
+        .animation(.calm, value: busy)
+    }
+
+    @ViewBuilder private func group(_ title: String, _ speakers: [Speaker], current: Player, active: Bool = false) -> some View {
+        if !speakers.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+                VStack(spacing: 0) {
+                    ForEach(Array(speakers.enumerated()), id: \.element.id) { index, speaker in
+                        if index > 0 { Divider().padding(.leading, 66) }
+                        row(speaker, current: current)
+                    }
+                }
+                .background(Color.primary.opacity(active ? 0.1 : 0.05), in: .rect(cornerRadius: 20, style: .continuous))
+            }
+        }
     }
 
     private func row(_ speaker: Speaker, current: Player) -> some View {
         let favourite = Speakers.isFavourite(music.favourites, speaker.name)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
                 Button { pick(speaker, current: current) } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 14) {
                         Image(systemName: symbol(speaker.name))
                             .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(speaker.checked ? Color.onInk : .primary)
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(speaker.checked ? Color.white : Color.primary.opacity(0.08)))
+                            .foregroundStyle(speaker.checked ? Color(uiColor: .systemBackground) : .primary)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(speaker.checked ? Color(uiColor: .label) : Color.primary.opacity(0.08)))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(speaker.name).font(.body.weight(.medium)).lineLimit(1)
+                            Text(speaker.name).font(.body.weight(speaker.checked ? .semibold : .regular)).lineLimit(1)
                             if let detail = detail(speaker) { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         Spacer(minLength: 0)
@@ -55,11 +71,13 @@ struct SpeakerPicker: View {
                             ProgressView()
                         } else if speaker.via == .unreachable {
                             Image(systemName: "info.circle").foregroundStyle(.secondary)
+                        } else if speaker.via == .group {
+                            Image(systemName: speaker.grouped ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(speaker.grouped ? .primary : .tertiary)
                         } else if speaker.checked {
                             Image(systemName: "checkmark").font(.body.weight(.semibold))
                         }
                     }
-                    .opacity(speaker.via == .unreachable ? 0.6 : 1)
+                    .opacity(speaker.via == .unreachable ? 0.55 : 1)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -72,19 +90,21 @@ struct SpeakerPicker: View {
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(favourite ? Color.tile("amber") : .secondary)
                         .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 40, height: 40)
+                        .frame(width: 44, height: 44)
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(favourite ? "Remove \(speaker.name) from favourite speakers" : "Add \(speaker.name) to favourite speakers")
             }
             if why == speaker.id, let reason = speaker.reason {
-                Text(reason).font(.footnote).foregroundStyle(.secondary).padding(.leading, 50)
+                Text(reason).font(.footnote).foregroundStyle(.secondary).padding(.leading, 54).padding(.bottom, 6).transition(.opacity)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(speaker.checked ? .isSelected : [])
     }
 
     private func detail(_ speaker: Speaker) -> String? {
