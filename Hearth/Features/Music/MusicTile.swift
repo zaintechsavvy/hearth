@@ -181,8 +181,16 @@ private struct RecentRow: View {
                         HStack(spacing: 14) {
                             ForEach(items.prefix(8)) { item in recent(item) }
                         }
+                        .scrollTargetLayout()
+                        .padding(.trailing, 24)
                     }
-                    .scrollClipDisabled()
+                    .scrollTargetBehavior(.viewAligned)
+                    .mask {
+                        HStack(spacing: 0) {
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 24)
+                        }
+                    }
                     .frame(maxHeight: .infinity)
                 }
             } else {
