@@ -104,21 +104,3 @@ struct MediaButtonIntent: AppIntent {
         return .result()
     }
 }
-
-/// Opens a camera live in the app from its widget.
-struct OpenCameraIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open a camera"
-    static let isDiscoverable = false
-    static let supportedModes: IntentModes = .foreground(.immediate)
-
-    @Parameter(title: "Camera") var camera: CameraItem
-
-    init() {}
-    init(camera: CameraItem) { self.camera = camera }
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        IntentInbox.show(camera: camera.id)
-        return .result()
-    }
-}
