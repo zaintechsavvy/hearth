@@ -16,13 +16,14 @@ struct ExtensionBridge: ViewModifier {
         content
             .task(id: ObjectIdentifier(store)) {
                 HomeService.store = store
-                inbox.collect()
+                collect()
                 await Push.register()
                 #if DEBUG
                 for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
                 #endif
             }
-            .onChange(of: phase) { _, phase in if phase == .active { inbox.collect() } }
+            .onChange(of: phase) { _, phase in if phase == .active { collect() } }
+            .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
@@ -39,11 +40,30 @@ struct ExtensionBridge: ViewModifier {
                         .environment(store)
                 }
             }
+            .fullScreenCover(isPresented: Binding { inbox.camera != nil } set: { if !$0 { inbox.camera = nil } }) {
+                if let id = inbox.camera, let snapshot = store.snapshot, let source = CameraSource(notifying: id, in: snapshot) {
+                    NotifiedCamera(feed: CameraFeed(source: source, backend: store.backend))
+                } else {
+                    ContentUnavailableView("This camera is no longer connected", systemImage: "video.slash")
+                }
+            }
             #if DEBUG
             .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
                 if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
             }
             #endif
+    }
+
+    /// Picks up what an extension left for the app: a command to confirm, and anything sent to the demo home.
+    private func collect() {
+        inbox.collect()
+        let commands = AppGroup.takeDemoCommands()
+        guard store.isDemo, !commands.isEmpty else { return }
+        Task {
+            for pending in commands {
+                if let device = store.snapshot?.device(pending.deviceId) { try? await store.send(device, pending.command) }
+            }
+        }
     }
 
     /// Lists the home's devices in Spotlight, again only when the set of devices changes.
@@ -55,6 +75,14 @@ struct ExtensionBridge: ViewModifier {
         try? await CSSearchableIndex.default().deleteAppEntities(ofType: DeviceItem.self)
         try? await CSSearchableIndex.default().indexAppEntities(items)
         HearthShortcuts.updateAppShortcutParameters()
+    }
+}
+
+private struct NotifiedCamera: View {
+    @State var feed: CameraFeed
+
+    var body: some View {
+        CameraFullScreen(feed: feed).task(id: feed.attempt) { await feed.run() }
     }
 }
 

@@ -194,6 +194,20 @@ final class DemoHome {
         activity.insert(ActivityEntry(id: UUID().uuidString, at: at, deviceId: id, name: bell.name, room: bell.room, what: "rang", category: "doors", tone: "info", by: nil), at: 0)
     }
 
+    /// Puts a cover part way through moving, which `send` never leaves one in, so the garage's Live Activity can be tried.
+    func move(_ id: String, _ state: String) {
+        guard let index = snapshot.devices.firstIndex(where: { $0.id == id }), case .cover(var cover) = snapshot.devices[index] else { return }
+        cover.state = state
+        cover.position = state == "open" ? 100 : state == "closed" ? 0 : 50
+        snapshot.devices[index] = .cover(cover)
+    }
+
+    func runFan(_ id: String, until: Date?) {
+        guard let index = snapshot.devices.firstIndex(where: { $0.id == id }), case .thermostat(var thermostat) = snapshot.devices[index] else { return }
+        thermostat.fanUntil = until.map(ISO8601.string)
+        snapshot.devices[index] = .thermostat(thermostat)
+    }
+
     private func log(_ device: Device, _ what: String) {
         let category = ["lock", "cover", "binary_sensor"].contains(device.kind) ? "doors" : device.kind == "thermostat" ? "climate" : "lights"
         activity.insert(ActivityEntry(id: UUID().uuidString, at: ISO8601.string(Date()), deviceId: device.id, name: device.name, room: device.room, what: what, category: category, tone: "info", by: "Alex"), at: 0)

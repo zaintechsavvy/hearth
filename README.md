@@ -52,7 +52,25 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 
 They reach the home through `HomeService`: the app's live `HomeStore` while the app runs, otherwise the server address in the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group. The app writes its latest snapshot to the group as `home.json` and reloads widgets and controls whenever the home changes.
 
+The demo home lives in the app's memory. A widget or control that runs while the app is closed changes `home.json` at once and queues the command in the group, and the app replays the queue as it comes to the front, so both agree. Siri and Shortcuts actions (`Features/Intents`) are compiled into the app alone: the system runs an App Shortcut in a bundle that declares its intent and needs the `AppShortcutsProvider` there, so the widget extension declares only what its buttons and controls run (`DeviceActionIntent`, `SetPowerIntent`, `SetLockIntent`, `SceneButtonIntent`), and the notification service extension leaves out `Core/Intents`, `Core/Widgets` and `Core/LiveActivities` (its exceptions in the `Core (shared)` group).
+
 Anything that opens the home still needs confirming. Siri asks out loud when the household holds to confirm; with the PIN method, or from a widget or control, the intent continues in the app and opens the confirm sheet. The server enforces the PIN and the guest rules either way.
+
+## Trying the extras in the simulator
+
+Settings, **Try the extras** (in the demo home, and in debug builds when signed in) starts each Live Activity, sends a local notification for each category with its camera snapshot and actions, and says where to add each extra. `-settings extras` opens it. Sending a notification asks for full permission, so banners show; the quiet provisional request at launch stays.
+
+Simulator builds embed the entitlements, so the app group works without a team or provisioning profile, and the extensions see the demo home through it. If the group is missing in a simulator build, the extensions fall back to their own demo home.
+
+What works in the simulator, and how it was checked with XCUITest driving SpringBoard (`XCUIApplication(bundleIdentifier: "com.apple.springboard")`):
+
+- **Widgets**: the gallery lists Favourites in all three sizes and the three Lock Screen widgets. Tapping a tile toggles the device; with the app closed the system launches it in the background to run the intent, and the app shows the change when opened.
+- **Controls**: Control Center, touch and hold, Add a Control lists all four. The light toggle switches it, and unlocking or opening continues in the app's confirm sheet.
+- **Live Activities**: Lock Screen and Dynamic Island on an iPhone with an island. The garage's Close button closes the demo garage.
+- **Notifications**: local notifications show the snapshot and actions. View camera opens that camera full screen; Open garage opens the confirm sheet. `xcrun simctl push <udid> com.zaintechsavvy.hearth payload.apns` delivers a payload with the same actions, but the simulator does not run the notification service extension for it, so no snapshot is attached.
+- **App Intents**: Shortcuts, Library, Hearth lists the App Shortcuts with the demo home's devices and rooms; tapping one runs it in the app.
+
+What cannot be tried in the simulator: the Focus filter (the simulator's Settings has no Focus; the action shows in Shortcuts as Set Hearth Focus Filter), StandBy, Siri by voice, APNs delivery and Live Activity push updates, and the camera snapshot from the notification service extension.
 
 Debug builds take `-gallery widgets` or `-gallery activity`, which draw the widgets and Live Activities in the app for screenshots, and `-activity garage,fan,doorbell,timer`, which starts sample Live Activities.
 

@@ -42,3 +42,12 @@ enum Push {
         try? await client.pushToken(token, environment: environment, register: false)
     }
 }
+
+extension UNNotificationAttachment {
+    /// A camera still, written to a file of its own because the notification moves it into its store.
+    static func snapshot(_ data: Data) -> UNNotificationAttachment? {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
+        guard (try? data.write(to: url)) != nil else { return nil }
+        return try? UNNotificationAttachment(identifier: "snapshot", url: url)
+    }
+}
