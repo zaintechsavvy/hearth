@@ -11,7 +11,7 @@ struct WifiTile: View {
         if let wifi = item?.data {
             let text = VStack(alignment: .leading, spacing: 3) {
                 Label("Guest Wi-Fi", systemImage: "wifi").font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
-                Text(wifi.ssid).font(.headline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(wifi.ssid).font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
                 PasswordLine(wifi: wifi, shown: $shown)
             }
             Group {
@@ -114,7 +114,7 @@ struct WifiSheet: View {
                 WifiCode(wifi: wifi).frame(maxWidth: 260)
                 Text("Point a phone camera at the code, then tap the link that appears.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 VStack(spacing: 2) {
-                    Text(wifi.ssid).font(.title3.weight(.semibold))
+                    Text(wifi.ssid).font(.title3.weight(.medium))
                     PasswordLine(wifi: wifi, shown: $shown)
                 }
             }
