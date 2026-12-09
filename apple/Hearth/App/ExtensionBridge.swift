@@ -30,6 +30,7 @@ struct ExtensionBridge: ViewModifier {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 AppGroup.cache(snapshot)
+                if case .demo(let demo) = store.backend { AppGroup.cache(Array(demo.activity.prefix(8))) }
                 ControlCenter.shared.reloadAllControls()
                 WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
@@ -49,7 +50,7 @@ struct ExtensionBridge: ViewModifier {
             }
             #if DEBUG
             .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
-                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
+                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot).environment(store) }
             }
             #endif
     }

@@ -46,9 +46,9 @@ struct ExtrasSettings: View {
 
     private static let guides: [(title: String, symbol: String, steps: String)] = [
         ("Home Screen and StandBy widgets", "square.grid.2x2",
-         "On the Home Screen, touch and hold an empty spot, tap Edit at the top left, then Add Widget. Search for Hearth and add Favourites, small, medium or large. StandBy shows the small one on an iPhone charging on its side."),
+         "On the Home Screen, touch and hold an empty spot, tap Edit at the top left, then Add Widget. Search for Hearth and add any of its ten widgets, then touch and hold one and tap Edit Widget to choose what it shows. StandBy shows the small ones on an iPhone charging on its side."),
         ("Lock Screen widgets", "lock.rectangle",
-         "Lock with Device, Lock (⌘L) and wake with ⇧⌘H. Touch and hold the Lock Screen, tap Customize, tap Add Widgets under the clock, then Hearth, and tap Garage, Door lock or Indoor temperature."),
+         "Lock with Device, Lock (⌘L) and wake with ⇧⌘H. Touch and hold the Lock Screen, tap Customize, tap Add Widgets under the clock, then Hearth, and tap Device, Garage or gate, Door lock, Thermostat or Camera."),
         ("Control Center", "switch.2",
          "Drag down from the top right corner, touch and hold an empty spot, then tap Add a Control. Search for Hearth and pick Light or switch, Garage door, Door lock or Scene."),
         ("Siri and Shortcuts", "mic",

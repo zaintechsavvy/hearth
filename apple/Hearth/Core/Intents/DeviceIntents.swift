@@ -1,14 +1,16 @@
 import AppIntents
+import WidgetKit
 
 enum IntentCommands {
     /// Sends a command, confirming anything that opens the home first. Siri asks out loud when the household holds to
-    /// confirm; the PIN, and any confirmation from a widget or control, continue in the app. Returns false when the app
-    /// took over.
+    /// confirm; the PIN, and any other confirmation from a widget or control, continue in the app. A second tap on an
+    /// armed widget or control button is the hold, so `confirmed` sends it unless the household uses a PIN. Returns false
+    /// when the app took over.
     @MainActor
-    static func send(_ command: DeviceCommand, to item: DeviceItem, by intent: some AppIntent, canAsk: Bool) async throws -> Bool {
+    static func send(_ command: DeviceCommand, to item: DeviceItem, by intent: some AppIntent, canAsk: Bool, confirmed: Bool = false) async throws -> Bool {
         let snapshot = try await HomeService.snapshot()
         guard let device = snapshot.device(item.id) else { throw APIError(status: 404, message: "\(item.name) is no longer in your home.") }
-        if device.isSensitive(command) {
+        if device.isSensitive(command), !(confirmed && snapshot.openMethod != "pin") {
             let verb = command.actionWord.lowercased()
             if canAsk, snapshot.openMethod != "pin" {
                 try await intent.requestConfirmation(actionName: .go, dialog: "\(command.actionWord) \(device.name)?")
@@ -64,15 +66,37 @@ struct DeviceActionIntent: AppIntent {
     init(device: DeviceItem, action: Action) { self.device = device; self.action = action }
 
     func perform() async throws -> some IntentResult {
-        let command: DeviceCommand
-        switch action {
-        case .toggle:
-            guard let current = try await HomeService.snapshot().device(device.id) else { return .result() }
-            command = .power(!current.isOn)
-        case .lock, .unlock: command = .lock(action == .lock)
-        case .open, .close, .stop: command = .cover(action.rawValue)
-        }
+        guard let command = try await action.command(for: device) else { return .result() }
         _ = try await IntentCommands.send(command, to: device, by: self, canAsk: false)
+        return .result()
+    }
+}
+
+/// Opens or unlocks from a widget or control in two taps: the first arms the button for a few seconds, and a second
+/// inside that window sends it. It runs only on an unlocked device, and a household PIN is still asked for in the app.
+/// Anything else, such as closing or locking from a control whose button cannot switch intents, is sent at once.
+struct ConfirmedActionIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open or unlock a device"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+    @Parameter(title: "Device") var device: DeviceItem
+    @Parameter(title: "Action") var action: DeviceActionIntent.Action
+
+    init() {}
+    init(device: DeviceItem, action: DeviceActionIntent.Action) { self.device = device; self.action = action }
+
+    func perform() async throws -> some IntentResult {
+        guard let command = try await action.command(for: device) else { return .result() }
+        let id = ArmedAction.id(device.id, action)
+        if try await HomeService.snapshot().device(device.id)?.isSensitive(command) ?? true, !ArmedAction.take(id) {
+            ArmedAction.arm(id)
+            WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
+            return .result()
+        }
+        _ = try await IntentCommands.send(command, to: device, by: self, canAsk: false, confirmed: true)
         return .result()
     }
 }
@@ -94,25 +118,16 @@ struct SceneButtonIntent: AppIntent {
     }
 }
 
-/// Locks or unlocks; the action behind the Control Center lock. Unlocking continues in the app to be confirmed.
-struct SetLockIntent: SetValueIntent {
-    static let title: LocalizedStringResource = "Lock or unlock a door"
-    static let isDiscoverable = false
-    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
-
-    @Parameter(title: "Lock", optionsProvider: LockOptions()) var lock: DeviceItem
-    @Parameter(title: "Locked") var value: Bool
-
-    init() {}
-    init(lock: DeviceItem, value: Bool) { self.lock = lock; self.value = value }
-
-    func perform() async throws -> some IntentResult {
-        _ = try await IntentCommands.send(.lock(value), to: lock, by: self, canAsk: false)
-        return .result()
-    }
-}
-
 extension DeviceActionIntent.Action {
+    @MainActor
+    func command(for device: DeviceItem) async throws -> DeviceCommand? {
+        switch self {
+        case .toggle: try await HomeService.snapshot().device(device.id).map { .power(!$0.isOn) }
+        case .lock, .unlock: .lock(self == .lock)
+        case .open, .close, .stop: .cover(rawValue)
+        }
+    }
+
     init(_ command: DeviceCommand) {
         switch command {
         case .lock(let locked): self = locked ? .lock : .unlock
