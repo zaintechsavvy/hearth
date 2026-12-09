@@ -61,8 +61,9 @@ describe("withoutOrphanTiles", () => {
       { id: "t3", kind: "camera", link: "camera:42", size: "2x2" },
       { id: "t4", kind: "scene", link: "scene:evening", size: "2x1" },
       { id: "t5", kind: "clock", link: null, size: "2x1" },
+      { id: "t6", kind: "camera", link: "homekit:6F1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C", size: "4x3" },
       { id: "gone:switch.tv", size: "1x1" },
     ];
-    expect(withoutOrphanTiles(saved, new Set(["ha"])).map(tile => tile.id)).toEqual(["t2", "t3", "t4", "t5"]);
+    expect(withoutOrphanTiles(saved, new Set(["ha"])).map(tile => tile.id)).toEqual(["t2", "t3", "t4", "t5", "t6"]);
   });
 });
