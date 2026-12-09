@@ -13,18 +13,18 @@ struct WelcomeView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 8) {
-                Text("Welcome home\(app.account.map { ", \($0.firstName)" } ?? "")").font(.largeTitle.weight(.medium))
+        VStack(spacing: Space.l) {
+            VStack(spacing: Space.xs) {
+                Text("Welcome home\(app.account.map { ", \($0.firstName)" } ?? "")").font(.largeTitle.bold())
                 Text("Bring in your own devices, or look around a sample home first.").font(.subheadline).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
-            .padding(.top, 24)
+            .padding(.top, Space.l)
             .onBackground()
             if sizeClass == .regular {
-                HStack(alignment: .top, spacing: 16) { choices }
+                HStack(alignment: .top, spacing: Space.m) { choices }.fixedSize(horizontal: false, vertical: true)
             } else {
-                VStack(spacing: 16) { choices }
+                VStack(spacing: Space.m) { choices }
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
             if !templates.isEmpty {
@@ -71,9 +71,9 @@ struct WelcomeView: View {
     private func choice(_ title: String, _ symbol: String, _ detail: String, _ action: String, prominent: Bool, run: @escaping () -> Void) -> some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.title2).foregroundStyle(.secondary)
-            Text(title).font(.title3.weight(.medium))
+            Text(title).font(.title3.weight(.semibold))
             Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 6)
+            Spacer(minLength: Space.xs)
             Button(action: run) {
                 Text(action)
                     .font(.body.weight(.medium))
@@ -85,8 +85,8 @@ struct WelcomeView: View {
             .buttonStyle(.plain)
             .disabled(busy != nil)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity)
+        .padding(Space.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassEffect(.regular, in: .rect(cornerRadius: Tiles.radius))
     }
 
