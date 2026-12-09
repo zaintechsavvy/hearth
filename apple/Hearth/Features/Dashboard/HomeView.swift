@@ -46,7 +46,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if !welcoming { PageHeader(title: title, subtitle: subtitle) { HeaderStatus() } }
+                    if !welcoming { PageHeader(title: title, subtitle: subtitle, cornerClearance: phone && wall.settings.enabled ? 150 : 0) { HeaderStatus() } }
                     if welcoming {
                         WelcomeView { welcome = false }
                     } else if let snapshot = store.snapshot {
