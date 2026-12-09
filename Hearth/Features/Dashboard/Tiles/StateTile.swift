@@ -81,7 +81,7 @@ struct StateTile: View {
                 TileBadge(symbol: icon, tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
-                    Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1)
+                    Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
             }

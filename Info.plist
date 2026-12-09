@@ -15,6 +15,11 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>With Wake on approach on, a resting wall tablet looks for someone walking up and wakes for them. Frames never leave the device.</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hearth connects to the Hearth server on your home network.</string>
 </dict>

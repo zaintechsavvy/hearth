@@ -53,7 +53,7 @@ struct ActivityView: View {
                             .padding(.vertical, 8)
                             .padding(.leading, 16)
                             .padding(.trailing, 8)
-                            .glassEffect(.regular, in: .rect(cornerRadius: Tiles.radius))
+                            .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.45)), in: .rect(cornerRadius: Tiles.radius))
                         }
                     }
                     if more {

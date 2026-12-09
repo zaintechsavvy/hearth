@@ -96,6 +96,11 @@ struct ThermostatDial<Label: View>: View {
     var onChange: (Double) -> Void
     var onCommit: (Double) -> Void
     @ViewBuilder var label: () -> Label
+    @Environment(\.scrollLock) private var lock
+    /// Whether the touch under way began on the ring, decided at its first move, so a drag from the middle or across the
+    /// tile scrolls the page instead.
+    @GestureState private var onRing: Bool?
+    @State private var turned = false
 
     private let start = 135.0, sweep = 270.0
 
@@ -133,19 +138,28 @@ struct ThermostatDial<Label: View>: View {
             .glassEffect(.regular, in: .circle)
             .opacity(disabled ? 0.5 : 1)
             .contentShape(.circle)
-            .gesture(
-                LongPressGesture(minimumDuration: armDelay)
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: armDelay, maximumDistance: 8)
                     .sequenced(before: DragGesture(minimumDistance: 0))
+                    .updating($onRing) { gesture, ring, _ in
+                        guard ring == nil, case .second(true, let drag?) = gesture else { return }
+                        ring = abs(hypot(drag.startLocation.x - center.x, drag.startLocation.y - center.y) - radius) <= 30
+                    }
                     .onChanged { gesture in
-                        guard !disabled, case .second(true, let drag?) = gesture else { return }
+                        guard !disabled, onRing == true, case .second(true, let drag?) = gesture else { return }
+                        turned = true
                         var angle = Angle(radians: atan2(drag.location.y - center.y, drag.location.x - center.x)).degrees - start
                         if angle < 0 { angle += 360 }
                         if angle > sweep { angle = angle > sweep + (360 - sweep) / 2 ? 0 : sweep }
                         let next = ((min + (max - min) * angle / sweep) / step).rounded() * step
                         if next != value { Haptics.tick(); onChange(next) }
                     }
-                    .onEnded { gesture in if !disabled, case .second(true, _?) = gesture { onCommit(value) } }
+                    .onEnded { _ in
+                        if turned { onCommit(value) }
+                        turned = false
+                    }
             )
+            .onChange(of: onRing) { _, ring in lock?.locked = ring == true }
             .animation(.snappy(duration: 0.2), value: value)
         }
         .accessibilityElement(children: .combine)
