@@ -16,13 +16,13 @@ struct ExtensionBridge: ViewModifier {
         content
             .task(id: ObjectIdentifier(store)) {
                 HomeService.store = store
-                inbox.collect()
+                collect()
                 await Push.register()
                 #if DEBUG
                 for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
                 #endif
             }
-            .onChange(of: phase) { _, phase in if phase == .active { inbox.collect() } }
+            .onChange(of: phase) { _, phase in if phase == .active { collect() } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
@@ -44,6 +44,18 @@ struct ExtensionBridge: ViewModifier {
                 if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
             }
             #endif
+    }
+
+    /// Picks up what an extension left for the app: a command to confirm, and anything sent to the demo home.
+    private func collect() {
+        inbox.collect()
+        let commands = AppGroup.takeDemoCommands()
+        guard store.isDemo, !commands.isEmpty else { return }
+        Task {
+            for pending in commands {
+                if let device = store.snapshot?.device(pending.deviceId) { try? await store.send(device, pending.command) }
+            }
+        }
     }
 
     /// Lists the home's devices in Spotlight, again only when the set of devices changes.
