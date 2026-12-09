@@ -42,7 +42,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     let welcoming = room == nil && editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
-                    if !welcoming { PageHeader(title: title, subtitle: subtitle) }
+                    if !welcoming { PageHeader(title: title, subtitle: subtitle) { HeaderStatus() } }
                     if welcoming {
                         WelcomeView { welcome = false }
                     } else if let snapshot = store.snapshot {
@@ -218,13 +218,6 @@ struct HomeView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { startEditing() }
-            }
-        }
-        if editor == nil, !store.live {
-            ToolbarItem(placement: .topBarTrailing) {
-                Image(systemName: "wifi.slash")
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Not live. Changes made elsewhere show when the connection returns.")
             }
         }
         if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
