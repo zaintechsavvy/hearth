@@ -558,11 +558,14 @@ struct InkSwitch: ToggleStyle {
         let configuration: Configuration
         let tint: Color?
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.labelsVisibility) private var labels
 
         var body: some View {
             HStack(spacing: 12) {
-                configuration.label
-                Spacer(minLength: 0)
+                if labels != .hidden {
+                    configuration.label
+                    Spacer(minLength: 0)
+                }
                 Capsule()
                     .fill(configuration.isOn ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(Color.primary.opacity(0.16)))
                     .frame(width: 51, height: 31)
