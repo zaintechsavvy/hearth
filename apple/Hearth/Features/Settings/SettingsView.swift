@@ -274,7 +274,7 @@ private struct SettingsDetail: View {
         case .bedtime: BedtimeSettings()
         case .alerts: AlertsSettings()
         case .appearance: AppearanceSettings()
-        case .wall: ScrollView { WallSettingsView().padding(.horizontal, 16).padding(.vertical, 20) }.background(Color(.systemGroupedBackground))
+        case .wall: ScrollView { WallSettingsView().padding(.horizontal, Space.m).padding(.vertical, Space.l) }.background(Color(.systemGroupedBackground))
         case .spotify: SpotifySettings()
         case .calendars: CalendarsSettings()
         case .extras: ExtrasSettings()
