@@ -67,8 +67,7 @@ struct StateTile: View {
                     Text(text).font(.title3.weight(.medium)).monospacedDigit()
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: 28))
-                        .symbolVariant(tone == .rest ? .none : .fill)
+                        .font(.system(size: 28, weight: .light))
                         .foregroundStyle(tone == .rest ? Color.secondary : tint)
                         .contentTransition(.symbolEffect(.replace))
                 }
