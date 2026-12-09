@@ -6,6 +6,8 @@ struct TileSheet: View {
     let pageId: String?
     @Environment(HomeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// The controls' own height, which an iPad's fitted sheet takes instead of a tall empty panel.
+    @State private var height: CGFloat = 320
 
     private var tile: Tile? {
         guard let snapshot = store.snapshot else { return nil }
@@ -34,6 +36,7 @@ struct TileSheet: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .navigationTitle(tile?.label ?? device?.name ?? tile.map { KindInfo.label($0.kind) } ?? "")
@@ -45,8 +48,22 @@ struct TileSheet: View {
                 }
             }
         }
-        .presentationDetents(device?.kind == "thermostat" ? [.large] : device?.kind == "light" ? [.fraction(0.8), .large] : [.medium, .large])
+        .presentationDetents(detents(device))
+        .frame(idealHeight: fittedHeight(device))
         .presentationDragIndicator(.visible)
+        .presentationSizing(.form.fitted(horizontal: false, vertical: fittedHeight(device) != nil))
+        .presentationBackground(.regularMaterial)
+    }
+
+    /// iPad shows a centred card fitted to the controls; a phone sheet rises to where its controls end.
+    private func detents(_ device: Device?) -> Set<PresentationDetent> {
+        if UIDevice.current.userInterfaceIdiom == .pad || device?.kind == "thermostat" { return [.large] }
+        return device?.kind == "light" ? [.fraction(0.8), .large] : [.medium, .large]
+    }
+
+    /// A thermostat's dial takes the room it is given, so its sheet keeps the full form height; the rest fit their controls.
+    private func fittedHeight(_ device: Device?) -> CGFloat? {
+        device?.kind == "thermostat" ? nil : height + 64
     }
 }
 
