@@ -100,7 +100,7 @@ struct SceneControlConfiguration: ControlConfigurationIntent {
 struct SceneControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(kind: "com.zaintechsavvy.hearth.control.scene", intent: SceneControlConfiguration.self) { configuration in
-            ControlWidgetButton(action: RunSceneIntent(scene: configuration.scene ?? .placeholder)) {
+            ControlWidgetButton(action: SceneButtonIntent(scene: configuration.scene ?? .placeholder)) {
                 Label(configuration.scene?.name ?? "Scene", systemImage: configuration.scene?.symbol ?? "sparkles")
             }
         }

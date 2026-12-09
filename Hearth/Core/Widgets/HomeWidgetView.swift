@@ -48,7 +48,7 @@ struct WidgetTileButton: View {
     var body: some View {
         switch tile.action {
         case .device(let device, let action): Button(intent: DeviceActionIntent(device: device, action: action)) { face }.buttonStyle(.plain)
-        case .scene(let scene): Button(intent: RunSceneIntent(scene: scene)) { face }.buttonStyle(.plain)
+        case .scene(let scene): Button(intent: SceneButtonIntent(scene: scene)) { face }.buttonStyle(.plain)
         case .none: face
         }
     }
