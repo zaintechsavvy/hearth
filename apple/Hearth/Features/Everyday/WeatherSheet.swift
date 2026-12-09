@@ -139,7 +139,7 @@ struct PlacePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose a city").font(.headline)
+            Text("Choose a city").font(.headline.weight(.medium))
             TextField("City", text: $query)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()

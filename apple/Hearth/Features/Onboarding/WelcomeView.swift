@@ -55,7 +55,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(index + 1)").font(.footnote.weight(.semibold)).frame(width: 24, height: 24).background(Circle().fill(Color.primary.opacity(0.1)))
+                        Text("\(index + 1)").font(.footnote.weight(.medium)).frame(width: 24, height: 24).background(Circle().fill(Color.primary.opacity(0.1)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(step.0).font(.subheadline.weight(.medium))
                             Text(step.1).font(.footnote).foregroundStyle(.secondary)

@@ -49,7 +49,7 @@ private struct StopPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose your stops").font(.headline)
+            Text("Choose your stops").font(.headline.weight(.medium))
             Text("Pick up to four. The tile lists what leaves next from all of them.").font(.subheadline).foregroundStyle(.secondary)
             TextField("Stop name, station, or street", text: $query)
                 .autocorrectionDisabled()

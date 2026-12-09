@@ -273,7 +273,7 @@ struct WeekdayChoice: View {
                         value = multiple ? (on ? value.filter { $0 != day } : (value + [day]).sorted()) : [day]
                     } label: {
                         Text(Day.weekdays[day].prefix(1))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.medium))
                             .frame(width: 36, height: 36)
                             .foregroundStyle(on ? Color(uiColor: .systemBackground) : .primary)
                             .background(Circle().fill(on ? Color.primary : Color.primary.opacity(0.06)))

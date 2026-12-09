@@ -67,7 +67,7 @@ struct AssistantSheet: View {
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
             Button("Send", systemImage: "arrow.up") { send() }
                 .labelStyle(.iconOnly)
-                .font(.headline)
+                .font(.headline.weight(.medium))
                 .frame(width: 44, height: 44)
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
