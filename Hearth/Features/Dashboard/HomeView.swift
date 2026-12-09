@@ -22,6 +22,7 @@ struct HomeView: View {
     @State private var chosenRoom: String?
     @State private var sheet: HomeSheet? = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : HomeSheet.tile($0) }
     @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
@@ -72,15 +73,23 @@ struct HomeView: View {
                 }
                 .frame(width: max(0, gridWidth))
                 .padding(.bottom, 40)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
+                .background {
+                    if editor != nil {
+                        Color.clear
+                            .contentShape(.rect)
+                            .onTapGesture { finishEditing() }
+                            .accessibilityHidden(true)
+                    }
+                }
             }
             .scrollDisabled(lock.locked)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .refreshable { await store.refresh() }
-            .task { startFromLaunch() }
+            .task(id: store.snapshot == nil) { startFromLaunch() }
             .task(id: store.snapshot?.pages.map(\.id)) { await followSchedule() }
             .sheet(item: $sheet) { sheet in
                 Group {
@@ -114,11 +123,11 @@ struct HomeView: View {
         .environment(\.confirmCommand, EnvironmentAction { sheet = .confirm($0.0, $0.1) })
         .environment(\.tileNamespace, zoom)
         .environment(\.scrollLock, lock)
+        .environment(\.startEditing, EnvironmentAction { _ in if room == nil { startEditing() } })
     }
 
     private func startEditing() {
-        guard let snapshot = store.snapshot, let page else { return }
-        Haptics.press()
+        guard editor == nil, let snapshot = store.snapshot, let page else { return }
         chosenRoom = nil
         withAnimation(Tiles.spring) { editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
     }
@@ -126,7 +135,7 @@ struct HomeView: View {
     /// `-edit YES` starts editing and `-editSheet add|templates|<tile id>` opens one of its sheets, for screenshots and UI tests.
     private func startFromLaunch() {
         let defaults = UserDefaults.standard
-        guard room == nil, editor == nil, defaults.bool(forKey: "edit") else { return }
+        guard room == nil, editor == nil, store.snapshot != nil, defaults.bool(forKey: "edit") else { return }
         startEditing()
         switch defaults.string(forKey: "editSheet") {
         case "add"?: editor?.sheet = .add
@@ -203,8 +212,7 @@ struct HomeView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if let editor {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Add tile", systemImage: "plus") { editor.sheet = .add }
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -216,7 +224,7 @@ struct HomeView: View {
                 Button("Ask Hearth", systemImage: "sparkles") { asking = true }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") { startEditing() }
+                Button("Edit") { Haptics.tap(); startEditing() }
             }
         }
         if editor == nil, !store.live {

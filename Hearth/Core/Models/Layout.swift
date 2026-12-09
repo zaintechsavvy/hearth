@@ -297,6 +297,24 @@ enum Placement {
 
     /// Reading order, top row first.
     static func order(_ a: Cell, _ b: Cell) -> Bool { a.row != b.row ? a.row < b.row : a.column < b.column }
+
+    /// Packs tiles in list order without filling gaps behind the last one, so the cells read in the same order as the list.
+    static func flow(_ tiles: [Tile], columns: Int) -> [String: Cell] {
+        var board = Board(columns: columns)
+        var cells: [String: Cell] = [:]
+        var cursor = Cell(column: 0, row: 0)
+        for tile in tiles {
+            let span = within(tile.size, columns)
+            var cell = cursor
+            while !board.fits(cell, span) {
+                cell = cell.column + 1 > columns - span.columns ? Cell(column: 0, row: cell.row + 1) : Cell(column: cell.column + 1, row: cell.row)
+            }
+            board.take(cell, span)
+            cells[tile.id] = cell
+            cursor = cell
+        }
+        return cells
+    }
 }
 
 /// Ports `phone.ts`: a phone's arrangement, worked out when drawn and never saved. Tiles keep the order they read on

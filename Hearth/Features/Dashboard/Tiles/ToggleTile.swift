@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Lights, switches, and fans: tap to switch; hold and drag to dim; hold to open their controls.
+/// Lights, switches, and fans: tap to switch, press and drag up or down to dim, and a light with colour opens its
+/// controls from the swatch in its corner, as on the web.
 struct ToggleTile: View {
     let tile: Tile
     let device: Device
@@ -55,6 +56,22 @@ struct ToggleTile: View {
                 guard adjustable else { return }
                 commit(min(100, max(0, level + (direction == .increment ? 10 : -10))))
             }
+            .overlay(alignment: .topTrailing) { swatch }
+    }
+
+    @ViewBuilder private var swatch: some View {
+        if case .light(let light) = device, light.supportsColor || light.temperatureRange != nil, device.available {
+            Button { open(tile.id) } label: {
+                Circle()
+                    .fill(light.on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(Color.primary.opacity(0.15)))
+                    .frame(width: 14, height: 14)
+                    .frame(width: 30, height: 30)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .padding(6)
+            .accessibilityLabel("Colour and brightness for \(device.name)")
+        }
     }
 
     @ViewBuilder private var content: some View {

@@ -57,7 +57,7 @@ struct DashboardGrid: View {
     var placed = true
     /// Set while editing: tiles wobble, drag to a new cell, and open their settings when tapped.
     var editor: DashboardEditor?
-    /// A phone draws the arrangement `PhoneLayout` derives, where tiles can be customized but not moved.
+    /// A phone draws the arrangement `PhoneLayout` derives from the tiles' order, so a move there reorders them.
     var phone = false
     @State private var width: CGFloat = 0
 
@@ -72,34 +72,30 @@ struct DashboardGrid: View {
     var body: some View {
         let shown = shown
         let origin = Placement.arrange(shown, columns: metrics.columns, placed: placed && !phone, span: span)
+        let spans = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, span($0)) })
         let cells = editor?.preview ?? origin
         GridLayout(metrics: metrics) {
             if let id = editor?.dragging, let tile = shown.first(where: { $0.id == id }), let landing = cells[id] {
                 Tiles.shape
-                    .strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                    .strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
                     .layoutValue(key: GridCell.self, value: landing)
-                    .layoutValue(key: GridSpan.self, value: Placement.within(tile.size, metrics.columns))
+                    .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
             }
             ForEach(shown) { tile in
-                item(tile)
-                    .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
-                    .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
-                    .zIndex(editor?.dragging == tile.id ? 1 : 0)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone) {
+                    TileView(tile: tile, snapshot: snapshot)
+                }
+                .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
+                .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                .zIndex(editor?.dragging == tile.id ? 1 : 0)
+                .transition(.opacity)
             }
         }
+        .environment(\.tilesEditing, editor != nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(Tiles.spring, value: tiles)
         .animation(Tiles.spring, value: editor?.preview)
         .animation(Tiles.spring, value: metrics)
-    }
-
-    @ViewBuilder private func item(_ tile: Tile) -> some View {
-        if let editor {
-            EditableTile(tile: tile, editor: editor, step: step, columns: metrics.columns, movable: !phone) { TileView(tile: tile, snapshot: snapshot) }
-        } else {
-            TileView(tile: tile, snapshot: snapshot)
-        }
     }
 }
 
