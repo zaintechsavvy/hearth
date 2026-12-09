@@ -12,7 +12,7 @@ struct AccountSettings: View {
         SettingsPage(title: "Account", description: store.isDemo ? "The demo home lives on this device." : "Sign out, change your password, or delete your account.") {
             SettingsPanel {
                 if let account = app.account {
-                    PanelRow(title: account.name, meta: account.email) {
+                    StackedRow(title: account.name, meta: account.email) {
                         Button(store.isDemo ? "Leave the demo home" : "Sign out") { signingOut = true }.buttonStyle(.settings())
                     }
                 }

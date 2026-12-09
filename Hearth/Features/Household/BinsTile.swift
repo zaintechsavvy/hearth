@@ -46,7 +46,7 @@ struct BinsTile: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(Bin.words(group.days, now)).font(.headline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(Bin.words(group.days, now)).font(.headline.weight(.medium)).wordLines(Bin.words(group.days, now), 2)
                 Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(compact ? 1 : 2)
             }
             Spacer(minLength: 0)

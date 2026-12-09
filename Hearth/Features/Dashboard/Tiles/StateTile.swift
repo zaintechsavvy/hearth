@@ -47,7 +47,7 @@ struct StateTile: View {
                     Text(text)
                         .font(large ? .title.weight(.medium) : .title3.weight(.medium))
                         .contentTransition(.interpolate)
-                    Text(tile.label ?? device.name).font(large ? .headline.weight(.medium) : .subheadline.weight(.medium)).lineLimit(2)
+                    Text(tile.label ?? device.name).font(large ? .headline.weight(.medium) : .subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
                     if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
                 }
                 Text(command.actionWord)
@@ -71,7 +71,7 @@ struct StateTile: View {
                         .foregroundStyle(tone == .rest ? Color.secondary : tint)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                Text(tile.label ?? device.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                Text(tile.label ?? device.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).wordLines(tile.label ?? device.name, 2)
                 if device.kind != "sensor" { Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1) }
             }
             .foregroundStyle(tone.primary)
@@ -80,7 +80,7 @@ struct StateTile: View {
             HStack(spacing: 12) {
                 TileBadge(symbol: icon, tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
                     Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
