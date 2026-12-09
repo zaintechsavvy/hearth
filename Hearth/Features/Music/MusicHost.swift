@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Owns the home's `MusicStore` for the tabs, reads Spotify while the app is open, and on iPhone keeps what plays in
+/// Owns the home's `MusicStore` for the tabs, reads Spotify while the app is open, and on an iPhone's Home tab keeps what plays in
 /// the tab bar's accessory, which opens the full player.
 ///
 /// The app controls speakers elsewhere in the home and plays no audio itself, so iOS would not show it in Control
@@ -13,8 +13,11 @@ struct MusicHost: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Namespace private var zoom
 
-    init(home: HomeStore) {
+    let onScreen: Bool
+
+    init(home: HomeStore, onScreen: Bool) {
         _music = State(initialValue: MusicStore(home: home))
+        self.onScreen = onScreen
     }
 
     /// What plays now, or what played last while it is paused, so pausing from the bar keeps it there.
@@ -28,7 +31,7 @@ struct MusicHost: ViewModifier {
     func body(content: Content) -> some View {
         let player = shown
         content
-            .accessory(enabled: sizeClass == .compact && player != nil) {
+            .accessory(enabled: onScreen && sizeClass == .compact && player != nil) {
                 NowPlayingAccessory(player: player) { openId = player?.id }
                     .matchedTransitionSource(id: "now-playing", in: zoom)
             }
@@ -100,5 +103,5 @@ private struct NowPlayingAccessory: View {
 }
 
 extension View {
-    func music(_ home: HomeStore) -> some View { modifier(MusicHost(home: home)) }
+    func music(_ home: HomeStore, shown: Bool) -> some View { modifier(MusicHost(home: home, onScreen: shown)) }
 }

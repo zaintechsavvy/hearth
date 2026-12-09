@@ -49,14 +49,15 @@ struct RootView: View {
 enum AppTab: Hashable {
     case home, activity, automations, settings, search
 
-    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-search` and `-ask` start on Search.
+    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-search` and `-ask` start on Search, `-automation` on Automations.
     init(launch defaults: UserDefaults) {
         switch defaults.string(forKey: "tab") {
         case "activity": self = .activity
         case "automations": self = .automations
         case "settings": self = .settings
         case "search": self = .search
-        default: self = defaults.string(forKey: "search") != nil || defaults.bool(forKey: "ask") ? .search : .home
+        default:
+            if defaults.string(forKey: "automation") != nil { self = .automations } else { self = defaults.string(forKey: "search") != nil || defaults.bool(forKey: "ask") ? .search : .home }
         }
     }
 }
@@ -65,23 +66,38 @@ enum AppTab: Hashable {
 /// Rooms stay on Home as its room filter, and Ask Hearth lives in Search, so neither needs an entry of its own.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
-    @State private var tab = AppTab(launch: .standard)
+    @Environment(WallController.self) private var wall
+    @State private var tab = AppTab.home
+    @State private var launched = false
     @State private var room: String?
+    @State private var welcoming = false
+
+    private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(value: AppTab.home) { HomeView() } label: { Self.label("Home", "house") }
-            Tab(value: AppTab.activity) { ActivityView() } label: { Self.label("Activity", "waveform.path.ecg") }
-            Tab(value: AppTab.automations) { AutomationsView() } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
-            Tab(value: AppTab.settings) { SettingsView() } label: { Self.label("Settings", "gearshape") }
-            Tab(value: AppTab.search, role: .search) { SearchView() }
+            Tab(value: AppTab.home) { HomeView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Home", "house") }
+            Tab(value: AppTab.activity) { ActivityView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Activity", "waveform.path.ecg") }
+            Tab(value: AppTab.automations) { AutomationsView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
+            Tab(value: AppTab.settings) { SettingsView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Settings", "gearshape") }
+            Tab(value: AppTab.search, role: .search) { SearchView().toolbarVisibility(bar, for: .tabBar) }
         }
-        .tabViewStyle(.sidebarAdaptable)
+        .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .music(store)
+        .music(store, shown: tab == .home && !welcoming && !wall.settings.enabled)
+        .overlay(alignment: .topTrailing) {
+            if wall.settings.enabled { WallCorner(tab: $tab, room: $room) }
+        }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
         .environment(\.homeRoom, $room)
+        .environment(\.homeWelcoming, $welcoming)
+        .task(id: store.snapshot == nil) {
+            guard store.snapshot != nil, !launched else { return }
+            launched = true
+            try? await Task.sleep(for: .milliseconds(300))
+            tab = AppTab(launch: .standard)
+        }
     }
 
     /// Outlined like the web's icons. The tab bar swaps any symbol for its filled variant, so it gets the outline drawn as a plain image.

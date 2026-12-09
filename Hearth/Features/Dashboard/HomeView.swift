@@ -21,6 +21,7 @@ struct HomeView: View {
     @Environment(\.showActivity) private var showActivity
     @AppStorage("page") private var pageId = "home"
     @Environment(\.homeRoom) private var chosenRoom
+    @Environment(\.homeWelcoming) private var homeWelcoming
     @State private var sheet: HomeSheet?
     /// `-tile <id>` opens a tile once the home has loaded, so it can tell a tile with a sheet from one that opens a tab.
     @State private var launchTile = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : $0 }
@@ -30,6 +31,10 @@ struct HomeView: View {
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
     @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
     @Namespace private var zoom
+
+    private var welcoming: Bool {
+        editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
+    }
 
     private var shownRoom: String? { chosenRoom.wrappedValue }
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
@@ -41,7 +46,6 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    let welcoming = editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
                     if !welcoming { PageHeader(title: title, subtitle: subtitle) { HeaderStatus() } }
                     if welcoming {
                         WelcomeView { welcome = false }
@@ -80,6 +84,8 @@ struct HomeView: View {
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .toolbarVisibility(editor == nil && (welcoming || wall.settings.enabled) ? .hidden : .automatic, for: .navigationBar)
+            .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
             .refreshable { await store.refresh() }
             .task { startFromLaunch() }
             .task(id: store.snapshot == nil) {
@@ -243,8 +249,12 @@ struct HomeView: View {
                         ForEach(pages) { Text($0.name).tag($0.id) }
                     }
                 } label: {
-                    Label(page?.name ?? "Pages", systemImage: "rectangle.stack")
+                    HStack(spacing: 4) {
+                        Text(page?.name ?? "Pages")
+                        Image(systemName: "chevron.down").font(.caption.weight(.medium))
+                    }
                 }
+                .accessibilityLabel("Page: \(page?.name ?? "")")
             }
         }
     }
