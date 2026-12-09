@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The resting screen: the chosen clock face, the photo frame with the time over it, or a near-black screen. The clock
 /// drifts a few points each minute so nothing burns into the panel.
@@ -41,8 +42,9 @@ struct RestScreen: View {
             if let player = Speakers.players(store.snapshot?.devices ?? []).first(where: { $0.playing && $0.title != nil }) {
                 RestNowPlaying(player: player)
                     .opacity(max(0.3, settings.restBrightness(night: night)))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: phone ? .topLeading : .bottomLeading)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, phone ? 64 : 24)
                     .transition(.opacity)
             }
         }
@@ -53,6 +55,9 @@ struct RestScreen: View {
         .accessibilityLabel("Wake the screen")
         .accessibilityAddTraits(.isButton)
     }
+
+    /// A phone's footer lines run the width of the screen, so what plays moves to the top corner there.
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     /// The first weather tile with a place, whose reading sits under the digital clock as on the web.
     private var weatherTile: Tile? {
