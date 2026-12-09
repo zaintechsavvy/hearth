@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Everything that happened at home, newest first, a day to a glass panel, filtered by kind and room as on the web. A line
-/// that stands for several changes opens to show each, and a device can be muted out of it.
+/// Everything that happened at home, newest first, a day to a panel, filtered by kind and room as on the web. A line
+/// that stands for several changes opens to show each, and a device can be muted out of it from the line's menu.
 struct ActivityView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
@@ -30,31 +30,43 @@ struct ActivityView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .top) {
-                        PageHeader(title: "Activity", subtitle: "What happened at home, and who did it.")
+                LazyVStack(alignment: .leading, spacing: Space.l) {
+                    HStack(alignment: .firstTextBaseline) {
+                        PageHeader(title: "Activity", subtitle: "")
                         if !muted.isEmpty { mutedMenu.onBackground() }
                     }
                     filters.onBackground()
                     if let error, entries.isEmpty {
-                        ContentUnavailableView("Activity is unavailable", systemImage: "clock.badge.exclamationmark", description: Text(error)).padding(.top, 80)
+                        ContentUnavailableView("Activity is unavailable", systemImage: "clock.badge.exclamationmark", description: Text(error))
+                            .padding(.top, Space.xxl)
+                            .onBackground()
+                            .transition(Motion.arrive)
                     } else if loaded && entries.isEmpty {
-                        ContentUnavailableView("Nothing yet", systemImage: "clock", description: Text("Unlock a door, switch a light, or open the garage, and it shows up here.")).padding(.top, 80)
+                        ContentUnavailableView("Nothing yet", systemImage: "clock", description: Text("Unlock a door, switch a light, or open the garage, and it shows up here."))
+                            .padding(.top, Space.xxl)
+                            .onBackground()
+                            .transition(Motion.arrive)
+                    } else if !loaded {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl).transition(.opacity)
                     }
                     ForEach(days, id: \.day) { day in
-                        VStack(alignment: .leading, spacing: 10) {
-                            dayTitle(label(day.day))
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            Text(label(day.day))
+                                .font(.title3.weight(.semibold))
+                                .padding(.horizontal, Space.xxs)
+                                .onBackground()
+                                .accessibilityAddTraits(.isHeader)
                             VStack(alignment: .leading, spacing: 0) {
                                 ForEach(day.entries) { entry in
-                                    if entry.id != day.entries.first?.id { Divider() }
-                                    row(entry)
+                                    if entry.id != day.entries.first?.id { Divider().padding(.leading, 32) }
+                                    row(entry).transition(.opacity)
                                 }
                             }
-                            .padding(.vertical, 8)
-                            .padding(.leading, 16)
-                            .padding(.trailing, 8)
-                            .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.45)), in: .rect(cornerRadius: Tiles.radius))
+                            .padding(.horizontal, Space.m)
+                            .padding(.vertical, Space.xxs)
+                            .panel()
                         }
+                        .transition(Motion.arrive)
                     }
                     if more {
                         Button(loading ? "Loading" : "Show earlier") { Task { await load(more: true) } }
@@ -63,10 +75,11 @@ struct ActivityView: View {
                             .disabled(loading)
                     }
                 }
-                .frame(maxWidth: 760)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 32)
+                .frame(maxWidth: 720)
+                .padding(.horizontal, Space.m)
+                .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
+                .animation(Motion.gentle, value: loaded)
             }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Activity")
@@ -88,7 +101,7 @@ struct ActivityView: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(Self.filters, id: \.1) { value, title in
-                        let button = Button(title) { Haptics.tick(); category = value }.font(.subheadline.weight(.medium))
+                        let button = Button(title) { Haptics.tick(); withAnimation(Motion.snappy) { category = value } }.font(.subheadline.weight(.medium))
                         if category == value {
                             button.buttonStyle(.glassProminent).tint(Color(uiColor: .label)).foregroundStyle(Color(uiColor: .systemBackground))
                         } else {
@@ -132,29 +145,22 @@ struct ActivityView: View {
         let group = entry.group ?? []
         let open = opened.contains(entry.id)
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
+            Group {
                 if group.isEmpty {
                     ActivityRow(entry: entry, device: device)
                 } else {
                     Button {
-                        withAnimation(.smooth(duration: 0.25)) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
+                        withAnimation(Tiles.spring) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
                     } label: {
                         ActivityRow(entry: entry, device: device, expanded: open).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(open ? "Hides each change" : "Shows each change")
                 }
+            }
+            .contextMenu {
                 if device != nil {
-                    Button("Mute \(entry.name) in Activity", systemImage: "bell.slash") { quiet(entry.deviceIds ?? [entry.deviceId ?? ""], name: entry.name, true) }
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, height: 40)
-                        .contentShape(.circle)
-                        .opacity(0.55)
-                        .buttonStyle(.plain)
-                } else {
-                    Color.clear.frame(width: 40, height: 1)
+                    Button("Mute in Activity", systemImage: "bell.slash") { quiet(entry.deviceIds ?? [entry.deviceId ?? ""], name: entry.name, true) }
                 }
             }
             if open {
@@ -169,9 +175,8 @@ struct ActivityView: View {
                     }
                 }
                 .padding(.leading, 32)
-                .padding(.trailing, 44)
-                .padding(.bottom, 4)
-                .transition(.opacity)
+                .padding(.bottom, Space.xxs)
+                .transition(Motion.arrive)
             }
         }
         .padding(.vertical, 10)
@@ -191,16 +196,6 @@ struct ActivityView: View {
                 Haptics.error()
                 self.error = error.localizedDescription
             }
-        }
-    }
-
-    /// Over a photo the day sits on a small frosted chip in the theme's own colours, as on the web; elsewhere it is plain text on the wall.
-    @ViewBuilder private func dayTitle(_ text: String) -> some View {
-        let title = Text(text).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-        if ["photo", "lake"].contains(app.background.wallpaper) {
-            title.padding(.horizontal, 12).padding(.vertical, 4).glassEffect(.regular, in: .capsule)
-        } else {
-            title.padding(.leading, 4).onBackground()
         }
     }
 
