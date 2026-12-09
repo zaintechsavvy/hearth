@@ -35,7 +35,7 @@ struct DoorbellTile: View {
                     .symbolVariant(ringing ? .fill : .none)
                     .foregroundStyle(ringing ? tint : Color.secondary)
                     .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing)
-                Text(tile.label ?? doorbell.name).font(.system(size: 12, weight: .medium)).lineLimit(2)
+                Text(tile.label ?? doorbell.name).font(.system(size: 12, weight: .medium)).wordLines(tile.label ?? doorbell.name, 2)
                 Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1)
             }
             .foregroundStyle(tone.primary)
@@ -45,7 +45,7 @@ struct DoorbellTile: View {
                 TileBadge(symbol: symbol, tone: tone, tint: tint)
                     .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? doorbell.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(tile.label ?? doorbell.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? doorbell.name, 2)
                     Text([tile.options.flag("hideRoom") ? nil : doorbell.room, text].compactMap(\.self).joined(separator: " · "))
                         .font(.caption)
                         .foregroundStyle(tone.secondary)

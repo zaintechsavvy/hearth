@@ -164,6 +164,13 @@ struct TileGesture: ViewModifier {
 }
 
 extension View {
+    /// Lets a tile's words wrap onto `lines` only between them: a single word shrinks to fit rather than breaking with a hyphen.
+    func wordLines(_ text: String, _ lines: Int) -> some View {
+        lineLimit(text.contains(" ") ? lines : 1).minimumScaleFactor(0.7)
+    }
+}
+
+extension View {
     func tileGesture(onTap: (() -> Void)?, onHold: (() -> Void)?, level: Double = 0, draft: Binding<Double?> = .constant(nil), onLevel: ((Double) -> Void)? = nil) -> some View {
         modifier(TileGesture(onTap: onTap, onHold: onHold, level: level, draft: draft, onLevel: onLevel))
     }

@@ -18,14 +18,14 @@ struct SceneTile: View {
             if tile.size == TileSize(1, 1) {
                 VStack(spacing: 8) {
                     Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(tone == .rest ? Color.secondary : tint)
-                    Text(tile.label ?? scene.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
+                    Text(tile.label ?? scene.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).wordLines(tile.label ?? scene.name, 2)
                 }
                 .padding(8)
             } else {
                 HStack(spacing: 12) {
                     TileBadge(symbol: symbol, tone: tone, tint: tint)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(tile.label ?? scene.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                        Text(tile.label ?? scene.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? scene.name, 2)
                         Text(meta).font(.caption).foregroundStyle(tone.secondary).lineLimit(1).contentTransition(.opacity)
                     }
                     Spacer(minLength: 0)
@@ -89,7 +89,7 @@ struct PlaceholderTile: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: symbol).font(.system(size: tile.size.rows > 1 && tile.size.columns > 1 ? 30 : 22)).foregroundStyle(.secondary)
-            Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+            Text(title).font(.system(size: 13, weight: .medium)).wordLines(title, 2).multilineTextAlignment(.center)
             if tile.size.columns > 1 {
                 Text(device == nil && tile.link != nil ? "Not connected" : "Open Hearth on the web for this tile").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }

@@ -38,7 +38,7 @@ struct LeakTile: View {
         } else if tile.size == TileSize(1, 1) {
             VStack(spacing: 6) {
                 dropIcon(28)
-                Text(wet ? "Leak" : name).font(.system(size: 12, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+                Text(wet ? "Leak" : name).font(.system(size: 12, weight: .medium)).wordLines(wet ? "Leak" : name, 2).multilineTextAlignment(.center)
             }
             .padding(8)
         } else {
