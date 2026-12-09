@@ -66,7 +66,7 @@ struct SignInView: View {
                         Image(systemName: "sparkles").font(.title3).frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Try the demo home").font(.body.weight(.medium))
-                            Text("A sample home on this device. No account needed.").font(.footnote).foregroundStyle(.secondary)
+                            Text("No account needed.").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
