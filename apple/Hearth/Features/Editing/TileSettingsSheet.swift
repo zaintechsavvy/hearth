@@ -98,7 +98,7 @@ struct TileSettingsSheet: View {
                 .accessibilityLabel("Name")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(TileIcons.names, id: \.self) { name in
+                    ForEach([icon] + TileIcons.names.filter { $0 != icon }, id: \.self) { name in
                         Button { editor.style(tileId, icon: name) } label: {
                             Image(systemName: TileIcons.symbol(name))
                                 .font(.system(size: 17))
