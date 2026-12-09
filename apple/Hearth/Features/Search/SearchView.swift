@@ -182,4 +182,5 @@ private struct Titled<Content: View>: View {
 extension EnvironmentValues {
     @Entry var selectTab = EnvironmentAction<AppTab> { _ in }
     @Entry var homeRoom: Binding<String?> = .constant(nil)
+    @Entry var homeWelcoming: Binding<Bool> = .constant(false)
 }

@@ -12,6 +12,8 @@ struct AssistantSheet: View {
     @State private var error: String?
     @FocusState private var focused: Bool
 
+    private static let suggestions = ["Turn off the downstairs lights", "Set the living room to 21", "Is the garage closed?", "Make a movie scene"]
+
     private struct Turn: Identifiable {
         let id = UUID()
         var role: String
@@ -27,12 +29,20 @@ struct AssistantSheet: View {
                         if status?.configured == false {
                             ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
                         } else if turns.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Ask for what you want").font(.headline.weight(.medium))
-                                Text("\u{201C}Turn off the downstairs lights\u{201D}, \u{201C}set the living room to 21\u{201D}, or \u{201C}make a movie scene\u{201D}. Tap the microphone on the keyboard to speak.")
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Ask for what you want, or try one of these.").font(.subheadline).foregroundStyle(.secondary)
+                                FlowLayout(spacing: 8) {
+                                    ForEach(Self.suggestions, id: \.self) { suggestion in
+                                        Button(suggestion) { text = suggestion; send() }
+                                            .font(.subheadline)
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 8)
+                                            .glassEffect(.regular.interactive(), in: .capsule)
+                                            .buttonStyle(.plain)
+                                    }
+                                }
                             }
-                            .padding(.top, 8)
+                            .padding(.top, 4)
                         }
                         ForEach(turns) { turn in bubble(turn).id(turn.id) }
                         if thinking { ProgressView().padding(.leading, 6).id("thinking") }
@@ -47,11 +57,16 @@ struct AssistantSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } } }
         }
+        .frame(idealHeight: 460)
         .presentationDetents([.medium, .large])
+        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
         .presentationDragIndicator(.visible)
         .task {
             do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
-            if let first, status?.configured == true { text = first; send() } else { focused = true }
+            if let first, status?.configured == true { text = first; send(); return }
+            guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            focused = true
         }
     }
 
