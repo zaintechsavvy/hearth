@@ -73,6 +73,9 @@ enum TileIcons {
 
     static func symbol(_ icon: String) -> String { symbols[icon] ?? "square.grid.2x2" }
 
+    /// Every icon a tile can be given, in the order the pickers offer them.
+    static let names = symbols.keys.sorted()
+
     private static let nameHints: [(String, String)] = [
         ("chandelier|pendant|ceiling", "lamp-ceiling"), ("desk lamp", "lamp-desk"), ("floor lamp|standing lamp", "lamp-floor"), ("lamp", "lamp"),
         ("\\b(tv|television)\\b", "tv"), ("monitor|computer|\\bpc\\b", "monitor"), ("speaker|sonos|stereo", "speaker"), ("coffee|espresso", "coffee"),
