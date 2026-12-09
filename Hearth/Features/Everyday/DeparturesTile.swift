@@ -97,7 +97,7 @@ struct DepartureRows: View {
         let tint = item.color.map(Color.init(hex:)) ?? Color.primary.opacity(0.12)
         return HStack(spacing: 10) {
             Text(item.route.isEmpty ? "—" : item.route)
-                .font(.caption.weight(.semibold))
+                .font(.caption.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(item.color.map(Self.ink) ?? .primary)
                 .lineLimit(1)

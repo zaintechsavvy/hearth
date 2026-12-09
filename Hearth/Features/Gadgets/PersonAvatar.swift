@@ -12,7 +12,7 @@ struct PersonAvatar: View {
     var body: some View {
         ZStack {
             Circle().fill(Color(hue: hue / 360, saturation: 0.42, brightness: 0.86).gradient)
-            Text(person.name.prefix(1).uppercased()).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+            Text(person.name.prefix(1).uppercased()).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(.white)
             if let url = pictureURL {
                 AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }.clipShape(.circle)
             }

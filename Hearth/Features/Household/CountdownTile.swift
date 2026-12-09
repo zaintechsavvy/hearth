@@ -17,10 +17,10 @@ struct CountdownTile: View {
                     if large { Spacer(minLength: 0) }
                     VStack(alignment: .leading, spacing: 0) {
                         if days == 0 {
-                            Text("Today").font(.system(size: large ? 40 : 24, weight: .semibold)).foregroundStyle(tint)
+                            Text("Today").font(.system(size: large ? 40 : 24, weight: .medium)).foregroundStyle(tint)
                         } else {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                Text("\(abs(days))").font(.system(size: large ? 52 : 28, weight: .semibold)).monospacedDigit().foregroundStyle(tint).contentTransition(.numericText())
+                                Text("\(abs(days))").font(.system(size: large ? 52 : 28, weight: .medium)).monospacedDigit().foregroundStyle(tint).contentTransition(.numericText())
                                 Text("\(abs(days) == 1 ? "day" : "days") \(days < 0 ? "ago" : "to go")").font(large ? .subheadline : .caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                             }
                         }

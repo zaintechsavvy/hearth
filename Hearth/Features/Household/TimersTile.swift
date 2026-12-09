@@ -17,7 +17,7 @@ struct TimersTile: View {
             VStack(alignment: .leading, spacing: 8) {
                 if tile.size.rows > 1 {
                     HStack {
-                        Text(tile.label ?? "Timers").font(.subheadline.weight(.semibold))
+                        Text(tile.label ?? "Timers").font(.subheadline.weight(.medium))
                         Spacer()
                         if !shown.isEmpty { Button { open(tile.id) } label: { Image(systemName: "plus").font(.subheadline.weight(.medium)) }.buttonStyle(.plain).accessibilityLabel("New timer") }
                     }
@@ -66,7 +66,7 @@ struct TimersTile: View {
             Task { try? await store.perform("saveWidgetItem", "timer", JSONValue(HouseTimer.quick(minutes, label: label))) }
         } label: {
             VStack(spacing: 0) {
-                Text(label ?? "\(Int(minutes))").font(label == nil ? .title3.weight(.semibold) : .caption.weight(.semibold)).monospacedDigit().lineLimit(1)
+                Text(label ?? "\(Int(minutes))").font(label == nil ? .title3.weight(.medium) : .caption.weight(.medium)).monospacedDigit().lineLimit(1)
                 Text(label == nil ? "min" : HouseTimer.spoken(minutes * 60_000)).font(.caption2).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -122,7 +122,7 @@ struct TimerControls: View {
     private func button(_ symbol: String?, _ label: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Group { if let symbol { Image(systemName: symbol) } else { Text("+1").monospacedDigit() } }
-                .font(.system(size: prominent ? 16 : 13, weight: .semibold))
+                .font(.system(size: prominent ? 16 : 13, weight: .medium))
                 .frame(width: prominent ? 44 : 32, height: prominent ? 44 : 32)
                 .foregroundStyle(prominent ? Color(uiColor: .systemBackground) : .primary)
                 .background(Circle().fill(prominent ? Color.primary : Color.primary.opacity(0.08)))
@@ -160,7 +160,7 @@ struct TimerDial: View {
             ZStack {
                 TimerRing(fraction: state.fraction, color: state.done ? .tile("rose") : color, width: large ? 7 : 5)
                 VStack(spacing: 0) {
-                    Text(state.done ? "Done" : HouseTimer.clock(state.left)).font(.system(size: large ? 26 : 17, weight: .semibold)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(state.done ? "Done" : HouseTimer.clock(state.left)).font(.system(size: large ? 26 : 17, weight: .medium)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
                     Text(timer.data.label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(10)
@@ -203,7 +203,7 @@ struct TimerRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(state.press.capitalized) \(timer.data.label)")
             VStack(alignment: .leading, spacing: 0) {
-                Text(state.done ? "Done" : HouseTimer.clock(state.left)).font(.headline.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                Text(state.done ? "Done" : HouseTimer.clock(state.left)).font(.headline.weight(.medium)).monospacedDigit().contentTransition(.numericText())
                 Text(timer.data.label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)

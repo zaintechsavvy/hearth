@@ -58,7 +58,7 @@ struct ClockSheet: View {
     private func moment(_ title: String, _ symbol: String, _ date: Date) -> some View {
         VStack(spacing: 6) {
             Image(systemName: symbol).symbolRenderingMode(.multicolor).font(.title2)
-            Text(date.formatted(date: .omitted, time: .shortened)).font(.headline).monospacedDigit()
+            Text(date.formatted(date: .omitted, time: .shortened)).font(.headline.weight(.medium)).monospacedDigit()
             Text(title).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
