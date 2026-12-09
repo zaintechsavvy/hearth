@@ -12,26 +12,23 @@ enum HomeSheet: Identifiable {
     }
 }
 
-/// The dashboard: the person's saved layout on the web's grid, over their background. `room` comes from the iPad sidebar.
+/// The dashboard: the person's saved layout on the web's grid, over their background, filtered to one room from its room bar or Search.
 struct HomeView: View {
-    var room: String?
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("page") private var pageId = "home"
-    @State private var chosenRoom: String?
+    @Environment(\.homeRoom) private var chosenRoom
     @State private var sheet: HomeSheet? = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : HomeSheet.tile($0) }
     @State private var width: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
     @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
-    /// `-ask YES` opens the assistant on launch, for screenshots and UI tests.
-    @State private var asking = UserDefaults.standard.bool(forKey: "ask")
     @Namespace private var zoom
 
-    private var shownRoom: String? { room ?? chosenRoom }
+    private var shownRoom: String? { chosenRoom.wrappedValue }
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
     private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
     private var padding: CGFloat { min(32, max(16, width * 0.04)) }
@@ -41,16 +38,16 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    let welcoming = room == nil && editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
+                    let welcoming = editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
                     if !welcoming { PageHeader(title: title, subtitle: subtitle) { HeaderStatus() } }
                     if welcoming {
                         WelcomeView { welcome = false }
                     } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
-                        if let editor, room == nil {
+                        if let editor {
                             PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
-                        } else if room == nil, snapshot.rooms.count > 1 {
-                            RoomBar(rooms: snapshot.rooms, selection: $chosenRoom).onBackground()
+                        } else if snapshot.rooms.count > 1 {
+                            RoomBar(rooms: snapshot.rooms, selection: chosenRoom).onBackground()
                         }
                         if let error = editor?.error { Text(error).font(.footnote).foregroundStyle(.red) }
                         if tiles.isEmpty {
@@ -102,7 +99,6 @@ struct HomeView: View {
                     }
                 }
             }
-            .sheet(isPresented: $asking) { AssistantSheet(first: UserDefaults.standard.string(forKey: "askText")).environment(store) }
             .safeAreaInset(edge: .bottom) {
                 if let undo = editor?.undo {
                     UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
@@ -120,14 +116,14 @@ struct HomeView: View {
     private func startEditing() {
         guard let snapshot = store.snapshot, let page else { return }
         Haptics.press()
-        chosenRoom = nil
+        chosenRoom.wrappedValue = nil
         withAnimation(Tiles.spring) { editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
     }
 
     /// `-edit YES` starts editing and `-editSheet add|templates|<tile id>` opens one of its sheets, for screenshots and UI tests.
     private func startFromLaunch() {
         let defaults = UserDefaults.standard
-        guard room == nil, editor == nil, defaults.bool(forKey: "edit") else { return }
+        guard editor == nil, defaults.bool(forKey: "edit") else { return }
         startEditing()
         switch defaults.string(forKey: "editSheet") {
         case "add"?: editor?.sheet = .add
@@ -185,7 +181,6 @@ struct HomeView: View {
     }
 
     private var title: String {
-        if let shownRoom, room != nil { return shownRoom }
         let hour = Calendar.current.component(.hour, from: Date())
         let words = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
         guard !wall.settings.enabled else { return words }
@@ -213,10 +208,7 @@ struct HomeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Done") { finishEditing() }.buttonStyle(.glassProminent).tint(.onInk)
             }
-        } else if room == nil, store.snapshot != nil {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Ask Hearth", systemImage: "sparkles") { asking = true }
-            }
+        } else if store.snapshot != nil {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { startEditing() }
             }
