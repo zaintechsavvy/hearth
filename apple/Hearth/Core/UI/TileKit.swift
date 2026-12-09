@@ -10,7 +10,7 @@ enum TileTone: Equatable {
         switch self {
         case .rest: Color.primary
         case .on: .onInk
-        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.25)
+        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1)
         }
     }
 
@@ -18,7 +18,7 @@ enum TileTone: Equatable {
         switch self {
         case .rest: Color.secondary
         case .on: Color.onInk.opacity(0.6)
-        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.2).opacity(0.78)
+        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1).opacity(0.72)
         }
     }
 
@@ -62,7 +62,7 @@ struct TileSurface: ViewModifier {
         case (.lit(let tint), nil):
             TileTone.litGradient(tint)
         case (.on, _):
-            LinearGradient(colors: scheme == .dark ? [Color(white: 0.95), Color(white: 0.85)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.94)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
         case (.rest, _):
             Color(uiColor: .systemBackground).opacity(style.fill(opacity))
         }
