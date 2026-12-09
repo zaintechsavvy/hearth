@@ -9,7 +9,7 @@ enum ThemePreference: String, CaseIterable, Identifiable {
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
-    case connections, rooms, security, bedtime, appearance, wall, alerts, spotify, calendars, cameras, household, account
+    case connections, rooms, security, bedtime, appearance, wall, alerts, spotify, calendars, cameras, household, account, extras
 
     var id: String { rawValue }
 
@@ -27,6 +27,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .cameras: "Cameras"
         case .household: "Household"
         case .account: "Account"
+        case .extras: "Try the extras"
         }
     }
 
@@ -44,6 +45,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .cameras: "camera"
         case .household: "person.2"
         case .account: "person"
+        case .extras: "sparkles"
         }
     }
 
@@ -70,10 +72,22 @@ struct SettingsView: View {
         ("This screen", "How Hearth looks and behaves here.", [.appearance, .wall, .alerts]),
         ("Extras", "Music, calendars, and cameras.", [.spotify, .calendars, .cameras]),
         ("People", "Your household and account.", [.household, .account]),
+        ("Demo", "Widgets, Live Activities, and notifications.", [.extras]),
     ]
 
     private var visible: [(title: String, description: String, items: [SettingsSection])] {
-        Self.groups.map { ($0.title, $0.description, $0.items.filter { !$0.ownerOnly || model?.settings?.owner != false }) }
+        Self.groups.map { ($0.title, $0.description, $0.items.filter(shows)) }.filter { !$0.items.isEmpty }
+    }
+
+    private func shows(_ item: SettingsSection) -> Bool {
+        if item == .extras {
+            #if DEBUG
+            return true
+            #else
+            return store.isDemo
+            #endif
+        }
+        return !item.ownerOnly || model?.settings?.owner != false
     }
 
     var body: some View {
@@ -221,6 +235,7 @@ struct SettingsView: View {
         case .cameras: CamerasSettings()
         case .household: HouseholdSettings()
         case .account: AccountSettings()
+        case .extras: ExtrasSettings()
         }
     }
 
@@ -243,6 +258,7 @@ struct SettingsView: View {
             if !settings.owner { return "\(settings.ownerName)'s home" }
             return settings.members.isEmpty ? "Just you" : "You and \(settings.members.count) \(settings.members.count == 1 ? "other" : "others")"
         case .account: return app.account?.email ?? ""
+        case .extras: return "Live Activities, notifications, and widgets"
         }
     }
 }
