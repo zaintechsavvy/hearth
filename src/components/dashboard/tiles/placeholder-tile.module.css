@@ -14,7 +14,12 @@
   transition: color var(--duration-fast) var(--ease-standard), outline-color var(--duration-fast) var(--ease-standard);
 }
 
-.tile:hover:not(:disabled) {
+.tile[data-away] {
+  outline-style: solid;
+  outline-color: color-mix(in oklch, var(--text-secondary) 16%, transparent);
+}
+
+.tile:hover:not(:disabled, [data-away]) {
   color: var(--foreground);
   outline-color: color-mix(in oklch, var(--foreground) 45%, transparent);
 }
