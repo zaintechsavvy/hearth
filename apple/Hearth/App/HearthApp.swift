@@ -84,8 +84,13 @@ struct MainTabs: View {
         .environment(\.homeRoom, $room)
     }
 
-    /// Outlined like the web's icons. A UIKit image keeps the tab bar from swapping in the filled variant.
+    /// Outlined like the web's icons. The tab bar swaps any symbol for its filled variant, so it gets the outline drawn as a plain image.
     private static func label(_ title: String, _ symbol: String) -> some View {
-        Label { Text(title) } icon: { Image(uiImage: UIImage(systemName: symbol) ?? UIImage()) }
+        Label { Text(title) } icon: { Image(uiImage: outline(symbol)) }
+    }
+
+    private static func outline(_ name: String) -> UIImage {
+        guard let symbol = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)) else { return UIImage() }
+        return UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
     }
 }

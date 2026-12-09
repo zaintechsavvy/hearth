@@ -10,6 +10,7 @@ struct SearchView: View {
     @State private var query = UserDefaults.standard.string(forKey: "search") ?? ""
     @State private var asking: Question? = UserDefaults.standard.bool(forKey: "ask") ? Question(text: UserDefaults.standard.string(forKey: "askText") ?? "") : nil
     @State private var error: String?
+    @FocusState private var typing: Bool
 
     private var terms: [String] { Search.terms(query) }
 
@@ -37,6 +38,25 @@ struct SearchView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: 0, trailing: 4))
                     .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Devices, scenes, rooms, and pages", text: $query)
+                        .focused($typing)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .accessibilityIdentifier("searchField")
+                    if !query.isEmpty {
+                        Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 50)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 Section {
                     row(query.isEmpty ? "Ask Hearth" : "Ask Hearth \u{201C}\(query)\u{201D}", "sparkles", detail: query.isEmpty ? "Say what you want done" : nil) { asking = Question(text: query) }
                 }
@@ -99,7 +119,7 @@ struct SearchView: View {
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Search")
             .toolbar(.hidden, for: .navigationBar)
-            .searchable(text: $query, prompt: "Devices, scenes, rooms, and pages")
+            .scrollDismissesKeyboard(.immediately)
             .animation(.smooth, value: terms)
         }
         .sheet(item: $asking) { question in
