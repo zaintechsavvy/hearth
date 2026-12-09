@@ -48,7 +48,7 @@ struct NoteBoard: View {
                     }
                 }
                 .rotationEffect(.degrees(Self.tilt[index % Self.tilt.count]))
-                .transition(.scale.combined(with: .opacity))
+                .transition(.opacity)
             }
         }
         .animation(Tiles.spring, value: notes.map(\.item.id))

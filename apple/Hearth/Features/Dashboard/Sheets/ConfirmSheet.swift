@@ -82,7 +82,7 @@ struct HoldButton: View {
                 Haptics.press()
                 withAnimation(.linear(duration: 1)) { progress = 1 }
             } else {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { progress = 0 }
+                withAnimation(Tiles.spring) { progress = 0 }
             }
         }
         .accessibilityElement()
