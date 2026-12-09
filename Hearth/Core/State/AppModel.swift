@@ -53,6 +53,7 @@ final class AppModel {
         Keychain.save(token)
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
+        UserDefaults.standard.set(false, forKey: Self.demoKey)
         HomeStore.clearCache()
         begin(account)
     }
