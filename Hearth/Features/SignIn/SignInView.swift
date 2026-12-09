@@ -119,7 +119,7 @@ struct SignInView: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color(uiColor: .systemBackground))
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Capsule().fill(Color.primary))
+                    .background(Capsule().fill(Color(uiColor: .label)))
                     .contentShape(.capsule)
             }
             .buttonStyle(.plain)
