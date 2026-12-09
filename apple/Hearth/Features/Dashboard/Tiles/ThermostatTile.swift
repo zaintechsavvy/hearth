@@ -13,6 +13,9 @@ extension Entity where State == Thermostat {
         return nil
     }
 
+    /// The dial's colour: warm or cool, the ink for a thermostat holding in auto, and none when it is off.
+    var tone: Color? { off ? nil : accent ?? Color.primary.opacity(0.62) }
+
     var actionText: String {
         if !base.available { return "Unavailable" }
         if fields.mode == "off" { return "Off" }
@@ -27,163 +30,145 @@ extension Entity where State == Thermostat {
     }
 
     var modeOrder: [String] { ["heat", "cool", "auto", "dry", "fan"].filter(fields.modes.contains) }
+
+    var canPower: Bool { fields.modes.contains("off") && !modeOrder.isEmpty }
+
+    func fanNote(_ now: Date) -> String? {
+        guard fields.fanMode == "on" else { return nil }
+        if let left = FanTimer.minutesLeft(fields.fanUntil, now: now) { return "Fan · \(FanTimer.duration(left)) left" }
+        return fields.fanTimer == nil ? nil : "Fan on"
+    }
 }
 
 enum ThermostatModes {
     static let symbols = ["off": "power", "heat": "flame", "cool": "snowflake", "auto": "thermometer.sun", "dry": "drop", "fan": "fan"]
 }
 
-/// The thermostat: a dial when the tile is three cells tall, otherwise arrows beside the target in large digits.
-/// A change is sent once the taps or the drag stop.
+/// The thermostat: a dial when the tile is three cells tall, otherwise arrows beside the target in large digits. A tap
+/// opens it full screen; only the dial's ring turns it, so a swipe across the tile scrolls the page.
 struct ThermostatTile: View {
     let tile: Tile
     let device: Entity<Thermostat>
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
-    @State private var draft: Double?
-    @State private var pending: Task<Void, Never>?
-    @State private var error: String?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var setter = ThermostatSetter()
     @State private var roomy = false
-    @State private var pulse: Color = .clear
-    @State private var pulsing = 0.0
 
-    private var target: Double? { draft ?? device.target }
+    private var target: Double? { setter.target(device) }
     private var wide: Bool { tile.size.columns >= 4 }
-    private var large: Bool { tile.size == TileSize(3, 3) }
     /// Ports `hasDial`: tiles three cells tall have room for a dial a finger can drag.
     private var dialed: Bool { tile.size.rows >= 3 }
+    private var labeledModes: Bool { tile.size.columns >= 3 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
             header
-            Spacer(minLength: 4)
-            if dialed, let target {
-                dial(target)
-            } else if large {
-                VStack(spacing: 2) {
-                    step(1)
-                    reading
-                    status.multilineTextAlignment(.center)
-                    step(-1)
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        reading
-                        status
-                    }
-                    Spacer(minLength: 8)
-                    VStack(spacing: 6) {
-                        step(1)
-                        step(-1)
-                    }
-                }
-            }
-            Spacer(minLength: 4)
-            if wide || large { modes } else if !dialed, roomy { compactModes }
+            if dialed, let target { dial(target) } else { readout }
+            if labeledModes || roomy || dialed { modes }
         }
         .padding(tile.size.columns >= 3 ? 22 : 16)
         .onGeometryChange(for: Bool.self) { $0.size.height > 240 } action: { roomy = $0 }
-        .background { glow }
+        .background { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse, pulsing: setter.pulsing) }
         .tileSurface(.rest)
         .opacity(device.available ? 1 : 0.55)
         .tileGesture(onTap: { open(tile.id) }, onHold: { open(tile.id) })
     }
 
-    private func dial(_ target: Double) -> some View {
-        HStack(spacing: 24) {
-            ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, accent: device.accent, disabled: device.off, armDelay: 0.25) { value in
-                if value != target { flash(value > target ? 1 : -1) }
-                draft = value
-                pending?.cancel()
-                pending = nil
-            } onCommit: { value in
-                schedule(value)
-            } label: {
-                VStack(spacing: 0) {
-                    Text(pending != nil ? "Setting" : device.actionText).font(.footnote.weight(.medium)).foregroundStyle(device.accent ?? .secondary)
-                    HStack(alignment: .top, spacing: 1) {
-                        Text(Temperature.format(target))
-                            .font(.system(size: 54, weight: .medium))
-                            .monospacedDigit()
-                            .contentTransition(.numericText(value: target))
-                        Text("°").font(.system(size: 24, weight: .medium)).foregroundStyle(.secondary)
-                    }
-                    if !wide, let indoor = device.indoor { Text(indoor).font(.caption).foregroundStyle(.secondary) }
-                }
-                .minimumScaleFactor(0.6)
+    private var header: some View {
+        HStack(spacing: 2) {
+            Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 6)
+            if tile.size.columns >= 3 {
+                Button { open(tile.id) } label: { corner("arrow.up.left.and.arrow.down.right") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(device.name) full screen")
+                    .accessibilityIdentifier("thermostat-expand")
             }
-            .aspectRatio(1, contentMode: .fit)
+            Text("°\(device.unit)").font(.footnote).foregroundStyle(.secondary).frame(width: 28, height: 28)
+            if device.canPower {
+                Button {
+                    Haptics.tap()
+                    setter.send(.thermostatMode(device.off ? device.modeOrder.first ?? "heat" : "off"), device, store)
+                } label: { corner("power") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(device.off ? Color.secondary : Color.primary)
+                    .accessibilityLabel(device.off ? "Turn \(device.name) on" : "Turn \(device.name) off")
+            }
+        }
+        .padding(.trailing, -4)
+    }
+
+    private func corner(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).frame(width: 28, height: 28).contentShape(.circle)
+    }
+
+    private func dial(_ target: Double) -> some View {
+        HStack(spacing: 16) {
+            ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, tone: device.tone,
+                           active: device.heating || device.cooling, disabled: device.off, armDelay: 0.25) { value in
+                setter.preview(value)
+            } onCommit: { value in
+                setter.set(value, device, store, reduce: reduce)
+            } label: {
+                ThermostatReading(target: target, setting: setter.setting, action: device.actionText, detail: wide ? nil : device.indoor, fan: wide ? nil : device.fanNote(Date()), off: device.off)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("thermostat-dial")
             if wide {
                 VStack(alignment: .leading, spacing: 4) {
                     if let current = device.current {
-                        Text("Indoor").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                        Text("\(Temperature.format(current))°").font(.system(size: 40, weight: .medium)).monospacedDigit()
+                        Text("Indoor").font(.footnote).foregroundStyle(.secondary)
+                        BigDegrees(value: current, size: 56)
                     }
-                    if let humidity = device.humidity { Text("Humidity \(Int(humidity.rounded()))%").font(.footnote).foregroundStyle(.secondary) }
-                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                    if let humidity = device.humidity { Text("Humidity \(Int(humidity.rounded()))%").font(.subheadline).foregroundStyle(.secondary) }
+                    if let fan = device.fanNote(Date()) { Label(fan, systemImage: "fan").font(.caption).foregroundStyle(.secondary) }
+                    if let error = setter.error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxHeight: .infinity)
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(1)
-            Spacer()
-            Text("°\(device.unit)").font(.footnote).foregroundStyle(.secondary)
-            if device.modes.contains("off"), !device.modeOrder.isEmpty {
-                Button {
-                    Haptics.tap()
-                    send(.thermostatMode(device.off ? device.modeOrder.first ?? "heat" : "off"))
-                } label: {
-                    Image(systemName: "power").font(.footnote.weight(.medium)).frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(device.off ? Color.secondary : Color.primary)
-                .accessibilityLabel(device.off ? "Turn \(device.name) on" : "Turn \(device.name) off")
+    private var readout: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                BigDegrees(value: target, size: wide ? 72 : 52)
+                    .opacity(device.off ? 0.45 : 1)
+                    .accessibilityLabel("Target \(target.map(Temperature.format) ?? "unknown") degrees")
+                status
             }
+            Spacer(minLength: 8)
+            VStack(spacing: 4) {
+                step(1)
+                step(-1)
+            }
+            .padding(.trailing, -8)
         }
-    }
-
-    private var reading: some View {
-        HStack(alignment: .top, spacing: 2) {
-            Text(target.map(Temperature.format) ?? "--")
-                .font(.system(size: tile.size.columns >= 3 ? 72 : 46))
-                .tracking(tile.size.columns >= 3 ? -2.2 : -1.4)
-                .monospacedDigit()
-                .contentTransition(.numericText(value: target ?? 0))
-                .animation(.snappy(duration: 0.3), value: target)
-            Text("°").font(.system(size: tile.size.columns >= 3 ? 32 : 22)).foregroundStyle(.secondary)
-        }
-        .foregroundStyle(device.off ? Color.secondary : Color.primary)
-        .onTapGesture { open(tile.id) }
-        .accessibilityLabel("Target \(target.map(Temperature.format) ?? "unknown") degrees")
+        .frame(maxHeight: .infinity)
     }
 
     private var status: some View {
         Group {
-            if let error {
+            if let error = setter.error {
                 Text(error).foregroundStyle(.red)
             } else {
-                Text(pending != nil && target != nil ? "Setting to \(Temperature.format(target ?? 0))°" : [device.actionText, device.indoor].compactMap(\.self).joined(separator: " · "))
+                Text(setter.setting && target != nil ? "Setting to \(Temperature.format(target ?? 0))°" : [device.actionText, device.indoor].compactMap(\.self).joined(separator: " · "))
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.footnote)
+        .font(wide ? .subheadline : .footnote)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
     }
 
     private func step(_ direction: Double) -> some View {
         let disabled = device.off || target == nil || (direction > 0 ? (target ?? 0) >= device.max : (target ?? 0) <= device.min)
-        return Button { nudge(direction) } label: {
+        return Button { setter.nudge(direction, device, store, reduce: reduce) } label: {
             Image(systemName: direction > 0 ? "chevron.up" : "chevron.down")
-                .font(.system(size: 22, weight: .medium))
-                .frame(width: 48, height: 40)
+                .font(.system(size: wide ? 26 : 22, weight: .regular))
+                .frame(width: 48, height: wide ? 48 : 40)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -193,117 +178,106 @@ struct ThermostatTile: View {
     }
 
     private var modes: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                ForEach(device.modeOrder, id: \.self) { mode in
-                    ModeButton(mode: mode, selected: device.mode == mode) {
-                        Haptics.tap()
-                        send(.thermostatMode(mode))
-                    }
-                }
+        ThermostatModeRow(device: device, labeled: labeledModes, height: wide && !dialed ? 44 : 34) { mode in
+            setter.send(.thermostatMode(mode), device, store)
+        }
+        .frame(maxWidth: .infinity, alignment: dialed ? .center : .leading)
+    }
+}
+
+/// A temperature in large, light digits with the degree hung off them, so the digits sit on the centre line.
+struct BigDegrees: View {
+    var value: Double?
+    var size: CGFloat
+
+    var body: some View {
+        Text(value.map(Temperature.format) ?? "--")
+            .font(.system(size: size, weight: .regular))
+            .tracking(-size * 0.03)
+            .monospacedDigit()
+            .contentTransition(.numericText(value: value ?? 0))
+            .animation(.smooth(duration: 0.3), value: value)
+            .overlay(alignment: .topTrailing) {
+                Text("°").font(.system(size: size * 0.5, weight: .regular)).foregroundStyle(.secondary).offset(x: size * 0.19, y: size * 0.04)
+            }
+            .lineLimit(1)
+    }
+}
+
+/// The dial's centre: what the thermostat is doing, the target, and the room's reading under it.
+struct ThermostatReading: View {
+    var target: Double
+    var setting: Bool
+    var action: String
+    var detail: String?
+    var fan: String?
+    var off: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width / 0.64
+            VStack(spacing: width * 0.012) {
+                Text(setting ? "Setting" : action)
+                    .font(.system(size: max(11, min(17, width * 0.056)), weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.interpolate)
+                BigDegrees(value: target, size: width * 0.26)
+                    .opacity(off ? 0.45 : 1)
+                if let detail { Text(detail).font(.system(size: max(11, min(17, width * 0.054)))).monospacedDigit().foregroundStyle(.secondary) }
+                if let fan { Label(fan, systemImage: "fan").font(.system(size: max(10, min(14, width * 0.05)))).monospacedDigit().foregroundStyle(.secondary) }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The modes as the web's pills: labelled where they fit, otherwise round icons; the current one filled, warm for heat
+/// and cool for cool.
+struct ThermostatModeRow: View {
+    let device: Entity<Thermostat>
+    var labeled = true
+    var includeOff = false
+    var height: CGFloat = 34
+    let choose: (String) -> Void
+
+    private var modes: [String] { (includeOff && device.modes.contains("off") ? ["off"] : []) + device.modeOrder }
+
+    var body: some View {
+        if modes.count > 1 {
+            ViewThatFits(in: .horizontal) {
+                if labeled { row(true) }
+                row(false)
             }
         }
     }
 
-    /// A two-by-two tile with the height for it keeps the modes as a row of round icons, as the web's compact tile does.
-    private var compactModes: some View {
-        HStack(spacing: 4) {
-            ForEach(device.modeOrder, id: \.self) { mode in
-                let selected = device.mode == mode && !device.off
+    private func row(_ labels: Bool) -> some View {
+        HStack(spacing: labels ? 8 : 6) {
+            ForEach(modes, id: \.self) { mode in
+                let selected = device.mode == mode && (!device.off || mode == "off")
                 Button {
                     Haptics.tap()
-                    if !selected { send(.thermostatMode(mode)) }
+                    if !selected { choose(mode) }
                 } label: {
-                    Image(systemName: ThermostatModes.symbols[mode] ?? "circle")
-                        .font(.system(size: 14))
-                        .frame(width: 34, height: 34)
-                        .foregroundStyle(!selected ? Color.secondary : ["heat", "cool"].contains(mode) ? Color.white : Color(uiColor: .systemBackground))
-                        .background(Circle().fill(selected ? (mode == "cool" ? Color.cool : mode == "heat" ? Color.warm : Color.primary) : Color.gray.opacity(0.08)))
+                    HStack(spacing: 6) {
+                        Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: height * 0.42))
+                        if labels { Text(mode.capitalized).font(.system(size: height * 0.42, weight: .medium)) }
+                    }
+                    .padding(.horizontal, labels ? height * 0.36 : 0)
+                    .frame(minWidth: height, minHeight: height)
+                    .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : Color(uiColor: .systemBackground) : Color.secondary)
+                    .background(Capsule().fill(selected ? mode == "heat" ? Color.warm : mode == "cool" ? Color.cool : Color.primary : Color.primary.opacity(0.08)))
+                    .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
                 .accessibilityLabel(mode.capitalized)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-    }
-
-    private var glow: some View {
-        ZStack {
-            RadialGradient(colors: [(device.accent ?? .clear).opacity(device.heating || device.cooling ? 0.42 : 0.16), .clear], center: device.cooling ? .bottom : .top, startRadius: 0, endRadius: 360)
-                .animation(.smooth(duration: 0.6), value: device.accent)
-            RadialGradient(colors: [pulse.opacity(0.5 * pulsing), .clear], center: pulse == .cool ? .bottom : .top, startRadius: 0, endRadius: 380)
-        }
-    }
-
-    /// Warms the tile while the target goes up and cools it while it goes down, fading over two seconds, as the web's does.
-    private func flash(_ direction: Double) {
-        pulse = direction > 0 ? .warm : .cool
-        withAnimation(.easeOut(duration: 0.15)) { pulsing = 1 }
-        withAnimation(.easeOut(duration: 1.7).delay(0.15)) { pulsing = 0 }
-    }
-
-    private func nudge(_ direction: Double) {
-        guard let current = target else { return }
-        let next = min(device.max, max(device.min, ((current + direction * device.step) / device.step).rounded() * device.step))
-        guard next != current else { return }
-        Haptics.tick()
-        flash(direction)
-        draft = next
-        schedule(next)
-    }
-
-    /// Waits for the taps or the drag to stop, then sends in a task of its own, so a newer change cancels only the wait
-    /// and never a request already on its way.
-    private func schedule(_ next: Double) {
-        pending?.cancel()
-        pending = Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            Task { await commit(next) }
-        }
-    }
-
-    private func commit(_ value: Double) async {
-        do {
-            try await store.send(.thermostat(device), .targetTemperature(value))
-            error = nil
-        } catch {
-            show(error)
-        }
-        guard draft == value else { return }
-        pending = nil
-        draft = nil
-    }
-
-    private func send(_ command: DeviceCommand) {
-        Task {
-            do { try await store.send(.thermostat(device), command); error = nil } catch { show(error) }
-        }
-    }
-
-    private func show(_ error: Error) {
-        guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
-        Haptics.error()
-        self.error = error.localizedDescription
-    }
-}
-
-struct ModeButton: View {
-    let mode: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        let button = Button(action: { if !selected { action() } }) {
-            Label(mode.capitalized, systemImage: ThermostatModes.symbols[mode] ?? "circle")
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 2)
-        }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        if selected {
-            button.buttonStyle(.glassProminent).tint(mode == "cool" ? Color.cool : mode == "heat" ? Color.warm : Color.onInk)
-        } else {
-            button.buttonStyle(.glass)
-        }
+        .animation(.smooth(duration: 0.25), value: device.mode)
     }
 }

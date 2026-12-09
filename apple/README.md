@@ -21,7 +21,7 @@ The project uses Xcode's synchronized folders, so a file added under `Hearth/` i
 
 ## UI tests
 
-`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (sign-in, tabs, search, a new automation, a room) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, and dimming a light), which attaches a screenshot at each step.
+`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (sign-in, tabs, search, a new automation, a room) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, dimming a light, and the thermostat opening full screen, shrinking back and turning), which attaches a screenshot at each step.
 
 ## Signing in
 
@@ -44,7 +44,7 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
 | `Config` | Entitlements and the extensions' Info.plists |
 | `HearthFlowsUITests` | UI tests for signing in to the demo, switching tabs, search, making an automation, and opening a room |
-| `HearthUITests` | UI tests for editing the dashboard: holding to edit, moving, customizing, adding, leaving editing, and dimming a light |
+| `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, leaving editing, dimming a light, and the thermostat full screen |
 
 ## Extensions
 
@@ -69,7 +69,7 @@ Live Activities start locally from the stream. Push updates and push-to-start wo
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. `-page <page id>` picks a dashboard page (the demo home also has `everyday`, `household` and `gadgets`), `-automation <id|new|scene>` opens the automation or scene editor, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. With the library open, `-libraryOpen <id>` opens a demo album or playlist (such as `demo:album:2` or `demo:playlist:1`) and `-librarySearch <text>` starts a search. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-search <text>` starts a search, `-ask YES` opens Ask Hearth from Search, `-edit YES` starts editing, and `-welcome YES` shows the first run.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet, or a thermostat full screen. `-page <page id>` picks a dashboard page (the demo home also has `climate`, `everyday`, `household` and `gadgets`), `-automation <id|new|scene>` opens the automation or scene editor, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. With the library open, `-libraryOpen <id>` opens a demo album or playlist (such as `demo:album:2` or `demo:playlist:1`) and `-librarySearch <text>` starts a search. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-search <text>` starts a search, `-ask YES` opens Ask Hearth from Search, `-edit YES` starts editing, and `-welcome YES` shows the first run.
 
 ## Cameras
 

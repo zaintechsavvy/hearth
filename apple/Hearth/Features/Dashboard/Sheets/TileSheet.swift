@@ -27,7 +27,6 @@ struct TileSheet: View {
                     case _ where tile?.kind == "camera": if let tile { CameraPanel(tile: tile) }
                     case .light(let light)?: LightDetail(light: light)
                     case .cover(let cover)?: CoverControls(cover: cover)
-                    case .thermostat(let thermostat)?: ThermostatControls(device: thermostat)
                     case .mediaPlayer(let player)?: SpeakerPicker(player: player)
                     case let device? where device.kind == "fan" || device.kind == "switch": PowerControls(device: device)
                     case let device?: StateControls(device: device)
@@ -49,21 +48,16 @@ struct TileSheet: View {
             }
         }
         .presentationDetents(detents(device))
-        .frame(idealHeight: fittedHeight(device))
+        .frame(idealHeight: height + 64)
         .presentationDragIndicator(.visible)
-        .presentationSizing(.form.fitted(horizontal: false, vertical: fittedHeight(device) != nil))
+        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
         .presentationBackground(.regularMaterial)
     }
 
     /// iPad shows a centred card fitted to the controls; a phone sheet rises to where its controls end.
     private func detents(_ device: Device?) -> Set<PresentationDetent> {
-        if UIDevice.current.userInterfaceIdiom == .pad || device?.kind == "thermostat" { return [.large] }
+        if UIDevice.current.userInterfaceIdiom == .pad { return [.large] }
         return device?.kind == "light" ? [.fraction(0.8), .large] : [.medium, .large]
-    }
-
-    /// A thermostat's dial takes the room it is given, so its sheet keeps the full form height; the rest fit their controls.
-    private func fittedHeight(_ device: Device?) -> CGFloat? {
-        device?.kind == "thermostat" ? nil : height + 64
     }
 }
 
