@@ -45,7 +45,7 @@ struct TileSheet: View {
                 }
             }
         }
-        .presentationDetents(device?.kind == "thermostat" ? [.large] : [.medium, .large])
+        .presentationDetents(device?.kind == "thermostat" ? [.large] : device?.kind == "light" ? [.fraction(0.8), .large] : [.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }

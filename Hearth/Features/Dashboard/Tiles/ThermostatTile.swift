@@ -172,6 +172,7 @@ struct ThermostatTile: View {
         }
         .font(.footnote)
         .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 
     private func step(_ direction: Double) -> some View {

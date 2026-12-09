@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Brightness, colour, and white temperature for one light, as the web's light controls: presets, any colour, and a kelvin slider.
+/// Brightness, colour, and white temperature for one light, laid out as the web's light controls: its state and
+/// power on one row, brightness under it, then colour or white, all in view as the sheet opens.
 struct LightDetail: View {
     let light: Entity<Light>
     @Environment(HomeStore.self) private var store
     @State private var mode = "color"
     @State private var picked = Color.orange
     @State private var kelvin = 2700.0
+    @State private var level = 100.0
+    @State private var sliding = false
     @State private var pending: Task<Void, Never>?
     @State private var error: String?
 
@@ -19,37 +22,62 @@ struct LightDetail: View {
     private var tint: Color { light.colorMode == "color" ? Color.light(light.color) ?? .tile("amber") : light.temperature.map(LightColor.kelvin) ?? .tile("amber") }
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(light.on ? AnyShapeStyle(RadialGradient(colors: [.white, tint], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 30)) : AnyShapeStyle(Color.gray.opacity(0.2)))
+                    .frame(width: 44, height: 44)
+                    .shadow(color: light.on ? tint.opacity(0.55) : .clear, radius: 12)
+                Text(light.on ? (light.dimmable ? "On · \(Int(light.brightness))%" : "On") : "Off")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Spacer(minLength: 8)
+                Toggle("Power", isOn: Binding(get: { light.on }, set: { on in Haptics.tap(); send(.power(on)) }))
+                    .tint(Color(uiColor: .label))
+                    .fixedSize()
+            }
             if light.dimmable {
-                VerticalSlider(value: light.on ? light.brightness : 0, tint: tint, label: "\(light.name) brightness") { value in
-                    send(value == 0 ? .power(false) : .brightness(value))
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Brightness").font(.subheadline.weight(.medium))
+                        Spacer()
+                        Text("\(Int(level))%").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    Slider(value: $level, in: 1...100, step: 1) { editing in
+                        sliding = editing
+                        if !editing { send(.brightness(level)) }
+                    }
+                    .tint(tint)
+                    .accessibilityLabel("\(light.name) brightness")
                 }
             }
-            PowerButton(on: light.on) { send(.power(!light.on)) }
             if both {
                 Picker("Light", selection: $mode) {
                     Text("Colour").tag("color")
                     Text("White").tag("white")
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 320)
             }
             if light.supportsColor, mode == "color" || !both { colours }
             if let range = light.temperatureRange, mode == "white" || !light.supportsColor { whites(range) }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
+        .frame(maxWidth: 460)
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
         .onAppear {
             mode = light.colorMode ?? (light.supportsColor ? "color" : "white")
             picked = Color.light(light.color) ?? Color(hex: "#ff9a3c")
             kelvin = light.temperature ?? light.temperatureRange.map { min($0.max, max($0.min, 2700)) } ?? 2700
+            level = max(1, light.brightness)
         }
+        .onChange(of: light.brightness) { _, next in if !sliding { level = max(1, next) } }
     }
 
     private var colours: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Colour").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 12) {
                 ForEach(Self.presets, id: \.1) { name, hex in
                     let color = LightColor.hs(hex)
@@ -59,7 +87,7 @@ struct LightDetail: View {
                         send(.color(hue: color.hue, saturation: color.saturation))
                     } label: {
                         Circle().fill(Color(hex: hex))
-                            .frame(width: 38, height: 38)
+                            .frame(width: 40, height: 40)
                             .overlay(Circle().strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.1), lineWidth: selected ? 2.5 : 1))
                     }
                     .buttonStyle(.plain)
@@ -73,12 +101,10 @@ struct LightDetail: View {
                     later(.color(hue: color.hue, saturation: color.saturation))
                 }
         }
-        .frame(maxWidth: 420)
     }
 
     private func whites(_ range: KelvinRange) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("White").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ForEach(Self.whites.filter { $0.1 >= range.min - 200 && $0.1 <= range.max + 200 }, id: \.0) { name, value in
                     let clamped = min(range.max, max(range.min, value))
@@ -105,7 +131,6 @@ struct LightDetail: View {
                 Text(verbatim: "\(Int(kelvin)) K").font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: 420)
     }
 
     /// The colour wheel moves continuously, so only where it settles is sent.

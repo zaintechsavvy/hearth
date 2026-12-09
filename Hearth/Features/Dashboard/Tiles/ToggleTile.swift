@@ -47,6 +47,7 @@ struct ToggleTile: View {
     var body: some View {
         content
             .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill)
+            .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { swatch }
             .opacity(device.available ? 1 : 0.55)
             .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction)
             .accessibilityElement(children: .ignore)
@@ -78,7 +79,7 @@ struct ToggleTile: View {
                         .contentTransition(.numericText(value: level))
                     Spacer()
                     symbol(22, ink: ink)
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .foregroundStyle(ink.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,6 +111,24 @@ struct ToggleTile: View {
             }
             .foregroundStyle(tone.primary)
             .padding(.horizontal, 14)
+        }
+    }
+
+    /// A coloured or tunable light carries a dot of its colour, a rainbow while it has none, which opens its controls.
+    @ViewBuilder private var swatch: some View {
+        if case .light(let light) = device, light.supportsColor || light.temperatureRange != nil, device.available, tile.size != TileSize(1, 1) {
+            let shown: Color? = !light.on ? nil : light.colorMode == "color" ? Color.light(light.color) : light.colorMode == "white" ? light.temperature.map(LightColor.kelvin) : nil
+            Button { open(tile.id) } label: {
+                Circle()
+                    .fill(shown.map(AnyShapeStyle.init) ?? AnyShapeStyle(AngularGradient(colors: [Color(hex: "#ff5f6d"), Color(hex: "#ffc371"), Color(hex: "#a8ff78"), Color(hex: "#3ad1ff"), Color(hex: "#8b5cf6"), Color(hex: "#ff5f6d")], center: .center)))
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.12)))
+                    .frame(width: 16, height: 16)
+                    .frame(width: 32, height: 32)
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .padding(12)
+            .accessibilityLabel("Colour and brightness for \(device.name)")
         }
     }
 
