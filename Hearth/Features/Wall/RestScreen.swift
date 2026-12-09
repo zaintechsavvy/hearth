@@ -50,7 +50,7 @@ struct RestScreen: View {
         }
         .ignoresSafeArea()
         .task(id: weatherTile?.options.place) { await loadWeather() }
-        .animation(.easeInOut(duration: 1.5), value: night)
+        .animation(WallMotion.night, value: night)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Wake the screen")
         .accessibilityAddTraits(.isButton)
@@ -80,6 +80,7 @@ struct RestScreen: View {
 private struct RestNowPlaying: View {
     let player: Player
     @State private var bouncing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 10) {
@@ -105,7 +106,7 @@ private struct RestNowPlaying: View {
         .frame(maxWidth: 340, alignment: .leading)
         .background(Capsule().fill(Color.white.opacity(0.07)).strokeBorder(Color.white.opacity(0.08)))
         .fixedSize(horizontal: true, vertical: false)
-        .onAppear { bouncing = true }
+        .onAppear { bouncing = !reduceMotion }
         .accessibilityLabel("Now playing \(player.title ?? "")")
     }
 }
