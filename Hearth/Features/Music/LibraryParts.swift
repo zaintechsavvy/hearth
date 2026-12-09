@@ -95,15 +95,6 @@ struct MediaCard: View {
     }
 }
 
-struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
-    }
-}
-
 /// Covers in one row that scrolls sideways, each snapping to the edge.
 struct Shelf: View {
     let items: [MediaItem]

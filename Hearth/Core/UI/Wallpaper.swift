@@ -84,7 +84,7 @@ struct PageHeader<Accessory: View>: View {
     @ViewBuilder var accessory: Accessory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             if cornerClearance > 0 {
                 heading.padding(.trailing, cornerClearance)
                 lede
@@ -105,11 +105,11 @@ struct PageHeader<Accessory: View>: View {
     }
 
     private var heading: some View {
-        Text(title).font(.largeTitle.weight(.medium)).contentTransition(.interpolate).lineLimit(1).minimumScaleFactor(0.8)
+        Text(title).font(.largeTitle.bold()).contentTransition(.interpolate).lineLimit(1).minimumScaleFactor(0.7)
     }
 
-    private var lede: some View {
-        Text(subtitle).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText())
+    @ViewBuilder private var lede: some View {
+        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText()).lineLimit(1) }
     }
 }
 
