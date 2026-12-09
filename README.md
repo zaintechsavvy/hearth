@@ -21,7 +21,7 @@ The project uses Xcode's synchronized folders, so a file added under `Hearth/` i
 
 ## UI tests
 
-`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (sign-in, tabs, search, a new automation, a room) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, and dimming a light), which attaches a screenshot at each step.
+`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (sign-in, tabs, search, a new automation, a room) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, and dimming a light, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint), which attaches a screenshot at each step.
 
 ## Signing in
 
@@ -44,7 +44,7 @@ The app asks for the Hearth address (`https://hearth-kappa-six.vercel.app` by de
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
 | `Config` | Entitlements and the extensions' Info.plists |
 | `HearthFlowsUITests` | UI tests for signing in to the demo, switching tabs, search, making an automation, and opening a room |
-| `HearthUITests` | UI tests for editing the dashboard: holding to edit, moving, customizing, adding, leaving editing, and dimming a light |
+| `HearthUITests` | UI tests for editing the dashboard (holding to edit, moving, customizing, adding, leaving editing, dimming a light) and for holding Unlock |
 
 ## Extensions
 
@@ -54,7 +54,7 @@ They reach the home through `HomeService`: the app's live `HomeStore` while the 
 
 The demo home lives in the app's memory. A widget or control that runs while the app is closed changes `home.json` at once and queues the command in the group, and the app replays the queue as it comes to the front, so both agree. Siri and Shortcuts actions (`Features/Intents`) are compiled into the app alone: the system runs an App Shortcut in a bundle that declares its intent and needs the `AppShortcutsProvider` there, so the widget extension declares only what its buttons and controls run (`DeviceActionIntent`, `SetPowerIntent`, `SetLockIntent`, `SceneButtonIntent`), and the notification service extension leaves out `Core/Intents`, `Core/Widgets` and `Core/LiveActivities` (its exceptions in the `Core (shared)` group).
 
-Anything that opens the home still needs confirming. Siri asks out loud when the household holds to confirm; with the PIN method, or from a widget or control, the intent continues in the app and opens the confirm sheet. The server enforces the PIN and the guest rules either way.
+Anything that opens the home still needs confirming. In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. Siri asks out loud when the household holds to confirm; with the PIN method, or from a widget or control, the intent continues in the app and opens that device's controls, to be held or given the PIN. The server enforces the PIN and the guest rules either way.
 
 ## Trying the extras in the simulator
 
@@ -65,9 +65,9 @@ Simulator builds embed the entitlements, so the app group works without a team o
 What works in the simulator, and how it was checked with XCUITest driving SpringBoard (`XCUIApplication(bundleIdentifier: "com.apple.springboard")`):
 
 - **Widgets**: the gallery lists Favourites in all three sizes and the three Lock Screen widgets. Tapping a tile toggles the device; with the app closed the system launches it in the background to run the intent, and the app shows the change when opened.
-- **Controls**: Control Center, touch and hold, Add a Control lists all four. The light toggle switches it, and unlocking or opening continues in the app's confirm sheet.
+- **Controls**: Control Center, touch and hold, Add a Control lists all four. The light toggle switches it, and unlocking or opening continues in the app, on the device's controls.
 - **Live Activities**: Lock Screen and Dynamic Island on an iPhone with an island. The garage's Close button closes the demo garage.
-- **Notifications**: local notifications show the snapshot and actions. View camera opens that camera full screen; Open garage opens the confirm sheet. `xcrun simctl push <udid> com.zaintechsavvy.hearth payload.apns` delivers a payload with the same actions, but the simulator does not run the notification service extension for it, so no snapshot is attached.
+- **Notifications**: local notifications show the snapshot and actions. View camera opens that camera full screen; Open garage opens the garage's controls. `xcrun simctl push <udid> com.zaintechsavvy.hearth payload.apns` delivers a payload with the same actions, but the simulator does not run the notification service extension for it, so no snapshot is attached.
 - **App Intents**: Shortcuts, Library, Hearth lists the App Shortcuts with the demo home's devices and rooms; tapping one runs it in the app.
 
 What cannot be tried in the simulator: the Focus filter (the simulator's Settings has no Focus; the action shows in Shortcuts as Set Hearth Focus Filter), StandBy, Siri by voice, APNs delivery and Live Activity push updates, and the camera snapshot from the notification service extension.
@@ -81,13 +81,13 @@ The app registers its APNs token with `POST /api/v1/push/apns` (`{ token, enviro
 - An APNs auth key (`.p8`) from the Apple Developer account that signs the app, with its key ID and team ID, for example as `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID`, sealed like other secrets.
 - A sender in the home monitor that signs a JWT (ES256) and posts to `api.push.apple.com`, or `api.sandbox.push.apple.com` for tokens registered as `sandbox`, with `apns-topic` set to the token's `bundleId`. Self-hosted servers for an App Store build would go through a relay that holds the key instead.
 
-Payloads the app understands: `aps.category` is `garage` (Open garage, View camera), `doorbell` or `camera` (View camera); `deviceId` names the device; `cameraId` with `"mutable-content": 1` makes the service extension attach `/api/cameras/<id>/snapshot`; `"interruption-level": "time-sensitive"` breaks through Focus. Open garage opens the confirm sheet.
+Payloads the app understands: `aps.category` is `garage` (Open garage, View camera), `doorbell` or `camera` (View camera); `deviceId` names the device; `cameraId` with `"mutable-content": 1` makes the service extension attach `/api/cameras/<id>/snapshot`; `"interruption-level": "time-sensitive"` breaks through Focus. Open garage opens the garage's controls.
 
 Live Activities start locally from the stream. Push updates and push-to-start would use the same key with `apns-push-type: liveactivity`, sending to each activity's `pushTokenUpdates` and to `Activity<HearthActivity>.pushToStartTokenUpdates`; `LiveActivityCenter` requests activities with `pushType: nil` until then.
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. `-page <page id>` picks a dashboard page (the demo home also has `everyday`, `household` and `gadgets`), `-automation <id|new|scene>` opens the automation or scene editor, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. With the library open, `-libraryOpen <id>` opens a demo album or playlist (such as `demo:album:2` or `demo:playlist:1`) and `-librarySearch <text>` starts a search. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-search <text>` starts a search, `-ask YES` opens Ask Hearth from Search, `-edit YES` starts editing, and `-welcome YES` shows the first run.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet. `-page <page id>` picks a dashboard page (the demo home also has `everyday`, `household` and `gadgets`), `-automation <id|new|scene>` opens the automation or scene editor, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. With the library open, `-libraryOpen <id>` opens a demo album or playlist (such as `demo:album:2` or `demo:playlist:1`) and `-librarySearch <text>` starts a search. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-search <text>` starts a search, `-ask YES` opens Ask Hearth from Search, `-edit YES` starts editing, and `-welcome YES` shows the first run. `-holdHint <seconds>` keeps the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests.
 
 ## Cameras
 

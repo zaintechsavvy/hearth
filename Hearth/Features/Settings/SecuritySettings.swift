@@ -15,7 +15,7 @@ struct SecuritySettings: View {
         SettingsPage(title: "Doors and alarm", description: "How opening the home is confirmed, for everyone.") {
             SettingsPanel {
                 StackedRow(title: "Confirm unlocking, the garage, and the alarm",
-                           meta: choice == "hold" ? "Hold a button for a second, so a stray tap does nothing." : "A household PIN, so children and visitors cannot open the home.") {
+                           meta: choice == "hold" ? "Hold the button down to act, so a stray tap does nothing." : "A household PIN, so children and visitors cannot open the home.") {
                     SegmentedChoice(options: [("hold", "Hold to confirm"), ("pin", "PIN")], selection: $choice)
                         .disabled(!owner)
                     if owner, choice == "pin" {
