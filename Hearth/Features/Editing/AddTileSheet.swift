@@ -1,98 +1,215 @@
 import SwiftUI
 
-/// Everything a page can show, one tap to add: devices by room, Hearth's scenes, then the widgets that link to nothing.
-/// A new tile takes the first free spot.
+/// The web's add gallery: what kind of tile, then for a device kind which device it shows. A widget is added at once,
+/// and every new tile takes the first free spot.
 struct AddTileSheet: View {
     let editor: DashboardEditor
     let snapshot: HomeSnapshot
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    private struct Choice: Identifiable {
-        var id: String
-        var name: String
-        var detail: String?
-        var icon: String
-        var color: String
-        var kind: String
-        var link: String?
-        var adjustable = false
-    }
-
-    private var onPage: Set<String> { Set(editor.tiles.compactMap(\.link)) }
-
-    private func matches(_ words: String?...) -> Bool {
-        query.isEmpty || words.contains { $0?.localizedCaseInsensitiveContains(query) == true }
-    }
-
-    private var rooms: [(room: String, choices: [Choice])] {
-        let devices = snapshot.devices.filter { $0.available && matches($0.name, $0.room, KindInfo.label($0.kind)) }
-        let grouped = Dictionary(grouping: devices) { $0.room ?? "No room" }
-        let order = snapshot.rooms + ["No room"]
-        return grouped.keys.sorted { (order.firstIndex(of: $0) ?? .max, $0) < (order.firstIndex(of: $1) ?? .max, $1) }.map { room in
-            (room, grouped[room, default: []].sorted { $0.name < $1.name }.map { device in
-                let style = TileIcons.defaultStyle(device)
-                return Choice(id: device.id, name: device.name, detail: device.state.text, icon: style.icon, color: style.color, kind: device.kind, link: device.id, adjustable: device.hasLevel)
-            })
-        }
-    }
-
-    private var scenes: [Choice] {
-        snapshot.scenes.filter { matches($0.name) }.map {
-            Choice(id: "scene:\($0.id)", name: $0.name, detail: "\($0.actions.count) devices", icon: $0.icon ?? "clapperboard", color: "violet", kind: "scene", link: "scene:\($0.id)")
-        }
-    }
-
-    private var widgets: [Choice] {
-        DashboardLayout.widgets.filter { matches($0.label) }.map {
-            Choice(id: $0.kind, name: $0.label, icon: $0.icon, color: DashboardLayout.kindInfo[$0.kind]?.color ?? "graphite", kind: $0.kind)
-        }
-    }
+    static let deviceKinds = Set(KindInfo.gallery[0].kinds)
 
     var body: some View {
-        let rooms = rooms, scenes = scenes, widgets = widgets
         NavigationStack {
-            List {
-                ForEach(rooms, id: \.room) { group in
-                    Section(group.room) { ForEach(group.choices) { row($0) } }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    if query.isEmpty {
+                        ForEach(KindInfo.gallery, id: \.title) { section in
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(section.title).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4)
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
+                                    ForEach(section.kinds, id: \.self) { kind in card(kind) }
+                                }
+                            }
+                        }
+                    } else {
+                        DeviceList(kind: nil, query: query, editor: editor, snapshot: snapshot) { add(kind: $0, link: $1) }
+                    }
                 }
-                if !scenes.isEmpty { Section("Scenes") { ForEach(scenes) { row($0) } } }
-                if !widgets.isEmpty { Section("Widgets") { ForEach(widgets) { row($0) } } }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
-            .overlay {
-                if rooms.isEmpty, scenes.isEmpty, widgets.isEmpty { ContentUnavailableView.search(text: query) }
-            }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Devices, rooms, and widgets")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search devices and rooms")
             .navigationTitle("Add a tile")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: String.self) { kind in
+                DeviceChooser(kind: kind, editor: editor, snapshot: snapshot) { add(kind: kind, link: $0) }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Templates") { editor.sheet = .templates } }
                 ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } }
             }
         }
+        .presentationSizing(.page)
+        .presentationBackground(.thickMaterial)
     }
 
-    private func row(_ choice: Choice) -> some View {
-        let added = choice.link.map(onPage.contains) ?? false
-        return Button { add(choice) } label: {
-            HStack(spacing: 12) {
-                TilePreviewIcon(icon: choice.icon, color: choice.color)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(choice.name).font(.body.weight(.medium)).foregroundStyle(.primary)
-                    if let detail = choice.detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(.secondary) }
-                }
-                Spacer(minLength: 8)
-                if added { Text("Added").font(.footnote).foregroundStyle(.secondary) }
+    @ViewBuilder private func card(_ kind: String) -> some View {
+        let info = KindInfo.all[kind] ?? (label: KindInfo.label(kind), icon: "house", color: "graphite")
+        let label = VStack(alignment: .leading, spacing: 10) {
+            TilePreviewIcon(icon: info.icon, color: info.color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(info.label).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.85)
+                Text(note(kind)).font(.caption).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
             }
         }
-        .disabled(added)
-        .accessibilityIdentifier("add-\(choice.id)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .contentShape(.rect(cornerRadius: 20))
+        Group {
+            if Self.deviceKinds.contains(kind) {
+                NavigationLink(value: kind) { label }
+            } else {
+                Button { add(kind: kind, link: nil) } label: { label }
+            }
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
+        .accessibilityIdentifier("kind-\(kind)")
     }
 
-    private func add(_ choice: Choice) {
+    private func note(_ kind: String) -> String {
+        guard Self.deviceKinds.contains(kind) else { return KindInfo.notes[kind] ?? "" }
+        let count = DeviceList.candidates(kind, snapshot: snapshot).count
+        return count == 0 ? "None connected yet" : count == 1 ? "1 available" : "\(count) available"
+    }
+
+    private func add(kind: String, link: String?) {
         Haptics.tap()
-        withAnimation(Tiles.spring) { editor.add(.new(kind: choice.kind, link: choice.link, size: DashboardLayout.defaultSize(choice.kind, adjustable: choice.adjustable))) }
+        let adjustable = snapshot.device(link)?.hasLevel ?? false
+        withAnimation(Tiles.spring) { editor.add(.new(kind: kind, link: link, size: DashboardLayout.defaultSize(kind, adjustable: adjustable))) }
         dismiss()
+    }
+}
+
+/// Which device a tile of `kind` shows: its candidates by room, searchable, with adding the tile unlinked when it is new.
+struct DeviceChooser: View {
+    let kind: String
+    let editor: DashboardEditor
+    let snapshot: HomeSnapshot
+    var current: String?
+    var adding = true
+    let choose: (String?) -> Void
+    @State private var query = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if DeviceList.candidates(kind, snapshot: snapshot).isEmpty {
+                    ContentUnavailableView("Nothing to link yet", systemImage: "link", description: Text("Connect Home Assistant or a Matter server in Settings, then come back\(adding ? ", or add the tile now and link it later" : "")."))
+                } else {
+                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current) { _, link in choose(link) }
+                }
+                if adding {
+                    Button("Add without linking") { choose(nil) }
+                        .buttonStyle(.glass)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
+        .navigationTitle("Choose the \(KindInfo.label(kind).lowercased())")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Devices, cameras and scenes grouped by room on glass, for one kind of tile or, while searching, every kind.
+struct DeviceList: View {
+    struct Candidate: Identifiable {
+        var id: String
+        var kind: String
+        var name: String
+        var room: String?
+        var detail: String
+        var icon: String
+        var color: String
+    }
+
+    let kind: String?
+    let query: String
+    let editor: DashboardEditor
+    let snapshot: HomeSnapshot
+    var current: String?
+    let choose: (String, String) -> Void
+
+    /// Ports the web's `candidates`: what a tile of `kind` can show.
+    static func candidates(_ kind: String, snapshot: HomeSnapshot) -> [Candidate] {
+        var list: [Candidate] = []
+        if kind == "scene" {
+            list += snapshot.scenes.map { Candidate(id: "scene:\($0.id)", kind: kind, name: $0.name, detail: "\($0.actions.count) \($0.actions.count == 1 ? "action" : "actions")", icon: $0.icon ?? "clapperboard", color: "violet") }
+        }
+        if kind == "camera" {
+            list += snapshot.cameras.map { Candidate(id: "camera:\($0.id)", kind: kind, name: $0.name, detail: "RTSP camera", icon: "camera", color: "graphite") }
+        }
+        let kinds = KindInfo.devices(for: kind)
+        for device in snapshot.devices where kinds.contains(device.kind) {
+            if case .binarySensor(let sensor) = device {
+                if kind == "leak", sensor.sensorClass != "leak" { continue }
+                if kind == "event", sensor.sensorClass != "other" || device.name.range(of: "bell|ding|chime|ring", options: [.regularExpression, .caseInsensitive]) == nil { continue }
+            }
+            let style = TileIcons.defaultStyle(device)
+            list.append(Candidate(id: device.id, kind: kind, name: device.name, room: device.room, detail: [KindInfo.label(device.kind), device.state.text].filter { !$0.isEmpty }.joined(separator: " · "), icon: style.icon, color: style.color))
+        }
+        return list
+    }
+
+    /// While searching every kind, each device appears once, as the kind it is.
+    private var matching: [Candidate] {
+        let all = kind.map { Self.candidates($0, snapshot: snapshot) } ?? KindInfo.gallery[0].kinds.flatMap { kind in
+            Self.candidates(kind, snapshot: snapshot).filter { snapshot.device($0.id).map { $0.kind == kind } ?? true }
+        }
+        guard !query.isEmpty else { return all }
+        return all.filter { [$0.name, $0.room ?? "", $0.detail].contains { $0.localizedCaseInsensitiveContains(query) } }
+    }
+
+    var body: some View {
+        let matching = matching
+        let order = snapshot.rooms
+        let grouped = Dictionary(grouping: matching) { $0.room ?? "No room" }.mapValues { $0.sorted { $0.name < $1.name } }
+        let rooms = grouped.keys.sorted { (order.firstIndex(of: $0) ?? .max, $0) < (order.firstIndex(of: $1) ?? .max, $1) }
+        if rooms.isEmpty {
+            ContentUnavailableView.search(text: query)
+        }
+        ForEach(rooms, id: \.self) { room in
+            let items = grouped[room, default: []]
+            VStack(alignment: .leading, spacing: 8) {
+                Text(room).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4)
+                VStack(spacing: 0) {
+                    ForEach(items) { candidate in
+                        row(candidate)
+                        if candidate.id != items.last?.id { Divider().padding(.leading, 58) }
+                    }
+                }
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+            }
+        }
+    }
+
+    private func row(_ candidate: Candidate) -> some View {
+        let placed = editor.tiles.contains { $0.link == candidate.id }
+        return Button { choose(candidate.kind, candidate.id) } label: {
+            HStack(spacing: 12) {
+                TilePreviewIcon(icon: candidate.icon, color: candidate.color)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(candidate.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                    Text(candidate.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                if candidate.id == current {
+                    Text("Linked").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                } else if placed {
+                    Text("On this page").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("add-\(candidate.id)")
     }
 }
 

@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// One tile's settings while editing: its size, what it shows, and taking it off the page.
+/// The web's Customize: the tile as it will look, what it shows, its template, icon and colour, its own options, and
+/// taking it off the page. Every change shows at once and saves itself.
 struct TileSettingsSheet: View {
     let tileId: String
     let editor: DashboardEditor
     let snapshot: HomeSnapshot
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var confirmingRemove = false
     @State private var name = ""
 
@@ -17,117 +19,216 @@ struct TileSettingsSheet: View {
                 let device = snapshot.device(tile.link)
                 let title = tile.label ?? device?.name ?? PlaceholderTile.title(tile.kind)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 { sizes(tile, options) }
-                        if let device { look(tile, device) }
-                        if device != nil {
-                            VStack(spacing: 0) {
-                                Toggle("Show the room", isOn: binding(tile, "hideRoom", inverted: true)).padding(.vertical, 10)
-                                Divider()
-                                Toggle("Show the status", isOn: binding(tile, "hideStatus", inverted: true)).padding(.vertical, 10)
-                                if ["light", "switch", "fan", "lock", "cover", "binary_sensor", "event", "scene"].contains(tile.kind) {
-                                    Divider()
-                                    Toggle("Glow in its colour when on", isOn: binding(tile, "glow", inverted: false)).padding(.vertical, 10)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .background(.fill.quaternary, in: .rect(cornerRadius: 18, style: .continuous))
+                    VStack(alignment: .leading, spacing: 26) {
+                        preview(tile)
+                        if AddTileSheet.deviceKinds.contains(tile.kind) { shows(tile) }
+                        if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 { section("Template") { templates(tile, options) } }
+                        if let device {
+                            let style = TileIcons.defaultStyle(device)
+                            section("Icon") { icons(tile.icon ?? style.icon) }
+                            section("Colour") { colors(tile.color ?? style.color) }
                         }
-                        Button(confirmingRemove ? "Remove \(title)?" : "Remove from page", role: .destructive) {
-                            guard confirmingRemove else { return withAnimation(Tiles.fade) { confirmingRemove = true } }
-                            withAnimation(Tiles.spring) { editor.remove(tileId) }
-                            dismiss()
-                        }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("remove-tile")
+                        if tile.kind == "camera" { section("Video") { video(tile) } }
+                        if let device { section("On this tile") { onTile(tile, device: device) } }
+                        remove(title)
                     }
                     .padding(20)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .navigationTitle(title)
-                .onAppear { name = tile.label ?? "" }
+                .navigationTitle("Customize \(title)")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } } }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { dismiss() }
+                            .buttonStyle(.glassProminent)
+                            .tint(.primary)
+                            .foregroundStyle(Color(uiColor: .systemBackground))
+                            .accessibilityIdentifier("settings-done")
+                    }
+                }
+                .onAppear { name = tile.label ?? "" }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationSizing(.page)
         .presentationBackground(.thickMaterial)
         .accessibilityIdentifier("tile-settings")
     }
 
-    private func sizes(_ tile: Tile, _ options: [SizeOption]) -> some View {
-        HStack(alignment: .bottom, spacing: 8) {
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4)
+            content()
+        }
+    }
+
+    /// The tile drawn at its size, as the web's preview, leaving out tiles that stream or play.
+    @ViewBuilder private func preview(_ tile: Tile) -> some View {
+        if !["camera", "media_player"].contains(tile.kind) {
+            let compact = sizeClass == .compact, unit: CGFloat = compact ? 80 : 112, gap: CGFloat = compact ? 10 : 14, row = unit * (compact ? 1.22 : 1), columns = min(tile.size.columns, 4)
+            TileView(tile: tile, snapshot: snapshot)
+                .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(tile.size.rows) * row + CGFloat(tile.size.rows - 1) * gap)
+                .allowsHitTesting(false)
+                .environment(editor.store)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.primary.opacity(0.04)))
+                .animation(Tiles.spring, value: tile)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func shows(_ tile: Tile) -> some View {
+        section("Shows") {
+            NavigationLink {
+                DeviceChooser(kind: tile.kind, editor: editor, snapshot: snapshot, current: tile.link, adding: false) { link in
+                    if let link { withAnimation(Tiles.spring) { editor.relink(tileId, to: link) } }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "link").foregroundStyle(.secondary)
+                    Text(linkedName(tile) ?? "Not linked yet").font(.body.weight(.medium)).foregroundStyle(.primary)
+                    Spacer()
+                    Text(tile.link == nil ? "Link" : "Change").foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 50)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+        }
+    }
+
+    private func linkedName(_ tile: Tile) -> String? {
+        guard let link = tile.link else { return nil }
+        if link.hasPrefix("scene:") { return snapshot.scenes.first { "scene:\($0.id)" == link }?.name }
+        if link.hasPrefix("camera:") { return snapshot.cameras.first { "camera:\($0.id)" == link }?.name }
+        return snapshot.device(link)?.name
+    }
+
+    private func templates(_ tile: Tile, _ options: [SizeOption]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
             ForEach(options, id: \.self) { option in
                 let selected = option.size == tile.size && option.variant == tile.options.text("variant")
                 Button {
                     Haptics.tick()
                     withAnimation(Tiles.spring) { editor.resize(tileId, to: option) }
                 } label: {
-                    VStack(spacing: 8) {
-                        SizePreview(size: option.size, selected: selected, unit: options.count > 4 ? 10 : 15)
-                        Text(option.label).font(.footnote.weight(.medium)).foregroundStyle(selected ? Color.primary : .secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    HStack(alignment: .top, spacing: 12) {
+                        SizePreview(size: option.size, selected: selected, unit: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(option.label).font(.subheadline.weight(.medium))
+                                Text("\(option.size.columns)×\(option.size.rows)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text(SizeNotes.note(tile.kind, option.size)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(selected ? 0.06 : 0)))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(selected ? 1 : 0), lineWidth: 2))
+                    .foregroundStyle(.primary)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(selected ? 0.07 : 0.03)))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(selected ? 1 : 0.08), lineWidth: selected ? 2 : 1))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(option.label)
+                .accessibilityLabel("\(option.label), \(SizeNotes.note(tile.kind, option.size))")
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
     }
 
-    /// The tile's own name, icon and colour, which override the device's.
-    private func look(_ tile: Tile, _ device: Device) -> some View {
-        let style = TileIcons.defaultStyle(device)
-        let icon = tile.icon ?? style.icon, color = tile.color ?? style.color
-        return VStack(alignment: .leading, spacing: 14) {
-            TextField(device.name, text: $name)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 16)
-                .frame(height: 46)
-                .background(.fill.quaternary, in: .rect(cornerRadius: 14, style: .continuous))
-                .submitLabel(.done)
-                .onSubmit { editor.style(tileId, label: name) }
-                .onChange(of: name) { _, value in editor.style(tileId, label: value) }
-                .accessibilityLabel("Name")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach([icon] + TileIcons.names.filter { $0 != icon }, id: \.self) { name in
-                        Button { editor.style(tileId, icon: name) } label: {
-                            Image(systemName: TileIcons.symbol(name))
-                                .font(.system(size: 17))
-                                .frame(width: 40, height: 40)
-                                .foregroundStyle(name == icon ? Color(uiColor: .systemBackground) : .primary)
-                                .background(Circle().fill(name == icon ? Color.primary : Color.primary.opacity(0.06)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(name)
-                        .accessibilityAddTraits(name == icon ? .isSelected : [])
-                    }
+    private func icons(_ current: String) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+            ForEach(TileIcons.names, id: \.self) { icon in
+                Button { withAnimation(Tiles.fade) { editor.style(tileId, icon: icon) } } label: {
+                    Image(systemName: TileIcons.symbol(icon))
+                        .font(.system(size: 17))
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
+                        .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
                 }
-            }
-            .scrollClipDisabled()
-            HStack(spacing: 10) {
-                ForEach(Self.colors, id: \.self) { name in
-                    Button { editor.style(tileId, color: name) } label: {
-                        Circle()
-                            .fill(Color.tile(name))
-                            .frame(width: 28, height: 28)
-                            .padding(3)
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(name == color ? 1 : 0), lineWidth: 2))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(name.capitalized)
-                    .accessibilityAddTraits(name == color ? .isSelected : [])
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(icon.replacingOccurrences(of: "-", with: " "))
+                .accessibilityAddTraits(icon == current ? .isSelected : [])
             }
         }
+    }
+
+    private func colors(_ current: String) -> some View {
+        HStack(spacing: 10) {
+            ForEach(Self.colors, id: \.self) { color in
+                Button { withAnimation(Tiles.fade) { editor.style(tileId, color: color) } } label: {
+                    Circle()
+                        .fill(Color.tile(color))
+                        .frame(width: 30, height: 30)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(color == current ? 1 : 0), lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(color.capitalized)
+                .accessibilityAddTraits(color == current ? .isSelected : [])
+            }
+        }
+    }
+
+    private func video(_ tile: Tile) -> some View {
+        let snapshots = tile.options.text("video") == "snapshots"
+        return VStack(alignment: .leading, spacing: 10) {
+            Picker("Video", selection: Binding(get: { snapshots }, set: { editor.setValue(tileId, "video", $0 ? .string("snapshots") : nil) })) {
+                Text("Live").tag(false)
+                Text("Snapshots").tag(true)
+            }
+            .pickerStyle(.segmented)
+            Text(snapshots ? "A fresh picture every so often, for a screen that stays on. Tap it to watch live for two minutes." : "Streams the whole time it is on screen.")
+                .font(.footnote).foregroundStyle(.secondary)
+            if snapshots {
+                Picker("New picture every", selection: Binding(get: { tile.options.number("every") ?? 30 }, set: { editor.setValue(tileId, "every", .number($0)) })) {
+                    Text("10 s").tag(10.0)
+                    Text("30 s").tag(30.0)
+                    Text("1 min").tag(60.0)
+                    Text("5 min").tag(300.0)
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+    }
+
+    private func onTile(_ tile: Tile, device: Device) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                TextField(device.name, text: $name)
+                    .submitLabel(.done)
+                    .onChange(of: name) { _, value in editor.style(tileId, label: value) }
+                    .accessibilityLabel("Name on this tile")
+                Text("Only this tile. Leave it empty to use the device's name.").font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 12)
+            Divider()
+            Toggle("Show the room", isOn: binding(tile, "hideRoom", inverted: true)).padding(.vertical, 10)
+            Divider()
+            Toggle("Show the status", isOn: binding(tile, "hideStatus", inverted: true)).padding(.vertical, 10)
+            if ["light", "switch", "fan", "lock", "cover", "binary_sensor", "event", "scene"].contains(tile.kind), tile.size != TileSize(1, 2) {
+                Divider()
+                Toggle("Glow in its colour when on", isOn: binding(tile, "glow", inverted: false)).padding(.vertical, 10)
+            }
+        }
+        .padding(.horizontal, 16)
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+    }
+
+    private func remove(_ title: String) -> some View {
+        Button(confirmingRemove ? "Remove \(title)?" : "Remove tile", role: .destructive) {
+            guard confirmingRemove else { return withAnimation(Tiles.fade) { confirmingRemove = true } }
+            withAnimation(Tiles.spring) { editor.remove(tileId) }
+            dismiss()
+        }
+        .frame(maxWidth: .infinity)
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .accessibilityIdentifier("remove-tile")
     }
 
     private func binding(_ tile: Tile, _ key: String, inverted: Bool) -> Binding<Bool> {
@@ -139,6 +240,26 @@ struct TileSettingsSheet: View {
     }
 }
 
+/// Ports `sizeNote`: what each template gives this kind of tile.
+enum SizeNotes {
+    private static let general: [String: String] = [
+        "1x1": "Tap to switch", "2x1": "Name and status", "1x2": "Vertical slider", "2x2": "Details and slider", "2x3": "A longer list",
+        "2x4": "Full height", "3x3": "Room for every control", "4x2": "Panoramic", "4x3": "Big picture", "4x4": "The biggest square",
+    ]
+    private static let camera = ["2x2": "A glance", "3x3": "A closer look", "4x2": "Panoramic", "4x3": "Big picture", "4x4": "The biggest square"]
+    private static let thermostat = ["2x2": "Arrows beside the reading", "3x3": "A dial to drag", "4x2": "Arrows, modes along the bottom", "4x3": "A dial beside the room"]
+
+    static func note(_ kind: String, _ size: TileSize) -> String {
+        let key = size.description
+        if key == "1x1" {
+            return kind == "lock" ? "Tap to lock or unlock" : kind == "cover" ? "Tap to open or close" : kind == "scene" ? "Tap to run" : ["sensor", "binary_sensor", "event"].contains(kind) ? "Just the reading" : general[key] ?? ""
+        }
+        if key == "1x2", kind != "light", kind != "fan" { return kind == "lock" || kind == "cover" ? "One big button" : "A tall card" }
+        if key == "2x2", kind == "lock" || kind == "cover" { return "State, name, and a button" }
+        return (kind == "camera" ? camera[key] : kind == "thermostat" ? thermostat[key] : general[key]) ?? ""
+    }
+}
+
 /// A tile's footprint drawn small on a four by four grid, so a size reads at a glance.
 struct SizePreview: View {
     let size: TileSize
@@ -146,17 +267,17 @@ struct SizePreview: View {
     var unit: CGFloat = 15
 
     var body: some View {
-        let gap: CGFloat = 3, side = 4 * unit + 3 * gap
-        let columns = min(size.columns, 4)
+        let gap: CGFloat = 2, side = 4 * unit + 3 * gap
+        let columns = min(size.columns, 4), rows = min(size.rows, 4)
         ZStack(alignment: .bottomLeading) {
             Grid(horizontalSpacing: gap, verticalSpacing: gap) {
                 ForEach(0..<4, id: \.self) { _ in
-                    GridRow { ForEach(0..<4, id: \.self) { _ in RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.06)).frame(width: unit, height: unit) } }
+                    GridRow { ForEach(0..<4, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(Color.primary.opacity(0.07)).frame(width: unit, height: unit) } }
                 }
             }
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(selected ? Color.primary.opacity(0.8) : Color.primary.opacity(0.28))
-                .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(size.rows) * unit + CGFloat(size.rows - 1) * gap)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(selected ? Color.primary.opacity(0.85) : Color.primary.opacity(0.35))
+                .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(rows) * unit + CGFloat(rows - 1) * gap)
         }
         .frame(width: side, height: side)
     }
