@@ -3,11 +3,13 @@ import SwiftUI
 enum HomeSheet: Identifiable {
     case tile(String)
     case confirm(Device, DeviceCommand)
+    case newScene
 
     var id: String {
         switch self {
         case .tile(let id): "tile:\(id)"
         case .confirm(let device, _): "confirm:\(device.id)"
+        case .newScene: "scene"
         }
     }
 }
@@ -45,11 +47,15 @@ struct HomeView: View {
                         WelcomeView { welcome = false }
                     } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
-                        if let editor {
-                            PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
-                        } else if snapshot.rooms.count > 1 {
-                            RoomBar(rooms: snapshot.rooms, selection: chosenRoom).onBackground()
+                        Group {
+                            if let editor {
+                                EditActions(editor: editor)
+                                PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
+                            } else if snapshot.rooms.count > 1 {
+                                RoomBar(rooms: snapshot.rooms, selection: chosenRoom).onBackground()
+                            }
                         }
+                        .transition(.opacity.animation(.easeInOut(duration: 0.15)))
                         if let error = editor?.error { Text(error).font(.footnote).foregroundStyle(.red) }
                         if tiles.isEmpty {
                             empty(snapshot)
@@ -94,6 +100,7 @@ struct HomeView: View {
                     switch sheet {
                     case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
                     case .confirm(let device, let command): ConfirmSheet(device: device, command: command, openMethod: store.snapshot?.openMethod ?? "hold")
+                    case .newScene: SceneEditor(scene: nil)
                     }
                 }
                 .environment(store)
@@ -109,12 +116,20 @@ struct HomeView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let undo = editor?.undo {
+                if let editor, let picked = editor.selected {
+                    SelectBar(count: picked.count, all: picked.count == editor.tiles.count) {
+                        editor.selected = picked.count == editor.tiles.count ? [] : Set(editor.tiles.map(\.id))
+                    } remove: {
+                        withAnimation(Tiles.spring) { editor.removeSelected() }
+                    }
+                    .transition(.opacity)
+                } else if let undo = editor?.undo {
                     UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(Tiles.spring, value: editor?.undo?.label)
+            .animation(Tiles.fade, value: editor?.selected == nil)
         }
         .environment(\.openTile, EnvironmentAction { sheet = .tile($0) })
         .environment(\.confirmCommand, EnvironmentAction { sheet = .confirm($0.0, $0.1) })
@@ -208,15 +223,23 @@ struct HomeView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if let editor {
+        if editor != nil {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Add tile", systemImage: "plus") { editor.sheet = .add }
-            }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") { finishEditing() }.buttonStyle(.glassProminent).tint(.onInk)
+                Button("Done") { finishEditing() }
+                    .buttonStyle(.glassProminent)
+                    .tint(.primary)
+                    .foregroundStyle(Color(uiColor: .systemBackground))
             }
         } else if store.snapshot != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("A tile", systemImage: "square.grid.2x2") { startEditing(); editor?.sheet = .add }
+                    Button("A scene", systemImage: "theatermasks") { sheet = .newScene }
+                    Button("A template", systemImage: "rectangle.3.group") { startEditing(); editor?.sheet = .templates }
+                } label: {
+                    Label("Add", systemImage: "plus")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { Haptics.tap(); startEditing() }
             }
@@ -280,6 +303,48 @@ struct RoomBar: View {
         } else {
             button.buttonStyle(.glass)
         }
+    }
+}
+
+/// What editing offers beside the page, as the web's header does: picking several tiles, a template, and adding a tile.
+struct EditActions: View {
+    let editor: DashboardEditor
+
+    var body: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                if editor.selected != nil {
+                    Button("Cancel") { editor.selected = nil }.buttonStyle(.glass)
+                } else {
+                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { editor.selected = [] }.buttonStyle(.glass) }
+                    Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
+                    Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
+                }
+            }
+            .font(.subheadline.weight(.medium))
+        }
+    }
+}
+
+/// Select mode's actions: how many tiles are picked, picking all or none, and deleting them.
+struct SelectBar: View {
+    let count: Int
+    let all: Bool
+    let toggleAll: () -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(count == 0 ? "Tap tiles to select them" : "\(count) selected").font(.subheadline)
+            Button(all ? "Select none" : "Select all", action: toggleAll).font(.subheadline.weight(.medium))
+            Button("Delete", systemImage: "trash", role: .destructive, action: remove)
+                .font(.subheadline.weight(.medium))
+                .disabled(count == 0)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.bottom, 12)
     }
 }
 

@@ -80,6 +80,7 @@ struct DashboardGrid: View {
                     .strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
                     .layoutValue(key: GridCell.self, value: landing)
                     .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                    .transition(.opacity)
             }
             ForEach(shown) { tile in
                 GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone) {
@@ -94,7 +95,7 @@ struct DashboardGrid: View {
         .environment(\.tilesEditing, editor != nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(Tiles.spring, value: tiles)
-        .animation(Tiles.spring, value: editor?.preview)
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: editor?.preview)
         .animation(Tiles.spring, value: metrics)
     }
 }
