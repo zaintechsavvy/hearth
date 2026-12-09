@@ -128,6 +128,12 @@ final class MusicStore {
     /// The player as Spotify reports it while Spotify plays there, with a command just sent shown done.
     func live(_ player: Player) -> Player {
         guard spotifyPlays(on: player), let playback else { return player }
+        let shown = showing(playback, on: player)
+        guard let sent = sent[player.id], Date().timeIntervalSince(sent.at) < Self.giveUp, readAt <= sent.settleAfter || !done(shown, sent) else { return shown }
+        return predict(shown, sent)
+    }
+
+    private func showing(_ playback: Playback, on player: Player) -> Player {
         var shown = player
         shown.state = playback.playing ? "playing" : "paused"
         shown.title = playback.title
@@ -146,8 +152,7 @@ final class MusicStore {
             shown.can.pause = true; shown.can.seek = true; shown.can.next = true; shown.can.previous = true
             shown.can.shuffle = true; shown.can.repeat = true; shown.can.play = true; shown.can.volume = playback.volume != nil
         }
-        guard let sent = sent[player.id], Date().timeIntervalSince(sent.at) < Self.giveUp, readAt <= sent.settleAfter || !done(shown, sent) else { return shown }
-        return predict(shown, sent)
+        return shown
     }
 
     /// What a music surface shows of `player`: nothing it plays when favourite speakers leave it out.
@@ -185,12 +190,18 @@ final class MusicStore {
         }
     }
 
-    /// What plays in the home now: Spotify when it plays, then any speaker that does; with favourites, only on one of them.
+    /// What plays in the home now, as `useNowPlaying` picks it: Spotify when it plays on a starred speaker, or anywhere
+    /// with no stars, then any speaker that plays. Spotify playing on a speaker no device matches is shown on the home's
+    /// Spotify player, or its first player, which the full player then opens.
     var nowPlaying: Player? {
-        let players = Speakers.players(home.snapshot?.devices ?? []).filter { Speakers.playsOnFavourite($0, favourites) }
+        let all = Speakers.players(home.snapshot?.devices ?? [])
+        let players = all.filter { Speakers.playsOnFavourite($0, favourites) }
         if let playback, playback.playing, Date().timeIntervalSince(readAt) < 30 {
             let on = players.filter { Speakers.playsOn($0, playback) }
             if let player = on.first(where: { $0.platform != "spotify" }) ?? on.first { return live(player) }
+            if favourites.isEmpty || Speakers.isFavourite(favourites, playback.speaker), let host = all.first(where: { $0.platform == "spotify" }) ?? all.first {
+                return showing(playback, on: host)
+            }
         }
         return players.first { $0.playing && $0.title != nil }
     }
