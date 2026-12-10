@@ -79,13 +79,14 @@ extension View {
     }
 }
 
-/// Set while a finger drags a level or a tile, so the dashboard holds still under it. `dimming` marks a level drag,
-/// which the dashboard's hold to edit then leaves alone.
+/// Set while a finger drags a level or a tile, so the dashboard holds still under it. `dimming` marks a level drag and
+/// `holding` a press and hold to open the home, which the dashboard's hold to edit then leaves alone.
 @MainActor
 @Observable
 final class ScrollLock {
     var locked = false
     var dimming = false
+    var holding = false
 }
 
 /// A closure in the environment that compares equal to any other, so setting it never re-renders the views that read it.
@@ -101,7 +102,6 @@ struct EnvironmentAction<Input>: Equatable {
 
 extension EnvironmentValues {
     @Entry var openTile = EnvironmentAction<String> { _ in }
-    @Entry var confirmCommand = EnvironmentAction<(Device, DeviceCommand)> { _ in }
     @Entry var tileNamespace: Namespace.ID?
     @Entry var scrollLock: ScrollLock?
     @Entry var startEditing = EnvironmentAction<String> { _ in }

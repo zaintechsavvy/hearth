@@ -53,19 +53,20 @@ struct ExtrasSettings: View {
         ("Widgets", "square.grid.2x2.fill", .blue, [
             "On the Home Screen, touch and hold an empty spot.",
             "Tap Edit at the top left, then Add Widget.",
-            "Search for Hearth and add Favourites, small, medium or large.",
-            "StandBy shows the small one on an iPhone charging on its side.",
+            "Search for Hearth and add any of its ten widgets.",
+            "Touch and hold one and tap Edit Widget to choose what it shows.",
+            "StandBy shows the small ones on an iPhone charging on its side.",
         ]),
         ("Lock Screen", "lock.rectangle.fill", .indigo, [
             "Lock with Device, Lock (⌘L) and wake with ⇧⌘H.",
             "Touch and hold the Lock Screen, then tap Customize.",
             "Tap Add Widgets under the clock, then Hearth.",
-            "Tap Garage, Door lock or Indoor temperature.",
+            "Tap Device, Garage or gate, Door lock, Thermostat or Camera.",
         ]),
         ("Control Center", "switch.2", .gray, [
             "Drag down from the top right corner.",
             "Touch and hold an empty spot, then tap Add a Control.",
-            "Search for Hearth and pick Light or switch, Garage door, Door lock or Scene.",
+            "Search for Hearth and pick Light or switch, Garage door, Door lock, Scene, Thermostat or Thermostat preset.",
         ]),
         ("Siri & Shortcuts", "mic.fill", .pink, [
             "In Shortcuts, tap Library, then Hearth, for its ready-made shortcuts. Tap one to run it.",
