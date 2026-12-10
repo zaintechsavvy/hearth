@@ -167,7 +167,7 @@ enum DashboardLayout {
 
     static func defaultSize(_ kind: String, adjustable: Bool) -> TileSize {
         switch kind {
-        case "thermostat": TileSize(3, 3)
+        case "thermostat": TileSize(4, 2)
         case "camera": TileSize(4, 3)
         case "lock", "event", "scene", "weather", "clock", "vacuum", "alarm", "people", "appliances", "countdown", "timers", "wifi", "leak": TileSize(2, 1)
         case "calendar", "reminders", "todo": TileSize(2, 3)
@@ -335,7 +335,7 @@ enum PhoneLayout {
 
     static func size(_ tile: Tile) -> TileSize {
         if tile.kind == "camera" { return TileSize(4, 2) }
-        if tile.kind == "thermostat" { return TileSize(4, 3) }
+        if tile.kind == "thermostat" { return TileSize(4, tile.size.rows >= 3 ? 3 : 2) }
         if let replaced = instead[tile.kind]?[tile.size.description] { return replaced }
         let allowed = DashboardLayout.sizeOptions[tile.kind]?.map(\.size) ?? []
         return wider[tile.size.description]?.first { allowed.contains($0) } ?? tile.size
