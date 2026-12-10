@@ -22,6 +22,7 @@ final class DemoHome {
         let areas = [Self.everyday, Self.household, Self.gadgets]
         let devices: [Device] = areas.flatMap(\.devices) + [
             .thermostat(Entity(base: base("thermostat", "Living room", "Living room"), state: Thermostat(unit: "C", current: 20.5, target: 22, min: 10, max: 30, step: 0.5, mode: "heat", modes: ["off", "heat", "cool", "auto"], action: "heating", humidity: 44, preset: "home", presets: ["home", "away", "eco", "sleep"], fanMode: "auto", fanModes: ["auto", "on"], fanTimer: "native"))),
+            .thermostat(Entity(base: base("bedroom-thermostat", "Bedroom", "Bedroom"), state: Thermostat(unit: "C", current: 23.5, target: 21, min: 10, max: 30, step: 0.5, mode: "cool", modes: ["off", "heat", "cool", "auto"], action: "cooling", humidity: 51, preset: nil, presets: [], fanMode: "auto", fanModes: ["auto", "on"], fanTimer: "native"))),
             light("kitchen-pendants", "Pendants", "Kitchen", on: true, brightness: 80),
             light("living-lamp", "Floor lamp", "Living room", on: true, brightness: 45),
             light("porch", "Porch light", "Outside", on: false, brightness: 0, dimmable: false),
@@ -70,10 +71,12 @@ final class DemoHome {
         ]
         let climate = [
             tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
-            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), at: ["8": Cell(column: 4, row: 0)]),
-            tile("front-lock", "lock", TileSize(2, 2), at: (6, 0)),
-            tile("kitchen-pendants", "light", TileSize(2, 1), at: (4, 2)), tile("living-lamp", "light", TileSize(2, 1), at: (6, 2)),
-            tile("dining", "light", TileSize(2, 2)), tile("bedroom-fan", "fan", TileSize(2, 2)), tile("garage", "cover", TileSize(2, 2)), tile("porch", "light", TileSize(2, 2)),
+            tile("bedroom-thermostat", "thermostat", TileSize(3, 3), at: (4, 0)),
+            tile("dining", "light", TileSize(1, 1), at: (7, 0)), tile("porch", "light", TileSize(1, 1), at: (7, 1)), tile("tv", "switch", TileSize(1, 1), at: (7, 2)),
+            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), at: ["8": Cell(column: 0, row: 3)]),
+            SavedTile(id: "tile-bedroom-thermostat-wide", kind: "thermostat", link: "\(integration):bedroom-thermostat", size: TileSize(4, 2), at: ["8": Cell(column: 2, row: 3)]),
+            tile("front-lock", "lock", TileSize(2, 2), at: (6, 3)),
+            tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
             tile("activity", "activity", TileSize(4, 2)), tile("bedroom-window", "binary_sensor", TileSize(2, 2)), tile("back-door", "binary_sensor", TileSize(2, 2)),
         ]
         let security = [
@@ -136,9 +139,24 @@ final class DemoHome {
             cover.position = cover.state == "open" ? 100 : 0
             next = .cover(cover)
         }
+        if case .thermostat(var thermostat) = next {
+            thermostat.action = Self.action(thermostat.fields)
+            next = .thermostat(thermostat)
+        }
         let before = snapshot.devices[index]
         snapshot.devices[index] = next
         if let what = Self.describe(before, next) { log(next, what) }
+    }
+
+    /// Ports the web demo's thermostat: it heats or cools toward its target in the modes that can, and otherwise idles.
+    static func action(_ t: Thermostat) -> String {
+        let current = t.current ?? 0, goal = t.target ?? current
+        if t.mode == "off" { return "off" }
+        if t.mode == "dry" { return "drying" }
+        if t.mode == "fan" { return "fan" }
+        if ["heat", "auto"].contains(t.mode), goal > current + 0.05 { return "heating" }
+        if ["cool", "auto"].contains(t.mode), goal < current - 0.05 { return "cooling" }
+        return "idle"
     }
 
     func perform(_ name: String, _ args: [JSONValue]) throws -> String? {
