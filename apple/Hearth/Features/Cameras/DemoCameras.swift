@@ -1,7 +1,7 @@
 import Foundation
 
 /// The demo home's cameras, showing the sample stills the web demo uses, its doorbell, which rings from Settings, and a
-/// tile for the sample Apple Home camera, which shows once Apple Home is on in Settings, Cameras.
+/// tile for the sample Apple Home camera.
 enum DemoCameras {
     static let doorbell = "demo:doorbell"
     static let samples = ["demo:front-camera": "front-door-doorbell", "demo:backyard-camera": "backyard-wyze"]
