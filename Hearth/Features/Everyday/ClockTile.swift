@@ -8,9 +8,8 @@ struct ClockTile: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             VStack(alignment: .leading, spacing: 4) {
-                Text(context.date.formatted(date: .omitted, time: .shortened))
+                Text(time(context.date))
                     .font(.system(size: tile.size.rows == 1 ? 30 : 52))
-                    .tracking(tile.size.rows == 1 ? -0.9 : -1.6)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .minimumScaleFactor(0.6)
@@ -27,6 +26,13 @@ struct ClockTile: View {
         .tileSurface(.rest)
         .tileGesture(onTap: { open(tile.id) }, onHold: nil)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The system's short time with its digits drawn tight, leaving the space before AM or PM at its own width.
+    private func time(_ date: Date) -> AttributedString {
+        var time = date.formatted(.dateTime.hour().minute().attributedStyle)
+        for (field, range) in time.runs[\.dateField] where field == .hour || field == .minute { time[range].tracking = tile.size.rows == 1 ? -0.9 : -1.6 }
+        return time
     }
 }
 
