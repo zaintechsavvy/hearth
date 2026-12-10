@@ -21,9 +21,9 @@ enum DemoCameras {
 
     static let page = DashboardPage(id: "cameras", name: "Cameras", layout: [
         SavedTile(id: "cameras-front", kind: "camera", link: "demo:front-camera", size: TileSize(4, 3), at: ["8": Cell(column: 0, row: 0)]),
-        SavedTile(id: "cameras-backyard", kind: "camera", link: "demo:backyard-camera", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 0)]),
-        SavedTile(id: "cameras-doorbell", kind: "event", link: doorbell, size: TileSize(2, 1), at: ["8": Cell(column: 0, row: 3)]),
-        SavedTile(id: "cameras-garden", kind: "camera", link: "homekit:sample-garden", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 3)]),
+        SavedTile(id: "cameras-garden", kind: "camera", link: "homekit:sample-garden", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 0)]),
+        SavedTile(id: "cameras-backyard", kind: "camera", link: "demo:backyard-camera", size: TileSize(4, 3), at: ["8": Cell(column: 0, row: 3)]),
+        SavedTile(id: "cameras-doorbell", kind: "event", link: doorbell, size: TileSize(2, 1), at: ["8": Cell(column: 4, row: 3)]),
     ])
 
     @MainActor static func ring(_ store: HomeStore) async {
