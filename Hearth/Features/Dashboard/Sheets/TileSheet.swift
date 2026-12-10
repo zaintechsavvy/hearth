@@ -56,10 +56,14 @@ struct TileSheet: View {
         .presentationBackground(.regularMaterial)
     }
 
-    /// iPad shows a centred card fitted to the controls; a phone sheet rises to where its controls end.
+    /// iPad shows a centred card fitted to the controls. On a phone a lock or door fits its controls; the rest rise to a detent.
     private func detents(_ device: Device?) -> Set<PresentationDetent> {
         if UIDevice.current.userInterfaceIdiom == .pad { return [.large] }
-        return device?.kind == "light" ? [.fraction(0.8), .large] : [.medium, .large]
+        switch device {
+        case .light?: return [.fraction(0.8), .large]
+        case let device? where ["lock", "cover"].contains(device.kind) && (tile == nil || tile?.kind == device.kind): return [.height(height + 64)]
+        default: return [.medium, .large]
+        }
     }
 }
 
