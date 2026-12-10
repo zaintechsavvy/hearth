@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A thermostat's setpoint on a 270° arc, cooler at the bottom left and warmer at the bottom right, as the web draws it:
-/// ticks on whole degrees, the room's reading as a dot, and chevrons in the gap. The handle follows the finger and
-/// settles on its step once let go.
+/// Ports `thermostat-dial`: the setpoint on a 270° arc, cooler at the bottom left and warmer at the bottom right, with
+/// ticks on whole degrees, the room's reading as a dot, and chevrons in the gap. Every size is the web's share of its
+/// 240-point drawing, so one dial serves every tile. The handle follows the finger and springs onto its step once let go.
 struct ThermostatDial<Label: View>: View {
     var value: Double
     var current: Double?
@@ -29,6 +29,8 @@ struct ThermostatDial<Label: View>: View {
     @State private var last: Double?
 
     private let start = 135.0, sweep = 270.0
+    /// The web dial's spring, stiffness 420 and damping 40, which settles without overshooting.
+    private let spring = Animation.interpolatingSpring(mass: 1, stiffness: 420, damping: 40)
 
     private func fraction(_ value: Double) -> Double { Swift.max(0, Swift.min(1, (value - min) / Swift.max(0.001, max - min))) }
 
@@ -44,54 +46,53 @@ struct ThermostatDial<Label: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let size = Swift.min(proxy.size.width, proxy.size.height)
-            let line = Swift.max(7, Swift.min(16, size * 0.042))
-            let radius = size * 0.433
+            let unit = size / 240
+            let radius = 104 * unit
             let shown = held ?? fraction(value)
-            let tint = tone ?? Color.primary.opacity(0.3)
+            let tint = tone ?? Color(white: 0.5).opacity(0.3)
             ZStack {
-                scale(radius: radius, line: line, tint: tint)
+                scale(radius: radius, unit: unit, tint: tint)
                 Circle().trim(from: 0, to: 0.75)
-                    .stroke(Color.primary.opacity(scheme == .dark ? 0.1 : 0.14), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .stroke(Color(white: scheme == .dark ? 1 : 0.5).opacity(scheme == .dark ? 0.1 : 0.14), style: StrokeStyle(lineWidth: 10 * unit, lineCap: .round))
                     .rotationEffect(.degrees(start))
                     .frame(width: radius * 2, height: radius * 2)
-                if let tone {
-                    Circle().trim(from: 0, to: 0.75 * shown)
-                        .stroke(AngularGradient(stops: [.init(color: tone.mix(with: .white, by: 0.4), location: 0.125), .init(color: tone, location: 0.875)],
-                                                center: .center, startAngle: .degrees(-45), endAngle: .degrees(315)),
-                                style: StrokeStyle(lineWidth: line, lineCap: .round))
-                        .rotationEffect(.degrees(start))
-                        .frame(width: radius * 2, height: radius * 2)
-                }
+                Circle().trim(from: 0, to: Swift.max(0.0001, 0.75 * shown))
+                    .stroke(tone ?? .clear, style: StrokeStyle(lineWidth: 10 * unit, lineCap: .round))
+                    .rotationEffect(.degrees(start))
+                    .frame(width: radius * 2, height: radius * 2)
                 if let current, current >= min, current <= max {
-                    Circle().fill(Color.primary)
-                        .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: Swift.max(1.5, size * 0.008)))
-                        .frame(width: Swift.max(9, size * 0.04), height: Swift.max(9, size * 0.04))
+                    Circle().fill(ThermostatModes.ink)
+                        .overlay(Circle().stroke(ThermostatModes.paper, lineWidth: 2 * unit))
+                        .frame(width: 8 * unit, height: 8 * unit)
                         .offset(x: radius)
                         .rotationEffect(.degrees(start + sweep * fraction(current)))
                 }
-                Circle().fill(disabled ? Color(white: 0.92) : Color(white: 0.99))
-                    .overlay(Circle().stroke(tint, lineWidth: Swift.max(2, size * 0.01)))
-                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                    .frame(width: Swift.max(17, size * 0.071), height: Swift.max(17, size * 0.071))
+                Circle().fill(Color(white: disabled ? 0.92 : 0.99))
+                    .overlay(Circle().stroke(tint, lineWidth: 2.5 * unit))
+                    .shadow(color: .black.opacity(0.3), radius: 1 * unit, y: 1 * unit)
+                    .frame(width: 17 * unit, height: 17 * unit)
                     .scaleEffect(held != nil && !reduce ? 1.3 : 1)
+                    .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.22), value: held != nil)
                     .offset(x: radius)
                     .rotationEffect(.degrees(start + sweep * shown))
-                label().frame(width: size * 0.64, height: size * 0.56)
+                label()
+                    .frame(width: size * 0.64, height: size * 0.56)
+                    .offset(y: -size * 0.02)
                 buttons(size)
                     .frame(width: size, height: size, alignment: .bottom)
-                    .padding(.bottom, size * 0.075)
+                    .padding(.bottom, size * 0.05)
                 Color.clear
-                    .contentShape(DialBand(radius: radius, width: Swift.max(56, size * 0.24), start: start, sweep: sweep))
+                    .contentShape(DialBand(radius: radius, width: 44 * unit, start: start, sweep: sweep))
                     .simultaneousGesture(turn(size: size))
             }
             .frame(width: size, height: size)
-            .opacity(disabled ? 0.55 : 1)
+            .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.28), value: tone)
+            .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.16), value: active)
             .onChange(of: armed) { _, armed in
                 lock?.locked = armed
                 lock?.dimming = armed
             }
-            .animation(held == nil && !reduce ? .smooth(duration: 0.35) : nil, value: shown)
-            .animation(reduce ? nil : .smooth(duration: 0.22), value: held != nil)
+            .animation(held == nil && !reduce ? spring : nil, value: shown)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .accessibilityElement(children: .combine)
@@ -100,19 +101,18 @@ struct ThermostatDial<Label: View>: View {
         .accessibilityAdjustableAction { direction in onCommit(snap(value + (direction == .increment ? step : -step))) }
     }
 
-    private func scale(radius: CGFloat, line: CGFloat, tint: Color) -> some View {
+    /// Ticks as shapes rather than one drawing, so a tick lighting up or the tone changing eases like the rest.
+    private func scale(radius: CGFloat, unit: CGFloat, tint: Color) -> some View {
         let lit = active ? current.map { (Swift.min($0, value), Swift.max($0, value)) } : nil
-        let track = Color.primary.opacity(scheme == .dark ? 0.16 : 0.2)
-        return Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            for tick in ticks {
-                let angle = Angle.degrees(start + sweep * fraction(tick)).radians
-                let inner = radius - line * 2.4, outer = radius - line * 1.6
-                var path = Path()
-                path.move(to: CGPoint(x: center.x + cos(angle) * inner, y: center.y + sin(angle) * inner))
-                path.addLine(to: CGPoint(x: center.x + cos(angle) * outer, y: center.y + sin(angle) * outer))
+        let track = Color(white: scheme == .dark ? 1 : 0.5).opacity(scheme == .dark ? 0.16 : 0.2)
+        return ZStack {
+            ForEach(ticks, id: \.self) { tick in
                 let on = lit.map { tick >= $0.0 && tick <= $0.1 } ?? false
-                context.stroke(path, with: .color(on ? tint : track), style: StrokeStyle(lineWidth: Swift.max(1.5, line * 0.2), lineCap: .round))
+                Capsule()
+                    .fill(on ? tint : track)
+                    .frame(width: 8 * unit + 2 * unit, height: 2 * unit)
+                    .offset(x: radius - 20 * unit)
+                    .rotationEffect(.degrees(start + sweep * fraction(tick)))
             }
         }
     }
@@ -126,13 +126,14 @@ struct ThermostatDial<Label: View>: View {
 
     private func chevron(_ direction: Double, _ size: CGFloat) -> some View {
         let next = snap(value + direction * step)
+        let side = Swift.min(48, Swift.max(40, size * 0.17))
         return Button {
             Haptics.tick()
             onCommit(next)
         } label: {
             Image(systemName: direction > 0 ? "chevron.up" : "chevron.down")
-                .font(.system(size: Swift.min(26, size * 0.09), weight: .regular))
-                .frame(width: Swift.min(48, Swift.max(36, size * 0.17)), height: Swift.min(48, Swift.max(36, size * 0.17)))
+                .font(.system(size: 20, weight: .light))
+                .frame(width: side, height: side)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -176,7 +177,8 @@ struct ThermostatDial<Label: View>: View {
     }
 }
 
-/// The arc's touch area: a thick band along it with round ends, which leaves the gap at the bottom and the middle open.
+/// The arc's touch area: a band along it with round ends, the web handle's 22-point hit radius each side, which leaves
+/// the gap at the bottom and the middle open.
 private struct DialBand: Shape {
     var radius: CGFloat
     var width: CGFloat
@@ -191,40 +193,77 @@ private struct DialBand: Shape {
     }
 }
 
-/// The web's warm light from the top while heating and cool light from the bottom while cooling, and a brief pulse of
-/// either when the target is raised or lowered.
+/// A change of target pulsing the card once: warm light from the top when it goes up, cool from the bottom when it
+/// goes down. Ports the web's keyframes, opacity 0, 1 at a tenth, 0.6 at 45% and 0, over 1.9 s eased out.
+struct ThermostatPulse: Equatable {
+    var up: Bool
+    var start: Date
+
+    static let duration = 1.9
+
+    func opacity(at date: Date) -> Double {
+        let time = date.timeIntervalSince(start) / Self.duration
+        guard time > 0, time < 1 else { return 0 }
+        let progress = Self.easeOut(time)
+        if progress < 0.1 { return progress / 0.1 }
+        if progress < 0.45 { return 1 - 0.4 * (progress - 0.1) / 0.35 }
+        return 0.6 * (1 - (progress - 0.45) / 0.55)
+    }
+
+    /// CSS `ease-out`, cubic-bezier(0, 0, 0.58, 1), solved for the curve's x by bisection.
+    private static func easeOut(_ x: Double) -> Double {
+        var low = 0.0, high = 1.0, s = x
+        for _ in 0..<24 {
+            s = (low + high) / 2
+            let at = 3 * (1 - s) * s * s * 0.58 + s * s * s
+            if at < x { low = s } else { high = s }
+        }
+        return 3 * (1 - s) * s * s + s * s * s
+    }
+}
+
+/// Ports the web and the Home Assistant card's glow: warm light from the top while heating and cool light from the bottom
+/// while cooling, resting at 0.42 (0.3 in dark), and the pulse of either when the target is raised or lowered.
 struct ThermostatGlow: View {
     var heating: Bool
     var cooling: Bool
-    var pulse: Color
-    var pulsing: Double
-    var resting = 0.42
+    var pulse: ThermostatPulse?
+    @Environment(\.colorScheme) private var scheme
 
     private static let warm = (Color(hex: "#ffa351"), Color(hex: "#ffc376"))
     private static let cool = (Color(hex: "#45a4f6"), Color(hex: "#7bd0f9"))
 
     var body: some View {
         GeometryReader { proxy in
+            let resting = scheme == .dark ? 0.3 : 0.42
             ZStack {
                 light(Self.warm, top: true, proxy.size).opacity(heating ? resting : 0)
                 light(Self.cool, top: false, proxy.size).opacity(cooling ? resting : 0)
-                light(pulse == .cool ? Self.cool : Self.warm, top: pulse != .cool, proxy.size).opacity(pulsing).blendMode(.plusLighter)
+                if let pulse {
+                    TimelineView(.animation) { context in
+                        light(pulse.up ? Self.warm : Self.cool, top: pulse.up, proxy.size)
+                            .opacity(pulse.opacity(at: context.date))
+                            .blendMode(scheme == .dark ? .screen : .plusLighter)
+                    }
+                }
             }
         }
-        .animation(.smooth(duration: 0.8), value: heating)
-        .animation(.smooth(duration: 0.8), value: cooling)
+        .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.9), value: heating)
+        .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.9), value: cooling)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
+    /// Two radial gradients, as the CSS draws them: 110% by 62% at 6% past the edge fading by 70%, and 60% by 34% on the
+    /// edge fading by 80%.
     private func light(_ colors: (Color, Color), top: Bool, _ size: CGSize) -> some View {
         ZStack {
             Rectangle()
-                .fill(EllipticalGradient(colors: [colors.0.opacity(0.95), colors.0.opacity(0)], center: .center, endRadiusFraction: 0.35))
+                .fill(EllipticalGradient(colors: [colors.0.opacity(top ? 0.95 : 0.9), colors.0.opacity(0)], center: .center, endRadiusFraction: 0.35))
                 .frame(width: size.width * 2.2, height: size.height * 1.24)
                 .position(x: size.width / 2, y: top ? -size.height * 0.06 : size.height * 1.06)
             Rectangle()
-                .fill(EllipticalGradient(colors: [colors.1.opacity(0.8), colors.1.opacity(0)], center: .center, endRadiusFraction: 0.4))
+                .fill(EllipticalGradient(colors: [colors.1.opacity(top ? 0.8 : 0.75), colors.1.opacity(0)], center: .center, endRadiusFraction: 0.4))
                 .frame(width: size.width * 1.2, height: size.height * 0.68)
                 .position(x: size.width / 2, y: top ? 0 : size.height)
         }
@@ -237,8 +276,7 @@ struct ThermostatGlow: View {
 final class ThermostatSetter {
     var draft: Double?
     var error: String?
-    private(set) var pulse = Color.clear
-    private(set) var pulsing = 0.0
+    private(set) var pulse: ThermostatPulse?
     private var wait: Task<Void, Never>?
 
     var setting: Bool { wait != nil }
@@ -263,9 +301,11 @@ final class ThermostatSetter {
     /// Waits for the taps or the drag to stop, then sends in a task of its own, so a newer change cancels only the wait
     /// and never a request already on its way.
     func set(_ value: Double, _ device: Entity<Thermostat>, _ store: HomeStore, reduce: Bool) {
-        if let from = device.target, value != from, !reduce { flash(value > from ? 1 : -1) }
-        draft = value
         wait?.cancel()
+        wait = nil
+        guard value != device.target else { return draft = nil }
+        if let from = device.target, !reduce { flash(up: value > from) }
+        draft = value
         wait = Task {
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
@@ -291,10 +331,13 @@ final class ThermostatSetter {
         draft = nil
     }
 
-    private func flash(_ direction: Double) {
-        pulse = direction > 0 ? .warm : .cool
-        withAnimation(.easeOut(duration: 0.18)) { pulsing = 1 }
-        withAnimation(.easeOut(duration: 1.7).delay(0.18)) { pulsing = 0 }
+    private func flash(up: Bool) {
+        let next = ThermostatPulse(up: up, start: Date())
+        pulse = next
+        Task {
+            try? await Task.sleep(for: .seconds(ThermostatPulse.duration))
+            if pulse == next { pulse = nil }
+        }
     }
 
     private func show(_ error: Error) {

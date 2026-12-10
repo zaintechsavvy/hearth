@@ -103,7 +103,6 @@ extension EnvironmentValues {
     @Entry var openTile = EnvironmentAction<String> { _ in }
     @Entry var confirmCommand = EnvironmentAction<(Device, DeviceCommand)> { _ in }
     @Entry var tileNamespace: Namespace.ID?
-    @Entry var zoomedTile: String?
     @Entry var scrollLock: ScrollLock?
     @Entry var startEditing = EnvironmentAction<String> { _ in }
     @Entry var tilesEditing = false

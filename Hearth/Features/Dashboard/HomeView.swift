@@ -24,7 +24,7 @@ struct HomeView: View {
     @Environment(\.homeWelcoming) private var homeWelcoming
     @State private var sheet: HomeSheet?
     @State private var expanded: HomeSheet?
-    @State private var zoomed: String?
+    @State private var tileFrames = TileFrames()
     /// `-tile <id>` opens a tile once the home has loaded, so it can tell a tile with a sheet from one that opens a tab.
     @State private var launchTile = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : $0 }
     @State private var width: CGFloat = 0
@@ -131,12 +131,13 @@ struct HomeView: View {
                 }
                 .environment(store)
             }
-            .fullScreenCover(item: $expanded, onDismiss: settleZoom) { expanded in
+            .fullScreenCover(item: $expanded) { expanded in
                 if case .tile(let id) = expanded {
-                    ThermostatScreen(tileId: id, pageId: page?.id)
+                    ThermostatScreen(tileId: id, pageId: page?.id) { present(nil) }
                         .environment(store)
                         .environment(app)
-                        .navigationTransition(.zoom(sourceID: id, in: zoom))
+                        .environment(\.tileFrames, tileFrames)
+                        .presentationBackground(.clear)
                 }
             }
             .overlay {
@@ -171,24 +172,24 @@ struct HomeView: View {
         .environment(\.openTile, EnvironmentAction { open($0) })
         .environment(\.confirmCommand, EnvironmentAction { sheet = .confirm($0.0, $0.1) })
         .environment(\.tileNamespace, zoom)
-        .environment(\.zoomedTile, zoomed)
+        .environment(\.tileFrames, tileFrames)
         .environment(\.scrollLock, lock)
         .environment(\.startEditing, EnvironmentAction { _ in startEditing() })
     }
 
-    /// The zoom still lands on the tile for a moment after the cover reports it has gone, so the copy behind waits for it.
-    private func settleZoom() {
-        Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            if expanded == nil { withAnimation(.easeOut(duration: 0.25)) { zoomed = nil } }
-        }
+    /// The thermostat's full screen animates itself out of its tile and back, so the cover comes and goes without the
+    /// system's slide.
+    private func present(_ next: HomeSheet?) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { expanded = next }
     }
 
     /// Activity has nothing to control, so opening it goes to the Activity tab; a thermostat grows out of its tile to
     /// fill the screen.
     private func open(_ tileId: String) {
         guard let snapshot = store.snapshot, let tile = tiles(snapshot).first(where: { $0.id == tileId }) else { return sheet = .tile(tileId) }
-        if tile.kind == "activity" { showActivity(()) } else if snapshot.device(tile.link)?.kind == "thermostat" { zoomed = tileId; expanded = .tile(tileId) } else { sheet = .tile(tileId) }
+        if tile.kind == "activity" { showActivity(()) } else if snapshot.device(tile.link)?.kind == "thermostat" { present(.tile(tileId)) } else { sheet = .tile(tileId) }
     }
 
     private func startEditing() {

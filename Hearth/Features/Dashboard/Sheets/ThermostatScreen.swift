@@ -1,18 +1,48 @@
 import SwiftUI
 
-/// The thermostat full screen, zoomed out of its tile: a large dial, its modes, comfort, the fan and its timer, and the
-/// room's history. Side by side when the screen is wider than tall, otherwise one scrolling column.
+/// Where each thermostat tile sits on screen, kept by the tiles themselves, so the full screen can grow out of one and
+/// land back on it. Written outside any body, so a scroll never redraws the dashboard.
+@MainActor
+final class TileFrames {
+    var frames: [String: CGRect] = [:]
+}
+
+extension EnvironmentValues {
+    @Entry var tileFrames: TileFrames?
+}
+
+/// The thermostat full screen: a large dial, its modes, comfort, the fan and its timer, and the room's history, side by
+/// side when the screen is wider than tall, otherwise one scrolling column.
+///
+/// It is presented without the system's animation over a clear background, then grows out of its tile itself as a plain
+/// card, and the controls fade in only once it is large, so the tile and the controls are never drawn over each other.
+/// A swipe down from the top or a pinch shrinks it back, following the finger, and it fades onto the tile, which never
+/// left the grid.
 struct ThermostatScreen: View {
     let tileId: String
     let pageId: String?
+    let close: () -> Void
     @Environment(HomeStore.self) private var store
     @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.tileFrames) private var tileFrames
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var setter = ThermostatSetter()
     @State private var lock = ScrollLock()
     @State private var range = "24h"
     @State private var history: DeviceHistory?
+    @State private var rect = CGRect.zero
+    @State private var reveal = 0.0
+    @State private var shown = false
+    @State private var visible = false
+    @State private var atTop = true
+    @State private var dismissing = false
+    @State private var closing = false
+
+    private static let spring = Animation.spring(duration: 0.5, bounce: 0)
+    private static let calm = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.28)
+    /// The surface and the controls fade on a curve of their own, slower than the card's spring at the start, so the tile
+    /// stays readable while the card begins to grow.
+    private static let fade = Animation.easeInOut(duration: 0.42)
 
     private var tile: Tile? {
         guard let snapshot = store.snapshot else { return nil }
@@ -25,23 +55,140 @@ struct ThermostatScreen: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { outer in
+            let insets = outer.safeAreaInsets
+            GeometryReader { proxy in
+                let full = CGRect(origin: .zero, size: proxy.size)
+                let source = source(in: full)
+                MorphCard(rect: shown ? rect : source, reveal: reveal, full: full, tile: source.size) {
+                    background
+                } screen: {
+                    screen(full.size, insets: insets)
+                }
+                .opacity(visible ? 1 : 0)
+                .gesture(pinch(full, source), including: closing ? .none : .all)
+                .task {
+                    if !reduce {
+                        rect = source
+                        shown = true
+                        visible = true
+                        try? await Task.sleep(for: .milliseconds(80))
+                    }
+                    open(full, from: source)
+                }
+                .onChange(of: full) { _, full in if !dismissing, !closing { rect = full } }
+            }
+            .ignoresSafeArea()
+        }
+        .environment(\.scrollLock, lock)
+        .task(id: range) {
+            guard let device, let next = try? await store.history(.thermostat(device), range: range) else { return }
+            withAnimation(reduce ? nil : .easeInOut(duration: 0.3)) { history = next }
+        }
+    }
+
+    private func source(in full: CGRect) -> CGRect {
+        if let frame = tileFrames?.frames[tileId], frame.width > 0 { return frame }
+        return full.insetBy(dx: full.width * 0.3, dy: full.height * 0.3)
+    }
+
+    /// Runs from a task, a moment after the cover appears: outside the transaction that presented it without animation,
+    /// which would swallow the growth, and once the controls have been drawn once, all but transparent, on the tile, so
+    /// drawing them for the first time never costs the growth its first frames.
+    private func open(_ full: CGRect, from source: CGRect) {
+        if reduce {
+            rect = full
+            reveal = 1
+            shown = true
+            withAnimation(.easeInOut(duration: 0.3)) { visible = true }
+            return
+        }
+        rect = source
+        shown = true
+        visible = true
+        withAnimation(Self.spring) { rect = full }
+        withAnimation(Self.fade) { reveal = 1 }
+    }
+
+    /// Shrinks back onto the tile, from wherever a finger has left it, then takes the cover away without its animation.
+    private func shrink(_ full: CGRect) {
+        guard !closing else { return }
+        closing = true
+        lock.locked = false
+        let source = source(in: full)
+        if !reduce { withAnimation(Self.fade) { reveal = 0 } }
+        withAnimation(reduce ? .easeInOut(duration: 0.25) : Self.spring) {
+            if reduce { visible = false } else { rect = source }
+        } completion: {
+            close()
+        }
+    }
+
+    /// Following the finger: the card shrinks as it is pulled down, to half its size at most, and moves with it.
+    private func follow(_ translation: CGSize, _ full: CGRect) {
+        let scale = 1 - 0.5 * min(1, max(0, translation.height) / (full.height * 0.7))
+        let size = CGSize(width: full.width * scale, height: full.height * scale)
+        rect = CGRect(x: full.midX - size.width / 2 + translation.width, y: full.midY - size.height / 2 + max(0, translation.height) * 0.6, width: size.width, height: size.height)
+    }
+
+    private func pull(_ full: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .onChanged { drag in
+                guard !closing else { return }
+                if !dismissing {
+                    guard !lock.locked, atTop, drag.translation.height > abs(drag.translation.width) else { return }
+                    dismissing = true
+                    lock.locked = true
+                }
+                follow(drag.translation, full)
+            }
+            .onEnded { drag in
+                guard dismissing else { return }
+                dismissing = false
+                if drag.translation.height > 110 || drag.predictedEndTranslation.height > 320 {
+                    shrink(full)
+                } else {
+                    lock.locked = false
+                    withAnimation(Self.spring) { rect = full }
+                }
+            }
+    }
+
+    private func pinch(_ full: CGRect, _ source: CGRect) -> some Gesture {
+        MagnifyGesture()
+            .onChanged { pinch in
+                guard !closing, !lock.locked || dismissing else { return }
+                dismissing = true
+                let scale = max(0.4, min(1, pinch.magnification))
+                rect = CGRect(x: full.midX - full.width * scale / 2, y: full.midY - full.height * scale / 2, width: full.width * scale, height: full.height * scale)
+            }
+            .onEnded { pinch in
+                guard dismissing else { return }
+                dismissing = false
+                if pinch.magnification < 0.85 { shrink(full) } else { withAnimation(Self.spring) { rect = full } }
+            }
+    }
+
+    @ViewBuilder private func screen(_ size: CGSize, insets: EdgeInsets) -> some View {
+        let inner = CGSize(width: size.width - insets.leading - insets.trailing, height: size.height - insets.top - insets.bottom)
+        VStack(spacing: 0) {
+            header.simultaneousGesture(pull(CGRect(origin: .zero, size: size)))
             if let device {
-                let size = proxy.size
-                if size.width > size.height {
+                if inner.width > inner.height {
                     HStack(spacing: 32) {
-                        dial(device, side: min(size.height - 120, size.width * 0.5, 600))
+                        dial(device, side: min(inner.height - 120, inner.width * 0.5, 600))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         ScrollView { panels(device).padding(.vertical, 8) }
                             .scrollIndicators(.hidden)
                             .scrollDisabled(lock.locked)
-                            .frame(width: min(460, size.width * 0.42))
+                            .frame(width: min(460, inner.width * 0.42))
                     }
                     .padding(.horizontal, 32)
+                    .simultaneousGesture(pull(CGRect(origin: .zero, size: size)))
                 } else {
                     ScrollView {
                         VStack(spacing: 32) {
-                            dial(device, side: min(size.width - 40, size.height * 0.56, 600))
+                            dial(device, side: min(inner.width - 40, inner.height * 0.56, 600))
                             panels(device).frame(maxWidth: 640)
                         }
                         .padding(.horizontal, 20)
@@ -51,27 +198,30 @@ struct ThermostatScreen: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollDisabled(lock.locked)
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top <= 1 } action: { _, top in atTop = top }
+                    .simultaneousGesture(pull(CGRect(origin: .zero, size: size)))
                 }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { header }
-        .background { background }
-        .environment(\.scrollLock, lock)
-        .interactiveDismissDisabled(lock.locked)
-        .task(id: range) {
-            guard let device else { return }
-            if let next = try? await store.history(.thermostat(device), range: range) { history = next }
-        }
+        .padding(EdgeInsets(top: insets.top, leading: insets.leading, bottom: 0, trailing: insets.trailing))
+        .frame(width: size.width, height: size.height, alignment: .top)
     }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tile?.label ?? device?.name ?? "Thermostat").font(.title3.weight(.medium)).lineLimit(1)
-                if let device { Text([device.room == device.name ? nil : device.room, device.actionText].compactMap(\.self).joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                if let device {
+                    Text([device.room == device.name ? nil : device.room, device.actionText].compactMap(\.self).joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .contentTransition(.opacity)
+                        .animation(Self.calm, value: device.actionText)
+                }
             }
             Spacer()
-            Button { dismiss() } label: {
+            Button { shrink(rect) } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).contentShape(.circle)
             }
             .buttonStyle(.plain)
@@ -82,15 +232,15 @@ struct ThermostatScreen: View {
         .padding(.horizontal, 24)
         .padding(.top, 8)
         .padding(.bottom, 4)
+        .contentShape(.rect)
     }
 
     private var background: some View {
         ZStack {
             Wallpaper(background: app.background, photo: app.photo)
             Rectangle().fill(.regularMaterial)
-            if let device { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse, pulsing: setter.pulsing, resting: 0.32) }
+            if let device { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse) }
         }
-        .ignoresSafeArea()
     }
 
     private func dial(_ device: Entity<Thermostat>, side: CGFloat) -> some View {
@@ -106,9 +256,10 @@ struct ThermostatScreen: View {
             }
             .frame(width: max(200, side), height: max(200, side))
             .accessibilityIdentifier("thermostat-screen-dial")
-            ThermostatModeRow(device: device, includeOff: true, height: 44) { mode in setter.send(.thermostatMode(mode), device, store) }
-            if let error = setter.error { Text(error).font(.footnote).foregroundStyle(.red) }
+            ThermostatModeRow(device: device, style: .pills(height: 44, text: 16), includeOff: true, spacing: 8) { mode in setter.send(.thermostatMode(mode), device, store) }
+            if let error = setter.error { Text(error).font(.footnote).foregroundStyle(.red).transition(.opacity) }
         }
+        .animation(Self.calm, value: setter.error)
     }
 
     @ViewBuilder private func panels(_ device: Entity<Thermostat>) -> some View {
@@ -118,6 +269,7 @@ struct ThermostatScreen: View {
                     FlowChips(items: device.presets.map { ($0, settingName($0)) }, selected: Set([device.preset].compactMap(\.self))) { preset in
                         if preset != device.preset { setter.send(.thermostatPreset(preset), device, store) }
                     }
+                    .animation(Self.calm, value: device.preset)
                 }
             }
             if device.fanTimer != nil, device.fanModes.contains("on"), FanTimer.rest(device.fanModes) != nil {
@@ -127,6 +279,7 @@ struct ThermostatScreen: View {
                     FlowChips(items: device.fanModes.map { ($0, settingName($0)) }, selected: Set([device.fanMode].compactMap(\.self))) { mode in
                         if mode != device.fanMode { setter.send(.thermostatFan(mode), device, store) }
                     }
+                    .animation(Self.calm, value: device.fanMode)
                 }
             }
             card("History") {
@@ -135,17 +288,22 @@ struct ThermostatScreen: View {
                         ChoiceChip(label: option.1, selected: range == option.0) { range = option.0 }
                     }
                 }
+                .animation(Self.calm, value: range)
                 HStack(alignment: .top, spacing: 8) {
                     stat("Now", device.current)
                     stat("Low", history?.min)
                     stat("Average", history?.average)
                     stat("High", history?.max)
                 }
-                HistoryChart(history: history, tint: device.accent ?? .tile("teal"), format: { "\(Temperature.format(($0 * 10).rounded() / 10))°" })
-                    .frame(height: 170)
-                    .animation(.smooth(duration: 0.35), value: history)
+                ZStack {
+                    HistoryChart(history: history, tint: device.accent ?? .tile("teal"), format: { "\(Temperature.format(($0 * 10).rounded() / 10))°" })
+                        .id(history?.points.first?.t ?? 0)
+                        .transition(.opacity)
+                }
+                .frame(height: 170)
             }
         }
+        .animation(Self.calm, value: device.tone)
     }
 
     private func card(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -172,6 +330,52 @@ struct ThermostatScreen: View {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 }
+
+/// The card the tile grows into: its frame and how far it has revealed the full screen animate together, frame by frame.
+/// A plain surface fades in over the tile as it starts to grow and the controls fade in once it is large, so nothing is
+/// drawn twice; shrinking runs the same in reverse, and the surface fades out onto the tile, which never left the grid.
+private struct MorphCard<Surface: View, Screen: View>: View, Animatable {
+    var rect: CGRect
+    var reveal: Double
+    let full: CGRect
+    let tile: CGSize
+    @ViewBuilder let surface: () -> Surface
+    @ViewBuilder let screen: () -> Screen
+
+    init(rect: CGRect, reveal: Double, full: CGRect, tile: CGSize, @ViewBuilder surface: @escaping () -> Surface, @ViewBuilder screen: @escaping () -> Screen) {
+        self.rect = rect
+        self.reveal = reveal
+        self.full = full
+        self.tile = tile
+        self.surface = surface
+        self.screen = screen
+    }
+
+    var animatableData: AnimatablePair<CGRect.AnimatableData, Double> {
+        get { AnimatablePair(rect.animatableData, reveal) }
+        set {
+            rect.animatableData = newValue.first
+            reveal = newValue.second
+        }
+    }
+
+    var body: some View {
+        let grown = min(1, max(0, (rect.width - tile.width) / max(1, full.width - tile.width)))
+        let radius = Tiles.radius * (1 - grown) + 12 * grown * (rect.width < full.width - 1 ? 1 : 0)
+        ZStack(alignment: .top) {
+            surface().opacity(min(1, reveal / 0.25))
+            screen()
+                .frame(width: full.width, height: full.height)
+                .scaleEffect(rect.width / max(1, full.width), anchor: .top)
+                .opacity(max(0.002, (reveal - 0.45) / 0.55))
+                .allowsHitTesting(reveal > 0.99)
+        }
+        .frame(width: rect.width, height: rect.height, alignment: .top)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .position(x: rect.midX, y: rect.midY)
+    }
+}
+
 
 /// Ports `FanTimer`: the fan as one slider from off through timed runs to on until it is turned off.
 private struct FanTimerControl: View {

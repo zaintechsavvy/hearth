@@ -104,14 +104,9 @@ struct TileView: View {
     let tile: Tile
     let snapshot: HomeSnapshot
     @Environment(\.tileNamespace) private var namespace
-    @Environment(\.zoomedTile) private var zoomed
 
-    /// The zoom hides its source while the tile is open full screen, so a copy sits behind it until the screen has
-    /// shrunk back, and the grid never shows a hole.
     var body: some View {
-        content
-            .zoomSource(tile.id, namespace)
-            .background { if zoomed == tile.id { content.allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) } }
+        content.zoomSource(tile.id, namespace)
     }
 
     @ViewBuilder private var content: some View {
