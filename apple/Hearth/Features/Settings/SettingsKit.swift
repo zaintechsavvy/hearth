@@ -58,6 +58,8 @@ private struct GlassBackdrop: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .contentMargins(.horizontal, max(Space.m, (width - SettingsColumn.width) / 2), for: .scrollContent)
+            .contentMargins(.bottom, Space.xl, for: .scrollContent)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .background { Wallpaper(background: app.background, photo: app.photo).animation(Motion.gentle, value: app.background) }
     }
