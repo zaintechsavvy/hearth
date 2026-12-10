@@ -64,18 +64,18 @@ final class DemoHome {
             tile("tv", "switch", TileSize(1, 1), at: (7, 4)),
         ] + DemoCameras.tiles + DemoMusic.homeTiles
         let minimal = [
-            tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
+            tile("thermostat", "thermostat", TileSize(4, 2), at: (0, 0)),
             tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
             tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)),
             tile("dining", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)),
         ]
         let climate = [
-            tile("thermostat", "thermostat", TileSize(4, 3), at: (0, 0)),
+            tile("thermostat", "thermostat", TileSize(4, 2), at: (0, 0)),
             tile("bedroom-thermostat", "thermostat", TileSize(3, 3), at: (4, 0)),
             tile("dining", "light", TileSize(1, 1), at: (7, 0)), tile("porch", "light", TileSize(1, 1), at: (7, 1)), tile("tv", "switch", TileSize(1, 1), at: (7, 2)),
-            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), at: ["8": Cell(column: 0, row: 3)]),
-            SavedTile(id: "tile-bedroom-thermostat-wide", kind: "thermostat", link: "\(integration):bedroom-thermostat", size: TileSize(4, 2), at: ["8": Cell(column: 2, row: 3)]),
-            tile("front-lock", "lock", TileSize(2, 2), at: (6, 3)),
+            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), at: ["8": Cell(column: 0, row: 2)]),
+            tile("front-lock", "lock", TileSize(2, 2), at: (2, 2)),
+            SavedTile(id: "tile-bedroom-thermostat-dial", kind: "thermostat", link: "\(integration):bedroom-thermostat", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 3)]),
             tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
             tile("activity", "activity", TileSize(4, 2)), tile("bedroom-window", "binary_sensor", TileSize(2, 2)), tile("back-door", "binary_sensor", TileSize(2, 2)),
         ]
