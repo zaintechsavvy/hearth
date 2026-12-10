@@ -222,17 +222,14 @@ enum Placement {
             }
         }
 
-        /// The free spot nearest `near` that the span fits, top-left first on a tie.
-        func nearest(_ span: TileSize, near: Cell) -> Cell {
-            var best: Cell?, distance = Int.max
-            for row in 0...(taken.count + 1) {
-                if abs(row - near.row) > distance { if row > near.row { break } else { continue } }
-                for column in 0...max(0, columns - span.columns) {
-                    let away = abs(row - near.row) + abs(column - near.column)
-                    if away < distance, fits(Cell(column: column, row: row), span) { (best, distance) = (Cell(column: column, row: row), away) }
-                }
+        /// The first row from `from` with a spot the span fits, the column nearest `from`'s first.
+        func below(_ span: TileSize, from: Cell) -> Cell {
+            let candidates = (0...max(0, columns - span.columns)).sorted { (abs($0 - from.column), $0) < (abs($1 - from.column), $1) }
+            var row = from.row
+            while true {
+                if let column = candidates.first(where: { fits(Cell(column: $0, row: row), span) }) { return Cell(column: column, row: row) }
+                row += 1
             }
-            return best ?? Cell(column: 0, row: taken.count)
         }
 
         func first(_ span: TileSize) -> Cell {
@@ -267,7 +264,9 @@ enum Placement {
         return cells
     }
 
-    /// Ports `moveTo`: `id` dropped at `target`; tiles it covers move into the spot it left when they fit, else the nearest gap.
+    /// Ports `moveTo`: `id` dropped at `target`; tiles it covers move into the spot it left when they fit. Any other tile in
+    /// the way, in reading order, moves down to the first row with room near its column, pushing the tiles after it, so
+    /// every tile stays in the run of the grid rather than jumping to its end.
     static func move(_ cells: [String: Cell], id: String, to target: Cell, spans: [String: TileSize], columns: Int) -> [String: Cell] {
         let span = within(spans[id] ?? TileSize(1, 1), columns)
         let at = Cell(column: max(0, min(target.column, columns - span.columns)), row: max(0, target.row))
@@ -279,18 +278,12 @@ enum Placement {
         var board = Board(columns: columns)
         board.take(at, span)
         var next = [id: at]
-        var covered: [String] = []
         for (other, cell) in cells.sorted(by: { order($0.value, $1.value) }) where other != id {
-            if covers(other) { covered.append(other) } else {
-                board.take(cell, within(spans[other] ?? TileSize(1, 1), columns))
-                next[other] = cell
-            }
-        }
-        for other in covered {
             let size = within(spans[other] ?? TileSize(1, 1), columns)
-            let cell = cells[id].flatMap { board.fits($0, size) ? $0 : nil } ?? board.nearest(size, near: cells[other] ?? at)
-            board.take(cell, size)
-            next[other] = cell
+            let home = covers(other) ? cells[id].flatMap { board.fits($0, size) ? $0 : nil } : nil
+            let spot = board.fits(cell, size) ? cell : home ?? board.below(size, from: cell)
+            board.take(spot, size)
+            next[other] = spot
         }
         return next
     }

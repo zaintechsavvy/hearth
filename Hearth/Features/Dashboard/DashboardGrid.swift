@@ -74,6 +74,7 @@ struct DashboardGrid: View {
         let origin = Placement.arrange(shown, columns: metrics.columns, placed: placed && !phone, span: span)
         let spans = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, span($0)) })
         let cells = editor?.preview ?? origin
+        let settling = editor?.settling ?? [:]
         GridLayout(metrics: metrics) {
             if let id = editor?.dragging, let tile = shown.first(where: { $0.id == id }), let landing = cells[id] {
                 Tiles.shape
@@ -87,14 +88,15 @@ struct DashboardGrid: View {
                     .equatable()
                     .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
                     .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
-                    .zIndex(editor?.dragging == tile.id ? 1 : 0)
+                    .zIndex(editor?.dragging == tile.id ? 1000 : settling[tile.id] ?? 0)
                     .transition(.opacity)
             }
         }
+        .scrollTargetLayout()
         .environment(\.tilesEditing, editor != nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(Tiles.spring, value: tiles)
-        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: editor?.preview)
+        .animation(Tiles.spring, value: editor?.preview)
         .animation(Tiles.spring, value: metrics)
     }
 }
