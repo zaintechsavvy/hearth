@@ -3,8 +3,8 @@ import CoreSpotlight
 import SwiftUI
 import WidgetKit
 
-/// Ties the running app to its intents, Spotlight and extensions: intents act through the live store, commands that
-/// need confirming open the confirm sheet, and each change to the home is shared with the widgets.
+/// Ties the running app to its intents, Spotlight and extensions: intents act through the live store, a command that
+/// opens the home opens that device's controls to be held or given the PIN, and each change to the home is shared with the widgets.
 struct ExtensionBridge: ViewModifier {
     let store: HomeStore
     @Environment(\.scenePhase) private var phase
@@ -37,10 +37,7 @@ struct ExtensionBridge: ViewModifier {
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in
-                if let device = store.snapshot?.device(pending.deviceId) {
-                    ConfirmSheet(device: device, command: pending.command, openMethod: store.snapshot?.openMethod ?? "hold")
-                        .environment(store)
-                }
+                TileSheet(deviceId: pending.deviceId).environment(store)
             }
             .fullScreenCover(isPresented: Binding { inbox.camera != nil } set: { if !$0 { inbox.camera = nil } }) {
                 if let id = inbox.camera, let snapshot = store.snapshot, let source = CameraSource(notifying: id, in: snapshot) {

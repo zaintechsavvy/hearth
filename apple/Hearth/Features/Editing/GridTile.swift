@@ -15,6 +15,7 @@ struct GridTile<Content: View>: View {
     @Environment(\.startEditing) private var startEditing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var heldUntil = Date.distantPast
+    @State private var yielded = false
 
     private var dragging: Bool { editor?.dragging == tile.id }
     private var picked: Bool? { editor?.selected.map { $0.contains(tile.id) } }
@@ -76,12 +77,15 @@ struct GridTile<Content: View>: View {
         }
     }
 
-    /// Holding still starts editing, and the same touch then moves the tile. A level already being dragged keeps the touch.
+    /// Holding still starts editing, and the same touch then moves the tile. A level already being dragged, or a hold to
+    /// open the home, keeps the touch until it lifts.
     private var hold: some Gesture {
         LongPressGesture(minimumDuration: 0.5)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
             .onChanged { value in
-                guard case .second(true, let drag) = value, lock?.dimming != true else { return }
+                guard case .second(true, let drag) = value else { return yielded = lock?.holding == true }
+                if lock?.holding == true { yielded = true }
+                guard !yielded, lock?.dimming != true else { return }
                 guard let editor else {
                     lock?.locked = true
                     return startEditing(tile.id)
@@ -93,6 +97,7 @@ struct GridTile<Content: View>: View {
                 editor.drag(tile.id, offset: drag?.translation ?? .zero, step: step, cells: cells, spans: spans, columns: columns)
             }
             .onEnded { _ in
+                guard !yielded else { return yielded = false }
                 guard lock?.dimming != true else { return }
                 heldUntil = Date().addingTimeInterval(0.3)
                 lock?.locked = false
