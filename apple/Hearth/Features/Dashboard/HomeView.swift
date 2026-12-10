@@ -20,6 +20,7 @@ struct HomeView: View {
     @AppStorage("page") private var pageId = "home"
     @Environment(\.homeRoom) private var chosenRoom
     @Environment(\.homeWelcoming) private var homeWelcoming
+    @Environment(\.homeEditing) private var homeEditing
     @State private var sheet: HomeSheet?
     @State private var expanded: HomeSheet?
     @State private var tileFrames = TileFrames()
@@ -105,6 +106,7 @@ struct HomeView: View {
                 }
             }
             .scrollDisabled(lock.locked)
+            .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
             .background { Wallpaper(background: app.background, photo: app.photo) }
@@ -112,6 +114,10 @@ struct HomeView: View {
             .toolbar { toolbar }
             .toolbarVisibility(wall.settings.enabled || (editor == nil && welcoming) ? .hidden : .automatic, for: .navigationBar)
             .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
+            // The tab bar leaves once the touch that started editing lifts: hiding it under a finger cancels the drag.
+            .onChange(of: editor != nil && !lock.locked) { _, value in
+                if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
+            }
             .refreshable { await store.refresh() }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()

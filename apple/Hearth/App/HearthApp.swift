@@ -72,13 +72,14 @@ struct MainTabs: View {
     @State private var launched = false
     @State private var room: String?
     @State private var welcoming = false
+    @State private var editing = false
     @State private var safeTop: CGFloat = 0
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(value: AppTab.home) { HomeView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Home", "house") }
+            Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing ? .hidden : bar, for: .tabBar) } label: { Self.label("Home", "house") }
             Tab(value: AppTab.activity) { place(ActivityView()) } label: { Self.label("Activity", "waveform.path.ecg") }
             Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
             Tab(value: AppTab.settings) { place(SettingsView()) } label: { Self.label("Settings", "gearshape") }
@@ -86,7 +87,7 @@ struct MainTabs: View {
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .music(store, shown: tab == .home && !welcoming && !wall.settings.enabled)
+        .music(store, shown: tab == .home && !welcoming && !editing && !wall.settings.enabled)
         .overlay(alignment: .topTrailing) {
             if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop) }
         }
@@ -95,6 +96,7 @@ struct MainTabs: View {
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
+        .environment(\.homeEditing, $editing)
         .task(id: store.snapshot == nil) {
             guard store.snapshot != nil, !launched else { return }
             launched = true
