@@ -6,28 +6,30 @@ struct AccountSettings: View {
     @Environment(HomeStore.self) private var store
     @State private var changing = false
     @State private var deleting = false
-    @ScaledMetric(relativeTo: .largeTitle) private var side = 84.0
+    @ScaledMetric(relativeTo: .largeTitle) private var side = 76.0
 
     var body: some View {
-        Form {
+        GlassForm {
             if let account = app.account {
                 Section {
-                    VStack(spacing: 10) {
-                        Monogram(name: account.name).frame(width: side, height: side)
+                    VStack(spacing: Space.s) {
+                        Avatar(name: account.name).frame(width: side, height: side).shadow(color: .black.opacity(0.15), radius: 10, y: 4)
                         VStack(spacing: 2) {
                             Text(account.name).font(.title2.weight(.semibold))
                             Text(account.email).font(.subheadline).foregroundStyle(.secondary)
                         }
                         .multilineTextAlignment(.center)
+                        .onBackground()
                     }
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.s)
                     .accessibilityElement(children: .combine)
                     .listRowBackground(Color.clear)
                 }
             }
             if !store.isDemo {
                 Section {
-                    Button("Change Password") { changing = true }
+                    Button { changing = true } label: { Label("Change Password", systemImage: "key") }
                 }
             }
             Section {
@@ -35,7 +37,7 @@ struct AccountSettings: View {
                                   message: store.isDemo ? "Changes you made to it are not kept." : nil, confirm: store.isDemo ? "Leave" : "Sign Out") { await app.signOut() }
                     .frame(maxWidth: .infinity)
             } footer: {
-                if store.isDemo { Text("Sign in to your own Hearth to change a password or delete an account.") }
+                if store.isDemo { GlassFooter("Sign in to your own Hearth to manage an account.") }
             }
             if !store.isDemo {
                 Section {

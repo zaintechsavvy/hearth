@@ -22,7 +22,7 @@ struct SpotifySettings: View {
     private var valid: Bool { clientId.count == 32 && clientId.allSatisfy { $0.isLetter || $0.isNumber } }
 
     var body: some View {
-        Form {
+        GlassForm {
             if let outcome {
                 Section {
                     Label { TwoLine(title: outcome.ok ? "Spotify Connected" : "Spotify Did Not Connect", detail: outcome.text) } icon: {
@@ -33,9 +33,9 @@ struct SpotifySettings: View {
             if let spotify = model.settings?.spotify {
                 if spotify.linked {
                     Section {
-                        LabeledContent("Account", value: spotify.account ?? "Spotify")
+                        LabeledContent { Text(spotify.account ?? "Spotify") } label: { Label("Account", systemImage: "person.crop.circle") }
                     } footer: {
-                        Text("Playing needs Spotify Premium.")
+                        GlassFooter("Playing needs Spotify Premium.")
                     }
                     Section {
                         DestructiveButton(title: "Disconnect Spotify", question: "Disconnect Spotify?", message: "Its library leaves the music player.", confirm: "Disconnect") {
@@ -43,7 +43,7 @@ struct SpotifySettings: View {
                             outcome = nil
                         }
                     }
-                    Section { NavigationLink("Spotify App") { Form { setup(spotify) }.navigationTitle("Spotify App").navigationBarTitleDisplayMode(.inline) } }
+                    Section { NavigationLink { GlassForm { setup(spotify) }.glassTitle("Spotify App") } label: { Label("Spotify App", systemImage: "app.badge") } }
                 } else {
                     setup(spotify)
                 }
@@ -79,9 +79,9 @@ struct SpotifySettings: View {
                 .accessibilityLabel(copied ? "Copied" : "Copy redirect URI")
             }
         } header: {
-            Text("1. Create an App")
+            GlassHeader("1. Create an App")
         } footer: {
-            Text("Choose Create app, tick Web API, and add this redirect URI.")
+            GlassFooter("Choose Create app, tick Web API, and add this redirect URI.")
         }
         Section {
             TextField("Client ID", text: $clientId, prompt: Text(spotify.fromEnv ? "Set by SPOTIFY_CLIENT_ID" : "32 letters and numbers"))
@@ -89,17 +89,17 @@ struct SpotifySettings: View {
                 .autocorrectionDisabled()
                 .font(.body.monospaced())
         } header: {
-            Text("2. Paste Its Client ID")
+            GlassHeader("2. Paste Its Client ID")
         } footer: {
-            if !clientId.isEmpty && !valid { Text("A Client ID is 32 letters and numbers.").foregroundStyle(.red) } else if spotify.linked { Text("Changing it signs Spotify out.") }
+            if !clientId.isEmpty && !valid { GlassFooter("A Client ID is 32 letters and numbers.", color: .red) } else if spotify.linked { GlassFooter("Changing it signs Spotify out.") }
         }
         Section {
             Button(busy ? "Connecting…" : spotify.linked ? "Reconnect Spotify" : "Connect Spotify") { connect(spotify) }
                 .disabled(busy || model.demo || (clientId.isEmpty ? !spotify.fromEnv : !valid))
         } header: {
-            Text("3. Connect")
+            GlassHeader("3. Connect")
         } footer: {
-            Text(model.demo ? "The demo home has no Spotify. Sign in to your own Hearth to connect it." : "Playing needs Spotify Premium.")
+            GlassFooter(model.demo ? "Not available in the demo home." : "Playing needs Spotify Premium.")
         }
     }
 

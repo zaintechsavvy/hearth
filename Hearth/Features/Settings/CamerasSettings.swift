@@ -7,7 +7,7 @@ struct CamerasSettings: View {
 
     var body: some View {
         let settings = model.settings
-        Form {
+        GlassForm {
             Section {
                 ForEach(settings?.cameras ?? []) { camera in
                     NavigationLink {
@@ -15,20 +15,24 @@ struct CamerasSettings: View {
                             await model.send("cameras", "DELETE", ["id": .string(camera.id)]) { $0.cameras.removeAll { $0.id == camera.id } } != nil
                         }
                     } label: {
-                        TwoLine(title: camera.name, detail: camera.host)
+                        Label { TwoLine(title: camera.name, detail: camera.host) } icon: { Image(systemName: "video") }
                     }
                 }
                 AddRow(title: "Add Camera") { adding = true }
             } footer: {
-                if settings?.cameras.isEmpty == true { Text("Add an RTSP camera with its address and sign-in.") }
+                if settings?.cameras.isEmpty == true { GlassFooter("Add an RTSP camera with its address and sign-in.") }
             }
             if settings != nil {
                 Section {
                     NavigationLink { RelayPage() } label: {
-                        LabeledContent("Stream Relay", value: settings?.relayUrl.isEmpty == false ? URL(string: settings?.relayUrl ?? "")?.host ?? "On" : "Off")
+                        LabeledContent {
+                            Text(settings?.relayUrl.isEmpty == false ? URL(string: settings?.relayUrl ?? "")?.host ?? "On" : "Off")
+                        } label: {
+                            Label("Stream Relay", systemImage: "antenna.radiowaves.left.and.right")
+                        }
                     }
                 } footer: {
-                    if settings?.homeAssistants.isEmpty != false { Text("Cameras stream through your go2rtc relay.") }
+                    if settings?.homeAssistants.isEmpty != false { GlassFooter("Cameras stream through your go2rtc relay.") }
                 }
             }
             ErrorSection()
@@ -46,16 +50,15 @@ private struct RelayPage: View {
     @State private var busy = false
 
     var body: some View {
-        Form {
+        GlassForm {
             Section {
                 TextField("Address", text: $relay, prompt: Text("http://192.168.1.10:1984")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             } footer: {
-                Text("The go2rtc address, reachable from your Hearth server.")
+                GlassFooter("The go2rtc address, reachable from your Hearth server.")
             }
             ErrorSection()
         }
-        .navigationTitle("Stream Relay")
-        .navigationBarTitleDisplayMode(.inline)
+        .glassTitle("Stream Relay")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {

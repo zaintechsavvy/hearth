@@ -11,22 +11,22 @@ struct SecuritySettings: View {
     private var method: String { model.settings?.security.method ?? store.snapshot?.openMethod ?? "hold" }
 
     var body: some View {
-        Form {
+        GlassForm {
             Section {
                 Picker("Confirm With", selection: Binding(get: { method }, set: choose)) {
-                    Text("Hold to Confirm").tag("hold")
-                    Text("Household PIN").tag("pin")
+                    Label("Hold to Confirm", systemImage: "hand.tap").tag("hold")
+                    Label("Household PIN", systemImage: "circle.grid.3x3").tag("pin")
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
                 .disabled(!owner)
             } header: {
-                Text("Unlocking, Garage and Alarm")
+                GlassHeader("Confirm Unlocking With")
             } footer: {
-                Text(owner ? method == "hold" ? "Hold the button down to act, so a stray tap does nothing." : "Everyone enters the same 4 to 8 digits, guests included." : "Only the owner can change this.")
+                GlassFooter(owner ? method == "hold" ? "Hold the button to unlock, open the garage or disarm." : "Everyone enters the same PIN, guests included." : "Only the owner can change this.")
             }
             if owner, method == "pin" {
-                Section { Button("Change PIN") { settingPin = true } }
+                Section { Button { settingPin = true } label: { Label("Change PIN", systemImage: "key") } }
             }
             ErrorSection()
         }

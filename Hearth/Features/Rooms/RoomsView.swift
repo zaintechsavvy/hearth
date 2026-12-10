@@ -25,12 +25,15 @@ struct RoomsView: View {
                     }
                 AddRow(title: "Add Room") { name = ""; adding = true }
             } footer: {
-                Text(rooms.isEmpty ? "Rooms come from your Home Assistant areas, or add your own." : "Tap a room to rename it.")
+                GlassFooter(rooms.isEmpty ? "Rooms come from your Home Assistant areas, or add your own." : "Tap a room to rename it.")
             }
+            .glassRows()
             if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }.glassRows()
             }
         }
+        .listStyle(.insetGrouped)
+        .glassBackdrop()
         .calmChange(rooms)
         .calmChange(error)
         .toolbar { if rooms.count > 1 { EditButton() } }
