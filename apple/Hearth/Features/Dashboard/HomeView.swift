@@ -31,6 +31,8 @@ struct HomeView: View {
     @State private var safeTop: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
+    @State private var position = ScrollPosition(idType: String.self)
+    @State private var scrollY: CGFloat = 0
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
     @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
     @Namespace private var zoom
@@ -78,6 +80,7 @@ struct HomeView: View {
                             }
                         }
                         .transition(Motion.arrive)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in hold(by: new - old) }
                     } else if let error = store.loadError {
                         ContentUnavailableView {
                             Label("Could not load your home", systemImage: "wifi.exclamationmark")
@@ -91,6 +94,7 @@ struct HomeView: View {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 120).transition(.opacity)
                     }
                 }
+                .coordinateSpace(.named("dashboard"))
                 .animation(Motion.gentle, value: store.snapshot == nil)
                 .animation(Tiles.spring, value: shownRoom)
                 .frame(width: max(0, gridWidth))
@@ -106,6 +110,8 @@ struct HomeView: View {
                 }
             }
             .scrollDisabled(lock.locked)
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrollY = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
@@ -196,8 +202,19 @@ struct HomeView: View {
 
     private func startEditing() {
         guard editor == nil, let snapshot = store.snapshot, let page else { return }
-        chosenRoom.wrappedValue = nil
-        withAnimation(Tiles.spring) { editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
+        withAnimation(Tiles.spring) {
+            chosenRoom.wrappedValue = nil
+            editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices))
+        }
+    }
+
+    /// Keeps the grid where it is on screen while the rows above it change, as editing swaps the room bar for its
+    /// actions, unless the page is at its top. A geometry change runs outside any animation, so the scroll waits for
+    /// the next turn of the run loop to ride the same spring as the rows.
+    private func hold(by change: CGFloat) {
+        guard scrollY > 1, abs(change) > 0.5 else { return }
+        let target = scrollY + change
+        Task { withAnimation(Tiles.spring) { position.scrollTo(y: target) } }
     }
 
     /// `-edit YES` starts editing and `-editSheet add|templates|<tile id>` opens one of its sheets, for screenshots and UI tests.
@@ -278,16 +295,10 @@ struct HomeView: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Done and Edit share one item, so the bar swaps its label rather than its glass.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if editor != nil {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") { finishEditing() }
-                    .buttonStyle(.glassProminent)
-                    .tint(.primary)
-                    .foregroundStyle(Color(uiColor: .systemBackground))
-            }
-        } else if store.snapshot != nil {
-            if let pages = store.snapshot?.pages, pages.count > 1 {
+        if store.snapshot != nil {
+            if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
@@ -304,7 +315,14 @@ struct HomeView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") { Haptics.tap(); startEditing() }
+                if editor != nil {
+                    Button("Done") { finishEditing() }
+                        .buttonStyle(.glassProminent)
+                        .tint(.primary)
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                } else {
+                    Button("Edit") { Haptics.tap(); startEditing() }
+                }
             }
         }
     }
