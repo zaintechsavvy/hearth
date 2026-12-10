@@ -7,9 +7,17 @@ struct HoldState {
     var done = false
     var faded = false
     var confirming = false
+    var pressedAt: Date?
+    var heldAt: Date?
 
-    /// A tap shows how to act instead; VoiceOver, which cannot hold, asks first.
+    static let tap = 0.25
+
+    /// A tap shows how to act instead; VoiceOver, which cannot hold, asks first. The tap a parent view sees when a
+    /// press is let go is ignored when that press was a hold.
     @MainActor mutating func tapped() {
+        let now = Date()
+        if let pressedAt, now.timeIntervalSince(pressedAt) >= Self.tap { return }
+        if let heldAt, now.timeIntervalSince(heldAt) < 0.3 { return }
         if UIAccessibility.isVoiceOverRunning { confirming = true } else { hint = true }
     }
 }
@@ -30,14 +38,13 @@ struct HoldToAct: ViewModifier {
     let perform: () -> Void
 
     @Environment(\.scrollLock) private var lock
-    @State private var pressedAt: Date?
     @State private var build: Task<Void, Never>?
     @State private var settle: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
             .onLongPressGesture(minimumDuration: Self.duration, maximumDistance: 12) {
-                guard pressedAt != nil else { return }
+                guard state.pressedAt != nil else { return }
                 stop()
                 succeed()
             } onPressingChanged: { pressing in
@@ -55,9 +62,9 @@ struct HoldToAct: ViewModifier {
     }
 
     private func begin() {
-        guard enabled, pressedAt == nil else { return }
+        guard enabled, state.pressedAt == nil else { return }
         settle?.cancel()
-        pressedAt = Date()
+        state.pressedAt = Date()
         lock?.holding = true
         withAnimation(Self.calm) { state.hint = false; state.done = false; state.faded = false }
         withAnimation(.linear(duration: Self.duration * (1 - state.progress))) { state.progress = 1 }
@@ -71,8 +78,8 @@ struct HoldToAct: ViewModifier {
     }
 
     private func end() {
-        guard let pressedAt else { return }
-        let tapped = Date().timeIntervalSince(pressedAt) < 0.25
+        guard let pressedAt = state.pressedAt else { return }
+        let tapped = Date().timeIntervalSince(pressedAt) < HoldState.tap
         stop()
         withAnimation(Self.calm) {
             state.progress = 0
@@ -83,7 +90,8 @@ struct HoldToAct: ViewModifier {
     private func stop() {
         build?.cancel()
         build = nil
-        pressedAt = nil
+        if let pressedAt = state.pressedAt, Date().timeIntervalSince(pressedAt) >= HoldState.tap { state.heldAt = Date() }
+        state.pressedAt = nil
         lock?.holding = false
     }
 
