@@ -50,7 +50,7 @@ final class HoldToOpenUITests: XCTestCase {
     }
 
     func testLettingGoEarlyDoesNothing() {
-        launch()
+        launch("-holdHint", "8")
         waitForLockedDoor()
         unlockButton.press(forDuration: 0.4)
         XCTAssertFalse(becomes(lock, "label != 'Front door, Locked'", timeout: 2))

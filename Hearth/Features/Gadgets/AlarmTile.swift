@@ -86,7 +86,7 @@ struct AlarmTile: View {
         .background { HoldFill(state: hold, shape: shape, color: ink.opacity(0.25)) }
         .background(shape.fill(fill))
         .contentShape(shape)
-        .onTapGesture { withAnimation(HoldToAct.calm) { hold.hint = true } }
+        .onTapGesture { withAnimation(HoldToAct.calm) { hold.tapped() } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Disarm \(alarm.name)")
         .accessibilityValue(hold.hint ? "Hold to disarm" : "")
