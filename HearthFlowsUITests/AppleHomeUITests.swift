@@ -23,6 +23,12 @@ final class AppleHomeUITests: XCTestCase {
         app.resetAuthorizationStatus(for: .homeKit)
         app.launchArguments = ["-demo", "YES", "-tab", "settings", "-settings", "cameras"]
         app.launch()
+        if !app.switches["homeKitToggle"].waitForExistence(timeout: 20) {
+            let tab = app.tabBars.buttons["Settings"].exists ? app.tabBars.buttons["Settings"] : app.buttons["Settings"].firstMatch
+            tab.tap()
+            let cameras = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cameras'")).firstMatch
+            if cameras.waitForExistence(timeout: 10) { cameras.tap() }
+        }
         let toggle = toggle(app)
         XCTAssertTrue(toggle.waitForExistence(timeout: 30))
         if toggle.value as? String == "1" { toggle.tap() }
@@ -71,7 +77,6 @@ final class AppleHomeUITests: XCTestCase {
         let home = launch("-page", "cameras", "-tile", "")
         let garden = home.buttons["Show Garden full screen"]
         XCTAssertTrue(garden.waitForExistence(timeout: 30))
-        if !garden.isHittable { home.swipeUp() }
         snap(home, "apple-home-tile")
         garden.tap()
         XCTAssertTrue(home.buttons["Close"].waitForExistence(timeout: 5))
@@ -99,7 +104,6 @@ final class AppleHomeUITests: XCTestCase {
         let home = launch("-page", "cameras", "-tile", "")
         let away = home.descendants(matching: .any).matching(identifier: "homeKitAway").firstMatch
         XCTAssertTrue(away.waitForExistence(timeout: 30))
-        if !away.isHittable { home.swipeUp() }
         XCTAssertFalse(home.buttons["Show Garden full screen"].exists)
         snap(home, "apple-home-away")
     }
