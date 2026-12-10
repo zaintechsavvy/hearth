@@ -27,6 +27,10 @@ struct ThermostatDial<Label: View>: View {
     @GestureState private var armed = false
     @State private var held: Double?
     @State private var last: Double?
+    /// The colour the arc had before its tone changed, drawn under the new one as that sweeps along the arc, since easing
+    /// heat's colour into cool's passes through grey. Turning off fades it instead.
+    @State private var previous: Color?
+    @State private var swept = 1.0
 
     private let start = 135.0, sweep = 270.0
     /// The web dial's spring, stiffness 420 and damping 40, which settles without overshooting.
@@ -56,10 +60,8 @@ struct ThermostatDial<Label: View>: View {
                     .stroke(Color(white: scheme == .dark ? 1 : 0.5).opacity(scheme == .dark ? 0.1 : 0.14), style: StrokeStyle(lineWidth: 10 * unit, lineCap: .round))
                     .rotationEffect(.degrees(start))
                     .frame(width: radius * 2, height: radius * 2)
-                Circle().trim(from: 0, to: Swift.max(0.0001, 0.75 * shown))
-                    .stroke(tone ?? .clear, style: StrokeStyle(lineWidth: 10 * unit, lineCap: .round))
-                    .rotationEffect(.degrees(start))
-                    .frame(width: radius * 2, height: radius * 2)
+                if let previous { arc(shown, color: previous, radius: radius, unit: unit).opacity(tone == nil ? 1 - swept : 1).transition(.identity) }
+                arc(shown * swept, color: tone ?? .clear, radius: radius, unit: unit).animation(nil, value: tone)
                 if let current, current >= min, current <= max {
                     Circle().fill(ThermostatModes.ink)
                         .overlay(Circle().stroke(ThermostatModes.paper, lineWidth: 2 * unit))
@@ -87,6 +89,12 @@ struct ThermostatDial<Label: View>: View {
             }
             .frame(width: size, height: size)
             .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.28), value: tone)
+            .onChange(of: tone) { old, _ in
+                guard !reduce else { return }
+                previous = old
+                swept = 0
+                withAnimation(.timingCurve(0.2, 0, 0, 1, duration: 0.5)) { swept = 1 } completion: { previous = nil }
+            }
             .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.16), value: active)
             .onChange(of: armed) { _, armed in
                 lock?.locked = armed
@@ -99,6 +107,13 @@ struct ThermostatDial<Label: View>: View {
         .accessibilityLabel("Target temperature")
         .accessibilityValue("\(Temperature.format(value)) degrees")
         .accessibilityAdjustableAction { direction in onCommit(snap(value + (direction == .increment ? step : -step))) }
+    }
+
+    private func arc(_ share: Double, color: Color, radius: CGFloat, unit: CGFloat) -> some View {
+        Circle().trim(from: 0, to: Swift.max(0.0001, 0.75 * share))
+            .stroke(color, style: StrokeStyle(lineWidth: 10 * unit, lineCap: .round))
+            .rotationEffect(.degrees(start))
+            .frame(width: radius * 2, height: radius * 2)
     }
 
     /// Ticks as shapes rather than one drawing, so a tick lighting up or the tone changing eases like the rest.
