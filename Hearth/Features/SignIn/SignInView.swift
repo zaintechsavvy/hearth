@@ -56,7 +56,7 @@ struct SignInView: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(creating ? "Make yourself at home" : "Welcome home").font(.largeTitle.weight(.medium)).contentTransition(.opacity)
+                Text(creating ? "Make yourself at home" : "Welcome home").font(.largeTitle.bold()).contentTransition(.opacity)
                 Text(creating ? "Create an account to start connecting your devices." : "Sign in to see your rooms, cameras, and climate.")
                     .font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
             }
@@ -72,11 +72,11 @@ struct SignInView: View {
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
                     }
-                    .padding(16)
-                    .contentShape(.rect(cornerRadius: 20))
+                    .padding(Space.m)
+                    .contentShape(.rect(cornerRadius: Radius.inside(Radius.large, padding: Space.s)))
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
+                .background(.primary.opacity(0.06), in: .rect(cornerRadius: Radius.inside(Radius.large, padding: Space.s)))
                 .accessibilityIdentifier("tryDemo")
 
                 HStack(spacing: 12) {
@@ -131,7 +131,7 @@ struct SignInView: View {
             HStack(spacing: 4) {
                 Text(creating ? "Already have an account?" : "New to Hearth?").foregroundStyle(.secondary)
                 Button(creating ? "Sign in" : "Create an account") {
-                    withAnimation(.smooth) { creating.toggle() }
+                    withAnimation(Tiles.spring) { creating.toggle() }
                     error = nil
                 }
                 .foregroundStyle(.primary)
@@ -142,7 +142,7 @@ struct SignInView: View {
 
             if !choosingServer {
                 Button {
-                    withAnimation(.smooth) { choosingServer = true }
+                    withAnimation(Tiles.spring) { choosingServer = true }
                     field = .server
                 } label: {
                     Text("Your own Hearth? \(Text("Use a different address").underline().foregroundStyle(.primary))").foregroundStyle(.secondary)
@@ -152,9 +152,9 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(24)
-        .glassEffect(.regular, in: .rect(cornerRadius: 32))
-        .animation(.smooth, value: error)
+        .padding(Space.l)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
+        .animation(Motion.fade, value: error)
     }
 
     private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty && (!creating || (!name.isEmpty && PasswordRules.strong(password))) }
@@ -226,7 +226,7 @@ private struct SignInField: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
         content
             .padding(.horizontal, 16)
             .frame(minHeight: 50)

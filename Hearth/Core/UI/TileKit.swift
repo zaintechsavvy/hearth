@@ -28,10 +28,10 @@ enum TileTone: Equatable {
 }
 
 enum Tiles {
-    static let radius: CGFloat = 26
-    static let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    static let spring = Animation.spring(response: 0.35, dampingFraction: 0.9)
-    static let fade = Animation.easeOut(duration: 0.2)
+    static let radius = Radius.card
+    static let shape = Radius.card(radius)
+    @MainActor static var spring: Animation { Motion.reduced(Motion.spring) }
+    static var fade: Animation { Motion.fade }
 }
 
 /// The glass every tile wears, with what lights it drawn on the glass beneath the content.
@@ -72,15 +72,21 @@ struct TileSurface: ViewModifier {
 
 extension View {
     func tileSurface(_ tone: TileTone, fill: Double? = nil) -> some View { modifier(TileSurface(tone: tone, fill: fill)) }
+
+    /// A panel of rows on the wallpaper. It holds content rather than controls, so it is frosted material, not glass.
+    func panel(_ radius: CGFloat = Radius.card) -> some View {
+        background(.regularMaterial, in: Radius.card(radius))
+    }
 }
 
-/// Set while a finger drags a level or a tile, so the dashboard holds still under it. `dimming` marks a level drag,
-/// which the dashboard's hold to edit then leaves alone.
+/// Set while a finger drags a level or a tile, so the dashboard holds still under it. `dimming` marks a level drag and
+/// `holding` a press and hold to open the home, which the dashboard's hold to edit then leaves alone.
 @MainActor
 @Observable
 final class ScrollLock {
     var locked = false
     var dimming = false
+    var holding = false
 }
 
 /// A closure in the environment that compares equal to any other, so setting it never re-renders the views that read it.
@@ -96,7 +102,6 @@ struct EnvironmentAction<Input>: Equatable {
 
 extension EnvironmentValues {
     @Entry var openTile = EnvironmentAction<String> { _ in }
-    @Entry var confirmCommand = EnvironmentAction<(Device, DeviceCommand)> { _ in }
     @Entry var tileNamespace: Namespace.ID?
     @Entry var scrollLock: ScrollLock?
     @Entry var startEditing = EnvironmentAction<String> { _ in }
@@ -177,6 +182,16 @@ extension View {
 
     @ViewBuilder func zoomSource(_ id: String, _ namespace: Namespace.ID?) -> some View {
         if let namespace { matchedTransitionSource(id: id, in: namespace) } else { self }
+    }
+}
+
+/// A press that sinks a little and dims, for buttons drawn as their own content.
+struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(Motion.fade, value: configuration.isPressed)
     }
 }
 

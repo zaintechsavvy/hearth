@@ -7,32 +7,41 @@ struct ConnectionsSettings: View {
     @State private var adding = UserDefaults.standard.bool(forKey: "addConnection")
 
     var body: some View {
-        SettingsPage(title: "Connections", description: "Where Hearth finds your devices.") {
-            Button("Add", systemImage: "plus") { adding = true }.buttonStyle(.settings())
-        } content: {
-            SettingsPanel {
-                if let integrations = model.settings?.integrations, !integrations.isEmpty {
-                    ForEach(integrations) { integration in
-                        let status = store.snapshot?.integrations.first { $0.id == integration.id }
-                        PanelRow(icon: integration.kind == "home-assistant" ? "house" : integration.kind == "matter" ? "dot.radiowaves.left.and.right" : "sparkles",
-                                 title: integration.name, meta: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind))) {
-                            if let status {
-                                SettingsBadge(text: !status.ok ? "Not responding" : status.deviceCount.map { "\($0) \($0 == 1 ? "device" : "devices")" } ?? "Connected", tone: status.ok ? .success : .danger)
-                            }
-                            ConfirmButton(label: "Remove", prompt: "Remove \(integration.name)?") {
-                                await model.send("integrations", "DELETE", ["id": .string(integration.id)]) { $0.integrations.removeAll { $0.id == integration.id } }
-                            }
+        Form {
+            Section {
+                ForEach(model.settings?.integrations ?? []) { integration in
+                    let status = store.snapshot?.integrations.first { $0.id == integration.id }
+                    NavigationLink {
+                        ItemPage(title: integration.name, facts: facts(integration, status), remove: "Remove Connection",
+                                 message: "Its devices disappear from Hearth.") {
+                            await model.send("integrations", "DELETE", ["id": .string(integration.id)]) { $0.integrations.removeAll { $0.id == integration.id } } != nil
+                        }
+                    } label: {
+                        LabeledContent {
+                            if let status { Text(Self.status(status)).foregroundStyle(status.ok ? Color.secondary : .red) }
+                        } label: {
+                            TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
                         }
                     }
-                } else if model.settings != nil {
-                    SettingsEmpty(icon: "cpu", title: "Nothing connected yet", description: "Add Home Assistant or a Matter server, or try the demo home to look around.")
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
+                AddRow(title: "Add Connection") { adding = true }
+            } footer: {
+                if model.settings?.integrations.isEmpty == true { Text("Connect Home Assistant or a Matter server.") }
             }
-            SettingsError()
+            ErrorSection()
         }
+        .calmChange(model.settings)
+        .calmChange(store.snapshot?.integrations)
         .sheet(isPresented: $adding) { AddConnectionSheet().environment(model) }
+    }
+
+    private static func status(_ status: IntegrationStatus) -> String {
+        !status.ok ? "Not Responding" : status.deviceCount.map { "\($0) \($0 == 1 ? "device" : "devices")" } ?? "Connected"
+    }
+
+    private func facts(_ integration: HomeSettings.Integration, _ status: IntegrationStatus?) -> [(String, String)] {
+        [("Type", Connection.label(integration.kind))] + (integration.address.map { [("Address", $0)] } ?? []) + (status.map { [("Status", Self.status($0))] } ?? [])
+            + (status?.error.map { [("Problem", $0)] } ?? [])
     }
 }
 
@@ -68,56 +77,46 @@ struct AddConnectionSheet: View {
     @State private var busy = false
     @State private var error: String?
 
-    private static let kinds = [
-        ("home-assistant", "Lights, switches, fans, and climate through the REST API."),
-        ("matter", "Talk to Matter devices directly. The Home Assistant Matter add-on runs one."),
-        ("demo", "Simulated devices to explore Hearth without hardware."),
-    ]
+    private static let kinds = ["home-assistant", "matter", "demo"]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(Self.kinds, id: \.0) { value, detail in
-                        Button {
-                            kind = value
-                            error = nil
-                        } label: {
-                            HStack {
-                                SettingRow(title: Connection.label(value), detail: detail)
-                                Image(systemName: kind == value ? "checkmark.circle.fill" : "circle").foregroundStyle(kind == value ? Color.accentColor : .secondary)
-                            }
-                        }
-                        .foregroundStyle(.primary)
+                    Picker("Type", selection: $kind) {
+                        ForEach(Self.kinds, id: \.self) { Text(Connection.label($0)).tag($0) }
                     }
-                } header: {
-                    Text("Connection type")
-                }
-                Section {
-                    TextField(Connection.label(kind), text: $name)
-                    if kind == "home-assistant" {
-                        TextField("http://homeassistant.local:8123", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        SecureField("Long-lived access token", text: $token).textInputAutocapitalization(.never)
-                    } else if kind == "matter" {
-                        TextField("ws://homeassistant.local:5580/ws", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
+                    .onChange(of: kind) { error = nil }
                 } footer: {
                     switch kind {
-                    case "home-assistant": Text("In Home Assistant, open your profile, then Security, then Create token.")
-                    case "matter": Text("Devices it controls already appear through Home Assistant, so connect one or the other to avoid seeing them twice.")
-                    default: EmptyView()
+                    case "home-assistant": Text("Lights, switches, fans and climate, through its REST API.")
+                    case "matter": Text("Matter devices directly. Connect this or Home Assistant, not both, or devices show twice.")
+                    default: Text("Simulated devices, to look around without hardware.")
                     }
                 }
+                Section {
+                    TextField("Name", text: $name, prompt: Text(Connection.label(kind)))
+                    if kind == "home-assistant" {
+                        TextField("Address", text: $url, prompt: Text("http://homeassistant.local:8123")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField("Access Token", text: $token).textInputAutocapitalization(.never)
+                    } else if kind == "matter" {
+                        TextField("Address", text: $url, prompt: Text("ws://homeassistant.local:5580/ws")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                } footer: {
+                    if kind == "home-assistant" { Text("Make a long-lived token in Home Assistant under your profile, then Security.") }
+                }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.footnote) } header: { Text("Could not connect") }
+                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
                 }
             }
-            .navigationTitle("Add a connection")
+            .calmChange(kind)
+            .calmChange(error)
+            .navigationTitle("Add Connection")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(busy ? "Connecting" : kind == "demo" ? "Add" : "Connect") { connect() }.disabled(busy)
+                    if busy { ProgressView() } else { Button(kind == "demo" ? "Add" : "Connect") { connect() } }
                 }
             }
         }

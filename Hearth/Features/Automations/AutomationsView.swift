@@ -21,9 +21,9 @@ struct AutomationsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     HStack(alignment: .center) {
-                        PageHeader(title: "Automations", subtitle: "Rules that run your home on their own")
+                        PageHeader(title: "Automations", subtitle: "")
                         Button("New automation", systemImage: "plus") { editing = Self.blank }
                             .labelStyle(.iconOnly)
                             .font(.title3)
@@ -33,14 +33,15 @@ struct AutomationsView: View {
                             .accessibilityIdentifier("newAutomation")
                     }
                     rules
-                    if listing != nil, !ideas.isEmpty { ideasSection }
+                    if listing != nil, !ideas.isEmpty { ideasSection.transition(Motion.arrive) }
                     scenesSection
-                    if let location = listing?.location { locationRow(location) }
+                    if let location = listing?.location { locationRow(location).transition(.opacity) }
                 }
-                .frame(maxWidth: 760)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 32)
+                .frame(maxWidth: 720)
+                .padding(.horizontal, Space.m)
+                .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
+                .animation(Motion.gentle, value: listing == nil)
             }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Automations")
@@ -71,28 +72,36 @@ struct AutomationsView: View {
 
     @ViewBuilder private var rules: some View {
         if let error, listing == nil {
-            ContentUnavailableView("Automations are unavailable", systemImage: "exclamationmark.triangle", description: Text(error)).padding(.top, 60)
+            ContentUnavailableView("Automations are unavailable", systemImage: "exclamationmark.triangle", description: Text(error)).padding(.top, Space.xxl).onBackground().transition(Motion.arrive)
         } else if let listing, listing.automations.isEmpty {
             ContentUnavailableView("No automations yet", systemImage: "point.3.filled.connected.trianglepath.dotted", description: Text("Pick an idea below, or build one from scratch."))
-                .padding(.vertical, 24)
+                .padding(.vertical, Space.l)
                 .frame(maxWidth: .infinity)
-                .glassEffect(.regular, in: .rect(cornerRadius: Tiles.radius))
+                .panel()
+                .transition(Motion.arrive)
         } else if let listing {
             Panel {
                 ForEach(listing.automations) { rule in
                     AutomationRow(rule: rule, summary: AutomationOptions.summary(rule, devices: devices, scenes: scenes), open: { editing = rule }, act: act)
-                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, 54) }
+                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, 50) }
                 }
             }
+            .transition(Motion.arrive)
         } else {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 100)
+            ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl).transition(.opacity)
         }
     }
 
     private var ideasSection: some View {
         let shown = allIdeas || listing?.automations.isEmpty == true ? ideas : Array(ideas.prefix(3))
-        return VStack(alignment: .leading, spacing: 8) {
-            SectionTitle("Ideas")
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle("Ideas")
+                Spacer()
+                if shown.count < ideas.count {
+                    Button("Show all") { withAnimation(Tiles.spring) { allIdeas = true } }.font(.subheadline.weight(.medium)).onBackground()
+                }
+            }
             Panel {
                 ForEach(shown) { idea in
                     Button { editing = idea.rule } label: {
@@ -102,38 +111,32 @@ struct AutomationsView: View {
                                 Text(idea.description).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "plus").foregroundStyle(.secondary)
+                            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.secondary)
                         }
-                        .padding(16)
+                        .padding(Space.m)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     if idea.id != shown.last?.id { Divider().padding(.leading, 16) }
                 }
             }
-            if shown.count < ideas.count {
-                Button("More ideas") { withAnimation(Tiles.spring) { allIdeas = true } }.buttonStyle(.glass).controlSize(.small)
-            }
         }
-        .padding(.top, 10)
     }
 
     private var scenesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .firstTextBaseline) {
                 SectionTitle("Scenes")
                 Spacer()
-                Button { scene = SceneDraft(scene: nil) } label: { Label("New scene", systemImage: "plus").font(.subheadline.weight(.medium)) }
-                    .buttonStyle(.glass)
-                    .controlSize(.small)
+                Button("New scene") { scene = SceneDraft(scene: nil) }.font(.subheadline.weight(.medium)).onBackground()
             }
             if scenes.isEmpty {
                 Text("A scene sets several things at once, such as every light off for the night.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .padding(16)
+                    .padding(Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: .rect(cornerRadius: Tiles.radius))
+                    .panel()
             } else {
                 Panel {
                     ForEach(scenes) { item in
@@ -148,8 +151,8 @@ struct AutomationsView: View {
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
+                            .padding(.horizontal, Space.m)
+                            .padding(.vertical, Space.s)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
@@ -158,7 +161,6 @@ struct AutomationsView: View {
                 }
             }
         }
-        .padding(.top, 10)
     }
 
     private func locationRow(_ location: HomeLocation) -> some View {
@@ -172,10 +174,8 @@ struct AutomationsView: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.top, 6)
+        .padding(.horizontal, Space.xxs)
+        .onBackground()
     }
 
     private func load() async {
@@ -222,24 +222,23 @@ private struct AutomationRow: View {
     }
 
     private var snoozed: Date? { rule.snoozedUntil.flatMap(ISO8601.parse).flatMap { $0 > Date() ? $0 : nil } }
-    private var meta: String {
+    private var meta: String? {
         if rule.enabled, let snoozed {
             let words = Calendar.current.isDateInToday(snoozed) ? snoozed.formatted(date: .omitted, time: .shortened) : snoozed.formatted(.dateTime.weekday(.abbreviated).hour().minute())
             return "Snoozed until \(words)"
         }
-        guard let last = rule.lastRun.flatMap(ISO8601.parse) else { return "Has not run yet" }
-        return "Last ran \(last.formatted(.dateTime.weekday(.abbreviated).hour().minute()))"
+        return rule.lastRun.flatMap(ISO8601.parse).map { "Last ran \($0.formatted(.dateTime.weekday(.abbreviated).hour().minute()))" }
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: Space.s) {
             Button(action: open) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 22)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(rule.name).font(.body.weight(.medium)).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(rule.name).font(.body.weight(.medium)).lineLimit(2)
                         Text(summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        Text(meta).font(.caption).foregroundStyle(snoozed != nil && rule.enabled ? Color.tile("orange") : .secondary)
+                        if let meta { Text(meta).font(.caption).foregroundStyle(snoozed != nil && rule.enabled ? Color.activityWarning : Color.secondary) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -257,10 +256,12 @@ private struct AutomationRow: View {
                     }
                 }
             }
-            Toggle(rule.name, isOn: $enabled).labelsHidden().tint(Color.tile("green"))
+            Toggle(isOn: $enabled) {}
+                .fixedSize()
+                .accessibilityLabel(rule.name)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
         .opacity(enabled && snoozed == nil ? 1 : 0.6)
         .onChange(of: enabled) { _, value in
             guard value != rule.enabled else { return }
@@ -284,14 +285,14 @@ private struct AutomationRow: View {
     }
 }
 
-/// A rounded glass panel holding rows, like the web's list panels.
+/// A panel holding rows, like the web's list panels.
 private struct Panel<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
-            .glassEffect(.regular, in: .rect(cornerRadius: Tiles.radius))
+            .panel()
     }
 }
 
@@ -301,6 +302,6 @@ private struct SectionTitle: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title).font(.headline.weight(.medium)).padding(.horizontal, 4).onBackground()
+        Text(title).font(.title3.weight(.semibold)).padding(.horizontal, Space.xxs).onBackground().accessibilityAddTraits(.isHeader)
     }
 }

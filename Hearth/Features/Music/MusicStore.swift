@@ -20,7 +20,7 @@ final class MusicStore {
 
     let home: HomeStore
     private(set) var linked = false
-    private(set) var favourites: [String] = []
+    private(set) var favourites: [String] = [] { didSet { AppGroup.favouriteSpeakers = favourites } }
     private(set) var playback: Playback?
     private(set) var readAt = Date.distantPast
     private(set) var queue: [QueuedTrack]?

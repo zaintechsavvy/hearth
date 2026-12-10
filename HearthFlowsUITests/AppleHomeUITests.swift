@@ -31,10 +31,9 @@ final class AppleHomeUITests: XCTestCase {
         }
         let toggle = toggle(app)
         XCTAssertTrue(toggle.waitForExistence(timeout: 30))
-        if toggle.value as? String == "1" { toggle.tap() }
-        let title = app.staticTexts["Show Apple Home cameras on this device"]
-        XCTAssertTrue(title.exists)
-        XCTAssertGreaterThan(title.frame.width, 100)
+        if toggle.value as? String == "1" { flip(toggle) }
+        XCTAssertTrue(toggle.label.contains("Show Apple Home cameras on this device"))
+        XCTAssertLessThanOrEqual(toggle.frame.maxX, app.windows.firstMatch.frame.maxX)
         XCTAssertFalse(app.staticTexts["Garden"].exists)
         snap(app, "apple-home-off")
         return app
@@ -46,10 +45,15 @@ final class AppleHomeUITests: XCTestCase {
         return toggle
     }
 
+    /// Taps the switch itself, at the end of its row.
+    private func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
     /// Turns the switch on and allows Home access at HomeKit's own prompt. Denying is left out: the simulator's HomeKit
     /// keeps a denial after `resetAuthorizationStatus`, so the next run would never be asked again.
     private func allowHomeAccess(_ app: XCUIApplication) {
-        toggle(app).tap()
+        flip(toggle(app))
         let alert = springboard.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Waiting for your answer"].waitForExistence(timeout: 5))
@@ -75,8 +79,9 @@ final class AppleHomeUITests: XCTestCase {
 
         app.terminate()
         let home = launch("-page", "cameras", "-tile", "")
-        let garden = home.buttons["Show Garden full screen"]
+        let garden = home.descendants(matching: .any).matching(identifier: "cameras-garden").firstMatch
         XCTAssertTrue(garden.waitForExistence(timeout: 30))
+        XCTAssertTrue(garden.label.contains("Garden"))
         snap(home, "apple-home-tile")
         garden.tap()
         XCTAssertTrue(home.buttons["Close"].waitForExistence(timeout: 5))
@@ -104,7 +109,7 @@ final class AppleHomeUITests: XCTestCase {
         let home = launch("-page", "cameras", "-tile", "")
         let away = home.descendants(matching: .any).matching(identifier: "homeKitAway").firstMatch
         XCTAssertTrue(away.waitForExistence(timeout: 30))
-        XCTAssertFalse(home.buttons["Show Garden full screen"].exists)
+        XCTAssertFalse(home.descendants(matching: .any).matching(identifier: "cameras-garden").firstMatch.label.contains("Garden"))
         snap(home, "apple-home-away")
     }
 }

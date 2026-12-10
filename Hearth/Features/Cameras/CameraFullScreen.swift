@@ -56,7 +56,7 @@ struct CameraPanel: View {
     @Environment(HomeStore.self) private var store
 
     var body: some View {
-        if let snapshot = store.snapshot, let source = CameraSource(link: tile.link, in: snapshot) {
+        if let snapshot = store.snapshot, let source = CameraSource(tile: tile.link, in: snapshot) {
             CameraPanelContent(feed: CameraFeed(source: source, backend: store.backend)).id(source)
         } else if HomeKitCameras.id(tile.link) != nil {
             ContentUnavailableView("Apple Home camera", systemImage: "homekit", description: Text(HomeKitAwayTile.hint))
