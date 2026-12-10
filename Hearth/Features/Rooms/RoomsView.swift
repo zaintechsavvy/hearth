@@ -4,51 +4,37 @@ import SwiftUI
 struct RoomsView: View {
     @Environment(HomeStore.self) private var store
     @State private var renaming: String?
+    @State private var adding = false
+    @State private var removing: String?
     @State private var name = ""
-    @State private var newRoom = ""
     @State private var error: String?
 
     private var rooms: [String] { store.snapshot?.rooms ?? [] }
 
+    private func count(_ room: String) -> Int { store.snapshot?.devices.filter { $0.room == room }.count ?? 0 }
+
     var body: some View {
-        SettingsPage(title: "Rooms", description: "Rename, reorder, or add rooms.") {
-            SettingsPanel {
-                if rooms.isEmpty {
-                    SettingsEmpty(icon: "door.left.hand.open", title: "No rooms yet", description: "Rooms come from your Home Assistant areas, or add your own below.")
-                }
-                ForEach(Array(rooms.enumerated()), id: \.element) { index, room in
-                    let count = store.snapshot?.devices.filter { $0.room == room }.count ?? 0
-                    HStack(spacing: 4) {
-                        Button {
-                            name = room
-                            renaming = room
-                        } label: {
-                            RowText(title: room, meta: count == 0 ? "Empty" : count == 1 ? "1 device" : "\(count) devices").contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Renames the room")
-                        Button("Move \(room) up", systemImage: "arrow.up") { move(index, by: -1) }.disabled(index == 0)
-                        Button("Move \(room) down", systemImage: "arrow.down") { move(index, by: 1) }.disabled(index == rooms.count - 1)
-                        ConfirmButton(label: "Remove", prompt: count > 0 ? "Move \(count) to no room?" : "Remove \(room)?") { await run(.remove(room)) }
-                            .padding(.leading, 4)
+        List {
+            Section {
+                ForEach(rooms, id: \.self, content: row)
+                    .onMove { from, to in
+                        var order = rooms
+                        order.move(fromOffsets: from, toOffset: to)
+                        Haptics.tick()
+                        Task { await run(.order(order)) }
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.settings(.ghost, small: true))
-                    .rowInsets()
-                }
-                HStack(alignment: .bottom, spacing: 12) {
-                    SettingsField(label: "New room", problem: error) {
-                        TextField("Nursery", text: $newRoom).submitLabel(.done).onSubmit(add)
-                    }
-                    Button("Add", systemImage: "plus", action: add)
-                        .buttonStyle(.settings())
-                        .disabled(newRoom.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .padding(.bottom, error == nil ? 0 : 22)
-                }
-                .rowInsets()
+                AddRow(title: "Add Room") { name = ""; adding = true }
+            } footer: {
+                Text(rooms.isEmpty ? "Rooms come from your Home Assistant areas, or add your own." : "Tap a room to rename it.")
+            }
+            if let error {
+                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
             }
         }
-        .alert("Rename \(renaming ?? "")", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+        .calmChange(rooms)
+        .calmChange(error)
+        .toolbar { if rooms.count > 1 { EditButton() } }
+        .alert("Rename Room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $name)
             Button("Cancel", role: .cancel) {}
             Button("Save") {
@@ -56,19 +42,43 @@ struct RoomsView: View {
                 if let room = renaming, !trimmed.isEmpty, trimmed != room { Task { await run(.rename(room, trimmed)) } }
             }
         }
+        .alert("Add Room", isPresented: $adding) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button("Add") {
+                let trimmed = name.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty { Task { await run(.add(trimmed)) } }
+            }
+        }
+        .confirmationDialog("Remove \(removing ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { room in
+            Button("Remove Room", role: .destructive) { Task { await run(.remove(room)) } }
+        } message: { room in
+            let count = count(room)
+            if count > 0 { Text("Its \(count == 1 ? "device moves" : "\(count) devices move") to no room.") }
+        }
     }
 
-    private func move(_ index: Int, by offset: Int) {
+    private func row(_ room: String) -> some View {
+        let count = count(room)
+        return Button {
+            name = room
+            renaming = room
+        } label: {
+            LabeledContent(room, value: count == 0 ? "Empty" : "\(count)").foregroundStyle(.primary)
+        }
+        .accessibilityValue(count == 0 ? "Empty" : count == 1 ? "1 device" : "\(count) devices")
+        .accessibilityHint("Renames the room")
+        .accessibilityAction(named: "Move Up") { move(room, by: -1) }
+        .accessibilityAction(named: "Move Down") { move(room, by: 1) }
+        .accessibilityAction(named: "Remove") { removing = room }
+        .swipeActions { Button("Remove", systemImage: "trash") { removing = room }.tint(.red) }
+    }
+
+    private func move(_ room: String, by offset: Int) {
+        guard let index = rooms.firstIndex(of: room), rooms.indices.contains(index + offset) else { return }
         var order = rooms
         order.swapAt(index, index + offset)
-        Haptics.tick()
         Task { await run(.order(order)) }
-    }
-
-    private func add() {
-        let trimmed = newRoom.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
-        Task { if await run(.add(trimmed)) { newRoom = "" } }
     }
 
     @discardableResult

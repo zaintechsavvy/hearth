@@ -6,31 +6,44 @@ struct AccountSettings: View {
     @Environment(HomeStore.self) private var store
     @State private var changing = false
     @State private var deleting = false
-    @State private var signingOut = false
+    @ScaledMetric(relativeTo: .largeTitle) private var side = 84.0
 
     var body: some View {
-        SettingsPage(title: "Account", description: store.isDemo ? "The demo home lives on this device." : "Sign out, change your password, or delete your account.") {
-            SettingsPanel {
-                if let account = app.account {
-                    StackedRow(title: account.name, meta: account.email) {
-                        Button(store.isDemo ? "Leave the demo home" : "Sign out") { signingOut = true }.buttonStyle(.settings())
+        Form {
+            if let account = app.account {
+                Section {
+                    VStack(spacing: 10) {
+                        Monogram(name: account.name).frame(width: side, height: side)
+                        VStack(spacing: 2) {
+                            Text(account.name).font(.title2.weight(.semibold))
+                            Text(account.email).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .multilineTextAlignment(.center)
                     }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    .listRowBackground(Color.clear)
                 }
-                if store.isDemo {
-                    PanelRow(title: "Your own Hearth", meta: "Sign in to your own Hearth to change a password or delete an account.")
-                } else {
-                    PanelRow(title: "Password", meta: "At least 10 characters. Other devices stay signed in.") {
-                        Button("Change password") { changing = true }.buttonStyle(.settings())
-                    }
-                    PanelRow(title: "Delete account", meta: "Removes your connections, cameras, and preferences from this Hearth.") {
-                        Button("Delete account") { deleting = true }.buttonStyle(.settings(.danger))
-                    }
+            }
+            if !store.isDemo {
+                Section {
+                    Button("Change Password") { changing = true }
+                }
+            }
+            Section {
+                DestructiveButton(title: store.isDemo ? "Leave Demo Home" : "Sign Out", question: store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?",
+                                  message: store.isDemo ? "Changes you made to it are not kept." : nil, confirm: store.isDemo ? "Leave" : "Sign Out") { await app.signOut() }
+                    .frame(maxWidth: .infinity)
+            } footer: {
+                if store.isDemo { Text("Sign in to your own Hearth to change a password or delete an account.") }
+            }
+            if !store.isDemo {
+                Section {
+                    Button("Delete Account", role: .destructive) { deleting = true }.frame(maxWidth: .infinity)
                 }
             }
         }
-        .confirmationDialog(store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?", isPresented: $signingOut, titleVisibility: .visible) {
-            Button(store.isDemo ? "Leave" : "Sign out") { Task { await app.signOut() } }
-        }
+        .calmChange(app.account)
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
         .sheet(isPresented: $deleting) { PasswordSheet(mode: .delete) }
     }
@@ -57,16 +70,17 @@ private struct PasswordSheet: View {
                     SecureField(mode == .change ? "Current password" : "Password", text: $current).textContentType(.password)
                     if mode == .change {
                         SecureField("New password", text: $next).textContentType(.newPassword)
-                        SecureField("New password again", text: $again).textContentType(.newPassword)
+                        SecureField("Confirm new password", text: $again).textContentType(.newPassword)
                     }
                 } footer: {
-                    Text(mode == .change ? "At least \(Self.minimum) characters. Other devices stay signed in." : "Deleting your account removes your connections, cameras, and preferences from this Hearth. It cannot be undone.")
+                    Text(mode == .change ? "At least \(Self.minimum) characters. Other devices stay signed in." : "Removes your connections, cameras and preferences from this Hearth. This cannot be undone.")
                 }
-                if let error { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
-                if done { Section { Label("Password changed", systemImage: "checkmark").foregroundStyle(.green) } }
+                if let error { Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) } }
+                if done { Section { Label("Password changed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) } }
             }
-            .navigationTitle(mode == .change ? "Change password" : "Delete account")
+            .navigationTitle(mode == .change ? "Change Password" : "Delete Account")
             .navigationBarTitleDisplayMode(.inline)
+            .calmChange([error, done ? "done" : nil])
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
