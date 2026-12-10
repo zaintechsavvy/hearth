@@ -8,6 +8,7 @@ struct WallHeader<Accessory: View>: View {
     /// How far the page already starts below the top of the screen, so the row lands level with the corner menu.
     var safeTop: CGFloat = 0
     @ViewBuilder var accessory: Accessory
+    @ScaledMetric(relativeTo: .title2) private var size = 25.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -19,7 +20,7 @@ struct WallHeader<Accessory: View>: View {
                 }
                 .fixedSize()
             }
-            .font(.title2.weight(.medium))
+            .font(.system(size: size, weight: .medium))
             .frame(minHeight: WallCorner.size)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
