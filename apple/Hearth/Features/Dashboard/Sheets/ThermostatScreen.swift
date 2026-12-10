@@ -14,10 +14,9 @@ extension EnvironmentValues {
 /// The thermostat full screen: a large dial, its modes, comfort, the fan and its timer, and the room's history, side by
 /// side when the screen is wider than tall, otherwise one scrolling column.
 ///
-/// It is presented without the system's animation over a clear background, then grows out of its tile itself as a plain
-/// card, and the controls fade in only once it is large, so the tile and the controls are never drawn over each other.
-/// A swipe down from the top or a pinch shrinks it back, following the finger, and it fades onto the tile, which never
-/// left the grid.
+/// It is presented without the system's animation over a clear background, then grows out of its tile itself as a card
+/// whose controls fade in as it grows. A swipe down from the top or a pinch shrinks it back, following the finger, and
+/// it springs onto the tile, which never left the grid, carrying the finger's speed.
 struct ThermostatScreen: View {
     let tileId: String
     let pageId: String?
@@ -31,18 +30,16 @@ struct ThermostatScreen: View {
     @State private var range = "24h"
     @State private var history: DeviceHistory?
     @State private var rect = CGRect.zero
-    @State private var reveal = 0.0
+    @State private var bounds = CGRect.zero
     @State private var shown = false
     @State private var visible = false
+    @State private var opened = false
     @State private var atTop = true
     @State private var dismissing = false
     @State private var closing = false
 
     private static let spring = Animation.spring(duration: 0.5, bounce: 0)
     private static let calm = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.28)
-    /// The surface and the controls fade on a curve of their own, slower than the card's spring at the start, so the tile
-    /// stays readable while the card begins to grow.
-    private static let fade = Animation.easeInOut(duration: 0.42)
 
     private var tile: Tile? {
         guard let snapshot = store.snapshot else { return nil }
@@ -60,23 +57,22 @@ struct ThermostatScreen: View {
             GeometryReader { proxy in
                 let full = CGRect(origin: .zero, size: proxy.size)
                 let source = source(in: full)
-                MorphCard(rect: shown ? rect : source, reveal: reveal, full: full, tile: source.size) {
+                MorphCard(rect: shown ? rect : source, full: full, tile: source.size) {
                     background
                 } screen: {
                     screen(full.size, insets: insets)
                 }
                 .opacity(visible ? 1 : 0)
-                .gesture(pinch(full, source), including: closing ? .none : .all)
-                .task {
-                    if !reduce {
-                        rect = source
-                        shown = true
-                        visible = true
-                        try? await Task.sleep(for: .milliseconds(80))
-                    }
-                    open(full, from: source)
+                .gesture(pinch(full), including: closing ? .none : .all)
+                .onChange(of: full, initial: true) { _, full in
+                    bounds = full
+                    guard shown, !dismissing, !closing else { return }
+                    if opened { rect = full } else { withAnimation(Self.spring) { rect = full } }
                 }
-                .onChange(of: full) { _, full in if !dismissing, !closing { rect = full } }
+                .task {
+                    if bounds.isEmpty { bounds = full }
+                    open()
+                }
             }
             .ignoresSafeArea()
         }
@@ -92,44 +88,57 @@ struct ThermostatScreen: View {
         return full.insetBy(dx: full.width * 0.3, dy: full.height * 0.3)
     }
 
-    /// Runs from a task, a moment after the cover appears: outside the transaction that presented it without animation,
-    /// which would swallow the growth, and once the controls have been drawn once, all but transparent, on the tile, so
-    /// drawing them for the first time never costs the growth its first frames.
-    private func open(_ full: CGRect, from source: CGRect) {
-        if reduce {
-            rect = full
-            reveal = 1
-            shown = true
-            withAnimation(.easeInOut(duration: 0.3)) { visible = true }
-            return
-        }
-        rect = source
+    /// Runs from a task, outside the transaction that presented the cover without animation, which would swallow the growth.
+    private func open() {
         shown = true
+        guard !reduce else {
+            rect = bounds
+            opened = true
+            return withAnimation(.easeInOut(duration: 0.3)) { visible = true }
+        }
+        rect = source(in: bounds)
         visible = true
-        withAnimation(Self.spring) { rect = full }
-        withAnimation(Self.fade) { reveal = 1 }
+        withAnimation(Self.spring) { rect = bounds } completion: { opened = true }
     }
 
-    /// Shrinks back onto the tile, from wherever a finger has left it, then takes the cover away without its animation.
-    private func shrink(_ full: CGRect) {
+    /// Springs back onto the tile from wherever a finger has left it, at the speed the card was moving, then takes the
+    /// cover away without its animation once the spring has settled.
+    private func shrink(velocity: CGFloat = 0) {
         guard !closing else { return }
         closing = true
         lock.locked = false
-        let source = source(in: full)
-        if !reduce { withAnimation(Self.fade) { reveal = 0 } }
-        withAnimation(reduce ? .easeInOut(duration: 0.25) : Self.spring) {
-            if reduce { visible = false } else { rect = source }
-        } completion: {
-            close()
-        }
+        guard !reduce else { return withAnimation(.easeInOut(duration: 0.25)) { visible = false } completion: { close() } }
+        let target = source(in: bounds)
+        withAnimation(spring(velocity, toward: target), completionCriteria: .removed) { rect = target } completion: { close() }
     }
 
-    /// Following the finger: the card shrinks as it is pulled down, to half its size at most, and moves with it.
-    private func follow(_ translation: CGSize, _ full: CGRect) {
-        let scale = 1 - 0.5 * min(1, max(0, translation.height) / (full.height * 0.7))
-        let size = CGSize(width: full.width * scale, height: full.height * scale)
-        rect = CGRect(x: full.midX - size.width / 2 + translation.width, y: full.midY - size.height / 2 + max(0, translation.height) * 0.6, width: size.width, height: size.height)
+    private func settle(velocity: CGFloat) {
+        lock.locked = false
+        withAnimation(spring(velocity, toward: bounds)) { rect = bounds }
     }
+
+    /// A spring seeded with the card's vertical speed, which SwiftUI takes as a share of the distance left per second.
+    private func spring(_ velocity: CGFloat, toward target: CGRect) -> Animation {
+        let travel = target.midY - rect.midY
+        let share = abs(travel) > 1 ? velocity / travel : 0
+        return .interpolatingSpring(duration: 0.5, bounce: 0, initialVelocity: max(-8, min(8, share)))
+    }
+
+    /// Following the finger: the card takes on the tile's shape as it is pulled down, three quarters of the way at most,
+    /// and moves with it, giving way less the further it goes.
+    private func follow(_ translation: CGSize, _ full: CGRect) {
+        let down = max(0, translation.height)
+        let tile = source(in: full).size
+        let share = 0.75 * min(1, down / (full.height * 0.7))
+        let size = CGSize(width: full.width + (tile.width - full.width) * share, height: full.height + (tile.height - full.height) * share)
+        let x = (translation.width < 0 ? -1 : 1) * Self.band(abs(translation.width))
+        rect = CGRect(x: full.midX - size.width / 2 + x, y: full.midY - size.height / 2 + Self.band(down), width: size.width, height: size.height)
+    }
+
+    private static func band(_ distance: CGFloat) -> CGFloat { distance * 0.6 / (1 + distance / 400) }
+
+    /// How fast the card's centre moves for a finger moving at `speed` after travelling `distance`, the slope of `band`.
+    private static func bandSpeed(_ speed: CGFloat, at distance: CGFloat) -> CGFloat { speed * 0.6 / pow(1 + max(0, distance) / 400, 2) }
 
     private func pull(_ full: CGRect) -> some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
@@ -145,16 +154,12 @@ struct ThermostatScreen: View {
             .onEnded { drag in
                 guard dismissing else { return }
                 dismissing = false
-                if drag.translation.height > 110 || drag.predictedEndTranslation.height > 320 {
-                    shrink(full)
-                } else {
-                    lock.locked = false
-                    withAnimation(Self.spring) { rect = full }
-                }
+                let velocity = Self.bandSpeed(drag.velocity.height, at: drag.translation.height)
+                if drag.translation.height > 110 || drag.predictedEndTranslation.height > 320 { shrink(velocity: velocity) } else { settle(velocity: velocity) }
             }
     }
 
-    private func pinch(_ full: CGRect, _ source: CGRect) -> some Gesture {
+    private func pinch(_ full: CGRect) -> some Gesture {
         MagnifyGesture()
             .onChanged { pinch in
                 guard !closing, !lock.locked || dismissing else { return }
@@ -165,7 +170,7 @@ struct ThermostatScreen: View {
             .onEnded { pinch in
                 guard dismissing else { return }
                 dismissing = false
-                if pinch.magnification < 0.85 { shrink(full) } else { withAnimation(Self.spring) { rect = full } }
+                if pinch.magnification < 0.85 { shrink() } else { settle(velocity: 0) }
             }
     }
 
@@ -221,7 +226,7 @@ struct ThermostatScreen: View {
                 }
             }
             Spacer()
-            Button { shrink(rect) } label: {
+            Button { shrink() } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).contentShape(.circle)
             }
             .buttonStyle(.plain)
@@ -331,44 +336,41 @@ struct ThermostatScreen: View {
     }
 }
 
-/// The card the tile grows into: its frame and how far it has revealed the full screen animate together, frame by frame.
-/// A plain surface fades in over the tile as it starts to grow and the controls fade in once it is large, so nothing is
-/// drawn twice; shrinking runs the same in reverse, and the surface fades out onto the tile, which never left the grid.
+/// The card the tile grows into, drawn from its frame alone, so the surface and the controls always match its size: the
+/// surface fades in over the tile in the first stretch of growth, and the controls show once the card is a fifth
+/// larger than the tile and stay until it is back within that, both ways.
 private struct MorphCard<Surface: View, Screen: View>: View, Animatable {
     var rect: CGRect
-    var reveal: Double
     let full: CGRect
     let tile: CGSize
     @ViewBuilder let surface: () -> Surface
     @ViewBuilder let screen: () -> Screen
 
-    init(rect: CGRect, reveal: Double, full: CGRect, tile: CGSize, @ViewBuilder surface: @escaping () -> Surface, @ViewBuilder screen: @escaping () -> Screen) {
+    init(rect: CGRect, full: CGRect, tile: CGSize, @ViewBuilder surface: @escaping () -> Surface, @ViewBuilder screen: @escaping () -> Screen) {
         self.rect = rect
-        self.reveal = reveal
         self.full = full
         self.tile = tile
         self.surface = surface
         self.screen = screen
     }
 
-    var animatableData: AnimatablePair<CGRect.AnimatableData, Double> {
-        get { AnimatablePair(rect.animatableData, reveal) }
-        set {
-            rect.animatableData = newValue.first
-            reveal = newValue.second
-        }
+    var animatableData: CGRect.AnimatableData {
+        get { rect.animatableData }
+        set { rect.animatableData = newValue }
     }
 
     var body: some View {
-        let grown = min(1, max(0, (rect.width - tile.width) / max(1, full.width - tile.width)))
+        let tall = full.height / max(1, tile.height) > full.width / max(1, tile.width)
+        let grown = min(1, max(0, tall ? (rect.height - tile.height) / max(1, full.height - tile.height) : (rect.width - tile.width) / max(1, full.width - tile.width)))
+        let ratio = tall ? rect.height / max(1, tile.height) : rect.width / max(1, tile.width)
         let radius = Tiles.radius * (1 - grown) + 12 * grown * (rect.width < full.width - 1 ? 1 : 0)
         ZStack(alignment: .top) {
-            surface().opacity(min(1, reveal / 0.25))
+            surface().opacity(min(1, grown / 0.12))
             screen()
                 .frame(width: full.width, height: full.height)
                 .scaleEffect(rect.width / max(1, full.width), anchor: .top)
-                .opacity(max(0.002, (reveal - 0.45) / 0.55))
-                .allowsHitTesting(reveal > 0.99)
+                .opacity(max(0.002, min(1, max((ratio - 1.2) / 0.4, (grown - 0.5) / 0.5))))
+                .allowsHitTesting(grown > 0.99)
         }
         .frame(width: rect.width, height: rect.height, alignment: .top)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
