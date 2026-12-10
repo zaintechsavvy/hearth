@@ -8,7 +8,8 @@ struct AutomationsView: View {
     @State private var error: String?
     @State private var editing: Automation?
     @State private var scene: SceneDraft?
-    @State private var allIdeas = false
+    @State private var showingIdeas = false
+    @State private var picked: Automation?
     @State private var failure: String?
 
     private var devices: [Device] { store.snapshot?.devices ?? [] }
@@ -21,7 +22,7 @@ struct AutomationsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.xl) {
                     HStack(alignment: .center) {
                         PageHeader(title: "Automations", subtitle: "")
                         Button("New automation", systemImage: "plus") { editing = Self.blank }
@@ -33,11 +34,13 @@ struct AutomationsView: View {
                             .accessibilityIdentifier("newAutomation")
                     }
                     rules
-                    if listing != nil, !ideas.isEmpty { ideasSection.transition(Motion.arrive) }
-                    scenesSection
-                    if let location = listing?.location { locationRow(location).transition(.opacity) }
+                    if listing != nil {
+                        if !ideas.isEmpty { ideasSection.transition(Motion.arrive) }
+                        scenesSection
+                    }
                 }
-                .frame(maxWidth: 720)
+                .frame(maxWidth: 680)
+                .padding(.top, Space.l)
                 .padding(.horizontal, Space.m)
                 .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
@@ -49,7 +52,10 @@ struct AutomationsView: View {
             .refreshable { await load() }
             .task(id: store.changes) { await load() }
             .sheet(item: $editing) { rule in
-                AutomationEditor(rule: rule, hasLocation: listing?.location != nil).environment(store)
+                AutomationEditor(rule: rule, location: listing?.location, sun: listing?.sun).environment(store)
+            }
+            .sheet(isPresented: $showingIdeas, onDismiss: { editing = picked; picked = nil }) {
+                IdeasSheet(ideas: ideas) { picked = $0.rule; showingIdeas = false }
             }
             .sheet(item: $scene) { draft in
                 SceneEditor(scene: draft.scene).environment(store)
@@ -82,8 +88,8 @@ struct AutomationsView: View {
         } else if let listing {
             Panel {
                 ForEach(listing.automations) { rule in
-                    AutomationRow(rule: rule, summary: AutomationOptions.summary(rule, devices: devices, scenes: scenes), open: { editing = rule }, act: act)
-                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, 50) }
+                    AutomationRow(rule: rule, when: AutomationOptions.when(rule, devices: devices), open: { editing = rule }, act: act)
+                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, Space.m) }
                 }
             }
             .transition(Motion.arrive)
@@ -92,33 +98,24 @@ struct AutomationsView: View {
         }
     }
 
-    private var ideasSection: some View {
-        let shown = allIdeas || listing?.automations.isEmpty == true ? ideas : Array(ideas.prefix(3))
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionTitle("Ideas")
-                Spacer()
-                if shown.count < ideas.count {
-                    Button("Show all") { withAnimation(Tiles.spring) { allIdeas = true } }.font(.subheadline.weight(.medium)).onBackground()
-                }
-            }
-            Panel {
-                ForEach(shown) { idea in
-                    Button { editing = idea.rule } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(idea.title).font(.body.weight(.medium))
-                                Text(idea.description).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.secondary)
-                        }
-                        .padding(Space.m)
-                        .contentShape(.rect)
+    /// With no automations yet the ideas lead; otherwise they wait behind one quiet row.
+    @ViewBuilder private var ideasSection: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            SectionTitle("Ideas")
+            if listing?.automations.isEmpty == true {
+                Panel {
+                    ForEach(ideas) { idea in
+                        IdeaRow(idea: idea) { editing = idea.rule }
+                        if idea.id != ideas.last?.id { Divider().padding(.leading, Space.m) }
                     }
-                    .buttonStyle(.plain)
-                    if idea.id != shown.last?.id { Divider().padding(.leading, 16) }
                 }
+            } else {
+                Button { showingIdeas = true } label: {
+                    ListRow(title: "Browse ideas", detail: ideas.count == 1 ? "1 ready for this home" : "\(ideas.count) ready for this home")
+                }
+                .buttonStyle(.plain)
+                .panel()
+                .accessibilityIdentifier("automationIdeas")
             }
         }
     }
@@ -128,7 +125,7 @@ struct AutomationsView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionTitle("Scenes")
                 Spacer()
-                Button("New scene") { scene = SceneDraft(scene: nil) }.font(.subheadline.weight(.medium)).onBackground()
+                Button("New scene") { scene = SceneDraft(scene: nil) }.font(.subheadline).onBackground()
             }
             if scenes.isEmpty {
                 Text("A scene sets several things at once, such as every light off for the night.")
@@ -142,40 +139,14 @@ struct AutomationsView: View {
                     ForEach(scenes) { item in
                         let count = Set(item.actions.map(\.deviceId)).count
                         Button { scene = SceneDraft(scene: item) } label: {
-                            HStack(spacing: 14) {
-                                Image(systemName: TileIcons.symbol(item.icon ?? "clapperboard")).foregroundStyle(.secondary).frame(width: 24)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.name).font(.body.weight(.medium))
-                                    Text(count == 1 ? "1 device" : "\(count) devices").font(.subheadline).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                            }
-                            .padding(.horizontal, Space.m)
-                            .padding(.vertical, Space.s)
-                            .contentShape(.rect)
+                            ListRow(title: item.name, detail: count == 1 ? "1 device" : "\(count) devices")
                         }
                         .buttonStyle(.plain)
-                        if item.id != scenes.last?.id { Divider().padding(.leading, 54) }
+                        if item.id != scenes.last?.id { Divider().padding(.leading, Space.m) }
                     }
                 }
             }
         }
-    }
-
-    private func locationRow(_ location: HomeLocation) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "mappin.and.ellipse")
-            Text(location.name)
-            if let sun = listing?.sun, let rise = ISO8601.parse(sun.sunrise), let set = ISO8601.parse(sun.sunset) {
-                Label(rise.formatted(date: .omitted, time: .shortened), systemImage: "sunrise").padding(.leading, 6)
-                Label(set.formatted(date: .omitted, time: .shortened), systemImage: "sunset")
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Space.xxs)
-        .onBackground()
     }
 
     private func load() async {
@@ -206,42 +177,36 @@ struct SceneDraft: Identifiable {
     var id: String { scene?.id ?? "new" }
 }
 
+/// An automation as a title, when it starts or how long it is snoozed, and its switch. The rest lives in its editor.
 private struct AutomationRow: View {
     let rule: Automation
-    let summary: String
+    let when: String
     let open: () -> Void
     let act: (String, [JSONValue]) -> Void
     @State private var enabled: Bool
 
-    init(rule: Automation, summary: String, open: @escaping () -> Void, act: @escaping (String, [JSONValue]) -> Void) {
+    init(rule: Automation, when: String, open: @escaping () -> Void, act: @escaping (String, [JSONValue]) -> Void) {
         self.rule = rule
-        self.summary = summary
+        self.when = when
         self.open = open
         self.act = act
         _enabled = State(initialValue: rule.enabled)
     }
 
-    private var snoozed: Date? { rule.snoozedUntil.flatMap(ISO8601.parse).flatMap { $0 > Date() ? $0 : nil } }
-    private var meta: String? {
-        if rule.enabled, let snoozed {
-            let words = Calendar.current.isDateInToday(snoozed) ? snoozed.formatted(date: .omitted, time: .shortened) : snoozed.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-            return "Snoozed until \(words)"
-        }
-        return rule.lastRun.flatMap(ISO8601.parse).map { "Last ran \($0.formatted(.dateTime.weekday(.abbreviated).hour().minute()))" }
-    }
+    private var snoozed: Date? { rule.enabled ? rule.snoozedUntil.flatMap(ISO8601.parse).flatMap { $0 > Date() ? $0 : nil } : nil }
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.s) {
+        HStack(spacing: Space.s) {
             Button(action: open) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 22)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(rule.name).font(.body.weight(.medium)).lineLimit(2)
-                        Text(summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        if let meta { Text(meta).font(.caption).foregroundStyle(snoozed != nil && rule.enabled ? Color.activityWarning : Color.secondary) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(rule.name).font(.body.weight(.medium)).lineLimit(1)
+                    if let snoozed {
+                        Text("Snoozed until \(AutomationRow.words(snoozed))").font(.subheadline).foregroundStyle(Color.activityWarning).lineLimit(1)
+                    } else {
+                        Text(when).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -262,7 +227,8 @@ private struct AutomationRow: View {
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
-        .opacity(enabled && snoozed == nil ? 1 : 0.6)
+        .frame(minHeight: 64)
+        .opacity(enabled ? 1 : 0.6)
         .onChange(of: enabled) { _, value in
             guard value != rule.enabled else { return }
             Haptics.tick()
@@ -271,17 +237,85 @@ private struct AutomationRow: View {
         .onChange(of: rule.enabled) { _, value in enabled = value }
     }
 
-    private var symbol: String {
-        switch rule.trigger.type {
-        case "time": "clock"
-        case "sun": rule.trigger.event == "sunrise" ? "sunrise" : "sunset"
-        default: "sensor"
-        }
+    static func words(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened) : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 
     private func snooze(_ until: Date) {
         Haptics.tap()
         act("snoozeAutomation", [.string(rule.id), .string(ISO8601.string(until))])
+    }
+}
+
+/// A title, one short line under it, and a chevron.
+private struct ListRow: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium)).lineLimit(1)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .frame(minHeight: 64)
+        .contentShape(.rect)
+    }
+}
+
+private struct IdeaRow: View {
+    let idea: AutomationOptions.Idea
+    let pick: () -> Void
+
+    var body: some View {
+        Button(action: pick) {
+            HStack(spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(idea.title).font(.body.weight(.medium))
+                    Text(idea.description).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "plus.circle").font(.title3).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .frame(minHeight: 64)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The ready-made rules this home's devices suit; picking one opens it in the editor to adjust and create.
+private struct IdeasSheet: View {
+    let ideas: [AutomationOptions.Idea]
+    let pick: (AutomationOptions.Idea) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(ideas) { idea in
+                        IdeaRow(idea: idea) { pick(idea) }
+                        if idea.id != ideas.last?.id { Divider().padding(.leading, Space.m) }
+                    }
+                }
+                .background(.primary.opacity(0.05), in: Radius.card())
+                .padding(Space.l)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .navigationTitle("Ideas")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -302,6 +336,6 @@ private struct SectionTitle: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title).font(.title3.weight(.semibold)).padding(.horizontal, Space.xxs).onBackground().accessibilityAddTraits(.isHeader)
+        Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, Space.xxs).onBackground().accessibilityAddTraits(.isHeader)
     }
 }

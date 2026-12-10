@@ -120,22 +120,26 @@ enum AutomationOptions {
         }
     }
 
-    static func summary(_ rule: Automation, devices: [Device], scenes: [HearthScene]) -> String {
-        let byId = Dictionary(devices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let name = { (id: String?) in id.flatMap { byId[$0]?.name } ?? "a device that is gone" }
+    /// When `rule` starts, as the opening of its summary: "At sunset every day", "When Front door unlocks".
+    static func when(_ rule: Automation, devices: [Device]) -> String {
         let trigger = rule.trigger
-        let when: String
         switch trigger.type {
         case "time":
-            when = "At \(clockWords(trigger.at ?? "07:00")) \(dayWords(trigger.days ?? []))"
+            return "At \(clockWords(trigger.at ?? "07:00")) \(dayWords(trigger.days ?? []))"
         case "sun":
             let offset = trigger.offset ?? 0
-            when = (offset == 0 ? "At " : "\(abs(offset)) min \(offset < 0 ? "before" : "after") ").capitalizedFirst + "\(trigger.event ?? "sunset") \(dayWords(trigger.days ?? []))"
+            return (offset == 0 ? "At " : "\(abs(offset)) min \(offset < 0 ? "before" : "after") ").capitalizedFirst + "\(trigger.event ?? "sunset") \(dayWords(trigger.days ?? []))"
         default:
+            let name = trigger.deviceId.flatMap { id in devices.first { $0.id == id }?.name } ?? "a device that is gone"
             let value = trigger.match?.value.map { " \(number($0))" } ?? ""
             let held = (trigger.forMinutes ?? 0) > 0 ? " and stays that way for \(trigger.forMinutes ?? 0) min" : ""
-            when = "When \(name(trigger.deviceId)) \(matchWords[trigger.match?.is ?? ""] ?? "changes")\(value)\(held)"
+            return "When \(name) \(matchWords[trigger.match?.is ?? ""] ?? "changes")\(value)\(held)"
         }
+    }
+
+    static func summary(_ rule: Automation, devices: [Device], scenes: [HearthScene]) -> String {
+        let byId = Dictionary(devices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let start = when(rule, devices: devices)
         let does = rule.actions.map { action -> String in
             switch action.type {
             case "scene": return "run \(scenes.first { $0.id == action.sceneId }?.name ?? "a scene")"
@@ -145,7 +149,7 @@ enum AutomationOptions {
                 return actionWords(device, command)
             }
         }
-        return "\(when), \(does.joined(separator: ", then "))."
+        return "\(start), \(does.joined(separator: ", then "))."
     }
 
     // MARK: Ideas
