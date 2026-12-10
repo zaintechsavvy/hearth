@@ -118,15 +118,36 @@ struct Shelf: View {
     }
 }
 
+/// Covers in rows that are always full: as many columns as fit and divide the count, or a shelf when none does.
 struct CardGrid: View {
     let items: [MediaItem]
     let zoom: Namespace.ID
     let onPlay: PlayItem
+    @State private var width: CGFloat?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 136, maximum: 200), spacing: 16, alignment: .top)], alignment: .leading, spacing: 22) {
-            ForEach(items) { MediaCard(item: $0, zoom: zoom, onPlay: onPlay) }
+        Group {
+            if let width {
+                if let count = Self.columns(items.count, width: width) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(maximum: 200), spacing: 16, alignment: .top), count: count), alignment: .leading, spacing: 22) {
+                        ForEach(items) { MediaCard(item: $0, zoom: zoom, onPlay: onPlay) }
+                    }
+                } else {
+                    Shelf(items: items, zoom: zoom, onPlay: onPlay)
+                }
+            } else {
+                Color.clear.frame(height: 1)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private static func columns(_ count: Int, width: CGFloat) -> Int? {
+        let most = max(1, Int((width + 16) / 152))
+        if count <= most { return count }
+        let fewest = max(2, Int(((width + 16) / 216).rounded(.up)))
+        return stride(from: most, through: fewest, by: -1).first { count % $0 == 0 }
     }
 }
 
