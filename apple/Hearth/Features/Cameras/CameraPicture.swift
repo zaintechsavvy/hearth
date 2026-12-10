@@ -1,4 +1,5 @@
 import AVFoundation
+import HomeKit
 import SwiftUI
 
 /// The feed's picture: the live video once it plays, the latest still under it, and what to do when neither arrives.
@@ -18,6 +19,18 @@ struct CameraPicture: View {
             }
         }
         .clipped()
+        .overlay {
+            if let camera = feed.homeKit, camera.sample == nil {
+                ZStack {
+                    HomeKitPicture(feed: feed, source: camera.snapshot, current: feed.status != .live)
+                    HomeKitPicture(feed: feed, source: camera.stream, current: feed.status == .live)
+                        .opacity(feed.status == .live ? 1 : 0)
+                        .accessibilityLabel("Live view from \(feed.source.name)")
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Picture from \(feed.source.name)")
+            }
+        }
         .overlay {
             if feed.player != nil {
                 CameraVideo(feed: feed, gravity: fill ? .resizeAspectFill : .resizeAspect, offersPictureInPicture: offersPictureInPicture)
@@ -48,16 +61,18 @@ struct CameraPicture: View {
 /// The camera's name and how it is showing, as the web tile's caption: a breathing green dot while live.
 struct CameraChip: View {
     let feed: CameraFeed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 7) {
             Circle()
                 .fill(dot)
                 .frame(width: 8, height: 8)
-                .phaseAnimator([1, 0.45]) { $0.opacity(feed.status == .live ? $1 : 1) } animation: { _ in .easeInOut(duration: 1.2) }
+                .phaseAnimator([1, 0.45]) { $0.opacity(feed.status == .live && !reduceMotion ? $1 : 1) } animation: { _ in .easeInOut(duration: 1.2) }
             Text(feed.source.name).fontWeight(.medium).lineLimit(1)
-            Text(badge).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            Text(badge).foregroundStyle(.secondary).lineLimit(1).fixedSize().contentTransition(.opacity)
         }
+        .animation(.smooth, value: feed.status)
         .font(.footnote)
         .padding(.horizontal, 11)
         .frame(height: 30)
@@ -124,5 +139,24 @@ private struct CameraVideo: UIViewRepresentable {
         view.playerLayer.videoGravity = gravity
         if view.playerLayer.player !== feed.player { view.playerLayer.player = feed.player }
         if offersPictureInPicture, feed.player != nil { feed.offerPictureInPicture(from: view.playerLayer) }
+    }
+}
+
+/// HomeKit's own view of a camera's snapshot or stream, the only way HomeKit shows either.
+private struct HomeKitPicture: UIViewRepresentable {
+    let feed: CameraFeed
+    let source: HMCameraSource?
+    let current: Bool
+
+    func makeUIView(context: Context) -> HMCameraView {
+        let view = HMCameraView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ view: HMCameraView, context: Context) {
+        if view.cameraSource !== source { view.cameraSource = source }
+        if current { feed.homeKitView = view }
     }
 }

@@ -90,7 +90,7 @@ export type TileHold = "controls" | "history" | "none" | `scene:${string}` | `de
 export interface TileConfig {
   id: string;
   kind: TileKind;
-  /** What the tile shows: a device id, `camera:<id>`, or `scene:<id>`. Null until linked; widgets never link. */
+  /** What the tile shows: a device id, `camera:<id>`, `homekit:<id>`, or `scene:<id>`. Null until linked; widgets never link. */
   link: string | null;
   size: TileSize;
   icon?: TileIcon;
@@ -325,13 +325,14 @@ export function suggestedTiles(sources: TileSource[]): TileConfig[] {
 
 /**
  * Drops saved tiles that point at a device of a connection that no longer exists, so removing a connection never
- * leaves "choose a device" tiles behind. RTSP camera, scene, and widget tiles are kept, and so are tiles of a
- * connection that is only offline.
+ * leaves "choose a device" tiles behind. RTSP camera, Apple Home camera, scene, and widget tiles are kept, and so are
+ * tiles of a connection that is only offline. An Apple Home camera (`homekit:<accessory UUID>`) comes from the Hearth
+ * app's own HomeKit, never from a connection.
  */
 export function withoutOrphanTiles<T extends SavedTile>(saved: T[], integrationIds: ReadonlySet<string>): T[] {
   return saved.filter(entry => {
     const link = entry.kind === undefined ? entry.id : entry.link;
-    if (!link || link.startsWith("camera:") || link.startsWith("scene:")) return true;
+    if (!link || ["camera:", "scene:", "homekit:"].some(prefix => link.startsWith(prefix))) return true;
     const device = parseDeviceId(link);
     return !device || integrationIds.has(device.integrationId);
   });
