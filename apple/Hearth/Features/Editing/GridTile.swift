@@ -117,9 +117,9 @@ extension GridTile: Equatable where Content: Equatable {
     }
 }
 
-/// A slow, barely there sway, each tile starting at its own point in the swing, at the display's frame rate. The angle is
-/// set frame by frame rather than animated, because an animated rotation leaves the tile's glass a frame behind its
-/// content; only its size eases, in and out of editing.
+/// A slow, barely perceptible sway of a fraction of a degree, rotation alone, each tile starting at its own point in the
+/// swing, at the display's frame rate. The angle is set frame by frame rather than animated, because an animated rotation
+/// leaves the tile's glass a frame behind its content; only its size eases, in and out of editing.
 private struct Wobble: ViewModifier {
     var active: Bool
     @State private var phase = Double.random(in: 0..<(2 * .pi))
@@ -127,9 +127,9 @@ private struct Wobble: ViewModifier {
 
     func body(content: Content) -> some View {
         TimelineView(.animation(paused: !active)) { context in
-            content.modifier(Sway(amplitude: amplitude, swing: sin(context.date.timeIntervalSinceReferenceDate * .pi / 0.32 + phase)))
+            content.modifier(Sway(amplitude: amplitude, swing: sin(context.date.timeIntervalSinceReferenceDate * .pi / 0.4 + phase)))
         }
-        .onChange(of: active, initial: true) { _, active in withAnimation(.easeOut(duration: 0.2)) { amplitude = active ? 1 : 0 } }
+        .onChange(of: active, initial: true) { _, active in withAnimation(.easeInOut(duration: 0.4)) { amplitude = active ? 1 : 0 } }
     }
 }
 
@@ -143,6 +143,6 @@ private struct Sway: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        content.rotationEffect(.degrees(0.4 * amplitude * swing))
+        content.rotationEffect(.degrees(0.15 * amplitude * swing))
     }
 }
