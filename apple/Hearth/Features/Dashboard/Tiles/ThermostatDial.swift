@@ -88,10 +88,7 @@ struct ThermostatDial<Label: View>: View {
             .frame(width: size, height: size)
             .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.28), value: tone)
             .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.16), value: active)
-            .onChange(of: armed) { _, armed in
-                lock?.locked = armed
-                lock?.dimming = armed
-            }
+            .onChange(of: armed) { _, armed in claim(armed) }
             .animation(held == nil && !reduce ? spring : nil, value: shown)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -143,6 +140,13 @@ struct ThermostatDial<Label: View>: View {
         .accessibilityLabel(direction > 0 ? "Raise to \(Temperature.format(next))°" : "Lower to \(Temperature.format(next))°")
     }
 
+    /// Holds the page still and keeps the dashboard's hold to edit away. The gesture claims the touch itself, as it arms,
+    /// because `onChange` runs only after the next update, which a busy moment can push past the hold to edit.
+    private func claim(_ held: Bool) {
+        lock?.locked = held
+        lock?.dimming = held
+    }
+
     /// The angle of a point from the arc's start, clockwise, in 0..<360; past `sweep` is the gap.
     private func angle(_ point: CGPoint, _ center: CGPoint) -> Double {
         let degrees = Angle(radians: atan2(point.y - center.y, point.x - center.x)).degrees - start
@@ -158,7 +162,9 @@ struct ThermostatDial<Label: View>: View {
                 if case .second(true, _) = gesture, !disabled { armed = true }
             }
             .onChanged { gesture in
-                guard !disabled, case .second(true, let drag?) = gesture else { return }
+                guard !disabled, case .second(true, let drag) = gesture else { return }
+                claim(true)
+                guard let drag else { return }
                 let at = angle(drag.location, center)
                 let share = at <= sweep ? at / sweep : (held ?? fraction(value)) < 0.5 ? 0 : 1
                 held = share
