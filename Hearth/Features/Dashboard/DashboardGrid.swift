@@ -93,6 +93,7 @@ struct DashboardGrid: View {
                 .transition(.opacity)
             }
         }
+        .scrollTargetLayout()
         .environment(\.tilesEditing, editor != nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(Tiles.spring, value: tiles)

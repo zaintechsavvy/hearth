@@ -30,7 +30,11 @@ struct GridTile<Content: View>: View {
             .offset(dragging ? editor?.dragOffset ?? .zero : .zero)
             .animation(Tiles.spring, value: dragging)
             .overlay {
-                if picked == true { Tiles.shape.strokeBorder(Color.primary, lineWidth: 2) }
+                if picked == true {
+                    Tiles.shape.strokeBorder(Color.primary, lineWidth: 2)
+                } else if editor?.added == tile.id {
+                    Tiles.shape.strokeBorder(Color.primary.opacity(0.5), lineWidth: 2.5).transition(.opacity)
+                }
             }
             .overlay(alignment: .topTrailing) {
                 if let picked {

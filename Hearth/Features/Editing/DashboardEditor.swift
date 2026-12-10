@@ -31,6 +31,8 @@ final class DashboardEditor {
     private(set) var settling: [String: Double] = [:]
     var dragOffset: CGSize = .zero
     var sheet: Sheet?
+    /// The tile just added, which the dashboard scrolls to and outlines for a moment.
+    var added: String?
     /// The tiles picked in select mode, or nil outside it.
     var selected: Set<String>?
     private(set) var undo: Undo?
@@ -98,6 +100,7 @@ final class DashboardEditor {
 
     func add(_ tile: Tile) {
         tiles.append(tile)
+        added = tile.id
         save()
     }
 
