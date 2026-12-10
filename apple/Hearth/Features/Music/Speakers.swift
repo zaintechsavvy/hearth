@@ -2,7 +2,7 @@ import Foundation
 
 /// A place a player can play, as `speakersFor` in `speakers.ts` lists them.
 struct Speaker: Identifiable, Hashable {
-    enum Via: Hashable { case current, output, group, move, spotify, unreachable }
+    enum Via: Hashable { case current, output, group, move, spotify, wake, voice, unreachable }
 
     var id: String
     var name: String
@@ -43,6 +43,23 @@ enum Speakers {
 
     static func wakeTarget(_ player: Player) -> String? { player.platform == "spotify" ? nil : player.id }
 
+    /// Whether Spotify Connect's `visible` devices include `player`, matched as `matchDevice` does.
+    static func spotifySees(_ player: Player, _ visible: [String]) -> Bool {
+        let wanted = spotifyTargets(player).map(plain).filter { !$0.isEmpty }
+        let names = visible.map(plain)
+        return names.contains { wanted.contains($0) } || names.contains { name in wanted.contains { name.contains($0) || $0.contains(name) } }
+    }
+
+    static func isCast(_ player: Player, _ wake: SpeakerWake) -> Bool { player.platform == "cast" || wake.cast.contains(player.id) }
+
+    /// How Spotify reaches `player`: it is listed, Hearth wakes it, or someone asks it to play Spotify, as `spotifyVia` decides.
+    static func spotifyVia(_ player: Player, _ wake: SpeakerWake?) -> Speaker.Via {
+        guard let wake else { return .wake }
+        if let visible = wake.visible, spotifySees(player, visible) { return .spotify }
+        guard isCast(player, wake), let method = wake.methods[player.integrationId] else { return .wake }
+        return method == nil ? .voice : .wake
+    }
+
     /// Whether Spotify's playback is this player's: Spotify's account plays wherever Spotify does; a speaker when it is the one.
     static func playsOn(_ player: Player, _ playback: Playback?) -> Bool {
         guard let playback else { return false }
@@ -71,7 +88,7 @@ enum Speakers {
     }
 
     /// Every speaker in the home, as `player` can reach it, with a speaker its outputs already name listed once.
-    static func list(for player: Player, devices: [Device], linked: Bool) -> [Speaker] {
+    static func list(for player: Player, devices: [Device], linked: Bool, spotify: Bool, wake: SpeakerWake?) -> [Speaker] {
         let others = home(devices).filter { $0.id != player.id }
         var claimed = Set<String>()
         let own = outputs(player)
@@ -91,8 +108,8 @@ enum Speakers {
             } else if !other.can.play {
                 speaker.via = .unreachable
                 speaker.reason = "\(other.name) cannot be sent music from Hearth."
-            } else if isSpotify(player) {
-                speaker.via = linked ? .spotify : .unreachable
+            } else if spotify {
+                speaker.via = linked ? spotifyVia(other, wake) : .unreachable
                 if !linked { speaker.reason = "Connect Spotify in Hearth's settings on the web and Hearth can start Spotify on \(other.name)." }
             }
             list.append(speaker)

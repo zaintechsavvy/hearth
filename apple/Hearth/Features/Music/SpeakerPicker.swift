@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Every speaker in the home as this player can reach it: its own outputs, speakers it groups with, and the rest, which
-/// take the music over or, for Spotify, have Spotify moved to them. A star marks the speakers someone listens on, and
-/// music tiles then show only what plays on one of those.
+/// take the music over or, for Spotify, have Spotify moved to them, waking an idle Google speaker or asking for it by
+/// voice. A star marks the speakers someone listens on, and music tiles then show only what plays on one of those.
 struct SpeakerPicker: View {
     let player: Player
     @Environment(HomeStore.self) private var store
@@ -13,7 +13,7 @@ struct SpeakerPicker: View {
 
     var body: some View {
         let current = music.live(player)
-        let speakers = Speakers.list(for: current, devices: store.snapshot?.devices ?? [], linked: music.linked)
+        let speakers = Speakers.list(for: current, devices: store.snapshot?.devices ?? [], linked: music.linked, spotify: music.movesBySpotify(current), wake: music.wake)
         let playing = speakers.filter(\.checked)
         let others = speakers.filter { !$0.checked }
         VStack(alignment: .leading, spacing: 22) {
@@ -30,10 +30,23 @@ struct SpeakerPicker: View {
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.red)
             }
+            wakeHint(speakers)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.calm, value: why)
         .animation(.calm, value: busy)
+        .animation(.calm, value: music.start)
+        .task { await music.loadWake() }
+    }
+
+    /// How Hearth starts Spotify on idle Google speakers, when one is listed.
+    @ViewBuilder private func wakeHint(_ speakers: [Speaker]) -> some View {
+        if let wake = music.wake, let woken = speakers.first(where: { [.wake, .voice].contains($0.via) && $0.device.map { Speakers.isCast($0, wake) } == true })?.device {
+            let method = wake.methods[woken.integrationId] ?? nil
+            Label(method == "spotcast" ? "Waking Google speakers with Spotcast." : method == "assistant" ? "Waking Google speakers with Google Assistant." : "Waking Google speakers with your voice.", systemImage: "wave.3.right")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder private func group(_ title: String, _ speakers: [Speaker], current: Player, active: Bool = false) -> some View {
@@ -81,7 +94,8 @@ struct SpeakerPicker: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(busy != nil || (speaker.via == .move && current.media == nil))
+                .accessibilityIdentifier("speaker:\(speaker.name)")
+                .disabled(busy != nil || music.start?.busy == true || (speaker.via == .move && current.media == nil))
                 Button {
                     Haptics.tick()
                     music.toggleFavourite(speaker.name)
@@ -99,6 +113,9 @@ struct SpeakerPicker: View {
             if why == speaker.id, let reason = speaker.reason {
                 Text(reason).font(.footnote).foregroundStyle(.secondary).padding(.leading, 54).padding(.bottom, 6).transition(.opacity)
             }
+            if let start = music.start, start.key == speaker.id {
+                SpotifyStartStatus(start: start, onCancel: music.cancelStart).padding(.leading, 54).padding(.trailing, 12).padding(.vertical, 6).transition(.opacity)
+            }
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)
@@ -113,7 +130,7 @@ struct SpeakerPicker: View {
         case .output: nil
         case .group: speaker.grouped ? "Playing together" : "Add to the group"
         case .move: speaker.device.flatMap { $0.playing ? $0.title.map { "Playing \($0)" } : nil } ?? "Move the music here"
-        case .spotify: "Move Spotify here"
+        case .spotify, .wake, .voice: "Move Spotify here"
         case .unreachable: "Not reachable from here"
         }
         let parts = [speaker.room != speaker.name ? speaker.room : nil, what].compactMap(\.self)
@@ -134,6 +151,7 @@ struct SpeakerPicker: View {
         if speaker.via == .unreachable { why = why == speaker.id ? nil : speaker.id; return }
         why = nil
         error = nil
+        if [.spotify, .wake, .voice].contains(speaker.via), let other = speaker.device { return music.moveSpotify(to: other, via: speaker.via, key: speaker.id) }
         busy = speaker.id
         Task {
             defer { busy = nil }
@@ -145,14 +163,12 @@ struct SpeakerPicker: View {
                     if let other = speaker.device {
                         if speaker.grouped { try await store.send(.mediaPlayer(other), .media(.unjoin)) } else { try await music.send(current, .join([other.id])) }
                     }
-                case .spotify:
-                    if let other = speaker.device { try await music.moveSpotify(to: other) }
                 case .move:
                     if let other = speaker.device, let media = current.media {
                         try await store.send(.mediaPlayer(other), .media(.playMedia(id: media.id, type: media.type, output: nil)))
                         if current.playing { try await music.send(current, .pause) }
                     }
-                case .current, .unreachable: break
+                case .current, .spotify, .wake, .voice, .unreachable: break
                 }
             } catch {
                 Haptics.error()

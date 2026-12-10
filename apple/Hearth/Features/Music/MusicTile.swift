@@ -159,8 +159,8 @@ struct MusicTile: View {
 private struct RecentRow: View {
     let player: Player
     @Environment(MusicStore.self) private var music
-    @State private var starting: String?
-    @State private var note: String?
+
+    private var key: String { "recent:\(player.id)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -169,8 +169,8 @@ private struct RecentRow: View {
                 Spacer()
                 Label(Speakers.playingOn(player), systemImage: "hifispeaker").font(.caption2.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
             }
-            if let note {
-                Text(note).font(.footnote).foregroundStyle(.secondary).frame(maxHeight: .infinity, alignment: .center)
+            if let start = music.start, start.key == key, start.phase != .done {
+                SpotifyStartStatus(start: start, onCancel: music.cancelStart).frame(maxHeight: .infinity)
             } else if !music.linked {
                 Text("Connect Spotify in Hearth on the web to play recent albums here.").font(.footnote).foregroundStyle(.secondary).frame(maxHeight: .infinity)
             } else if let items = music.recent?.items.filter({ $0.kind == "album" || $0.kind == "playlist" }) {
@@ -207,7 +207,6 @@ private struct RecentRow: View {
             HStack(spacing: 10) {
                 ArtworkView(address: item.artwork, radius: 8)
                     .aspectRatio(1, contentMode: .fit)
-                    .overlay { if starting == item.id { ProgressView().tint(.white) } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.footnote.weight(.semibold)).lineLimit(2)
                     if let subtitle = item.subtitle { Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
@@ -217,25 +216,13 @@ private struct RecentRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(starting != nil || !item.playable)
+        .disabled(music.start?.busy == true || !item.playable)
         .accessibilityLabel("Play \(item.title) on \(Speakers.playingOn(player))")
     }
 
     private func play(_ item: MediaItem) {
         Haptics.tap()
-        starting = item.id
-        Task {
-            do {
-                try await music.play(item, on: player)
-                Haptics.success()
-            } catch {
-                Haptics.error()
-                note = error.localizedDescription
-                try? await Task.sleep(for: .seconds(4))
-                note = nil
-            }
-            starting = nil
-        }
+        music.play(item, on: player, key: key)
     }
 }
 

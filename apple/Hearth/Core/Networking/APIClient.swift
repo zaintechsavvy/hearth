@@ -4,6 +4,7 @@ import UIKit
 struct APIError: LocalizedError, Sendable {
     var status: Int
     var message: String
+    var asleep = false
 
     var errorDescription: String? { message }
     var unauthorized: Bool { status == 401 }
@@ -58,8 +59,9 @@ struct APIClient: Sendable {
         let (data, response) = try await Self.session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError(status: 0, message: "Hearth did not answer.") }
         guard (200..<300).contains(http.statusCode) else {
-            let message = (try? Self.decoder.decode([String: String].self, from: data))?["error"] ?? (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
-            throw APIError(status: http.statusCode, message: message ?? (http.statusCode == 401 ? "Sign in to continue." : "Hearth answered with an error (\(http.statusCode))."))
+            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let message = body?["error"] as? String ?? body?["message"] as? String
+            throw APIError(status: http.statusCode, message: message ?? (http.statusCode == 401 ? "Sign in to continue." : "Hearth answered with an error (\(http.statusCode))."), asleep: body?["asleep"] as? Bool == true)
         }
         return (data, http)
     }
@@ -69,8 +71,10 @@ struct APIClient: Sendable {
     }
 
     @discardableResult
-    func post(_ path: String, _ body: some Encodable) async throws -> Data {
-        try await data(request(path, method: "POST", body: try Self.encoder.encode(body))).0
+    func post(_ path: String, _ body: some Encodable, timeout: TimeInterval? = nil) async throws -> Data {
+        var request = request(path, method: "POST", body: try Self.encoder.encode(body))
+        if let timeout { request.timeoutInterval = timeout }
+        return try await data(request).0
     }
 
     /// An image the server names: its own paths with the bearer token, anywhere else, such as Spotify's covers, without it.

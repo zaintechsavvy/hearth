@@ -116,4 +116,27 @@ final class HearthFlowsUITests: XCTestCase {
         app.buttons["All"].tap()
         XCTAssertTrue(app.buttons["Garage door"].waitForExistence(timeout: 5))
     }
+
+    func testWakingASleepingGoogleSpeaker() {
+        let app = launch("-demo", "YES", "-page", "music", "-tile", "", "-player", "tile-player", "-playerPanel", "speakers")
+        let mini = app.buttons["speaker:Bedroom mini"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Waking Google speakers with Spotcast.").exists)
+        mini.tap()
+        XCTAssertTrue(text(app, "Waking Bedroom mini…").waitForExistence(timeout: 3))
+        attach(app, "Waking")
+        XCTAssertTrue(text(app, "Playing on Bedroom mini").waitForExistence(timeout: 8))
+        attach(app, "Playing")
+    }
+
+    private func text(_ app: XCUIApplication, _ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }
