@@ -95,8 +95,8 @@ struct MainTabs: View {
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
-        .task(id: store.snapshot == nil) {
-            guard store.snapshot != nil, !launched else { return }
+        .task(id: store.loaded) {
+            guard store.loaded, !launched else { return }
             launched = true
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
@@ -110,13 +110,19 @@ struct MainTabs: View {
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: wall.settings.enabled ? WallCorner.size + WallCorner.gap : 0) }
     }
 
+    /// Each drawn once: a new image on every redraw would make the tab bar rebuild its items and move focus each time.
+    private static var outlines: [String: UIImage] = [:]
+
     /// Outlined like the web's icons. The tab bar swaps any symbol for its filled variant, so it gets the outline drawn as a plain image.
     private static func label(_ title: String, _ symbol: String) -> some View {
         Label { Text(title) } icon: { Image(uiImage: outline(symbol)) }
     }
 
     private static func outline(_ name: String) -> UIImage {
+        if let image = outlines[name] { return image }
         guard let symbol = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)) else { return UIImage() }
-        return UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
+        let image = UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
+        outlines[name] = image
+        return image
     }
 }

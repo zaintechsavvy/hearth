@@ -30,8 +30,12 @@ struct ExtensionBridge: ViewModifier {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                AppGroup.cache(snapshot)
-                if case .demo(let demo) = store.backend { AppGroup.cache(Array(demo.activity.prefix(8))) }
+                let activity = if case .demo(let demo) = store.backend { Array(demo.activity.prefix(8)) } else { [ActivityEntry]?.none }
+                await Task.detached(priority: .utility) {
+                    AppGroup.cache(snapshot)
+                    if let activity { AppGroup.cache(activity) }
+                }.value
+                guard !Task.isCancelled else { return }
                 ControlCenter.shared.reloadAllControls()
                 WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
