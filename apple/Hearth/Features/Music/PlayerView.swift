@@ -225,7 +225,7 @@ struct PlayerView: View {
     @ViewBuilder private func panelContent(_ panel: Panel, _ player: Player) -> some View {
         let close = { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = nil } }
         switch panel {
-        case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, onClose: close)
+        case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, zooms: beside, onClose: close)
         case .queue: UpNextView(player: player, onClose: close)
         case .speakers:
             NavigationStack {
