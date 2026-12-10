@@ -124,6 +124,7 @@ struct HomeView: View {
             .onChange(of: editor != nil && !lock.locked) { _, value in
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
             }
+            .task(id: editor?.added) { await reveal(editor?.added) }
             .refreshable { await store.refresh() }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
@@ -215,6 +216,17 @@ struct HomeView: View {
         guard scrollY > 1, abs(change) > 0.5 else { return }
         let target = scrollY + change
         Task { withAnimation(Tiles.spring) { position.scrollTo(y: target) } }
+    }
+
+    /// Scrolls a tile just added into view once its sheet has gone, then lets its outline fade.
+    private func reveal(_ id: String?) async {
+        guard let id else { return }
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+        withAnimation(Tiles.spring) { position.scrollTo(id: id, anchor: .center) }
+        try? await Task.sleep(for: .seconds(1.4))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.6)) { editor?.added = nil }
     }
 
     /// `-edit YES` starts editing and `-editSheet add|templates|<tile id>` opens one of its sheets, for screenshots and UI tests.
