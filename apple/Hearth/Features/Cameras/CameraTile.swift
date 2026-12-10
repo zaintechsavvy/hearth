@@ -4,15 +4,16 @@ import SwiftUI
 /// plays a camera kept on stills live for two minutes; its sheet, with saving a snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
-    let snapshot: HomeSnapshot
+    let source: CameraSource?
+    let device: Device?
 
     var body: some View {
-        if let source = CameraSource(tile: tile.link, in: snapshot) {
+        if let source {
             CameraTileFeed(tile: tile, source: source)
         } else if HomeKitCameras.id(tile.link) != nil {
             HomeKitAwayTile(tile: tile)
         } else {
-            PlaceholderTile(tile: tile, device: snapshot.device(tile.link))
+            PlaceholderTile(tile: tile, device: device)
         }
     }
 }

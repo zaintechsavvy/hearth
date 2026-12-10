@@ -4,6 +4,7 @@ import SwiftUI
 struct StateTile: View {
     let tile: Tile
     let device: Device
+    let pinOpens: Bool
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
     @Environment(\.colorScheme) private var scheme
@@ -21,7 +22,7 @@ struct StateTile: View {
     private var text: String { error.map { _ in "Try again" } ?? (ran ? "Done" : device.state.text) }
     /// The command, when it opens the home and the household opens with a hold rather than the PIN.
     private var held: DeviceCommand? {
-        guard device.available, let command = device.tapCommand, device.isSensitive(command), store.snapshot?.openMethod != "pin" else { return nil }
+        guard device.available, let command = device.tapCommand, device.isSensitive(command), !pinOpens else { return nil }
         return command
     }
     private var tall: Bool { tile.size.rows >= 2 && ["lock", "cover"].contains(device.kind) }

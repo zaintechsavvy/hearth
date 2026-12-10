@@ -100,6 +100,19 @@ struct EnvironmentAction<Input>: Equatable {
     static func == (_: Self, _: Self) -> Bool { true }
 }
 
+/// One `EnvironmentAction` for the life of the view that owns it, running the closure from that view's latest body. A new
+/// action on every redraw would redraw every view that reads it.
+@MainActor
+final class StableAction<Input> {
+    private var perform: (Input) -> Void = { _ in }
+    private lazy var action = EnvironmentAction<Input> { [unowned self] in perform($0) }
+
+    func callAsFunction(_ perform: @escaping (Input) -> Void) -> EnvironmentAction<Input> {
+        self.perform = perform
+        return action
+    }
+}
+
 extension EnvironmentValues {
     @Entry var openTile = EnvironmentAction<String> { _ in }
     @Entry var tileNamespace: Namespace.ID?

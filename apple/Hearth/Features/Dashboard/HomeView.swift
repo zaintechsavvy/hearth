@@ -33,6 +33,8 @@ struct HomeView: View {
     /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
     @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
     @Namespace private var zoom
+    @State private var openAction = StableAction<String>()
+    @State private var editAction = StableAction<String>()
 
     private var welcoming: Bool {
         editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
@@ -166,11 +168,11 @@ struct HomeView: View {
             .animation(Tiles.spring, value: editor?.undo?.label)
             .animation(Tiles.fade, value: editor?.selected == nil)
         }
-        .environment(\.openTile, EnvironmentAction { open($0) })
+        .environment(\.openTile, openAction { open($0) })
         .environment(\.tileNamespace, zoom)
         .environment(\.tileFrames, tileFrames)
         .environment(\.scrollLock, lock)
-        .environment(\.startEditing, EnvironmentAction { _ in startEditing() })
+        .environment(\.startEditing, editAction { _ in startEditing() })
     }
 
     /// The thermostat's full screen animates itself out of its tile and back, so the cover comes and goes without the
