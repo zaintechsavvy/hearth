@@ -181,11 +181,16 @@ struct StateControls: View {
                 .font(.system(size: 60))
                 .symbolVariant(active ? .fill : .none)
                 .foregroundStyle(active ? Color.tile(style.color) : .secondary)
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
                 .frame(width: 150, height: 150)
                 .background(Circle().fill(active ? Color.tile(style.color).opacity(0.18) : Color.primary.opacity(0.06)))
                 .padding(.top, Space.s)
-            Text(device.state.text).font(.largeTitle.weight(.semibold)).contentTransition(.interpolate)
+            ZStack {
+                Text(device.state.text)
+                    .font(.largeTitle.weight(.semibold))
+                    .id(device.state.text)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.15)), removal: .opacity.animation(.easeIn(duration: 0.15))))
+            }
             if let changed = device.base.changedAt.flatMap(ISO8601.parse) {
                 Text("Since \(RelativeTime.string(changed))").font(.subheadline).foregroundStyle(.secondary)
             }
