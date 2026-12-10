@@ -94,6 +94,7 @@ struct WallSettingsView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .frame(minHeight: 44)
+            .onBackground()
             .accessibilityLabel("Back to Wall tablet")
             SettingsPage(title: page.title) {
                 switch page {

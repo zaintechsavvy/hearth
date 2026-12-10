@@ -1,9 +1,5 @@
 import SwiftUI
 
-extension SyncedBackground {
-    var showsPhoto: Bool { ["lake", "photo"].contains(wallpaper) }
-}
-
 private struct CalmChange<Value: Equatable>: ViewModifier {
     let value: Value
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -25,39 +21,6 @@ struct SettingsSwitch: ToggleStyle {
     }
 }
 
-/// A Settings row's icon: a white symbol on a rounded square of the section's colour.
-struct SettingsChip: View {
-    let symbol: String
-    let color: Color
-    @ScaledMetric(relativeTo: .body) private var side = 29.0
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: side * 0.55, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: side, height: side)
-            .background(color.gradient, in: .rect(cornerRadius: side * 0.24, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
-
-/// A row's chip and name, with its current value on the right, or under the name at accessibility sizes.
-struct SettingsLabel: View {
-    let title: String
-    let symbol: String
-    let color: Color
-    var value: String?
-    var selected = false
-
-    var body: some View {
-        LabeledContent {
-            if let value { Text(value).foregroundStyle(selected ? AnyShapeStyle(Color(.systemBackground).opacity(0.7)) : AnyShapeStyle(.secondary)) }
-        } label: {
-            Label { Text(title) } icon: { SettingsChip(symbol: symbol, color: color) }
-        }
-    }
-}
-
 /// A name over a quieter line, such as an address or an email.
 struct TwoLine: View {
     let title: String
@@ -68,6 +31,182 @@ struct TwoLine: View {
             Text(title)
             if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
         }
+    }
+}
+
+/// Settings on the wallpaper, like the other tabs: a native `Form` whose rows sit on frosted glass in one centred column.
+struct GlassForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form { content.glassRows() }.glassBackdrop()
+    }
+}
+
+extension View {
+    /// Frosted glass under every row of a `Form` or `List`, unless a row sets its own.
+    func glassRows() -> some View { listRowBackground(Rectangle().fill(.regularMaterial)) }
+
+    /// A `Form`, `List` or `ScrollView` on the wallpaper, its content held to a readable column on a wide screen.
+    func glassBackdrop() -> some View { modifier(GlassBackdrop()) }
+}
+
+private struct GlassBackdrop: ViewModifier {
+    @Environment(AppModel.self) private var app
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, max(Space.m, (width - SettingsColumn.width) / 2), for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .background { Wallpaper(background: app.background, photo: app.photo).animation(Motion.gentle, value: app.background) }
+    }
+}
+
+enum SettingsColumn {
+    static let width: CGFloat = 680
+}
+
+extension View {
+    /// A page's title in the bar, in the ink that reads on the wallpaper rather than the system's.
+    func glassTitle(_ title: String) -> some View { modifier(GlassTitle(title: title)) }
+}
+
+private struct GlassTitle: ViewModifier {
+    let title: String
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { Text(title).font(.headline).lineLimit(1).onBackground().accessibilityAddTraits(.isHeader) }
+            }
+    }
+}
+
+/// The ink for words set straight on the wallpaper: white over a dark one, the page's own ink over a light one.
+private struct WallpaperInk: ViewModifier {
+    var secondary = false
+    @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let onDark = Wallpaper.isDark(app.background, scheme: scheme)
+        let ink = onDark ? Color.white : Color(uiColor: .label)
+        content.foregroundColor(secondary ? ink.opacity(onDark ? 0.72 : 0.6) : ink).shadow(color: .black.opacity(onDark ? 0.18 : 0), radius: 6, y: 1)
+    }
+}
+
+/// A group's name over its card, set on the wallpaper as the other tabs title their sections.
+struct GlassHeader: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).font(.title3.weight(.semibold)).textCase(nil).modifier(WallpaperInk()).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A short note under a card, on the wallpaper.
+struct GlassFooter: View {
+    let text: String
+    var color: Color?
+
+    init(_ text: String, color: Color? = nil) {
+        self.text = text
+        self.color = color
+    }
+
+    var body: some View {
+        if let color { Text(text).font(.footnote).foregroundColor(color) } else { Text(text).font(.footnote).modifier(WallpaperInk(secondary: true)) }
+    }
+}
+
+/// How a connection is doing: live, still connecting, or not answering.
+enum ConnectionHealth: Equatable {
+    case live, connecting, down
+
+    @MainActor static func of(_ status: IntegrationStatus?, in store: HomeStore) -> ConnectionHealth {
+        guard let status else { return .connecting }
+        if !status.ok || store.loadError != nil { return .down }
+        return store.live ? .live : .connecting
+    }
+
+    var color: Color {
+        switch self {
+        case .live: Color(hex: "#34c37a")
+        case .connecting: Color(hex: "#f0a43c")
+        case .down: Color(hex: "#ec4b4b")
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .live: "Connected"
+        case .connecting: "Connecting"
+        case .down: "Not Responding"
+        }
+    }
+}
+
+/// A connection's health as a dot, softly pulsing while it is live.
+struct StatusDot: View {
+    let health: ConnectionHealth
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        Circle()
+            .fill(health.color)
+            .frame(width: 8, height: 8)
+            .background {
+                if health == .live, !reduced {
+                    Circle().fill(health.color.opacity(0.4)).scaleEffect(pulse ? 2.6 : 1).opacity(pulse ? 0 : 1)
+                }
+            }
+            .animation(Motion.fade, value: health)
+            .onAppear { withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true } }
+            .accessibilityLabel(health.label)
+    }
+}
+
+/// A person as an initial on a warm disc, its colour fixed by their name.
+struct Avatar: View {
+    let name: String
+    private static let palette = ["#e8875b", "#4fa39b", "#8f7ad8", "#de6a86", "#6890d6", "#d7a03c"]
+
+    var body: some View {
+        let tint = Color(hex: Self.palette[name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.palette.count])
+        GeometryReader { proxy in
+            Circle()
+                .fill(LinearGradient(colors: [tint.mix(with: .white, by: 0.22), tint], startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    Text(name.prefix(1).uppercased())
+                        .font(.system(size: proxy.size.width * 0.44, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Up to four people, overlapping, each ringed so they separate.
+struct AvatarStack: View {
+    let names: [String]
+    var size: CGFloat = 36
+    var ring: Color = .white
+
+    var body: some View {
+        HStack(spacing: -size * 0.3) {
+            ForEach(Array(names.prefix(4).enumerated()), id: \.offset) { _, name in
+                Avatar(name: name).frame(width: size, height: size).padding(2).background(ring, in: .circle)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(ListFormatter.localizedString(byJoining: names))
     }
 }
 
@@ -105,7 +244,7 @@ struct ItemPage: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
+        GlassForm {
             Section {
                 ForEach(facts, id: \.0) { fact in LabeledContent(fact.0) { Text(fact.1).textSelection(.enabled) } }
             }
@@ -116,8 +255,7 @@ struct ItemPage: View {
             }
             ErrorSection()
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .glassTitle(title)
     }
 }
 
@@ -164,7 +302,7 @@ struct SettingsPage<Action: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
-                if let description { Text(description).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if let description { Text(description).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).onBackground() }
                 Spacer(minLength: 0)
                 action
             }
@@ -188,7 +326,7 @@ struct SettingsPanel<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { Rows { content } }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: Radius.card())
+            .panel()
     }
 }
 
@@ -369,44 +507,6 @@ struct SettingsButton: ButtonStyle {
 
 extension ButtonStyle where Self == SettingsButton {
     static func settings(_ kind: SettingsButton.Kind = .secondary, small: Bool = false) -> SettingsButton { SettingsButton(kind: kind, small: small) }
-}
-
-/// Options most people never change, folded away as the last rows of a panel, or `inline` inside a row.
-struct MoreOptions<Content: View>: View {
-    var label = "Advanced"
-    var inline = false
-    @ViewBuilder var content: Content
-    @State private var open = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(reduced ? .easeInOut(duration: 0.2) : Motion.spring) { open.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(label)
-                    if !inline { Spacer() }
-                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).rotationEffect(.degrees(open ? 180 : 0))
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, inline ? 0 : 20)
-                .frame(minHeight: inline ? 36 : 52)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(open ? "Shown" : "Hidden")
-            if open {
-                if inline {
-                    VStack(alignment: .leading, spacing: 16) { content }.padding(.top, 12)
-                } else {
-                    SettingsInk.hairline.frame(height: 1)
-                    Rows { content }
-                }
-            }
-        }
-    }
 }
 
 /// A slider under its name, with what it is set to on the right.

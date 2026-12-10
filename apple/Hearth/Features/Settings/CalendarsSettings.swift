@@ -6,7 +6,7 @@ struct CalendarsSettings: View {
     @State private var adding = false
 
     var body: some View {
-        Form {
+        GlassForm {
             Section {
                 ForEach(model.settings?.calendars ?? []) { calendar in
                     NavigationLink {
@@ -23,7 +23,7 @@ struct CalendarsSettings: View {
                 }
                 AddRow(title: "Add Calendar") { adding = true }
             } footer: {
-                if model.settings?.calendars.isEmpty == true { Text("Show a Google, Apple or Outlook calendar on a tile.") }
+                if model.settings?.calendars.isEmpty == true { GlassFooter("Show a Google, Apple or Outlook calendar on a tile.") }
             }
             ErrorSection()
         }

@@ -7,10 +7,11 @@ struct ConnectionsSettings: View {
     @State private var adding = UserDefaults.standard.bool(forKey: "addConnection")
 
     var body: some View {
-        Form {
+        GlassForm {
             Section {
                 ForEach(model.settings?.integrations ?? []) { integration in
                     let status = store.snapshot?.integrations.first { $0.id == integration.id }
+                    let health = ConnectionHealth.of(status, in: store)
                     NavigationLink {
                         ItemPage(title: integration.name, facts: facts(integration, status), remove: "Remove Connection",
                                  message: "Its devices disappear from Hearth.") {
@@ -18,20 +19,28 @@ struct ConnectionsSettings: View {
                         }
                     } label: {
                         LabeledContent {
-                            if let status { Text(Self.status(status)).foregroundStyle(status.ok ? Color.secondary : .red) }
+                            HStack(spacing: Space.xs) {
+                                StatusDot(health: health)
+                                Text(status.map(Self.status) ?? health.label).foregroundStyle(health == .down ? Color.red : .secondary).contentTransition(.numericText())
+                            }
                         } label: {
-                            TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
+                            Label {
+                                TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
+                            } icon: {
+                                Image(systemName: integration.kind == "matter" ? "point.3.filled.connected.trianglepath.dotted" : integration.kind == "demo" ? "sparkles" : "house")
+                            }
                         }
                     }
                 }
                 AddRow(title: "Add Connection") { adding = true }
             } footer: {
-                if model.settings?.integrations.isEmpty == true { Text("Connect Home Assistant or a Matter server.") }
+                if model.settings?.integrations.isEmpty == true { GlassFooter("Connect Home Assistant or a Matter server.") }
             }
             ErrorSection()
         }
         .calmChange(model.settings)
         .calmChange(store.snapshot?.integrations)
+        .calmChange(store.live)
         .sheet(isPresented: $adding) { AddConnectionSheet().environment(model) }
     }
 

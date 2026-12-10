@@ -7,7 +7,7 @@ struct HouseholdSettings: View {
     @State private var inviting = false
 
     var body: some View {
-        Form {
+        GlassForm {
             if let settings = model.settings {
                 if settings.owner { owner(settings) } else { member(settings) }
             } else {
@@ -41,12 +41,12 @@ struct HouseholdSettings: View {
             }
             AddRow(title: "Invite Someone") { inviting = true }
         } header: {
-            Text("People")
+            GlassHeader("People")
         } footer: {
-            Text(settings.members.isEmpty ? "Invite the people you live with." : "Members share everything. Guests see only the pages you choose.")
+            GlassFooter(settings.members.isEmpty ? "Invite the people you live with." : "Members share everything. Guests see only the pages you choose.")
         }
         if !settings.invites.isEmpty {
-            Section("Waiting to Join") {
+            Section {
                 ForEach(settings.invites) { invite in
                     let role = invite.role == "member" ? "Member" : "Guest"
                     let expires = (ISO8601.parse(invite.expiresAt) ?? Date()).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
@@ -58,6 +58,8 @@ struct HouseholdSettings: View {
                         LabeledContent("\(role) Invite", value: "Expires \(expires)")
                     }
                 }
+            } header: {
+                GlassHeader("Waiting to Join")
             }
         }
     }
@@ -73,13 +75,13 @@ private struct MemberPage: View {
         let settings = model.settings
         if let person = settings?.members.first(where: { $0.id == id }) {
             let first = person.name.split(separator: " ").first.map(String.init) ?? person.name
-            Form {
+            GlassForm {
                 Section {
                     LabeledContent("Email") { Text(person.email).textSelection(.enabled) }
                     LabeledContent("Role", value: person.role == "guest" ? "Guest" : "Member")
                 }
                 if person.role == "guest" {
-                    PageChoice(pages: settings?.pages ?? [], chosen: person.pages ?? []) { next in
+                    PageChoice(pages: settings?.pages ?? [], chosen: person.pages ?? [], onWallpaper: true) { next in
                         Task {
                             await model.send("household/members", "PATCH", ["id": .string(person.id), "pages": .array(next.map(JSONValue.string))]) { s in
                                 s.members = s.members.map { $0.id == person.id ? HomeSettings.Member(id: $0.id, name: $0.name, email: $0.email, role: $0.role, pages: next) : $0 }
@@ -95,8 +97,7 @@ private struct MemberPage: View {
                 ErrorSection()
             }
             .calmChange(model.settings)
-            .navigationTitle(person.name)
-            .navigationBarTitleDisplayMode(.inline)
+            .glassTitle(person.name)
         }
     }
 }
@@ -197,10 +198,11 @@ private struct InviteSheet: View {
 private struct PageChoice: View {
     let pages: [HomeSettings.Named]
     let chosen: [String]
+    var onWallpaper = false
     let change: ([String]) -> Void
 
     var body: some View {
-        Section("Pages They See") {
+        Section {
             ForEach(pages) { page in
                 let on = chosen.contains(page.id)
                 Button {
@@ -212,6 +214,8 @@ private struct PageChoice: View {
                 }
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
+        } header: {
+            if onWallpaper { GlassHeader("Pages They See") } else { Text("Pages They See") }
         }
     }
 }

@@ -1,155 +1,296 @@
 import PhotosUI
 import SwiftUI
 
-/// Theme, background, accent, and tiles on this screen, with the background saved for every screen this person uses.
+/// Background, theme and accent, with a small dashboard on top that shows each choice as it is made. The background is
+/// saved for every screen this person uses; theme and accent are this device's.
 struct AppearanceSettings: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var size
     @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
-    @AppStorage(Haptics.key) private var haptics = true
 
     var body: some View {
-        Form {
+        let options = BackgroundOption.choices(dark: scheme == .dark)
+        let custom = !options.contains { $0.matches(app.background) }
+        GlassForm {
             Section {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach([ThemePreference.light, .dark, .system]) { option in
-                        ThemeChoice(option: option, chosen: theme == option) { Haptics.tick(); theme = option }
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(.vertical, 8)
+                LivePreview(background: app.background, photo: app.photo)
+                    .frame(height: size == .regular ? 240 : 164)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
             Section {
-                NavigationLink { BackgroundPage() } label: { LabeledContent("Background", value: BackgroundPage.name(app.background)) }
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Accent")
-                    HStack(spacing: 0) {
-                        ForEach(Accent.allCases) { option in
-                            AccentDot(option: option, chosen: accent == option) { Haptics.tick(); accent = option }.frame(maxWidth: .infinity)
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: Space.s) {
+                        if custom {
+                            Thumbnail(name: BackgroundPage.name(app.background), selected: true) { BackgroundPreview(background: app.background, photo: app.photo) }
+                        }
+                        ForEach(options) { option in
+                            Button { app.pick(option) } label: {
+                                Thumbnail(name: option.name, selected: option.matches(app.background)) { BackgroundPreview(background: option.background) }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(option.matches(app.background) ? .isSelected : [])
                         }
                     }
+                    .scrollTargetLayout()
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.xs)
                 }
-                .padding(.vertical, 4)
+                .scrollIndicators(.hidden)
+                .scrollTargetBehavior(.viewAligned)
+                .listRowInsets(EdgeInsets())
+                NavigationLink { BackgroundPage() } label: { Label("Photo or Gradient", systemImage: "photo.on.rectangle") }
+            } header: {
+                GlassHeader("Background")
             }
             Section {
-                Toggle("Haptics", isOn: $haptics)
+                LabeledContent {
+                    Picker("Theme", selection: $theme) {
+                        ForEach([ThemePreference.light, .dark, .system]) { Text($0 == .system ? "Auto" : $0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                } label: {
+                    Label("Theme", systemImage: "circle.lefthalf.filled")
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Label("Accent", systemImage: "paintbrush.pointed")
+                    AccentRow(accent: $accent)
+                }
+                .padding(.vertical, Space.xxs)
             }
             Section {
-                NavigationLink("Advanced") { AppearanceAdvanced() }
+                NavigationLink { AppearanceAdvanced() } label: { Label("Advanced", systemImage: "slider.horizontal.3") }
             }
         }
+        .listSectionSpacing(Space.l)
         .calmChange(theme)
         .calmChange(accent)
+        .calmChange(custom)
     }
 }
 
-/// Light, dark, or automatic, each a small screen of itself with a tick under it, as Display & Brightness shows them.
-private struct ThemeChoice: View {
-    let option: ThemePreference
-    let chosen: Bool
-    let action: () -> Void
-    @ScaledMetric(relativeTo: .body) private var width = 58.0
+/// The dashboard in miniature on the current background: the greeting and a row of tiles, one lit in the accent.
+private struct LivePreview: View {
+    let background: SyncedBackground
+    let photo: UIImage?
+    @AppStorage(Accent.key) private var accent = Accent.neutral
 
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
-                HStack(spacing: 0) {
-                    if option != .dark { screen(dark: false) }
-                    if option != .light { screen(dark: true) }
-                }
-                .frame(width: width, height: width * 2)
-                .clipShape(.rect(cornerRadius: width * 0.22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: width * 0.22, style: .continuous).strokeBorder(Color.primary.opacity(0.15)))
-                Text(option == .system ? "Automatic" : option.title).font(.subheadline)
-                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.tertiaryLabel)))
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(option == .system ? "Automatic" : option.title)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
+    private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
     }
 
-    private func screen(dark: Bool) -> some View {
-        let tile = dark ? Color.white.opacity(0.16) : Color.black.opacity(0.08)
-        return (dark ? Color(white: 0.08) : Color(white: 0.97))
-            .overlay(alignment: .top) {
-                VStack(spacing: width * 0.06) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        HStack(spacing: width * 0.06) {
-                            RoundedRectangle(cornerRadius: width * 0.06).fill(tile)
-                            RoundedRectangle(cornerRadius: width * 0.06).fill(tile)
-                        }
-                        .frame(height: width * 0.32)
-                    }
+    var body: some View {
+        let tile = RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            BackgroundPreview(background: background, photo: photo, dashboard: false)
+                .id(background)
+                .transition(.opacity)
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text(greeting).font(.title2.bold()).environment(\.colorScheme, Wallpaper.isDark(background, scheme: .light) ? .dark : .light)
+                HStack(spacing: Space.xs) {
+                    tile.fill(TileTone.litGradient(accent.color ?? .tile(nil))).overlay(alignment: .bottomLeading) { label("Pendants", "On", ink: .litInk) }
+                    tile.fill(.regularMaterial).overlay(alignment: .bottomLeading) { label("Front door", "Locked", ink: .primary) }
+                    tile.fill(.regularMaterial).overlay(alignment: .bottomLeading) { label("Fan", "Off", ink: .primary) }
                 }
-                .frame(width: width - width * 0.24)
-                .padding(.top, width * 0.3)
+                .frame(maxWidth: 440)
+                .frame(height: 84)
             }
-            .frame(width: option == .system ? width / 2 : width, alignment: dark ? .trailing : .leading)
+            .padding(Space.l)
+        }
+        .clipShape(Radius.card())
+        .overlay(Radius.card().strokeBorder(.white.opacity(0.22)))
+        .shadow(color: .black.opacity(0.14), radius: 16, y: 8)
+        .animation(Motion.gentle, value: background)
+        .animation(Motion.snappy, value: accent)
+        .accessibilityHidden(true)
+    }
+
+    private func label(_ title: String, _ state: String, ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(state).font(.subheadline.bold())
+            Text(title).font(.caption2).opacity(0.7)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(ink)
+        .padding(Space.s)
+    }
+}
+
+/// A background at the size of a small phone screen, over its name, ringed when it is the current one.
+private struct Thumbnail<Preview: View>: View {
+    let name: String
+    let selected: Bool
+    @ViewBuilder var preview: Preview
+    @ScaledMetric(relativeTo: .body) private var width = 80.0
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        VStack(spacing: Space.xs) {
+            Color.clear
+                .frame(width: width, height: width * 1.4)
+                .overlay { preview }
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
+                .padding(4)
+                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary, lineWidth: 2.5).opacity(selected ? 1 : 0) }
+                .scaleEffect(selected ? 1 : 0.96)
+            Text(name).font(.footnote.weight(selected ? .semibold : .regular)).foregroundStyle(selected ? .primary : .secondary).lineLimit(1)
+        }
+        .frame(width: width + 8)
+        .animation(Motion.snappy, value: selected)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+    }
+}
+
+/// Every accent as a dot, the chosen one ringed. Neutral is ink.
+private struct AccentRow: View {
+    @Binding var accent: Accent
+    @ScaledMetric(relativeTo: .body) private var size = 26.0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Accent.allCases) { option in
+                let chosen = accent == option
+                Button { Haptics.tick(); accent = option } label: {
+                    Circle()
+                        .fill((option.color ?? .primary).gradient)
+                        .frame(width: size, height: size)
+                        .padding(4)
+                        .overlay(Circle().strokeBorder(option.color ?? .primary, lineWidth: chosen ? 2 : 0))
+                        .scaleEffect(chosen ? 1 : 0.88)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
+        .animation(Motion.snappy, value: accent)
+    }
+}
+
+/// A background someone can pick, with the gradient body the server saves for a gradient.
+@MainActor
+struct BackgroundOption: Identifiable {
+    let id: String
+    let name: String
+    let background: SyncedBackground
+    var gradient: JSONValue?
+
+    static func choices(dark: Bool) -> [BackgroundOption] {
+        let presets = BackgroundPage.presets.filter { dark || !BackgroundPage.meshes.contains($0.id) }.map {
+            BackgroundOption(id: $0.id, name: $0.name, background: SyncedBackground(wallpaper: $0.id, gradient: nil, photo: nil))
+        }
+        let samples = BackgroundPage.samples.map { sample in
+            let made = BackgroundPage.gradient(id: sample.name.lowercased(), name: sample.name, colors: sample.colors)
+            return BackgroundOption(id: sample.name.lowercased(), name: sample.name, background: made.background, gradient: made.json)
+        }
+        return presets + samples
+    }
+
+    func matches(_ current: SyncedBackground) -> Bool {
+        background.wallpaper == current.wallpaper && (current.wallpaper != "gradient" || background.gradient?.colors == current.gradient?.colors)
+    }
+}
+
+/// A background drawn small: the Lake photo unblurred, anything else as the wallpaper draws it, with a faint dashboard on it
+/// so even the plainest still reads as a screen.
+struct BackgroundPreview: View {
+    let background: SyncedBackground
+    var photo: UIImage?
+    var dashboard = true
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if background.wallpaper == "lake" {
+                    Image("Lake").resizable().scaledToFill()
+                } else if background.wallpaper == "photo", let photo {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                } else {
+                    Wallpaper(background: background, photo: nil)
+                }
+            }
+            .overlay { if dashboard { silhouette } }
             .clipped()
     }
-}
 
-/// One accent as a dot, ringed when chosen. Neutral is ink.
-private struct AccentDot: View {
-    let option: Accent
-    let chosen: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Circle()
-                .fill(option.color ?? .primary)
-                .frame(width: 26, height: 26)
-                .padding(4)
-                .overlay(Circle().strokeBorder(option.color ?? .primary, lineWidth: chosen ? 2 : 0))
-                .frame(minWidth: 36, minHeight: 44)
-                .contentShape(.rect)
+    private var silhouette: some View {
+        let ink = Wallpaper.isDark(background, scheme: scheme) ? Color.white.opacity(0.26) : Color.black.opacity(0.07)
+        return GeometryReader { proxy in
+            let unit = proxy.size.width
+            VStack(alignment: .leading, spacing: unit * 0.06) {
+                Capsule().fill(ink).frame(width: unit * 0.42, height: unit * 0.07)
+                Grid(horizontalSpacing: unit * 0.06, verticalSpacing: unit * 0.06) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        GridRow {
+                            ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: unit * 0.07, style: .continuous).fill(ink).aspectRatio(1, contentMode: .fit) }
+                        }
+                    }
+                }
+            }
+            .padding(unit * 0.12)
+            .padding(.top, unit * 0.06)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(option.title)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityHidden(true)
     }
 }
 
-/// Tiles and pages by time of day, which most screens never change.
+extension AppModel {
+    func pick(_ option: BackgroundOption) {
+        Haptics.tick()
+        Task {
+            do { try await choose(option.background, gradient: option.gradient) } catch { Haptics.error() }
+        }
+    }
+}
+
+/// Haptics, tiles and pages by time of day, which most screens never change.
 private struct AppearanceAdvanced: View {
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
+    @AppStorage(Haptics.key) private var haptics = true
 
     var body: some View {
         let shown = opacity > 0 ? opacity : style.opacity
-        Form {
+        GlassForm {
             Section {
                 Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
                     ForEach(TileStyle.allCases) { Text($0.title).tag($0) }
                 }
                 VStack(spacing: 6) {
-                    LabeledContent("Opacity") { Text("\(Int((shown * 100).rounded()))%").monospacedDigit() }
+                    LabeledContent("Opacity") { Text("\(Int((shown * 100).rounded()))%").monospacedDigit().contentTransition(.numericText()) }
                     Slider(value: Binding(get: { shown }, set: { opacity = $0 }), in: 0.1...1, step: 0.05)
                         .accessibilityLabel("Tile opacity")
                 }
             } header: {
-                Text("Tiles")
+                GlassHeader("Tiles")
             } footer: {
-                Text("How much of the background shows through tiles that are off. Choosing a style resets it.")
+                GlassFooter("How much background shows through tiles that are off.")
+            }
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                Section { Toggle("Haptics", isOn: $haptics) }
             }
             PageTimes()
         }
         .calmChange(style)
-        .navigationTitle("Advanced")
-        .navigationBarTitleDisplayMode(.inline)
+        .glassTitle("Advanced")
     }
 }
 
-/// The background on every screen: presets, gradients, your own gradient or photo, and how a photo is softened.
-private struct BackgroundPage: View {
+/// A photo or a gradient of your own as the background, how a photo is softened, and whether the household shares it.
+struct BackgroundPage: View {
     @Environment(AppModel.self) private var app
     @Environment(SettingsModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
     @State private var picked: PhotosPickerItem?
     @State private var choosingPhoto = false
     @State private var uploading = false
@@ -159,12 +300,13 @@ private struct BackgroundPage: View {
     @State private var blur = 8.0
     @State private var dim = 0.15
 
-    private static let presets: [(id: String, name: String)] = [
+    static let presets: [(id: String, name: String)] = [
         ("lake", "Lake"), ("studio", "Studio"), ("linen", "Linen"), ("slate", "Slate"),
         ("graphite", "Graphite"), ("nightfall", "Nightfall"), ("orchid", "Orchid"), ("blush", "Blush"),
     ]
-    private static let meshes: Set = ["graphite", "nightfall", "orchid", "blush"]
-    private static let samples: [(name: String, colors: [String])] = [("Ocean", ["#0f2a5c", "#7fb2f0"]), ("Forest", ["#1d3b2a", "#a9c5a0"]), ("Sunset", ["#9a3412", "#fdba74"])]
+    /// Presets that drift, drawn only in dark mode.
+    static let meshes: Set = ["graphite", "nightfall", "orchid", "blush"]
+    static let samples: [(name: String, colors: [String])] = [("Ocean", ["#0f2a5c", "#7fb2f0"]), ("Forest", ["#1d3b2a", "#a9c5a0"]), ("Sunset", ["#9a3412", "#fdba74"])]
 
     static func name(_ background: SyncedBackground) -> String {
         switch background.wallpaper {
@@ -186,46 +328,25 @@ private struct BackgroundPage: View {
     }
 
     var body: some View {
-        let dark = scheme == .dark
         let current = app.background
-        let own = current.wallpaper == "gradient" && !Self.samples.contains { $0.colors == current.gradient?.colors }
-        Form {
-            grid("Presets", footer: dark ? nil : "Graphite, Nightfall, Orchid and Blush drift in dark mode.") {
-                ForEach(Self.presets.filter { dark || !Self.meshes.contains($0.id) }, id: \.id) { preset in
-                    swatch(preset.name, selected: current.wallpaper == preset.id) { preview(preset.id, dark: dark) } action: {
-                        choose(SyncedBackground(wallpaper: preset.id, gradient: nil, photo: nil), gradient: nil)
-                    }
+        GlassForm {
+            Section {
+                Button(uploading ? "Uploading…" : current.wallpaper == "photo" ? "Choose Another Photo…" : "Choose Photo…") { choosingPhoto = true }.disabled(uploading)
+                if current.wallpaper == "photo" {
+                    slider("Blur", "\(Int(blur)) pt", $blur, 0...24, 1)
+                    slider("Dim", "\(Int((dim * 100).rounded()))%", $dim, 0...0.7, 0.05)
                 }
-            }
-            grid("Gradients", footer: nil) {
-                ForEach(Self.samples, id: \.name) { sample in
-                    let made = Self.gradient(id: sample.name.lowercased(), name: sample.name, colors: sample.colors)
-                    swatch(sample.name, selected: current.wallpaper == "gradient" && current.gradient?.colors == sample.colors) { Wallpaper(background: made.background, photo: nil) } action: {
-                        choose(made.background, gradient: made.json)
-                    }
-                }
-                if own { swatch("My Gradient", selected: true) { Wallpaper(background: current, photo: nil) } action: {} }
-                if current.wallpaper == "photo", let photo = app.photo {
-                    swatch("Photo", selected: true) { Image(uiImage: photo).resizable().scaledToFill() } action: {}
-                }
+            } header: {
+                GlassHeader("Photo")
+            } footer: {
+                if let error { GlassFooter(error, color: .red) }
             }
             Section {
                 ColorPicker("Top", selection: $top, supportsOpacity: false)
                 ColorPicker("Bottom", selection: $bottom, supportsOpacity: false)
                 Button("Use These Colours") { chooseOwnGradient() }
             } header: {
-                Text("Your Gradient")
-            }
-            Section {
-                Button(uploading ? "Uploading…" : "Choose Photo…") { choosingPhoto = true }.disabled(uploading)
-                if current.wallpaper == "photo" {
-                    slider("Blur", "\(Int(blur)) pt", $blur, 0...24, 1)
-                    slider("Dim", "\(Int((dim * 100).rounded()))%", $dim, 0...0.7, 0.05)
-                }
-            } header: {
-                Text("Your Photo")
-            } footer: {
-                Text(error ?? "Moving backgrounds hold still when Reduce Motion is on.").foregroundStyle(error == nil ? Color.secondary : .red)
+                GlassHeader("Gradient")
             }
             if model.settings?.owner == true {
                 Section {
@@ -233,15 +354,14 @@ private struct BackgroundPage: View {
                         Task { await model.send("background", "PATCH", ["share": .bool(share)]) { $0.shareBackground = share } }
                     }))
                 } footer: {
-                    Text("Everyone in your home sees this background.")
+                    GlassFooter("Everyone in your home sees this background.")
                 }
             }
         }
         .calmChange(app.background)
         .calmChange(error)
         .calmChange(uploading)
-        .navigationTitle("Background")
-        .navigationBarTitleDisplayMode(.inline)
+        .glassTitle("Photo or Gradient")
         .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images)
         .onAppear {
             blur = app.background.photo?.blur ?? 8
@@ -251,43 +371,10 @@ private struct BackgroundPage: View {
         .onChange(of: picked) { _, item in if let item { upload(item) } }
     }
 
-    private func grid(_ title: String, footer: String?, @ViewBuilder items: () -> some View) -> some View {
-        Section {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12, alignment: .top)], alignment: .leading, spacing: 14, content: items)
-                .padding(.vertical, 8)
-        } header: {
-            Text(title)
-        } footer: {
-            if let footer { Text(footer) }
-        }
-    }
-
     private func slider(_ title: String, _ value: String, _ amount: Binding<Double>, _ range: ClosedRange<Double>, _ step: Double) -> some View {
         VStack(spacing: 6) {
             LabeledContent(title) { Text(value).monospacedDigit() }
             Slider(value: amount, in: range, step: step) { if !$0 { tunePhoto() } }.accessibilityLabel(title)
-        }
-    }
-
-    private func swatch(_ name: String, selected: Bool, @ViewBuilder preview: () -> some View, action: @escaping () -> Void) -> some View {
-        Button(action: action) { SwatchTile(name: name, selected: selected, preview: preview) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(name)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    /// Each preset as the web's swatch draws it, rather than the full background squeezed down.
-    @ViewBuilder private func preview(_ id: String, dark: Bool) -> some View {
-        let stills: [String: (top: String, bottom: String, glow: String)] = dark
-            ? ["studio": ("#0d0e0f", "#0d0e0f", "#3c3d3f"), "linen": ("#120f0c", "#120f0c", "#47403a"), "slate": ("#0b0e13", "#0b0e13", "#2f3a47")]
-            : ["studio": ("#fdfdfe", "#f4f5f6", "#ffffff"), "linen": ("#f7f3ee", "#e6ddd2", "#ffffff"), "slate": ("#f0f3f7", "#dbe1e9", "#ffffff")]
-        if id == "lake" {
-            Image("Lake").resizable().scaledToFill()
-        } else if let still = stills[id] {
-            LinearGradient(colors: [Color(hex: still.top), Color(hex: still.bottom)], startPoint: .top, endPoint: .bottom)
-                .overlay(RadialGradient(colors: [Color(hex: still.glow), Color(hex: still.glow).opacity(0)], center: .top, startRadius: 0, endRadius: 110))
-        } else {
-            Wallpaper(background: SyncedBackground(wallpaper: id, gradient: nil, photo: nil), photo: nil).environment(\.colorScheme, .dark)
         }
     }
 
@@ -331,28 +418,6 @@ private struct BackgroundPage: View {
     }
 }
 
-/// A background as a small swatch of itself over its name, ringed in the accent when chosen.
-private struct SwatchTile<Preview: View>: View {
-    let name: String
-    let selected: Bool
-    @ViewBuilder var preview: Preview
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        VStack(spacing: 6) {
-            Color.clear
-                .aspectRatio(3 / 4, contentMode: .fit)
-                .overlay { preview }
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
-                .padding(3)
-                .overlay { if selected { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.tint, lineWidth: 2.5) } }
-            Text(name).font(.footnote).foregroundStyle(selected ? .primary : .secondary)
-        }
-        .contentShape(.rect)
-    }
-}
-
 /// Pages this screen shows by time of day. A window starts its page and hands back to the first page when it ends.
 private struct PageTimes: View {
     @Environment(HomeStore.self) private var store
@@ -376,9 +441,9 @@ private struct PageTimes: View {
                 AddRow(title: "Add Time") { rules.append(PageRule(pageId: pages[pages.count - 1].id, from: "22:00", to: "07:00")) }
             }
         } header: {
-            Text("Pages by Time of Day")
+            GlassHeader("Pages by Time of Day")
         } footer: {
-            Text(pages.count > 1 ? "This screen shows a page while its time lasts, then goes back to the first page." : "Add a second dashboard page, such as Night, to switch pages by time.")
+            GlassFooter(pages.count > 1 ? "A page shows while its time lasts, then the first page returns." : "Add a second dashboard page, such as Night, to switch pages by time.")
         }
         .calmChange(rules)
         .onChange(of: rules) { _, next in PageSchedule.rules = next }

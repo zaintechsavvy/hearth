@@ -9,71 +9,73 @@ struct ExtrasSettings: View {
     @State private var note: String?
 
     var body: some View {
-        Form {
+        GlassForm {
             Section {
-                ExtraRow(title: "Garage", detail: "Opens, then offers Close", symbol: "door.garage.open", tint: .orange) { await garage() }
-                ExtraRow(title: "Fan Timer", detail: "Runs for 15 minutes", symbol: "fan.fill", tint: .teal) { await fan() }
-                ExtraRow(title: "Doorbell", detail: "Rings the front door", symbol: "bell.fill", tint: .pink) { await doorbell() }
-                ExtraRow(title: "Timer", detail: "A 5 minute tea timer", symbol: "timer", tint: .orange) { await timer() }
+                ExtraRow(title: "Garage", detail: "Opens, then offers Close", symbol: "door.garage.open") { await garage() }
+                ExtraRow(title: "Fan Timer", detail: "Runs for 15 minutes", symbol: "fan") { await fan() }
+                ExtraRow(title: "Doorbell", detail: "Rings the front door", symbol: "bell") { await doorbell() }
+                ExtraRow(title: "Timer", detail: "A 5 minute tea timer", symbol: "timer") { await timer() }
                 Button("End All Live Activities", role: .destructive) { LiveActivityCenter.endAll() }
             } header: {
-                Text("Live Activities")
+                GlassHeader("Live Activities")
             } footer: {
-                Text("On the Lock Screen and in the Dynamic Island.")
+                GlassFooter("On the Lock Screen and in the Dynamic Island.")
             }
             Section {
                 ForEach(TestNotification.allCases) { kind in
-                    ExtraRow(title: kind.title, detail: kind.detail, symbol: kind.symbol, tint: .blue) { await send(kind) }
+                    ExtraRow(title: kind.title, detail: kind.detail, symbol: kind.symbol) { await send(kind) }
                 }
             } header: {
-                Text("Notifications")
+                GlassHeader("Notifications")
             } footer: {
-                Text(note ?? "Each arrives in five seconds. Lock the screen to see it there.")
+                GlassFooter(note ?? "Each arrives in five seconds. Lock the screen to see it there.")
             }
-            Section("Where to Find Them") {
+            Section {
                 ForEach(Self.guides, id: \.title) { guide in
                     NavigationLink {
-                        List {
+                        GlassForm {
                             ForEach(Array(guide.steps.enumerated()), id: \.offset) { index, step in
-                                Label { Text(step) } icon: { Text("\(index + 1)").font(.body.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary) }
+                                Label { Text(step) } icon: { Text("\(index + 1)").font(.body.monospacedDigit().weight(.semibold)) }
                             }
                         }
-                        .navigationTitle(guide.title)
-                        .navigationBarTitleDisplayMode(.inline)
+                        .labelStyle(OutlineLabel())
+                        .glassTitle(guide.title)
                     } label: {
-                        Label { Text(guide.title) } icon: { SettingsChip(symbol: guide.symbol, color: guide.color) }
+                        Label(guide.title, systemImage: guide.symbol)
                     }
                 }
+            } header: {
+                GlassHeader("Where to Find Them")
             }
         }
         .calmChange(note)
     }
 
-    private static let guides: [(title: String, symbol: String, color: Color, steps: [String])] = [
-        ("Widgets", "square.grid.2x2.fill", .blue, [
+    private static let guides: [(title: String, symbol: String, steps: [String])] = [
+        ("Widgets", "square.grid.2x2", [
             "On the Home Screen, touch and hold an empty spot.",
             "Tap Edit at the top left, then Add Widget.",
             "Search for Hearth and add any of its ten widgets.",
             "Touch and hold one and tap Edit Widget to choose what it shows.",
             "StandBy shows the small ones on an iPhone charging on its side.",
         ]),
-        ("Lock Screen", "lock.rectangle.fill", .indigo, [
+        ("Lock Screen", "lock.rectangle", [
             "Lock with Device, Lock (⌘L) and wake with ⇧⌘H.",
             "Touch and hold the Lock Screen, then tap Customize.",
             "Tap Add Widgets under the clock, then Hearth.",
             "Tap Device, Garage or gate, Door lock, Thermostat or Camera.",
         ]),
-        ("Control Center", "switch.2", .gray, [
+        ("Control Center", "switch.2", [
             "Drag down from the top right corner.",
             "Touch and hold an empty spot, then tap Add a Control.",
             "Search for Hearth and pick Light or switch, Garage door, Door lock, Scene, Thermostat or Thermostat preset.",
         ]),
-        ("Siri & Shortcuts", "mic.fill", .pink, [
+        ("Siri & Shortcuts", "mic", [
             "In Shortcuts, tap Library, then Hearth, for its ready-made shortcuts. Tap one to run it.",
             "For its actions, tap +, then Editor, and search for Hearth.",
             "Siri understands \u{201C}Open the garage in Hearth\u{201D} and \u{201C}Turn off the Kitchen lights with Hearth\u{201D}.",
         ]),
-        ("Focus Filter", "moon.fill", .purple, [
+        ("Focus Filter", "moon", [
             "On an iPhone, open Settings, then Focus, and pick a Focus such as Sleep.",
             "Tap Add Filter, then Hearth, and choose a page.",
             "The simulator has no Focus settings. In Shortcuts, search the actions for Set Hearth Focus Filter to see it.",
@@ -213,7 +215,6 @@ private struct ExtraRow: View {
     let title: String
     let detail: String
     let symbol: String
-    let tint: Color
     let action: () async -> Void
     @State private var busy = false
 
@@ -227,7 +228,7 @@ private struct ExtraRow: View {
             }
         } label: {
             Label { TwoLine(title: title, detail: detail).foregroundStyle(.primary) } icon: {
-                SettingsChip(symbol: symbol, color: tint).symbolEffect(.pulse, isActive: busy)
+                Image(systemName: symbol).symbolEffect(.pulse, isActive: busy)
             }
         }
         .disabled(busy)
