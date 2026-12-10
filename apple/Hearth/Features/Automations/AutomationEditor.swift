@@ -3,7 +3,8 @@ import SwiftUI
 /// One rule written as sentences: when it starts, only if, and then each step, every choice a token in the prose. Unlocking and opening are left to people.
 struct AutomationEditor: View {
     @State var rule: Automation
-    let hasLocation: Bool
+    let location: HomeLocation?
+    let sun: SunTimes?
     @Environment(HomeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
@@ -18,7 +19,7 @@ struct AutomationEditor: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     TextField("Name this automation", text: $rule.name)
                         .font(.title2.weight(.medium))
                         .textInputAutocapitalization(.sentences)
@@ -37,11 +38,20 @@ struct AutomationEditor: View {
                         }
                         if rule.actions.count < 12 { addStep }
                     }
-                    if rule.trigger.type == "sun", !hasLocation {
-                        Label("Set your home's location in Hearth on the web so it knows when the sun rises and sets.", systemImage: "mappin.slash")
-                            .font(.footnote).foregroundStyle(.orange).padding(.horizontal, 4)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        if rule.trigger.type == "sun" {
+                            if let location {
+                                Label(sunWords(location), systemImage: "mappin.and.ellipse")
+                            } else {
+                                Label("Set your home's location in Hearth on the web so it knows when the sun rises and sets.", systemImage: "mappin.slash").foregroundStyle(.orange)
+                            }
+                        }
+                        if let status { Label(status, systemImage: "clock.arrow.circlepath") }
+                        Text("Unlocking and opening are left to people.")
                     }
-                    Text("Unlocking and opening are left to people.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, Space.xxs)
                     if let error { Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red).padding(.horizontal, 4) }
                     if !rule.isNew {
                         Button("Delete automation", role: .destructive) { deleting = true }
@@ -53,7 +63,9 @@ struct AutomationEditor: View {
                             }
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.m)
+                .padding(.bottom, Space.xl)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
                 .animation(.smooth, value: rule)
@@ -73,9 +85,22 @@ struct AutomationEditor: View {
         .presentationSizing(.form)
     }
 
+    /// Where the sun times come from, and today's, for a rule that starts on one.
+    private func sunWords(_ location: HomeLocation) -> String {
+        guard let sun, let rise = ISO8601.parse(sun.sunrise), let set = ISO8601.parse(sun.sunset) else { return location.name }
+        return "\(location.name): sunrise \(rise.formatted(date: .omitted, time: .shortened)), sunset \(set.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private var status: String? {
+        if rule.enabled, let snoozed = rule.snoozedUntil.flatMap(ISO8601.parse), snoozed > Date() {
+            return "Snoozed until \(snoozed.formatted(.dateTime.weekday(.abbreviated).hour().minute()))"
+        }
+        return rule.lastRun.flatMap(ISO8601.parse).map { "Last ran \($0.formatted(.dateTime.weekday(.abbreviated).hour().minute()))" }
+    }
+
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 14) { content() }
-            .padding(18)
+        VStack(alignment: .leading, spacing: Space.m) { content() }
+            .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: Tiles.radius, style: .continuous).fill(.primary.opacity(0.05)))
     }
