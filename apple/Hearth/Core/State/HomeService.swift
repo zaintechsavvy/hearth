@@ -58,21 +58,6 @@ enum HomeService {
         }
     }
 
-    /// The latest Activity: the demo home's from the app, or the server's, which the app shares with the extensions.
-    static func activity(room: String? = nil) async throws -> [ActivityEntry] {
-        let entries: [ActivityEntry]
-        if let store, case .demo(let demo) = store.backend {
-            entries = demo.activity.filter { !demo.quiet.contains($0.deviceId ?? "") }
-        } else {
-            switch AppGroup.connection {
-            case .server(let url): return try await client(url).activity(before: nil, room: room).entries
-            case .demo: entries = AppGroup.cachedActivity()
-            case .signedOut: throw signedOut
-            }
-        }
-        return room.map { room in entries.filter { $0.room == room } } ?? entries
-    }
-
     /// Saves the change for the widget or control that asked, which reloads as soon as the intent returns, before the
     /// app's own debounced save, and while the app is in the background.
     private static func share(_ store: HomeStore) {

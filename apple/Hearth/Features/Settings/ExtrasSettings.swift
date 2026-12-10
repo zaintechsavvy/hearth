@@ -55,20 +55,20 @@ struct ExtrasSettings: View {
         ("Widgets", "square.grid.2x2", [
             "On the Home Screen, touch and hold an empty spot.",
             "Tap Edit at the top left, then Add Widget.",
-            "Search for Hearth and add any of its ten widgets.",
-            "Touch and hold one and tap Edit Widget to choose what it shows.",
+            "Search for Hearth and add it in any size.",
+            "Touch and hold it and tap Edit Widget to choose what it controls.",
             "StandBy shows the small ones on an iPhone charging on its side.",
         ]),
         ("Lock Screen", "lock.rectangle", [
             "Lock with Device, Lock (⌘L) and wake with ⇧⌘H.",
             "Touch and hold the Lock Screen, then tap Customize.",
             "Tap Add Widgets under the clock, then Hearth.",
-            "Tap Device, Garage or gate, Door lock, Thermostat or Camera.",
+            "Tap the circle, rectangle or line, then Edit Widget to choose what it controls.",
         ]),
         ("Control Center", "switch.2", [
             "Drag down from the top right corner.",
             "Touch and hold an empty spot, then tap Add a Control.",
-            "Search for Hearth and pick Light or switch, Garage door, Door lock, Scene, Thermostat or Thermostat preset.",
+            "Search for Hearth and pick Accessory or Scene.",
         ]),
         ("Siri & Shortcuts", "mic", [
             "In Shortcuts, tap Library, then Hearth, for its ready-made shortcuts. Tap one to run it.",
