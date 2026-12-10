@@ -146,7 +146,7 @@ private struct AppearanceAdvanced: View {
 }
 
 /// The background on every screen: presets, gradients, your own gradient or photo, and how a photo is softened.
-private struct BackgroundPage: View {
+struct BackgroundPage: View {
     @Environment(AppModel.self) private var app
     @Environment(SettingsModel.self) private var model
     @Environment(\.colorScheme) private var scheme

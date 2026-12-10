@@ -119,7 +119,9 @@ private struct SettingsContainer: View {
 
     var body: some View {
         Group {
-            if size == .regular {
+            if let style = SettingsStyle.launch {
+                SettingsPrototype(style: style, shows: shows)
+            } else if size == .regular {
                 NavigationSplitView {
                     SettingsList(groups: groups, selection: $selection)
                 } detail: {
@@ -254,7 +256,7 @@ struct Monogram: View {
 }
 
 /// A section's page, titled in the navigation bar.
-private struct SettingsDetail: View {
+struct SettingsDetail: View {
     let section: SettingsSection
 
     var body: some View {
