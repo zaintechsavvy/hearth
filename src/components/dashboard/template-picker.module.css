@@ -117,9 +117,9 @@
   .templates { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* On a phone it spans the screen above the tab bar. */
+/* On a phone it spans the screen. */
 @media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
-  .undoBar { left: var(--space-3); right: var(--space-3); bottom: calc(env(safe-area-inset-bottom) + 84px); transform: none; animation: none; }
+  .undoBar { left: var(--space-3); right: var(--space-3); transform: none; animation: none; }
   .undoLabel { flex: 1; }
 }
 
