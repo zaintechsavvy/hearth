@@ -160,15 +160,17 @@ struct HoldButton: View {
     var holds = true
     let action: () -> Void
     @State private var hold = HoldState()
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let dark = scheme == .dark
         HoldLabel(word: verb, state: hold)
             .font(.headline.weight(.medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(dark ? .black : .white)
             .frame(maxWidth: 260, minHeight: 50)
             .padding(.horizontal, 20)
-            .background { HoldFill(state: hold, shape: Capsule(), color: .white.opacity(0.22)) }
-            .glassEffect(.regular.tint(.onInk).interactive(), in: .capsule)
+            .background { HoldFill(state: hold, shape: Capsule(), color: dark ? .black.opacity(0.16) : .white.opacity(0.22)) }
+            .glassEffect(.regular.tint(dark ? .white : .onInk).interactive(), in: .capsule)
             .contentShape(.capsule)
             .onTapGesture { if !holds { Haptics.tap(); action() } }
             .accessibilityElement(children: .ignore)
