@@ -183,4 +183,5 @@ extension EnvironmentValues {
     @Entry var selectTab = EnvironmentAction<AppTab> { _ in }
     @Entry var homeRoom: Binding<String?> = .constant(nil)
     @Entry var homeWelcoming: Binding<Bool> = .constant(false)
+    @Entry var homeEditing: Binding<Bool> = .constant(false)
 }
