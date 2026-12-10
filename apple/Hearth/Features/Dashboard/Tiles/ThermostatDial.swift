@@ -243,7 +243,7 @@ struct ThermostatGlow: View {
                     TimelineView(.animation) { context in
                         light(pulse.up ? Self.warm : Self.cool, top: pulse.up, proxy.size)
                             .opacity(pulse.opacity(at: context.date))
-                            .blendMode(scheme == .dark ? .screen : .plusLighter)
+                            .blendMode(scheme == .dark ? .screen : .normal)
                     }
                 }
             }
