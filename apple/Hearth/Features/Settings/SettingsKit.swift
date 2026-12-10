@@ -95,7 +95,7 @@ private struct WallpaperInk: ViewModifier {
     func body(content: Content) -> some View {
         let onDark = Wallpaper.isDark(app.background, scheme: scheme)
         let ink = onDark ? Color.white : Color(uiColor: .label)
-        content.foregroundColor(secondary ? ink.opacity(onDark ? 0.72 : 0.6) : ink).shadow(color: .black.opacity(onDark ? 0.18 : 0), radius: 6, y: 1)
+        content.foregroundColor(secondary ? ink.opacity(onDark ? 0.78 : 0.6) : ink).shadow(color: .black.opacity(onDark ? 0.35 : 0), radius: 2, y: 1)
     }
 }
 
@@ -302,7 +302,7 @@ struct SettingsPage<Action: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
-                if let description { Text(description).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).onBackground() }
+                if let description { GlassFooter(description).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 0)
                 action
             }

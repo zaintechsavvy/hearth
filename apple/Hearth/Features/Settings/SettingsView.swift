@@ -184,11 +184,10 @@ private struct SettingsRoot: View {
     }
 
     private var version: some View {
-        Text("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+        GlassFooter("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+            .monospacedDigit()
             .frame(maxWidth: .infinity)
             .padding(.top, Space.m)
-            .onBackground()
     }
 }
 
