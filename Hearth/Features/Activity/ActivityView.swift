@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Everything that happened at home, newest first, a day to a panel, filtered by kind and room as on the web. A line
-/// that stands for several changes opens to show each, and a device can be muted out of it from the line's menu.
+/// that stands for several changes opens to show each. Tapping a line, or its menu, offers to mute its device, and the
+/// Muted button lists what is muted.
 struct ActivityView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
@@ -17,6 +18,8 @@ struct ActivityView: View {
     @State private var muted: [Device] = []
     @State private var undo: (ids: [String], name: String, quiet: Bool)?
     @State private var shownFilter: String?
+    @State private var muting: String?
+    @State private var showsMuted = false
 
     private static let filters: [(String?, String)] = [(nil, "All"), ("doors", "Doors and locks"), ("lights", "Lights"), ("sensors", "Sensors"), ("climate", "Climate"), ("automations", "Automations"), ("system", "System")]
 
@@ -128,39 +131,39 @@ struct ActivityView: View {
     }
 
     private var mutedMenu: some View {
-        Menu {
-            ForEach(muted) { device in
-                Button("Show \(device.name) again", systemImage: "bell") { quiet([device.id], name: device.name, false) }
-            }
-        } label: {
+        Button { showsMuted = true } label: {
             Label("Muted: \(muted[0].name)\(muted.count > 1 ? " +\(muted.count - 1)" : "")", systemImage: "bell.slash")
                 .font(.footnote.weight(.medium))
+                .contentTransition(.interpolate)
         }
         .buttonStyle(.glass)
         .padding(.top, 8)
+        .popover(isPresented: $showsMuted) {
+            MutedList(devices: muted) { quiet([$0.id], name: $0.name, false) }
+        }
     }
 
     private func row(_ entry: ActivityEntry) -> some View {
         let device = store.snapshot?.device(entry.deviceId)
         let group = entry.group ?? []
         let open = opened.contains(entry.id)
+        let ids = entry.deviceIds ?? entry.deviceId.map { [$0] } ?? []
         return VStack(alignment: .leading, spacing: 4) {
-            Group {
-                if group.isEmpty {
-                    ActivityRow(entry: entry, device: device)
-                } else {
-                    Button {
-                        withAnimation(Tiles.spring) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
-                    } label: {
-                        ActivityRow(entry: entry, device: device, expanded: open).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(open ? "Hides each change" : "Shows each change")
+            Button {
+                if !group.isEmpty {
+                    withAnimation(Motion.gentle) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
+                } else if device != nil {
+                    Haptics.tick()
+                    muting = entry.id
                 }
+            } label: {
+                ActivityRow(entry: entry, device: device, expanded: group.isEmpty ? nil : open).contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(!group.isEmpty ? (open ? "Hides each change" : "Shows each change") : device != nil ? "Shows ways to mute it" : "")
             .contextMenu {
                 if device != nil {
-                    Button("Mute in Activity", systemImage: "bell.slash") { quiet(entry.deviceIds ?? [entry.deviceId ?? ""], name: entry.name, true) }
+                    Button("Mute in Activity", systemImage: "bell.slash") { quiet(ids, name: entry.name, true) }
                 }
             }
             if open {
@@ -173,13 +176,26 @@ struct ActivityView: View {
                             Text(step.date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
+                    if device != nil {
+                        Button("Mute \(entry.name)", systemImage: "bell.slash") { Haptics.tick(); muting = entry.id }
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .buttonStyle(.plain)
+                            .padding(.top, 2)
+                    }
                 }
                 .padding(.leading, 32)
                 .padding(.bottom, Space.xxs)
-                .transition(Motion.arrive)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.vertical, 10)
+        .popover(isPresented: Binding { muting == entry.id } set: { if !$0 { muting = nil } }) {
+            MuteOptions(entry: entry, device: device) {
+                muting = nil
+                quiet(ids, name: entry.name, true)
+            }
+        }
     }
 
     private func quiet(_ ids: [String], name: String, _ on: Bool, offer: Bool = true) {
@@ -187,7 +203,12 @@ struct ActivityView: View {
         Task {
             do {
                 try await store.setQuiet(ids, on)
-                withAnimation(Tiles.spring) { undo = offer ? (ids, name, on) : nil }
+                withAnimation(Motion.gentle) {
+                    if on { entries.removeAll { ids.contains($0.deviceId ?? "") } }
+                    muted = store.muted
+                    if muted.isEmpty { showsMuted = false }
+                    undo = offer ? (ids, name, on) : nil
+                }
                 if offer {
                     try? await Task.sleep(for: .seconds(6))
                     if undo?.ids == ids { withAnimation(Tiles.spring) { undo = nil } }
