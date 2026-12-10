@@ -85,7 +85,6 @@ struct SettingsView: View {
 }
 
 private struct SettingsStack: View {
-    @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var path = SettingsSection.launch.map { [$0] } ?? []
 
     var body: some View {
@@ -94,7 +93,6 @@ private struct SettingsStack: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: SettingsSection.self) { SettingsDetail(section: $0) }
         }
-        .toggleStyle(SettingsSwitch(tint: accent.color))
     }
 }
 
