@@ -67,7 +67,7 @@ struct AnalogFace: View {
                 .padding(.bottom, ClockWords.clamp(24, size.height * 0.05, 56))
             }
         }
-        .animation(.easeInOut(duration: 1.2), value: night)
+        .animation(WallMotion.night, value: night)
         .accessibilityElement()
         .accessibilityLabel("Clock")
     }

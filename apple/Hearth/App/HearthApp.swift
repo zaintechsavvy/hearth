@@ -72,23 +72,25 @@ struct MainTabs: View {
     @State private var launched = false
     @State private var room: String?
     @State private var welcoming = false
+    @State private var safeTop: CGFloat = 0
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
 
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: AppTab.home) { HomeView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Home", "house") }
-            Tab(value: AppTab.activity) { ActivityView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Activity", "waveform.path.ecg") }
-            Tab(value: AppTab.automations) { AutomationsView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
-            Tab(value: AppTab.settings) { SettingsView().toolbarVisibility(bar, for: .tabBar) } label: { Self.label("Settings", "gearshape") }
-            Tab(value: AppTab.search, role: .search) { SearchView().toolbarVisibility(bar, for: .tabBar) }
+            Tab(value: AppTab.activity) { place(ActivityView()) } label: { Self.label("Activity", "waveform.path.ecg") }
+            Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
+            Tab(value: AppTab.settings) { place(SettingsView()) } label: { Self.label("Settings", "gearshape") }
+            Tab(value: AppTab.search, role: .search) { place(SearchView()) }
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
         .music(store, shown: tab == .home && !welcoming && !wall.settings.enabled)
         .overlay(alignment: .topTrailing) {
-            if wall.settings.enabled { WallCorner(tab: $tab, room: $room) }
+            if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop) }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.selectTab, EnvironmentAction { tab = $0 })
         .environment(\.homeRoom, $room)
@@ -99,6 +101,13 @@ struct MainTabs: View {
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
         }
+    }
+
+    /// On a wall tablet the other places start below the corner menu; Home lays its greeting out beside it instead.
+    private func place(_ content: some View) -> some View {
+        content
+            .toolbarVisibility(bar, for: .tabBar)
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: wall.settings.enabled ? WallCorner.size + WallCorner.gap : 0) }
     }
 
     /// Outlined like the web's icons. The tab bar swaps any symbol for its filled variant, so it gets the outline drawn as a plain image.

@@ -16,9 +16,7 @@ private struct WallMode: ViewModifier {
         let settings = wall.settings
         content
             .overlay {
-                if settings.enabled {
-                    Color.black.opacity(wall.night ? settings.dimLevel : 0).ignoresSafeArea().allowsHitTesting(false)
-                }
+                Color.black.opacity(settings.enabled && wall.night ? settings.dimLevel : 0).ignoresSafeArea().allowsHitTesting(false)
             }
             .overlay {
                 if settings.enabled && wall.resting {
@@ -37,8 +35,8 @@ private struct WallMode: ViewModifier {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeInOut(duration: 0.4), value: wall.moments.first?.id)
-            .statusBarHidden(settings.enabled && (wall.resting || !wall.moments.isEmpty))
+            .animation(WallMotion.moment, value: wall.moments.first?.id)
+            .statusBarHidden(settings.enabled)
             .persistentSystemOverlays(settings.enabled && wall.resting ? .hidden : .automatic)
             .background { if settings.enabled { TouchWatcher { wall.touched() } } }
             .environment(wall)
@@ -46,6 +44,15 @@ private struct WallMode: ViewModifier {
             .onChange(of: store.snapshot?.devices, initial: true) { _, devices in wall.observe(devices ?? []) }
             .onChange(of: phase) { _, phase in wall.setPhase(phase) }
     }
+}
+
+/// Wall tablet changes fade rather than cut: resting slowly, waking a little quicker so a touch feels answered, and night
+/// slowest of all. Each is a crossfade, which Reduce Motion keeps; what moves inside a moment stills itself instead.
+enum WallMotion {
+    static let rest = Animation.easeInOut(duration: 1.2)
+    static let wake = Animation.easeOut(duration: 0.6)
+    static let moment = Animation.easeInOut(duration: 0.7)
+    static let night = Animation.easeInOut(duration: 2.5)
 }
 
 /// Hears every touch in the window without taking it from the control underneath, so the idle delay starts again.

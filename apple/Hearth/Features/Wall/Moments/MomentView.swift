@@ -48,6 +48,7 @@ struct MomentView: View {
 private struct Caption: View {
     let moment: WallMoment
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 8) {
@@ -65,18 +66,24 @@ private struct Caption: View {
         .minimumScaleFactor(0.6)
         .padding(.horizontal, 32)
         .opacity(shown ? 1 : 0)
-        .offset(y: shown ? 0 : 12)
+        .offset(y: shown || reduceMotion ? 0 : 12)
         .onAppear { withAnimation(.easeOut(duration: 0.4).delay(0.45)) { shown = true } }
     }
 }
 
-/// Time since a scene appeared, so each part can follow its own keyframes the way the web's motion timelines do.
+/// Time since a scene appeared, so each part can follow its own keyframes the way the web's motion timelines do. With
+/// Reduce Motion the scene shows how it ends, still.
 struct SceneClock<Content: View>: View {
     @ViewBuilder var content: (Double) -> Content
     @State private var start = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation) { context in content(context.date.timeIntervalSince(start)) }
+        if reduceMotion {
+            content(60)
+        } else {
+            TimelineView(.animation) { context in content(context.date.timeIntervalSince(start)) }
+        }
     }
 }
 

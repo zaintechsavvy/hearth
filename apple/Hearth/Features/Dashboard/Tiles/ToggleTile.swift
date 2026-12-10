@@ -47,6 +47,7 @@ struct ToggleTile: View {
 
     var body: some View {
         content
+            .animation(Motion.snappy, value: on)
             .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill)
             .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { swatch }
             .opacity(device.available ? 1 : 0.55)
@@ -66,7 +67,7 @@ struct ToggleTile: View {
                 symbol(28)
                 VStack(spacing: 1) {
                     Text(tile.label ?? device.name)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12, weight: .semibold))
                         .wordLines(tile.label ?? device.name, 2)
                     if !tile.options.flag("hideStatus") {
                         Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
@@ -87,7 +88,7 @@ struct ToggleTile: View {
                         .contentTransition(.numericText(value: level))
                     Spacer()
                     symbol(22, ink: ink)
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .foregroundStyle(ink.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,7 +99,7 @@ struct ToggleTile: View {
                 VStack(alignment: .leading) {
                     TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
                     Spacer()
-                    Text(tile.label ?? device.name).font(.headline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
+                    Text(tile.label ?? device.name).font(.headline).wordLines(tile.label ?? device.name, 2)
                     Text(meta).font(.footnote).foregroundStyle(tone.secondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,7 +113,7 @@ struct ToggleTile: View {
             HStack(spacing: 12) {
                 TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85) }
                 }
                 Spacer(minLength: 0)
@@ -145,7 +146,7 @@ struct ToggleTile: View {
     private func symbol(_ size: CGFloat, ink: TileTone? = nil) -> some View {
         let ink = ink ?? tone
         return Image(systemName: TileIcons.symbol(icon))
-            .font(.system(size: size, weight: .light))
+            .font(.system(size: size, weight: .regular))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spinning)
             .contentTransition(.symbolEffect(.replace))

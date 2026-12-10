@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A camera on the dashboard: live or the latest still, with its name and state. A tap opens it full screen, or plays a
-/// camera kept on stills live for two minutes; press and hold opens its sheet.
+/// A camera on the dashboard: live or the latest still, with only its name and state on it. A tap opens it full screen, or
+/// plays a camera kept on stills live for two minutes; its sheet, with saving a snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
     let snapshot: HomeSnapshot
@@ -30,22 +30,11 @@ private struct CameraTileContent: View {
     let tile: Tile
     @State var feed: CameraFeed
     @State private var fullScreen = false
-    @State private var width: CGFloat = 0
-    @State private var notice: CameraNotice?
     @Environment(\.openTile) private var open
 
     var body: some View {
         CameraPicture(feed: feed)
             .overlay(alignment: .bottomLeading) { CameraChip(feed: feed).padding(10) }
-            .overlay(alignment: .bottomTrailing) {
-                HStack(spacing: 8) {
-                    if width > 300, feed.status != .offline {
-                        CameraButton(label: "Save a snapshot from \(feed.source.name)", symbol: "square.and.arrow.down") { save() }
-                    }
-                    CameraButton(label: "Show \(feed.source.name) full screen", symbol: "arrow.up.left.and.arrow.down.right") { fullScreen = true }
-                }
-                .padding(10)
-            }
             .overlay(alignment: .center) {
                 if feed.every != nil, !feed.watching, feed.status == .picture {
                     Label("Live", systemImage: "play.fill")
@@ -56,8 +45,6 @@ private struct CameraTileContent: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .top) { CameraNoticeView(notice: notice).padding(10) }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .tileSurface(.rest)
             .tileGesture(onTap: tap, onHold: { open(tile.id) })
             .task(id: feed.attempt) { await feed.run() }
@@ -69,15 +56,12 @@ private struct CameraTileContent: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(feed.source.name)
+            .accessibilityAction(named: "Show full screen") { fullScreen = true }
     }
 
     private func tap() {
         Haptics.tap()
         if feed.every != nil, !feed.watching { feed.watch() } else { fullScreen = true }
-    }
-
-    private func save() {
-        Task { notice = await CameraNotice.saving(feed) }
     }
 }
 
@@ -114,7 +98,7 @@ struct CameraNoticeView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .animation(.smooth, value: shown)
+        .animation(Tiles.spring, value: shown)
         .task(id: notice) {
             shown = notice
             try? await Task.sleep(for: .seconds(2.5))
