@@ -11,7 +11,6 @@ struct LibraryView: View {
     @Environment(MusicStore.self) private var music
     @State private var query = UserDefaults.standard.string(forKey: "librarySearch") ?? ""
     @State private var path: [MediaItem] = UserDefaults.standard.string(forKey: "libraryOpen").flatMap(DemoMusic.collection).map { [$0] } ?? []
-    @State private var status: String?
     @Namespace private var zoom
 
     var body: some View {
@@ -42,19 +41,17 @@ struct LibraryView: View {
             .containerBackground(.clear, for: .navigation)
         }
         .safeAreaInset(edge: .bottom) {
-            if let status {
-                Label(status, systemImage: "hifispeaker.fill")
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(2)
+            if let start = music.start, start.key == "library" {
+                SpotifyStartStatus(start: start, onCancel: music.cancelStart)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .glassEffect(.regular, in: .capsule)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.calm, value: status)
+        .animation(.calm, value: music.start)
     }
 
     private var speakerButton: some View {
@@ -79,19 +76,7 @@ struct LibraryView: View {
 
     private func play(_ item: MediaItem, _ shuffle: Bool) {
         Haptics.tap()
-        status = "Starting \(item.title) on \(Speakers.playingOn(music.live(player)))…"
-        Task {
-            do {
-                try await music.play(item, on: player, shuffle: shuffle)
-                Haptics.success()
-                try? await Task.sleep(for: .seconds(1.2))
-            } catch {
-                Haptics.error()
-                status = error.localizedDescription
-                try? await Task.sleep(for: .seconds(4))
-            }
-            status = nil
-        }
+        music.play(item, on: player, shuffle: shuffle, key: "library")
     }
 }
 

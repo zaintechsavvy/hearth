@@ -1,6 +1,19 @@
 import Foundation
 import Observation
 
+/// Spotify starting on a speaker, as `useSpotifyStart` shows it: waking an idle Google speaker, starting, listening for
+/// someone to ask it by voice, then the outcome. `key` names the surface that started it.
+struct SpotifyStart: Equatable {
+    enum Phase: Equatable { case waking, starting, listening(note: String?), done, failed(String) }
+
+    var key: String
+    var name: String
+    var title: String?
+    var phase: Phase
+
+    var busy: Bool { phase == .waking || phase == .starting }
+}
+
 /// The home's music beside its devices: Spotify's own playback, read straight from Spotify so a skip shows at once, the
 /// starred speakers, the library, and the queue. Commands go through Spotify while it plays on a player and through the
 /// player's integration otherwise, as `use-live-player.ts` does. The demo plays its own library through `DemoHome`.
@@ -26,6 +39,10 @@ final class MusicStore {
     private(set) var queue: [QueuedTrack]?
     private(set) var recent: RecentPlays?
     private(set) var recentFailed = false
+    private var served: SpeakerWake?
+    var wake: SpeakerWake? { home.isDemo ? demoWake : served }
+    private(set) var start: SpotifyStart?
+    private var starting: Task<Void, Never>?
     /// Full players open now, which read Spotify faster.
     var watching = 0
     private var sent: [String: Sent] = [:]
@@ -51,6 +68,7 @@ final class MusicStore {
                 if watching > 0, tick % 4 == 0 { await loadQueue() }
             }
             if tick % 120 == 119 { await loadStatus() }
+            if linked, watching > 0, tick % 13 == 0 { await loadWake() }
             tick += 1
             try? await Task.sleep(for: .seconds(home.isDemo ? 1 : watching > 0 ? 1.5 : 5))
         }
@@ -60,6 +78,19 @@ final class MusicStore {
         guard let client, let status = try? await client.spotifyStatus() else { return }
         linked = status.linked
         favourites = status.favourites
+        if linked { await loadWake() }
+    }
+
+    func loadWake() async {
+        guard let client, let answer = try? await client.speakerWake() else { return }
+        served = answer
+    }
+
+    /// The demo's Google speakers sleep while they are off and wake with Spotcast.
+    private var demoWake: SpeakerWake {
+        let players = Speakers.home(home.snapshot?.devices ?? [])
+        let cast = players.filter { $0.platform == "cast" }
+        return SpeakerWake(visible: players.filter { !cast.contains($0) || $0.fields.state != "off" }.map(\.name), methods: Dictionary(uniqueKeysWithValues: Set(players.map(\.integrationId)).map { ($0, "spotcast") }), cast: cast.map(\.id))
     }
 
     private func read() async {
@@ -237,26 +268,100 @@ final class MusicStore {
         }
     }
 
-    /// Plays `item` on `player` through the home's Spotify, which wakes the speaker first where it has to.
-    func play(_ item: MediaItem, on player: Player, shuffle: Bool = false) async throws {
-        switch home.backend {
-        case .demo:
-            if shuffle != (player.shuffle == true) { try await home.send(.mediaPlayer(player), .media(.shuffle(shuffle))) }
-            let current = home.snapshot?.device(player.id).flatMap { if case .mediaPlayer(let e) = $0 { e } else { nil } } ?? player
-            try await home.send(.mediaPlayer(current), .media(.playMedia(id: item.media.id, type: item.media.type, output: nil)))
-        case .server(let client):
-            try await client.play(SpotifyPlay(media: item.media, speakers: Speakers.spotifyTargets(player), device: Speakers.wakeTarget(player), shuffle: shuffle))
-            reread()
-            await home.refresh()
-        }
+    /// Whether music on `player` moves between speakers through the home's Spotify; the demo plays its own library that way.
+    func movesBySpotify(_ player: Player) -> Bool { home.isDemo || Speakers.isSpotify(player) }
+
+    /// Plays `item` on `player` through the home's Spotify, waking the speaker first where it has to.
+    func play(_ item: MediaItem, on player: Player, shuffle: Bool = false, key: String) {
+        let target = Speakers.wakeTarget(player)
+        let via = target == nil ? .spotify : Speakers.spotifyVia(player, wake)
+        begin(key, on: player, name: Speakers.playingOn(live(player)), title: item.title, body: SpotifyPlay(media: item.media, speakers: Speakers.spotifyTargets(player), device: target, shuffle: shuffle), via: via)
     }
 
     /// Moves what Spotify plays now to `speaker`.
-    func moveSpotify(to speaker: Player) async throws {
+    func moveSpotify(to speaker: Player, via: Speaker.Via, key: String) {
+        begin(key, on: speaker, name: speaker.name, title: nil, body: SpotifyPlay(media: nil, speakers: Speakers.spotifyTargets(speaker), device: speaker.id), via: via)
+    }
+
+    func cancelStart() {
+        starting?.cancel()
+        start = nil
+    }
+
+    private func begin(_ key: String, on speaker: Player, name: String, title: String?, body: SpotifyPlay, via: Speaker.Via) {
+        starting?.cancel()
+        let waking = via == .wake && wake.map { Speakers.isCast(speaker, $0) } == true
+        starting = Task {
+            if via == .voice { return await listen(key, name: name, title: title, speaker: speaker, body: body, note: nil) }
+            start = SpotifyStart(key: key, name: name, title: title, phase: waking ? .waking : .starting)
+            do {
+                try await send(body, to: speaker, waking: waking)
+                guard !Task.isCancelled else { return }
+                await played(key, name: name, title: title)
+            } catch let error as APIError where error.asleep {
+                await listen(key, name: name, title: title, speaker: speaker, body: body, note: error.message)
+            } catch {
+                guard !Task.isCancelled else { return }
+                await failed(key, name: name, title: title, error.localizedDescription.isEmpty ? "\(name) did not answer. Try again in a moment." : error.localizedDescription)
+            }
+        }
+    }
+
+    /// Asks Spotify Connect every second, for a minute and a half, whether `speaker` joined, and plays there once it has.
+    private func listen(_ key: String, name: String, title: String?, speaker: Player, body: SpotifyPlay, note: String?) async {
         guard let client else { return }
-        try await client.play(SpotifyPlay(media: nil, speakers: Speakers.spotifyTargets(speaker), device: speaker.id))
+        start = SpotifyStart(key: key, name: name, title: title, phase: .listening(note: note))
+        let end = Date().addingTimeInterval(90)
+        while !Task.isCancelled, Date() < end {
+            if let names = try? await client.spotifyDevices(), Speakers.spotifySees(speaker, names) {
+                guard !Task.isCancelled else { return }
+                start?.phase = .starting
+                do {
+                    var direct = body
+                    direct.device = nil
+                    try await client.play(direct)
+                    await played(key, name: name, title: title)
+                } catch {
+                    await failed(key, name: name, title: title, error.localizedDescription)
+                }
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        if !Task.isCancelled { await failed(key, name: name, title: title, "Did not hear from \(name). Try again.") }
+    }
+
+    private func send(_ body: SpotifyPlay, to speaker: Player, waking: Bool) async throws {
+        switch home.backend {
+        case .server(let client):
+            try await client.play(body)
+        case .demo:
+            if waking { try await Task.sleep(for: .seconds(2.4)) }
+            let devices = home.snapshot?.devices ?? []
+            let source = Speakers.players(devices).first { $0.playing && $0.id != speaker.id }
+            guard let media = body.media ?? source?.media else { return }
+            let current = home.snapshot?.device(speaker.id).flatMap { if case .mediaPlayer(let player) = $0 { player } else { nil } } ?? speaker
+            if body.shuffle != (current.shuffle == true) { try await home.send(.mediaPlayer(current), .media(.shuffle(body.shuffle))) }
+            try await home.send(.mediaPlayer(current), .media(.playMedia(id: media.id, type: media.type, output: nil)))
+            if body.media == nil, let source { try await home.send(.mediaPlayer(source), .media(.pause)) }
+        }
+    }
+
+    private func played(_ key: String, name: String, title: String?) async {
+        Haptics.success()
+        start = SpotifyStart(key: key, name: name, title: title, phase: .done)
         reread()
         await home.refresh()
+        await loadWake()
+        try? await Task.sleep(for: .seconds(3))
+        if !Task.isCancelled, start?.phase == .done { start = nil }
+    }
+
+    private func failed(_ key: String, name: String, title: String?, _ message: String) async {
+        Haptics.error()
+        start = SpotifyStart(key: key, name: name, title: title, phase: .failed(message))
+        try? await Task.sleep(for: .seconds(6))
+        if !Task.isCancelled, start?.phase == .failed(message) { start = nil }
     }
 
     // MARK: Favourite speakers

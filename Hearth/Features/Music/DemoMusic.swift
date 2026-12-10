@@ -1,6 +1,6 @@
 import Foundation
 
-/// The demo home's music: two speakers, a small library drawn with the web demo's covers, and playback that runs on the device.
+/// The demo home's music: three speakers, one a Google speaker asleep until Spotify wakes it, a small library drawn with the web demo's covers, and playback that runs on the device.
 enum DemoMusic {
     struct Track: Sendable {
         var id: String
@@ -85,6 +85,8 @@ enum DemoMusic {
         let first = albums[0].tracks[0]
         var withOutputs = can
         withOutputs.output = true
+        var cast = can
+        cast.group = false; cast.queue = false; cast.shuffle = false; cast.repeat = false
         return [
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):music", integrationId: integration, name: "Music", room: "Living room", available: true), state: MediaPlayer(
                 state: "playing", title: first.title, artist: first.artist, album: first.album, artwork: first.artwork, position: 52, positionAt: ISO8601.string(Date()), duration: first.duration,
@@ -92,6 +94,8 @@ enum DemoMusic {
                 media: MediaRef(id: first.id, type: albums[0].id), can: withOutputs))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):kitchen-speaker", integrationId: integration, name: "Kitchen speaker", room: "Kitchen", available: true), state: MediaPlayer(
                 state: "idle", volume: 50, outputs: [], shuffle: false, repeat: .off, group: [], can: can))),
+            .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):bedroom-mini", integrationId: integration, name: "Bedroom mini", room: "Bedroom", available: true), state: MediaPlayer(
+                state: "off", volume: 30, outputs: [], group: [], platform: "cast", can: cast))),
         ]
     }
 
@@ -111,6 +115,7 @@ enum DemoMusic {
         tile("bar", "music", TileSize(4, 1), (2, 2)),
         tile("recent", "music", TileSize(4, 1), (2, 3), "recent"),
         tile("kitchen", "kitchen-speaker", TileSize(2, 2), (6, 2)),
+        tile("bedroom", "bedroom-mini", TileSize(2, 2), (0, 4)),
     ])
 
     private static func load(_ player: inout Player, _ track: Track, context: String) {

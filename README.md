@@ -21,7 +21,7 @@ The project uses Xcode's synchronized folders, so a file added under `Hearth/` i
 
 ## UI tests
 
-`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (sign-in, tabs, search, a new automation, a room, and wall tablet mode upright and on its side: nothing under the corner menu, no tiles overlapping, its settings pages, waking and closing a moment) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad), which attaches a screenshot at each step.
+`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (sign-in, tabs, search, a new automation, a room, waking the sleeping Google speaker from the speaker picker, and wall tablet mode upright and on its side: nothing under the corner menu, no tiles overlapping, its settings pages, waking and closing a moment) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad), which attaches a screenshot at each step.
 
 ## Signing in
 

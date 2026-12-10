@@ -90,6 +90,14 @@ struct SpotifyControl: Encodable, Sendable {
     }
 }
 
+/// What Spotify Connect lists now, how each integration wakes an idle Google Cast speaker, and which those are, as
+/// `/api/spotify/speakers` reports them.
+struct SpeakerWake: Codable, Sendable {
+    var visible: [String]?
+    var methods: [String: String?]
+    var cast: [String]
+}
+
 struct SpotifyPlay: Encodable, Sendable {
     var media: MediaRef?
     var speakers: [String]
@@ -127,7 +135,14 @@ extension APIClient {
 
     func search(_ query: String) async throws -> SearchResult { try await get("/api/spotify/search?q=\(Self.query(query))") }
 
-    func play(_ body: SpotifyPlay) async throws { try await post("/api/spotify/play", body) }
+    func play(_ body: SpotifyPlay) async throws { try await post("/api/spotify/play", body, timeout: 75) }
+
+    func speakerWake() async throws -> SpeakerWake { try await get("/api/spotify/speakers") }
+
+    func spotifyDevices() async throws -> [String] {
+        struct Reply: Decodable { var names: [String] }
+        return try await get("/api/spotify/devices", as: Reply.self).names
+    }
 
     func playerQueue(_ deviceId: String, title: String?) async throws -> QueuedTrack? {
         struct Track: Decodable { var title: String; var artist: String? }
