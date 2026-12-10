@@ -118,16 +118,17 @@ final class DemoHome {
         }
         activity = [
             entry(3, "kitchen-pendants", "Pendants", "Kitchen", "turned on", "lights", by: "Alex"),
-            entry(41, "garage", "Garage door", "Garage", "closed", "doors", by: "Sam"),
-            entry(52, "front-lock", "Front door", "Entry", "locked", "doors", by: "Sam"),
             entry(64, "back-door", "Back door", "Kitchen", "opened", "doors", by: nil, via: "at the device"),
             entry(130, "bedroom-fan", "Ceiling fan", "Bedroom", "turned on", "lights", by: "Alex"),
-            entry(1500, "thermostat", "Living room", "Living room", "set to 22°", "climate", by: "Alex"),
-            entry(1580, "dining", "Dining chandelier", "Dining room", "turned off", "lights", by: "Sam"),
+            entry(140, "dining", "Dining chandelier", "Dining room", "turned on", "lights", by: "Alex"),
+            entry(1500, "thermostat", "Living room", "Living room", "was set to 20°", "climate", by: "Alex"),
         ]
-        var porch = entry(18, "porch", "Porch light", "Outside", "turned on and off 4 times", "lights", by: "Sam")
-        porch.group = (0..<4).map { entry(18 + Double($0) * 3, "porch", "Porch light", "Outside", $0.isMultiple(of: 2) ? "turned off" : "turned on", "lights", by: "Sam") }
-        activity.insert(porch, at: 1)
+        activity += [(18, "turned off"), (21, "turned on"), (24, "turned off"), (27, "turned on")].map { entry($0, "porch", "Porch light", "Outside", $1, "lights", by: "Sam") }
+        activity += [(41, "closed"), (42, "opened"), (44, "closed"), (47, "opened")].map { entry($0, "garage", "Garage door", "Garage", $1, "doors", by: "Sam") }
+        activity += [(52, "locked"), (55, "unlocked")].map { entry($0, "front-lock", "Front door", "Entry", $1, "doors", by: "Sam") }
+        activity += [(94, "22"), (94.5, "21.5"), (95, "21"), (96, "20.5")].map { entry($0, "thermostat", "Living room", "Living room", "was set to \($1)°", "climate", by: "Alex") }
+        activity += (0..<6).map { entry(1580 + Double($0) * 2, "dining", "Dining chandelier", "Dining room", $0.isMultiple(of: 2) ? "turned off" : "turned on", "lights", by: "Sam") }
+        activity.sort { $0.at > $1.at }
         automations = Self.sampleAutomations(now)
     }
 
@@ -234,8 +235,8 @@ final class DemoHome {
 
     private static func describe(_ before: Device, _ after: Device) -> String? {
         switch (before, after) {
-        case (.thermostat(let a), .thermostat(let b)) where a.target != b.target: "set to \(Temperature.format(b.target ?? 0))°"
-        case (.thermostat(let a), .thermostat(let b)) where a.mode != b.mode: b.mode == "off" ? "turned off" : "set to \(b.mode)"
+        case (.thermostat(let a), .thermostat(let b)) where a.target != b.target: "was set to \(Temperature.format(b.target ?? 0))°"
+        case (.thermostat(let a), .thermostat(let b)) where a.mode != b.mode: b.mode == "off" ? "was turned off" : "was set to \(b.mode)"
         case (.lock(let a), .lock(let b)) where a.state != b.state: b.state
         case (.cover(let a), .cover(let b)) where a.state != b.state: b.state == "open" ? "opened" : b.state
         case (.light(let a), .light(let b)) where a.on == b.on && a.brightness != b.brightness: "dimmed to \(Int(b.brightness))%"

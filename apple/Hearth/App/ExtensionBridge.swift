@@ -30,7 +30,7 @@ struct ExtensionBridge: ViewModifier {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                let activity = if case .demo(let demo) = store.backend { Array(demo.activity.prefix(8)) } else { [ActivityEntry]?.none }
+                let activity = if case .demo(let demo) = store.backend { Array(ActivityGrouping.group(demo.activity.filter { !demo.quiet.contains($0.deviceId ?? "") }).prefix(8)) } else { [ActivityEntry]?.none }
                 await Task.detached(priority: .utility) {
                     AppGroup.cache(snapshot)
                     if let activity { AppGroup.cache(activity) }

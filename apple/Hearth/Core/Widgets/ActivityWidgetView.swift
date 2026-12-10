@@ -8,7 +8,7 @@ struct ActivityWidgetView: View {
 
     var body: some View {
         Group {
-            if let entries = entry.content, !entries.isEmpty {
+            if let entries = entry.content.map(ActivityGrouping.group), !entries.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Activity", systemImage: "clock.arrow.circlepath").font(.caption.weight(.semibold)).foregroundStyle(.secondary).widgetAccentable()
                     ForEach(entries.prefix(family == .systemLarge ? 5 : 3)) { ActivityLine(entry: $0, large: family == .systemLarge).frame(maxHeight: .infinity) }
