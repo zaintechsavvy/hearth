@@ -73,22 +73,21 @@ final class HoldToOpenUITests: XCTestCase {
         launch()
         waitForLockedDoor()
         tab("Settings").tap()
-        let security = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Doors and alarm'")).firstMatch
+        let security = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Doors & Alarm'")).firstMatch
         XCTAssertTrue(security.waitForExistence(timeout: 10))
         security.tap()
-        let pin = app.buttons["PIN"].firstMatch
-        XCTAssertTrue(pin.waitForExistence(timeout: 15))
+        let pin = app.buttons["Household PIN"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 10))
         pin.tap()
-        let field = app.secureTextFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("2468")
-        app.buttons["Set PIN"].tap()
-        XCTAssertTrue(app.staticTexts["Saved."].waitForExistence(timeout: 5))
-        if app.buttons["BackButton"].exists {
-            app.buttons["BackButton"].tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        }
+        let first = app.secureTextFields["New PIN"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        first.typeText("2468")
+        app.secureTextFields["Confirm PIN"].tap()
+        app.secureTextFields["Confirm PIN"].typeText("2468")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 10))
+        if app.buttons["BackButton"].exists { app.buttons["BackButton"].tap() }
         tab("Home").tap()
         waitForLockedDoor()
         unlockButton.tap()
