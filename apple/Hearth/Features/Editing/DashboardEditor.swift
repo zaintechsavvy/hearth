@@ -27,6 +27,8 @@ final class DashboardEditor {
     private(set) var tiles: [Tile]
     private(set) var preview: [String: Cell]?
     private(set) var dragging: String?
+    /// Tiles still flying to new cells, by how far they go, so the furthest is drawn above the rest.
+    private(set) var settling: [String: Double] = [:]
     var dragOffset: CGSize = .zero
     var sheet: Sheet?
     /// The tiles picked in select mode, or nil outside it.
@@ -135,6 +137,7 @@ final class DashboardEditor {
     @ObservationIgnored private var target: Cell?
     @ObservationIgnored private var replan: Task<Void, Never>?
     @ObservationIgnored private var plan: (() -> [String: Cell])?
+    @ObservationIgnored private var settled: Task<Void, Never>?
 
     /// Follows the finger, and moves the other tiles only once the cell under it has held for a moment, so passing over
     /// tiles on the way does not shuffle them.
@@ -153,7 +156,9 @@ final class DashboardEditor {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled, dragging == id, let next = plan?() else { return }
             plan = nil
-            if next != preview { preview = next }
+            guard next != preview else { return }
+            settle(from: preview ?? start, to: next)
+            preview = next
         }
     }
 
@@ -161,7 +166,9 @@ final class DashboardEditor {
     /// from that order, so there the new order is packed into the four-column layout instead.
     func drop(columns: Int, phone: Bool) {
         replan?.cancel()
+        let shown = preview ?? origin ?? [:]
         if let plan { preview = plan() }
+        settle(from: shown, to: preview == origin ? origin ?? [:] : preview ?? [:])
         defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil; target = nil; plan = nil }
         guard let preview, preview != origin else { return }
         let sorted = tiles.sorted { Placement.order(preview[$0.id] ?? Cell(column: 0, row: 0), preview[$1.id] ?? Cell(column: 0, row: 0)) }
@@ -174,6 +181,20 @@ final class DashboardEditor {
         }
         Haptics.tap()
         save()
+    }
+
+    private func settle(from: [String: Cell], to: [String: Cell]) {
+        settling = to.reduce(into: [:]) { ranks, entry in
+            guard let start = from[entry.key], start != entry.value else { return }
+            ranks[entry.key] = Double(abs(start.column - entry.value.column) + abs(start.row - entry.value.row))
+        }
+        if let dragging { settling[dragging] = 999 }
+        settled?.cancel()
+        settled = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            settling = [:]
+        }
     }
 
     // MARK: Saving
