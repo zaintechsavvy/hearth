@@ -256,7 +256,7 @@ struct ThermostatScreen: View {
             }
             .frame(width: max(200, side), height: max(200, side))
             .accessibilityIdentifier("thermostat-screen-dial")
-            ThermostatModeRow(device: device, style: .pills(height: 44, text: 16), includeOff: true, spacing: 8) { mode in setter.send(.thermostatMode(mode), device, store) }
+            ThermostatModeRow(device: device, style: .pills(height: 52, text: 16), includeOff: true, spacing: 8) { mode in setter.send(.thermostatMode(mode), device, store) }
             if let error = setter.error { Text(error).font(.footnote).foregroundStyle(.red).transition(.opacity) }
         }
         .animation(Self.calm, value: setter.error)
