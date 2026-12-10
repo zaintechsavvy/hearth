@@ -6,7 +6,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Shows a doorbell ring that arrives over the home stream, as `doorbell-call.tsx` does, and a doorbell tile's look at the door.
+    /// Shows a doorbell ring that arrives over the home stream, as `doorbell-call.tsx` does, or from an Apple Home doorbell
+    /// while the app is open, and a doorbell tile's look at the door.
     func doorbellCalls() -> some View { modifier(DoorbellCallsModifier()) }
 }
 
@@ -18,6 +19,10 @@ private struct DoorbellCallsModifier: ViewModifier {
         content
             .environment(\.lookAtDoor, EnvironmentAction { calls.show(.init(doorbell: $0, looking: true), store) })
             .onChange(of: store.snapshot?.devices, initial: true) { calls.observe(store) }
+            .onChange(of: store.isDemo, initial: true) { _, demo in
+                HomeKitCameras.shared.demo = demo
+                HomeKitCameras.shared.ring = { [calls] camera in calls.ring(camera, store) }
+            }
             .task {
                 guard store.isDemo, UserDefaults.standard.bool(forKey: "ring") else { return }
                 try? await Task.sleep(for: .seconds(1.5))
@@ -61,6 +66,14 @@ final class DoorbellCalls {
         self.seen = seen
     }
 
+    /// An Apple Home doorbell has no Hearth device, so its ring stands in for one showing its own camera.
+    func ring(_ camera: HomeKitCamera, _ store: HomeStore) {
+        let base = DeviceBase(id: "\(HomeKitCameras.linkPrefix)doorbell:\(camera.id)", integrationId: "homekit", name: camera.name, room: camera.room, available: true)
+        let doorbell = Entity(base: base, state: Event(eventClass: "doorbell", last: ISO8601.string(Date()), camera: HomeKitCameras.linkPrefix + camera.id))
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        show(Call(doorbell: doorbell, looking: false), store)
+    }
+
     func show(_ call: Call, _ store: HomeStore) {
         self.call = call
         guard window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState != .background }) else { return }
@@ -71,21 +84,35 @@ final class DoorbellCalls {
         host.view.backgroundColor = .clear
         window.rootViewController = host
         window.alpha = 0
+        host.view.transform = Self.away
         window.makeKeyAndVisible()
-        UIView.animate(withDuration: 0.25) { window.alpha = 1 }
+        Self.calmly {
+            window.alpha = 1
+            host.view.transform = .identity
+        }
         self.window = window
     }
 
     func dismiss() {
         guard let window else { return call = nil }
         self.window = nil
-        UIView.animate(withDuration: 0.2) {
+        Self.calmly {
             window.alpha = 0
-        } completion: { _ in
+            window.rootViewController?.view.transform = Self.away
+        } completion: {
             window.isHidden = true
             window.windowScene?.windows.first { $0 !== window && !$0.isHidden }?.makeKey()
             if self.window == nil { self.call = nil }
         }
+    }
+
+    /// Where the takeover rests before it arrives and after it leaves: a little lower, or in place with Reduce Motion.
+    private static var away: CGAffineTransform {
+        UIAccessibility.isReduceMotionEnabled ? .identity : CGAffineTransform(translationX: 0, y: 28).scaledBy(x: 0.98, y: 0.98)
+    }
+
+    private static func calmly(_ change: @escaping () -> Void, completion: (() -> Void)? = nil) {
+        UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: change) { _ in completion?() }
     }
 }
 
@@ -95,7 +122,7 @@ private struct DoorbellCallView: View {
 
     var body: some View {
         if let call = calls.call {
-            DoorbellCallContent(call: call, camera: store.snapshot.flatMap { CameraSource(link: call.doorbell.camera, in: $0) }, backend: store.backend) { calls.dismiss() }
+            DoorbellCallContent(call: call, camera: store.snapshot.flatMap { CameraSource(tile: call.doorbell.camera, in: $0) }, backend: store.backend) { calls.dismiss() }
                 .id("\(call.doorbell.id) \(call.doorbell.last ?? "") \(call.looking)")
         }
     }
@@ -180,7 +207,7 @@ private struct DoorbellCallContent: View {
 
     private var controls: some View {
         HStack(spacing: 28) {
-            if let feed, call.doorbell.hideListen != true, !feed.isDemo {
+            if let feed, call.doorbell.hideListen != true, feed.canListen {
                 CallButton(label: feed.listening ? "Listening" : "Listen", symbol: feed.listening ? "speaker.wave.2.fill" : "speaker.slash.fill", on: feed.listening) { feed.listening.toggle() }
             }
             CallButton(label: "Dismiss", symbol: "xmark", on: false, action: close)

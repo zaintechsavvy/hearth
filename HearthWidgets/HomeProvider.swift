@@ -49,8 +49,8 @@ enum WidgetImages {
         switch AppGroup.connection {
         case .demo: return DemoCameras.samples[camera.id].flatMap { UIImage(named: $0) }.flatMap { scaled($0, width: 720) }
         case .server(let url):
-            guard let snapshot = AppGroup.cachedSnapshot(), let source = CameraSource(notifying: camera.id, in: snapshot),
-                  let data = try? await APIClient(server: url, token: Keychain.token()).download(source.snapshotPath),
+            guard let snapshot = AppGroup.cachedSnapshot(), let path = CameraSource(notifying: camera.id, in: snapshot)?.snapshotPath,
+                  let data = try? await APIClient(server: url, token: Keychain.token()).download(path),
                   let image = UIImage(data: data) else { return nil }
             return scaled(image, width: 720)
         case .signedOut: return nil

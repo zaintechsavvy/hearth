@@ -1,15 +1,23 @@
 import Foundation
 
-/// A camera a tile links to: one Hearth relays from RTSP, linked as `camera:<id>`, or an integration's camera device.
+/// A camera a tile links to: one Hearth relays from RTSP, linked as `camera:<id>`, an integration's camera device, or
+/// a camera in this device's Apple Home, linked as `homekit:<accessory UUID>`.
 struct CameraSource: Hashable, Sendable {
     enum Origin: Hashable, Sendable {
         case relay(String)
         case device(String)
+        case homeKit(String)
     }
 
     var origin: Origin
     var name: String
 
+    init(origin: Origin, name: String) {
+        self.origin = origin
+        self.name = name
+    }
+
+    /// A camera Hearth knows about. An Apple Home camera is only known to the app, through `init(tile:in:)`.
     init?(link: String?, in snapshot: HomeSnapshot) {
         guard let link else { return nil }
         if link.hasPrefix("camera:") {
@@ -35,10 +43,12 @@ struct CameraSource: Hashable, Sendable {
         }
     }
 
-    var snapshotPath: String {
+    /// Where Hearth serves its still; Apple Home cameras are reached through HomeKit instead.
+    var snapshotPath: String? {
         switch origin {
         case .relay(let id): "/api/cameras/\(APIClient.escape(id))/snapshot"
         case .device(let id): "/api/devices/\(APIClient.escape(id))/camera?mode=snapshot"
+        case .homeKit: nil
         }
     }
 
@@ -47,6 +57,7 @@ struct CameraSource: Hashable, Sendable {
         switch origin {
         case .relay(let id): "/api/v1/cameras/\(APIClient.escape(id))/hls/stream.m3u8"
         case .device(let id): try await client.cameraPlaylist(id)
+        case .homeKit: throw URLError(.unsupportedURL)
         }
     }
 

@@ -140,8 +140,8 @@ struct ExtrasSettings: View {
         switch store.backend {
         case .demo: return DemoCameras.samples[camera].flatMap { UIImage(named: $0) }?.jpegData(compressionQuality: 0.85)
         case .server(let client):
-            guard let source = CameraSource(notifying: camera, in: snapshot) else { return nil }
-            return try? await client.download(source.snapshotPath)
+            guard let path = CameraSource(notifying: camera, in: snapshot)?.snapshotPath else { return nil }
+            return try? await client.download(path)
         }
     }
 }

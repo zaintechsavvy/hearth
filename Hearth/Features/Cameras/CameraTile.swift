@@ -7,8 +7,10 @@ struct CameraTile: View {
     let snapshot: HomeSnapshot
 
     var body: some View {
-        if let source = CameraSource(link: tile.link, in: snapshot) {
+        if let source = CameraSource(tile: tile.link, in: snapshot) {
             CameraTileFeed(tile: tile, source: source)
+        } else if HomeKitCameras.id(tile.link) != nil {
+            HomeKitAwayTile(tile: tile)
         } else {
             PlaceholderTile(tile: tile, device: snapshot.device(tile.link))
         }
@@ -30,6 +32,7 @@ private struct CameraTileContent: View {
     let tile: Tile
     @State var feed: CameraFeed
     @State private var fullScreen = false
+    @Namespace private var zoom
     @Environment(\.openTile) private var open
 
     var body: some View {
@@ -45,10 +48,11 @@ private struct CameraTileContent: View {
                         .allowsHitTesting(false)
                 }
             }
+            .matchedTransitionSource(id: CameraFullScreen.zoomID, in: zoom)
             .tileSurface(.rest)
             .tileGesture(onTap: tap, onHold: { open(tile.id) })
             .task(id: feed.attempt) { await feed.run() }
-            .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed) }
+            .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed).navigationTransition(.zoom(sourceID: CameraFullScreen.zoomID, in: zoom)) }
             .onChange(of: feed.restore) { _, restore in
                 guard restore else { return }
                 feed.restore = false

@@ -36,6 +36,7 @@ struct CamerasSettings: View {
                 }
             }
             ErrorSection()
+            HomeKitSettings()
         }
         .calmChange(model.settings)
         .sheet(isPresented: $adding) { AddCameraSheet().environment(model) }
