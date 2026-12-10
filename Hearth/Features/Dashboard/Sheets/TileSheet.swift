@@ -1,22 +1,24 @@
 import SwiftUI
 
-/// A tile opened large: the controls that do not fit on it, live as the home changes.
+/// A tile opened large: the controls that do not fit on it, live as the home changes. With only `deviceId`, the device's
+/// controls, for a command handed over from a widget, control, Shortcut or notification.
 struct TileSheet: View {
-    let tileId: String
-    let pageId: String?
+    var tileId: String?
+    var pageId: String?
+    var deviceId: String?
     @Environment(HomeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     /// The controls' own height, which an iPad's fitted sheet takes instead of a tall empty panel.
     @State private var height: CGFloat = 320
 
     private var tile: Tile? {
-        guard let snapshot = store.snapshot else { return nil }
+        guard let snapshot = store.snapshot, let tileId else { return nil }
         let layout = snapshot.pages.first { $0.id == pageId }?.layout ?? snapshot.pages.first?.layout ?? []
         return DashboardLayout.resolve(layout, devices: snapshot.devices).first { $0.id == tileId }
     }
 
     var body: some View {
-        let device = store.snapshot?.device(tile?.link)
+        let device = store.snapshot?.device(tile?.link ?? deviceId)
         NavigationStack {
             ScrollView {
                 Group {
@@ -194,27 +196,16 @@ struct StateControls: View {
                 Text("Since \(RelativeTime.string(changed))").font(.subheadline).foregroundStyle(.secondary)
             }
             if let command = device.tapCommand, device.available {
-                if device.isSensitive(command) {
-                    if store.snapshot?.openMethod == "pin" {
-                        PinEntry(verb: command.actionWord) { pin in try await store.send(device, command, pin: pin) }
-                    } else {
-                        HoldButton(label: "Hold to \(command.actionWord.lowercased())") { send(command) }
-                    }
+                if device.isSensitive(command), store.snapshot?.openMethod == "pin" {
+                    PinEntry(verb: command.actionWord) { pin in try await store.send(device, command, pin: pin) }
                 } else {
-                    Button {
-                        Haptics.tap()
-                        send(command)
-                    } label: {
-                        Text(command.actionWord).font(.headline.weight(.medium)).frame(maxWidth: 260).padding(.vertical, 6)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(.onInk)
-                    .controlSize(.large)
+                    HoldButton(verb: command.actionWord, name: device.name, holds: device.isSensitive(command)) { send(command) }
                 }
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
         .frame(maxWidth: .infinity)
+        .animation(HoldToAct.calm, value: device.state.text)
     }
 
     private func send(_ command: DeviceCommand) {

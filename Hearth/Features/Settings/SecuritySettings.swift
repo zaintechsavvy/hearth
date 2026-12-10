@@ -23,7 +23,7 @@ struct SecuritySettings: View {
             } header: {
                 Text("Unlocking, Garage and Alarm")
             } footer: {
-                Text(owner ? method == "hold" ? "Hold a button for a second, so a stray tap does nothing." : "Everyone enters the same 4 to 8 digits, guests included." : "Only the owner can change this.")
+                Text(owner ? method == "hold" ? "Hold the button down to act, so a stray tap does nothing." : "Everyone enters the same 4 to 8 digits, guests included." : "Only the owner can change this.")
             }
             if owner, method == "pin" {
                 Section { Button("Change PIN") { settingPin = true } }
