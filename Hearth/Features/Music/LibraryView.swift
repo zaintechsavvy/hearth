@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// The home's Spotify: a search, what played lately, the playlists, and the albums, each opening to its songs. A pick
-/// plays on the chosen speaker. `onSpeakers` switches the player's panel to the speakers; without it they push here.
+/// plays on the chosen speaker. `onSpeakers` switches the player's panel to the speakers; without it they push here. `zooms`
+/// opens a collection from its cover, which only the drawer beside the player can do: inside a sheet the zoom cuts.
 struct LibraryView: View {
     let player: Player
     var onSpeakers: (() -> Void)?
+    var zooms = false
     let onClose: () -> Void
     @Environment(MusicStore.self) private var music
     @State private var query = UserDefaults.standard.string(forKey: "librarySearch") ?? ""
@@ -29,7 +31,7 @@ struct LibraryView: View {
             }
             .navigationDestination(for: MediaItem.self) { item in
                 CollectionView(item: item, player: player, zoom: zoom, onPlay: play)
-                    .navigationTransition(.zoom(sourceID: item.id, in: zoom))
+                    .zoomTransition(item.id, zooms ? zoom : nil)
             }
             .navigationDestination(for: String.self) { _ in
                 ScrollView { SpeakerPicker(player: player).padding(20) }

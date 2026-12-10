@@ -12,12 +12,11 @@ extension View {
     func calmChange(_ value: some Equatable) -> some View { modifier(CalmChange(value: value)) }
 }
 
-/// The system switch in the accent, or in system green for the neutral accent, whose ink would hide the white knob in dark mode.
-struct SettingsSwitch: ToggleStyle {
-    let tint: Color?
-
+/// Every switch in the app: the system's, in system green whatever the accent, so on reads the same in light and dark and the
+/// white knob never sits on an ink track.
+struct SystemSwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration).toggleStyle(.switch).tint(tint ?? .green)
+        Toggle(configuration).toggleStyle(.switch).tint(.green)
     }
 }
 
@@ -59,6 +58,8 @@ private struct GlassBackdrop: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .contentMargins(.horizontal, max(Space.m, (width - SettingsColumn.width) / 2), for: .scrollContent)
+            .contentMargins(.bottom, Space.xl, for: .scrollContent)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .background { Wallpaper(background: app.background, photo: app.photo).animation(Motion.gentle, value: app.background) }
     }
@@ -95,7 +96,7 @@ private struct WallpaperInk: ViewModifier {
     func body(content: Content) -> some View {
         let onDark = Wallpaper.isDark(app.background, scheme: scheme)
         let ink = onDark ? Color.white : Color(uiColor: .label)
-        content.foregroundColor(secondary ? ink.opacity(onDark ? 0.72 : 0.6) : ink).shadow(color: .black.opacity(onDark ? 0.18 : 0), radius: 6, y: 1)
+        content.foregroundColor(secondary ? ink.opacity(onDark ? 0.78 : 0.6) : ink).shadow(color: .black.opacity(onDark ? 0.35 : 0), radius: 2, y: 1)
     }
 }
 
@@ -302,7 +303,7 @@ struct SettingsPage<Action: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
-                if let description { Text(description).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).onBackground() }
+                if let description { GlassFooter(description).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 0)
                 action
             }
@@ -554,37 +555,5 @@ struct CheckToggle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
-    }
-}
-
-/// The web's switch: a track in the accent, or ink, with a knob in the page colour, so it reads in dark mode, where the
-/// system switch's white knob would vanish into the ink accent. `LabeledContent` is what makes `labelsHidden()` hide its label.
-struct InkSwitch: ToggleStyle {
-    var tint: Color?
-
-    func makeBody(configuration: Configuration) -> some View { Switch(configuration: configuration, tint: tint) }
-
-    private struct Switch: View {
-        let configuration: Configuration
-        let tint: Color?
-        @Environment(\.isEnabled) private var enabled
-
-        var body: some View {
-            LabeledContent {
-                Capsule()
-                    .fill(configuration.isOn ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(Color.primary.opacity(0.16)))
-                    .frame(width: 51, height: 31)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle().fill(Color(uiColor: .systemBackground)).padding(2.5).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-                    }
-                    .animation(Motion.reduced(Motion.snappy), value: configuration.isOn)
-                    .opacity(enabled ? 1 : 0.4)
-            } label: {
-                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .contentShape(.rect)
-            .onTapGesture { if enabled { configuration.isOn.toggle() } }
-            .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
-        }
     }
 }

@@ -19,11 +19,14 @@ private struct WallMode: ViewModifier {
                 Color.black.opacity(settings.enabled && wall.night ? settings.dimLevel : 0).ignoresSafeArea().allowsHitTesting(false)
             }
             .overlay {
+                Color.black.opacity(settings.enabled && wall.resting ? 1 : 0).ignoresSafeArea().allowsHitTesting(false)
+            }
+            .overlay {
                 if settings.enabled && wall.resting {
                     RestScreen(settings: settings, night: wall.night)
                         .contentShape(Rectangle())
                         .onTapGesture { wall.wake() }
-                        .transition(.opacity)
+                        .transition(.asymmetric(insertion: .opacity.animation(WallMotion.clock), removal: .opacity.animation(WallMotion.clockOut)))
                 }
             }
             .overlay {
@@ -47,10 +50,14 @@ private struct WallMode: ViewModifier {
 }
 
 /// Wall tablet changes fade rather than cut: resting slowly, waking a little quicker so a touch feels answered, and night
-/// slowest of all. Each is a crossfade, which Reduce Motion keeps; what moves inside a moment stills itself instead.
+/// slowest of all. Each is a crossfade, which Reduce Motion keeps; what moves inside a moment stills itself instead. Resting
+/// takes the dashboard to black with `rest` before the clock comes up with `clock`, so the two never show at once; waking
+/// lifts the black with `wake` while the clock leaves quicker with `clockOut`.
 enum WallMotion {
-    static let rest = Animation.easeInOut(duration: 1.2)
-    static let wake = Animation.easeOut(duration: 0.6)
+    static let rest = Animation.easeInOut(duration: 0.6)
+    static let clock = Animation.easeOut(duration: 0.7).delay(0.6)
+    static let wake = Animation.smooth(duration: 0.5)
+    static let clockOut = Animation.smooth(duration: 0.25)
     static let moment = Animation.easeInOut(duration: 0.7)
     static let night = Animation.easeInOut(duration: 2.5)
 }

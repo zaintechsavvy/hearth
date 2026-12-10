@@ -103,13 +103,14 @@ final class AppleHomeUITests: XCTestCase {
         snap(editing, "apple-home-add-tile")
     }
 
-    func testAnAppleHomeTileThisDeviceCannotSeeStaysCalm() {
+    func testTheDemoShowsTheSampleAppleHomeCameraWhileAppleHomeIsOff() {
         let app = settingsOff()
         app.terminate()
         let home = launch("-page", "cameras", "-tile", "")
-        let away = home.descendants(matching: .any).matching(identifier: "homeKitAway").firstMatch
-        XCTAssertTrue(away.waitForExistence(timeout: 30))
-        XCTAssertFalse(home.descendants(matching: .any).matching(identifier: "cameras-garden").firstMatch.label.contains("Garden"))
-        snap(home, "apple-home-away")
+        let garden = home.descendants(matching: .any).matching(identifier: "cameras-garden").firstMatch
+        XCTAssertTrue(garden.waitForExistence(timeout: 30))
+        XCTAssertTrue(garden.label.contains("Garden"))
+        XCTAssertFalse(home.descendants(matching: .any).matching(identifier: "homeKitAway").firstMatch.exists)
+        snap(home, "apple-home-off-sample")
     }
 }

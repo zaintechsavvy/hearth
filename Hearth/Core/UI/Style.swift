@@ -93,8 +93,9 @@ enum Haptics {
 }
 
 enum Temperature {
+    /// Whole degrees bare, others to a tenth, below zero with a true minus sign.
     static func format(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+        (value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)).replacingOccurrences(of: "-", with: "\u{2212}")
     }
 }
 

@@ -20,7 +20,7 @@ struct AlarmTile: View {
             HStack(spacing: 12) {
                 AlarmBadge(alarm: alarm)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? alarm.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                    Text(tile.label ?? alarm.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                     Text(error ?? Device.alarm(alarm).state.text)
                         .font(.caption.weight(armed ? .regular : .medium))
                         .foregroundStyle(error != nil || !armed ? Color.activityDanger : triggered ? Color.white.opacity(0.85) : .secondary)

@@ -41,7 +41,8 @@ final class HomeKitCameras: NSObject {
 
     var cameras: [HomeKitCamera] { found + (demo && access == .allowed ? [sample] : []) }
 
-    func camera(_ id: String) -> HomeKitCamera? { cameras.first { $0.id == id } }
+    /// The demo's tile shows the sample before Apple Home is on, so it never stands as a dead tile.
+    func camera(_ id: String) -> HomeKitCamera? { cameras.first { $0.id == id } ?? (demo && !enabled && id == sample.id ? sample : nil) }
 
     static func id(_ link: String?) -> String? {
         guard let link, link.hasPrefix(linkPrefix) else { return nil }

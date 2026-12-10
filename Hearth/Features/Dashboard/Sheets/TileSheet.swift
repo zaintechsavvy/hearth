@@ -56,10 +56,14 @@ struct TileSheet: View {
         .presentationBackground(.regularMaterial)
     }
 
-    /// iPad shows a centred card fitted to the controls; a phone sheet rises to where its controls end.
+    /// iPad shows a centred card fitted to the controls. On a phone a lock or door fits its controls; the rest rise to a detent.
     private func detents(_ device: Device?) -> Set<PresentationDetent> {
         if UIDevice.current.userInterfaceIdiom == .pad { return [.large] }
-        return device?.kind == "light" ? [.fraction(0.8), .large] : [.medium, .large]
+        switch device {
+        case .light?: return [.fraction(0.8), .large]
+        case let device? where ["lock", "cover"].contains(device.kind) && (tile == nil || tile?.kind == device.kind): return [.height(height + 64)]
+        default: return [.medium, .large]
+        }
     }
 }
 
@@ -181,11 +185,16 @@ struct StateControls: View {
                 .font(.system(size: 60))
                 .symbolVariant(active ? .fill : .none)
                 .foregroundStyle(active ? Color.tile(style.color) : .secondary)
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
                 .frame(width: 150, height: 150)
                 .background(Circle().fill(active ? Color.tile(style.color).opacity(0.18) : Color.primary.opacity(0.06)))
                 .padding(.top, Space.s)
-            Text(device.state.text).font(.largeTitle.weight(.semibold)).contentTransition(.interpolate)
+            ZStack {
+                Text(device.state.text)
+                    .font(.largeTitle.weight(.semibold))
+                    .id(device.state.text)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.15)), removal: .opacity.animation(.easeIn(duration: 0.15))))
+            }
             if let changed = device.base.changedAt.flatMap(ISO8601.parse) {
                 Text("Since \(RelativeTime.string(changed))").font(.subheadline).foregroundStyle(.secondary)
             }

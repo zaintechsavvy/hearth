@@ -4,6 +4,7 @@ import SwiftUI
 /// Who shares this home. Owners invite members and guests, choose what guests see, and remove people; members can leave.
 struct HouseholdSettings: View {
     @Environment(SettingsModel.self) private var model
+    @Environment(AppModel.self) private var app
     @State private var inviting = false
 
     var body: some View {
@@ -34,6 +35,7 @@ struct HouseholdSettings: View {
 
     @ViewBuilder private func owner(_ settings: HomeSettings) -> some View {
         Section {
+            LabeledContent { Text("Owner") } label: { TwoLine(title: settings.ownerName, detail: app.account?.email) }
             ForEach(settings.members) { person in
                 NavigationLink { MemberPage(id: person.id) } label: {
                     LabeledContent { Text(person.role == "guest" ? "Guest" : "Member") } label: { TwoLine(title: person.name, detail: person.email) }
