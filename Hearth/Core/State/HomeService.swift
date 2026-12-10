@@ -62,7 +62,7 @@ enum HomeService {
     static func activity(room: String? = nil) async throws -> [ActivityEntry] {
         let entries: [ActivityEntry]
         if let store, case .demo(let demo) = store.backend {
-            entries = demo.activity
+            entries = demo.activity.filter { !demo.quiet.contains($0.deviceId ?? "") }
         } else {
             switch AppGroup.connection {
             case .server(let url): return try await client(url).activity(before: nil, room: room).entries

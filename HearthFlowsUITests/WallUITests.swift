@@ -79,7 +79,7 @@ final class WallUITests: XCTestCase {
         app.terminate()
 
         let moment = launch(.landscapeLeft, "-wallMoment", "garage")
-        let caption = moment.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Garage door opened'")).firstMatch
+        let caption = moment.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Garage door opened' AND NOT label CONTAINS 'opened and'")).firstMatch
         XCTAssertTrue(caption.waitForExistence(timeout: 15))
         moment.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(caption.waitForNonExistence(timeout: 5))
