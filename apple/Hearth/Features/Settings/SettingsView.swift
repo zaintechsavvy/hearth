@@ -16,7 +16,14 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// `-settings <section>` opens a section on launch, for screenshots and UI tests.
     static var launch: SettingsSection? { SettingsSection(rawValue: UserDefaults.standard.string(forKey: "settings") ?? "") }
 
-    static let groups: [[SettingsSection]] = [[.connections, .rooms, .cameras, .household], [.security, .bedtime, .alerts], [.appearance, .wall], [.spotify, .calendars], [.extras]]
+    @MainActor static var groups: [(title: String, items: [SettingsSection])] {
+        [
+            ("Home", [.connections, .rooms, .cameras, .household]),
+            ("Safety", [.security, .bedtime]),
+            (UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone", [.appearance, .wall, .alerts]),
+            ("Extras", [.spotify, .calendars, .extras]),
+        ]
+    }
 
     var title: String {
         switch self {
@@ -36,17 +43,18 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// An outline symbol, drawn in one quiet ink.
     var symbol: String {
         switch self {
-        case .account: "person.crop.circle.fill"
-        case .connections: "powerplug.portrait.fill"
-        case .rooms: "square.split.2x2.fill"
-        case .cameras: "video.fill"
-        case .household: "person.2.fill"
-        case .security: "lock.fill"
-        case .bedtime: "moon.fill"
-        case .alerts: "bell.badge.fill"
-        case .appearance: "paintbrush.fill"
+        case .account: "person.crop.circle"
+        case .connections: "powerplug"
+        case .rooms: "square.split.2x2"
+        case .cameras: "video"
+        case .household: "person.2"
+        case .security: "lock"
+        case .bedtime: "moon"
+        case .alerts: "bell"
+        case .appearance: "paintpalette"
         case .wall: "ipad.landscape"
         case .spotify: "music.note"
         case .calendars: "calendar"
@@ -54,37 +62,19 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var color: Color {
-        switch self {
-        case .account: .gray
-        case .connections: .blue
-        case .rooms: .orange
-        case .cameras: .gray
-        case .household: .teal
-        case .security: .green
-        case .bedtime: .indigo
-        case .alerts: .red
-        case .appearance: .cyan
-        case .wall: .purple
-        case .spotify: .green
-        case .calendars: .red
-        case .extras: .pink
-        }
-    }
-
     /// Only the owner adds connections, Spotify, and cameras, as on the web.
     var ownerOnly: Bool { [.connections, .spotify, .cameras].contains(self) }
 }
 
-/// Settings as Apple's apps lay them out: an inset grouped list of sections, each opening its own page, beside the open
-/// page in a split view on iPad and pushed onto a stack on iPhone.
+/// Settings on the wallpaper like the other tabs: the home and its people, then a few frosted cards, each row pushing its page.
 struct SettingsView: View {
     @Environment(HomeStore.self) private var store
+    @Environment(AppModel.self) private var app
     @State private var model: SettingsModel?
 
     var body: some View {
         Group {
-            if let model { SettingsContainer().environment(model) } else { Color(.systemGroupedBackground).ignoresSafeArea() }
+            if let model { SettingsStack().environment(model) } else { Wallpaper(background: app.background, photo: app.photo) }
         }
         .task {
             let model = model ?? SettingsModel(store: store)
@@ -94,16 +84,31 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsContainer: View {
-    @Environment(SettingsModel.self) private var model
-    @Environment(HomeStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var size
+private struct SettingsStack: View {
     @AppStorage(Accent.key) private var accent = Accent.neutral
-    @State private var selection = SettingsSection.launch
     @State private var path = SettingsSection.launch.map { [$0] } ?? []
 
-    private var groups: [[SettingsSection]] {
-        SettingsSection.groups.map { $0.filter(shows) }.filter { !$0.isEmpty }
+    var body: some View {
+        NavigationStack(path: $path) {
+            SettingsRoot { path.append($0) }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: SettingsSection.self) { SettingsDetail(section: $0) }
+        }
+        .toggleStyle(SettingsSwitch(tint: accent.color))
+    }
+}
+
+/// The root: a header with the home and who shares it, then each group as a card of rows with what each is set to now.
+private struct SettingsRoot: View {
+    let open: (SettingsSection) -> Void
+    @Environment(SettingsModel.self) private var model
+    @Environment(HomeStore.self) private var store
+    @Environment(AppModel.self) private var app
+    @Environment(WallController.self) private var wall
+    @Environment(\.horizontalSizeClass) private var size
+
+    private var groups: [(title: String, items: [SettingsSection])] {
+        SettingsSection.groups.map { ($0.title, $0.items.filter(shows)) }.filter { !$0.items.isEmpty }
     }
 
     private func shows(_ item: SettingsSection) -> Bool {
@@ -118,140 +123,132 @@ private struct SettingsContainer: View {
     }
 
     var body: some View {
-        Group {
-            if let style = SettingsStyle.launch {
-                SettingsPrototype(style: style, shows: shows)
-            } else if size == .regular {
-                NavigationSplitView {
-                    SettingsList(groups: groups, selection: $selection)
-                } detail: {
-                    NavigationStack {
-                        ZStack {
-                            if let selection { SettingsDetail(section: selection).id(selection).transition(.opacity) }
+        let facts = SettingsFacts(settings: model.settings, snapshot: store.snapshot, background: app.background, wallOn: wall.settings.enabled, account: app.account)
+        GlassForm {
+            Section { header(facts) }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: size == .regular ? Space.m + Space.xxs : Space.m, bottom: 0, trailing: Space.m))
+            ForEach(groups, id: \.title) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        NavigationLink(value: item) {
+                            LabeledContent {
+                                HStack(spacing: Space.xs) {
+                                    if item == .connections, let status = store.snapshot?.integrations.first { StatusDot(health: .of(status, in: store)) }
+                                    if let value = facts.value(item) { Text(value).contentTransition(.numericText()) }
+                                }
+                            } label: {
+                                Label(item.title, systemImage: item.symbol)
+                            }
                         }
-                        .calmChange(selection)
                     }
-                }
-                .navigationSplitViewStyle(.balanced)
-                .onAppear { if selection == nil { selection = groups.first?.first } }
-            } else {
-                NavigationStack(path: $path) {
-                    SettingsList(groups: groups, selection: nil)
-                        .navigationDestination(for: SettingsSection.self) { SettingsDetail(section: $0) }
+                } header: {
+                    GlassHeader(group.title)
+                } footer: {
+                    if group.title == groups.last?.title, store.isDemo { version }
                 }
             }
-        }
-        .toggleStyle(SettingsSwitch(tint: accent.color))
-    }
-}
-
-/// The root list: who is signed in, then each group of sections with what it is set to now.
-private struct SettingsList: View {
-    let groups: [[SettingsSection]]
-    let selection: Binding<SettingsSection?>?
-    @Environment(SettingsModel.self) private var model
-    @Environment(HomeStore.self) private var store
-    @Environment(AppModel.self) private var app
-    @Environment(WallController.self) private var wall
-    @AppStorage("theme") private var theme = ThemePreference.system
-
-    var body: some View {
-        Group {
-            if let selection { List(selection: selection) { rows } } else { List { rows } }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Settings")
-        .calmChange(groups)
-    }
-
-    @ViewBuilder private var rows: some View {
-        if let account = app.account {
-            Section {
-                NavigationLink(value: SettingsSection.account) { AccountHeader(name: account.name, home: home) }
-            }
-        }
-        ForEach(groups, id: \.self) { group in
-            Section {
-                ForEach(group) { item in
-                    NavigationLink(value: item) { SettingsLabel(title: item.title, symbol: item.symbol, color: item.color, value: value(item), selected: selection?.wrappedValue == item) }
+            if !store.isDemo, let url = URL(string: app.server) {
+                Section {
+                    Link(destination: url.appending(path: "guide")) { Label("Setup Guide", systemImage: "book") }
+                    Link(destination: url.appending(path: "how-it-works")) { Label("How Hearth Works", systemImage: "questionmark.circle") }
+                } header: {
+                    GlassHeader("Help")
+                } footer: {
+                    version
                 }
-            } footer: {
-                if group == groups.last, store.isDemo { version }
+                .foregroundStyle(.primary)
             }
         }
-        if !store.isDemo, let url = URL(string: app.server) {
-            Section {
-                Link(destination: url.appending(path: "guide")) { SettingsLabel(title: "Setup Guide", symbol: "book.fill", color: .gray) }
-                Link(destination: url.appending(path: "how-it-works")) { SettingsLabel(title: "How Hearth Works", symbol: "questionmark", color: .gray) }
-            } footer: {
-                version
+        .labelStyle(OutlineLabel())
+        .contentMargins(.top, Space.xs, for: .scrollContent)
+        .calmChange(groups.map(\.items))
+    }
+
+    private func header(_ facts: SettingsFacts) -> some View {
+        Button { open(.account) } label: {
+            HStack(alignment: .center, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(facts.home).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(facts.summary(demo: store.isDemo)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                AvatarStack(names: facts.people, size: 36, ring: .white.opacity(0.7))
             }
-            .foregroundStyle(.primary)
+            .contentShape(.rect)
         }
-    }
-
-    private var version: some View {
-        Text("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").monospacedDigit()
-    }
-
-    private var home: String {
-        guard !store.isDemo else { return "Demo Home" }
-        guard let settings = model.settings else { return app.account?.email ?? "" }
-        if settings.owner { return settings.members.isEmpty ? "Your Home" : "Home with \(settings.members.count + 1) people" }
-        return "\(settings.ownerName)'s Home"
-    }
-
-    private func value(_ item: SettingsSection) -> String? {
-        let settings = model.settings
-        let count = { (n: Int) in n == 0 ? "None" : "\(n)" }
-        switch item {
-        case .connections: return settings.map { $0.integrations.count == 1 ? $0.integrations[0].name : count($0.integrations.count) }
-        case .rooms: return store.snapshot.map { count($0.rooms.count) }
-        case .cameras: return settings.map { count($0.cameras.count) }
-        case .household: return settings.map { $0.owner ? ($0.members.isEmpty ? "Just You" : "\($0.members.count + 1) People") : $0.ownerName }
-        case .security: return (settings?.security.method ?? store.snapshot?.openMethod) == "pin" ? "PIN" : "Hold"
-        case .bedtime: return store.snapshot?.bedtime?.chosen == true ? "On" : "Off"
-        case .appearance: return theme.title
-        case .wall: return wall.settings.enabled ? "On" : "Off"
-        case .spotify: return settings.map { $0.spotify.linked ? "On" : "Off" }
-        case .calendars: return settings.map { count($0.calendars.count) }
-        case .account, .alerts, .extras: return nil
-        }
-    }
-}
-
-/// The account at the top of the list: a monogram, the name, and whose home this is.
-private struct AccountHeader: View {
-    let name: String
-    let home: String
-    @ScaledMetric(relativeTo: .title3) private var side = 60.0
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Monogram(name: name).frame(width: side, height: side)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.title3.weight(.semibold))
-                Text(home).font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 6)
+        .buttonStyle(.plain)
+        .onBackground()
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens your account")
     }
+
+    private var version: some View {
+        Text("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            .frame(maxWidth: .infinity)
+            .padding(.top, Space.m)
+            .onBackground()
+    }
 }
 
-/// Initials on a soft grey disc, as Contacts draws someone without a photo.
-struct Monogram: View {
-    let name: String
+/// A row's outline symbol in a fixed column, in the secondary ink, so the titles line up and colour stays for values.
+struct OutlineLabel: LabelStyle {
+    @ScaledMetric(relativeTo: .body) private var column = 28.0
 
-    var body: some View {
-        let initials = name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
-        GeometryReader { proxy in
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: "#a5abb8"), Color(hex: "#858994")], startPoint: .top, endPoint: .bottom))
-                .overlay { Text(initials.uppercased()).font(.system(size: proxy.size.width * 0.4, weight: .medium, design: .rounded)).foregroundStyle(.white) }
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.s) {
+            configuration.icon.foregroundStyle(.secondary).frame(width: column)
+            configuration.title.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .accessibilityHidden(true)
+    }
+}
+
+/// What each section is set to now, worded for the right of its row.
+@MainActor
+struct SettingsFacts {
+    let settings: HomeSettings?
+    let snapshot: HomeSnapshot?
+    let background: SyncedBackground
+    let wallOn: Bool
+    let account: Account?
+
+    var people: [String] {
+        guard let settings else { return account.map { [$0.firstName] } ?? [] }
+        return [settings.ownerName] + settings.members.map(\.name).filter { $0 != settings.ownerName }
+    }
+
+    var home: String {
+        guard let owner = settings?.ownerName ?? account?.firstName else { return "Home" }
+        return "\(owner.split(separator: " ").first.map(String.init) ?? owner)'s Home"
+    }
+
+    func summary(demo: Bool) -> String {
+        let devices = snapshot?.devices.count ?? 0
+        return [ListFormatter.localizedString(byJoining: people), devices > 0 ? "\(devices) devices" : "", demo ? "Demo" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private var alertsOn: Int {
+        guard let alerts = settings?.alerts else { return 0 }
+        return [alerts.doorbell, alerts.safety, alerts.locks, alerts.timers, alerts.medications].filter { $0 }.count
+    }
+
+    func value(_ section: SettingsSection) -> String? {
+        let count = { (n: Int) in n == 0 ? "None" : "\(n)" }
+        switch section {
+        case .connections: return settings.map { $0.integrations.count == 1 ? $0.integrations[0].name : count($0.integrations.count) }
+        case .rooms: return snapshot.map { count($0.rooms.count) }
+        case .cameras: return settings.map { count($0.cameras.count) }
+        case .household: return settings.map { $0.owner ? (people.count > 1 ? "\(people.count) People" : "Just You") : $0.ownerName }
+        case .security: return (settings?.security.method ?? snapshot?.openMethod) == "pin" ? "PIN" : "Hold"
+        case .bedtime: return snapshot?.bedtime?.chosen == true ? "On" : "Off"
+        case .alerts: return settings.map { _ in alertsOn == 5 ? "All On" : alertsOn == 0 ? "Off" : "\(alertsOn) of 5" }
+        case .appearance: return BackgroundPage.name(background)
+        case .wall: return wallOn ? "On" : "Off"
+        case .spotify: return settings.map { $0.spotify.linked ? $0.spotify.account ?? "On" : "Off" }
+        case .calendars: return settings.map { count($0.calendars.count) }
+        case .account, .extras: return nil
+        }
     }
 }
 
@@ -261,8 +258,8 @@ struct SettingsDetail: View {
 
     var body: some View {
         content
-            .navigationTitle(section.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .labelStyle(OutlineLabel())
+            .glassTitle(section.title)
     }
 
     @ViewBuilder private var content: some View {
@@ -276,7 +273,7 @@ struct SettingsDetail: View {
         case .bedtime: BedtimeSettings()
         case .alerts: AlertsSettings()
         case .appearance: AppearanceSettings()
-        case .wall: ScrollView { WallSettingsView().padding(.horizontal, Space.m).padding(.vertical, Space.l) }.background(Color(.systemGroupedBackground))
+        case .wall: ScrollView { WallSettingsView().padding(.vertical, Space.m) }.glassBackdrop()
         case .spotify: SpotifySettings()
         case .calendars: CalendarsSettings()
         case .extras: ExtrasSettings()
