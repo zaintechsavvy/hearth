@@ -220,7 +220,6 @@ struct PlayerView: View {
                 if iconOnly { Image(systemName: symbol) } else { Label(title, systemImage: symbol) }
             }
                 .font(.subheadline.weight(.medium))
-                .frame(maxWidth: panel == .speakers ? .infinity : nil)
                 .frame(minWidth: iconOnly ? 30 : nil)
                 .padding(.vertical, 6)
         }
