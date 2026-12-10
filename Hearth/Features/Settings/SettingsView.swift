@@ -90,7 +90,9 @@ private struct SettingsStack: View {
     var body: some View {
         NavigationStack(path: $path) {
             SettingsRoot { path.append($0) }
-                .toolbar(.hidden, for: .navigationBar)
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(removing: .title)
                 .navigationDestination(for: SettingsSection.self) { SettingsDetail(section: $0) }
         }
     }
