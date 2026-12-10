@@ -129,6 +129,7 @@ final class DemoHome {
             next = .cover(cover)
         }
         let before = snapshot.devices[index]
+        if next.state.text != before.state.text { next = next.changed(at: Date()) }
         snapshot.devices[index] = next
         if let what = Self.describe(before, next) { log(next, what) }
     }

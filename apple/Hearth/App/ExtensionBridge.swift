@@ -3,8 +3,8 @@ import CoreSpotlight
 import SwiftUI
 import WidgetKit
 
-/// Ties the running app to its intents, Spotlight and extensions: intents act through the live store, commands that
-/// need confirming open the confirm sheet, and each change to the home is shared with the widgets.
+/// Ties the running app to its intents, Spotlight and extensions: intents act through the live store, a command that
+/// opens the home opens that device's controls to be held or given the PIN, and each change to the home is shared with the widgets.
 struct ExtensionBridge: ViewModifier {
     let store: HomeStore
     @Environment(\.scenePhase) private var phase
@@ -23,6 +23,7 @@ struct ExtensionBridge: ViewModifier {
                 #endif
             }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
+            .onOpenURL { url in if let camera = CameraLink.camera(url) { inbox.camera = camera } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
@@ -30,15 +31,13 @@ struct ExtensionBridge: ViewModifier {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 AppGroup.cache(snapshot)
+                if case .demo(let demo) = store.backend { AppGroup.cache(Array(demo.activity.prefix(8))) }
                 ControlCenter.shared.reloadAllControls()
                 WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in
-                if let device = store.snapshot?.device(pending.deviceId) {
-                    ConfirmSheet(device: device, command: pending.command, openMethod: store.snapshot?.openMethod ?? "hold")
-                        .environment(store)
-                }
+                TileSheet(deviceId: pending.deviceId).environment(store)
             }
             .fullScreenCover(isPresented: Binding { inbox.camera != nil } set: { if !$0 { inbox.camera = nil } }) {
                 if let id = inbox.camera, let snapshot = store.snapshot, let source = CameraSource(notifying: id, in: snapshot) {
@@ -49,7 +48,7 @@ struct ExtensionBridge: ViewModifier {
             }
             #if DEBUG
             .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
-                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
+                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot).environment(store) }
             }
             #endif
     }
