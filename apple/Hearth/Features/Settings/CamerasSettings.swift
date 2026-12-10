@@ -4,52 +4,72 @@ import SwiftUI
 struct CamerasSettings: View {
     @Environment(SettingsModel.self) private var model
     @State private var adding = false
-    @State private var relay = ""
-    @State private var relaySaved = false
 
     var body: some View {
         let settings = model.settings
-        let viaHomeAssistant = settings?.homeAssistants.isEmpty == false
-        SettingsPage(title: "Cameras", description: viaHomeAssistant ? "RTSP cameras, streamed by Home Assistant." : "RTSP cameras, streamed by your go2rtc relay.") {
-            Button("Add", systemImage: "plus") { adding = true }.buttonStyle(.settings())
-        } content: {
-            SettingsPanel {
-                if settings != nil, !viaHomeAssistant { relayRow }
-                if let cameras = settings?.cameras, !cameras.isEmpty {
-                    ForEach(cameras) { camera in
-                        PanelRow(icon: "video", title: camera.name, meta: camera.host) {
-                            ConfirmButton(label: "Remove", prompt: "Remove \(camera.name)?") {
-                                await model.send("cameras", "DELETE", ["id": .string(camera.id)]) { $0.cameras.removeAll { $0.id == camera.id } }
-                            }
+        Form {
+            Section {
+                ForEach(settings?.cameras ?? []) { camera in
+                    NavigationLink {
+                        ItemPage(title: camera.name, facts: [("Address", camera.host)], remove: "Remove Camera") {
+                            await model.send("cameras", "DELETE", ["id": .string(camera.id)]) { $0.cameras.removeAll { $0.id == camera.id } } != nil
                         }
+                    } label: {
+                        TwoLine(title: camera.name, detail: camera.host)
                     }
-                } else if settings != nil {
-                    SettingsEmpty(icon: "video", title: "No cameras yet", description: "Add an RTSP camera with its address, username, and password.")
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
-                if viaHomeAssistant { MoreOptions { relayRow } }
+                AddRow(title: "Add Camera") { adding = true }
+            } footer: {
+                if settings?.cameras.isEmpty == true { Text("Add an RTSP camera with its address and sign-in.") }
             }
-            SettingsError()
+            if settings != nil {
+                Section {
+                    NavigationLink { RelayPage() } label: {
+                        LabeledContent("Stream Relay", value: settings?.relayUrl.isEmpty == false ? URL(string: settings?.relayUrl ?? "")?.host ?? "On" : "Off")
+                    }
+                } footer: {
+                    if settings?.homeAssistants.isEmpty != false { Text("Cameras stream through your go2rtc relay.") }
+                }
+            }
+            ErrorSection()
         }
+        .calmChange(model.settings)
         .sheet(isPresented: $adding) { AddCameraSheet().environment(model) }
-        .onAppear { relay = model.settings?.relayUrl ?? "" }
     }
+}
 
-    private var relayRow: some View {
-        HStack(alignment: .top, spacing: 12) {
-            SettingsField(label: "Stream relay", help: relaySaved ? "Connected. Cameras will stream through this relay." : "The go2rtc address, reachable from this server.") {
-                TextField("http://192.168.1.10:1984", text: $relay).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .onChange(of: relay) { relaySaved = false }
+/// The go2rtc relay cameras stream through when Home Assistant does not.
+private struct RelayPage: View {
+    @Environment(SettingsModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var relay = ""
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Address", text: $relay, prompt: Text("http://192.168.1.10:1984")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            } footer: {
+                Text("The go2rtc address, reachable from your Hearth server.")
             }
-            Button(relaySaved ? "Saved" : "Save") {
-                let url = relay
-                Task { relaySaved = await model.send("cameras", "PUT", ["url": .string(url)]) { $0.relayUrl = url } != nil }
-            }
-            .buttonStyle(.settings())
-            .padding(.top, 26)
+            ErrorSection()
         }
-        .rowInsets()
+        .navigationTitle("Stream Relay")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    let url = relay.trimmingCharacters(in: .whitespaces)
+                    busy = true
+                    Task {
+                        if await model.send("cameras", "PUT", ["url": .string(url)], demo: { $0.relayUrl = url }) != nil { Haptics.success(); dismiss() }
+                        busy = false
+                    }
+                }
+                .disabled(busy || relay == model.settings?.relayUrl)
+            }
+        }
+        .onAppear { relay = model.settings?.relayUrl ?? "" }
     }
 }
 
@@ -67,32 +87,35 @@ private struct AddCameraSheet: View {
         let homeAssistants = model.settings?.homeAssistants ?? []
         NavigationStack {
             Form {
-                if !homeAssistants.isEmpty {
-                    Picker("Stream it through", selection: $via) {
-                        ForEach(homeAssistants) { Text(homeAssistants.count > 1 ? $0.name : "Home Assistant").tag($0.id) }
-                        Text("go2rtc relay").tag("")
-                    }
-                    .pickerStyle(.segmented)
-                }
                 Section {
-                    TextField("Front door", text: $name)
-                    TextField("rtsp://192.168.1.20:554/stream1", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("Name", text: $name, prompt: Text("Front Door"))
+                    TextField("RTSP Address", text: $url, prompt: Text("rtsp://192.168.1.20:554/stream1")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
-                    Text("Find the RTSP address in your camera's app or manual. Leave the username and password out of it.")
+                    Text("From the camera's app or manual, without the username and password.")
                 }
                 Section {
                     TextField("Username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Password", text: $password)
                 } footer: {
-                    Text(via.isEmpty ? "Credentials are encrypted and only shared with your stream relay." : "Home Assistant checks the stream, then keeps the camera and its password.")
+                    Text(via.isEmpty ? "Encrypted, and shared only with your stream relay." : "Home Assistant checks the stream, then keeps the camera.")
                 }
-                if let error = model.error { Section { Text(error).foregroundStyle(.red).font(.footnote) } header: { Text("Could not add the camera") } }
+                if !homeAssistants.isEmpty {
+                    Section {
+                        Picker("Stream Through", selection: $via) {
+                            ForEach(homeAssistants) { Text(homeAssistants.count > 1 ? $0.name : "Home Assistant").tag($0.id) }
+                            Text("go2rtc Relay").tag("")
+                        }
+                    }
+                }
+                ErrorSection()
             }
-            .navigationTitle("Add a camera")
+            .calmChange(via)
+            .calmChange(model.error)
+            .navigationTitle("Add Camera")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.error = nil; dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(busy ? "Adding" : "Add") { add() }.disabled(busy || name.isEmpty || url.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button("Add") { add() }.disabled(name.isEmpty || url.isEmpty) } }
             }
             .onAppear { via = homeAssistants.first?.id ?? "" }
         }

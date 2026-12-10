@@ -8,7 +8,7 @@ struct GridMetrics: Equatable {
 
     init(width: CGFloat) {
         columns = width > 1000 ? 8 : width > 700 ? 6 : 4
-        gap = width > 700 ? 16 : width > 520 ? 12 : 10
+        gap = width > 700 ? Space.m : Space.s
         rowScale = width > 520 ? 1 : 1.22
     }
 }

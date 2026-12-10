@@ -36,24 +36,28 @@ struct AssistantSheet: View {
                                         Button(suggestion) { text = suggestion; send() }
                                             .font(.subheadline)
                                             .padding(.horizontal, 14)
-                                            .padding(.vertical, 8)
-                                            .glassEffect(.regular.interactive(), in: .capsule)
+                                            .padding(.vertical, Space.xs)
+                                            .background(.primary.opacity(0.06), in: .capsule)
+                                            .contentShape(.capsule)
                                             .buttonStyle(.plain)
                                     }
                                 }
                             }
                             .padding(.top, 4)
                         }
-                        ForEach(turns) { turn in bubble(turn).id(turn.id) }
-                        if thinking { ProgressView().padding(.leading, 6).id("thinking") }
+                        ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
+                        if thinking { ProgressView().padding(.leading, 6).id("thinking").transition(.opacity) }
                         if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                     }
                     .padding(20)
+                    .animation(Tiles.spring, value: turns.count)
+                    .animation(Motion.fade, value: thinking)
                 }
-                .onChange(of: turns.count) { withAnimation { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
+                .onChange(of: turns.count) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
             }
             .safeAreaInset(edge: .bottom) { composer }
-            .navigationTitle(status?.label.map { "Ask Hearth · \($0)" } ?? "Ask Hearth")
+            .navigationTitle("Ask Hearth")
+            .navigationSubtitle(status?.label ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } } }
         }
@@ -100,7 +104,7 @@ struct AssistantSheet: View {
             Text(turn.text)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(mine ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.06)))
+                .background(Radius.card(20).fill(mine ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.06)))
             ForEach(turn.actions, id: \.self) { action in
                 Label("\(action.name) · \(action.summary)", systemImage: action.ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                     .font(.footnote)

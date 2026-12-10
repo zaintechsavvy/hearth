@@ -92,14 +92,18 @@ final class WallController {
     func wake() {
         lastActive = Date()
         guard resting else { return update() }
-        withAnimation(.easeOut(duration: 0.4)) { resting = false }
+        withAnimation(WallMotion.wake) { resting = false }
         update()
     }
 
     func rest() {
         guard settings.enabled else { return }
-        withAnimation(.easeInOut(duration: 0.6)) { resting = true }
+        withAnimation(WallMotion.rest) { resting = true }
         update()
+    }
+
+    func leave() {
+        withAnimation(WallMotion.wake) { settings.enabled = false }
     }
 
     /// Coming back from the background wakes the screen, as a tablet's own display waking does; a pulled-down Control Centre does not.
@@ -116,7 +120,7 @@ final class WallController {
 
     private func tick() {
         let next = forcedNight ?? settings.isNight(WallClock.now)
-        if next != night { withAnimation(.easeInOut(duration: 1.5)) { night = next } }
+        if next != night { withAnimation(WallMotion.night) { night = next } }
         if settings.enabled, active, !resting, settings.idleMinutes > 0, Date().timeIntervalSince(lastActive) >= settings.idleMinutes * 60 { rest() }
         else { update() }
     }
@@ -139,28 +143,34 @@ final class WallController {
     private var screen: UIScreen? { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first }
 
     private func dim() {
-        guard let screen else { return }
+        guard let screen, ramp == nil else { return }
         let saved = savedBrightness ?? screen.brightness
         savedBrightness = saved
         let target = night ? min(saved, 0.12) : saved * CGFloat(max(0.35, settings.clockBrightness * 0.7))
-        guard abs(screen.brightness - target) > 0.01, ramp == nil else { return }
-        ramp = Task { [weak self] in
-            let start = screen.brightness
-            for step in 1...20 {
-                try? await Task.sleep(for: .milliseconds(60))
-                guard !Task.isCancelled else { return }
-                screen.brightness = start + (target - start) * CGFloat(step) / 20
-            }
-            self?.ramp = nil
-        }
+        guard abs(screen.brightness - target) > 0.01 else { return }
+        ease(screen, to: target, over: 1.6)
     }
 
     private func restoreBrightness() {
-        ramp?.cancel()
-        ramp = nil
-        guard let saved = savedBrightness else { return }
+        guard let saved = savedBrightness, let screen else { return }
         savedBrightness = nil
-        screen?.brightness = saved
+        ramp?.cancel()
+        ease(screen, to: saved, over: 0.6)
+    }
+
+    /// Moves the backlight along an ease-in-out curve, since `UIScreen.brightness` has no animation of its own.
+    private func ease(_ screen: UIScreen, to target: CGFloat, over seconds: Double) {
+        ramp = Task { [weak self] in
+            let start = screen.brightness
+            let steps = max(1, Int(seconds * 30))
+            for step in 1...steps {
+                try? await Task.sleep(for: .seconds(seconds / Double(steps)))
+                guard !Task.isCancelled else { return }
+                let t = Double(step) / Double(steps)
+                screen.brightness = start + (target - start) * CGFloat(t * t * (3 - 2 * t))
+            }
+            self?.ramp = nil
+        }
     }
 
     // MARK: Changes at home
@@ -210,7 +220,7 @@ final class WallController {
 
     func dismissMoments() {
         holding?.cancel()
-        withAnimation(.easeOut(duration: 0.35)) { moments = [] }
+        withAnimation(WallMotion.moment) { moments = [] }
     }
 
     private func hold() {
@@ -219,7 +229,7 @@ final class WallController {
         holding = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self else { return }
-            withAnimation(.easeInOut(duration: 0.4)) { _ = self.moments.removeFirst() }
+            withAnimation(WallMotion.moment) { _ = self.moments.removeFirst() }
             self.hold()
         }
     }

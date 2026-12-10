@@ -32,6 +32,7 @@ struct StateTile: View {
 
     var body: some View {
         content
+            .animation(HoldToAct.calm, value: text)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { if !tall { HoldFill(state: hold, shape: Tiles.shape) } }
             .tileSurface(tone)
@@ -43,7 +44,6 @@ struct StateTile: View {
             .accessibilityValue(hintText ?? "")
             .accessibilityHint(held.map { tall ? "Touch and hold \($0.actionWord) to \($0.actionWord.lowercased())." : "Touch and hold to \($0.actionWord.lowercased())." } ?? "")
             .accessibilityActions { if let held { Button(held.actionWord) { hold.confirming = true } } }
-            .animation(HoldToAct.calm, value: device.state.text)
             .onChange(of: ran) { _, value in
                 guard value else { return }
                 Task { try? await Task.sleep(for: .seconds(2)); ran = false }
@@ -58,9 +58,9 @@ struct StateTile: View {
                 Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(text)
-                        .font(large ? .title.weight(.medium) : .title3.weight(.medium))
+                        .font(large ? .title.weight(.semibold) : .title3.weight(.semibold))
                         .contentTransition(.interpolate)
-                    Text(tile.label ?? device.name).font(large ? .headline.weight(.medium) : .subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
+                    Text(tile.label ?? device.name).font(large ? .headline : .subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
                 }
                 let button = RoundedRectangle(cornerRadius: Tiles.radius - 14, style: .continuous)
@@ -84,11 +84,11 @@ struct StateTile: View {
                     Text(text).font(.title3.weight(.medium)).monospacedDigit()
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: 28, weight: .light))
+                        .font(.system(size: 28, weight: .regular))
                         .foregroundStyle(tone == .rest ? Color.secondary : tint)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                Text(hintText ?? tile.label ?? device.name).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).wordLines(hintText ?? tile.label ?? device.name, 2).contentTransition(.opacity)
+                Text(hintText ?? tile.label ?? device.name).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center).wordLines(hintText ?? tile.label ?? device.name, 2).contentTransition(.opacity)
                 if device.kind != "sensor", hintText == nil { Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1) }
             }
             .foregroundStyle(tone.primary)
@@ -97,7 +97,7 @@ struct StateTile: View {
             HStack(spacing: 12) {
                 TileBadge(symbol: icon, tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? device.name, 2)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     Text(meta).contentTransition(.opacity).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)

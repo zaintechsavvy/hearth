@@ -35,6 +35,50 @@ extension Color {
     }
 }
 
+/// The 8-point spacing scale, with 4 for hairline gaps.
+enum Space {
+    static let xxs: CGFloat = 4
+    static let xs: CGFloat = 8
+    static let s: CGFloat = 12
+    static let m: CGFloat = 16
+    static let l: CGFloat = 24
+    static let xl: CGFloat = 32
+    static let xxl: CGFloat = 48
+
+    /// The screen's side margin: 16 on a narrow window, 24 on a wide one.
+    static func margin(_ width: CGFloat) -> CGFloat { width > 600 ? l : m }
+}
+
+/// Corner radii. Anything nested in a card is concentric with it: the card's radius less the padding between them.
+enum Radius {
+    static let card: CGFloat = 26
+    static let large: CGFloat = 32
+    static let field: CGFloat = 14
+    static let small: CGFloat = 10
+
+    static func inside(_ outer: CGFloat = card, padding: CGFloat) -> CGFloat { max(4, outer - padding) }
+    static func card(_ radius: CGFloat = card) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+}
+
+/// The app's motion: one spring for layout, a quicker one for selection, a fade for things appearing, and a gentle ease for a
+/// screen's first content. Each turns into a short fade under Reduce Motion.
+enum Motion {
+    static let spring = Animation.spring(response: 0.38, dampingFraction: 0.9)
+    static let snappy = Animation.snappy(duration: 0.25)
+    static let fade = Animation.easeOut(duration: 0.2)
+    static let gentle = Animation.smooth(duration: 0.45)
+    static let drawer = Animation.spring(response: 0.45, dampingFraction: 0.92)
+
+    @MainActor static func reduced(_ animation: Animation) -> Animation {
+        UIAccessibility.isReduceMotionEnabled ? .easeInOut(duration: 0.2) : animation
+    }
+
+    /// Content arriving in place of a placeholder or another state: a crossfade with a short rise, or a plain fade under Reduce Motion.
+    @MainActor static var arrive: AnyTransition {
+        UIAccessibility.isReduceMotionEnabled ? .opacity : .opacity.combined(with: .offset(y: 8))
+    }
+}
+
 @MainActor
 enum Haptics {
     static let key = "haptics"

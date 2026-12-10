@@ -6,29 +6,28 @@ struct CalendarsSettings: View {
     @State private var adding = false
 
     var body: some View {
-        SettingsPage(title: "Calendars", description: "Show your calendars on a tile.") {
-            Button("Add", systemImage: "plus") { adding = true }.buttonStyle(.settings())
-        } content: {
-            SettingsPanel {
-                if let calendars = model.settings?.calendars, !calendars.isEmpty {
-                    ForEach(calendars) { calendar in
-                        HStack(spacing: 16) {
-                            Circle().fill(Color.tile(calendar.color)).frame(width: 14, height: 14).padding(.horizontal, 3)
-                            RowText(title: calendar.name, meta: calendar.host)
-                            ConfirmButton(label: "Remove", prompt: "Remove \(calendar.name)?") {
-                                await model.send("calendars", "DELETE", ["id": .string(calendar.id)]) { $0.calendars.removeAll { $0.id == calendar.id } }
-                            }
+        Form {
+            Section {
+                ForEach(model.settings?.calendars ?? []) { calendar in
+                    NavigationLink {
+                        ItemPage(title: calendar.name, facts: [("From", calendar.host)], remove: "Remove Calendar") {
+                            await model.send("calendars", "DELETE", ["id": .string(calendar.id)]) { $0.calendars.removeAll { $0.id == calendar.id } } != nil
                         }
-                        .rowInsets()
+                    } label: {
+                        Label {
+                            TwoLine(title: calendar.name, detail: calendar.host)
+                        } icon: {
+                            Circle().fill(Color.tile(calendar.color)).frame(width: 12, height: 12)
+                        }
                     }
-                } else if model.settings != nil {
-                    SettingsEmpty(icon: "calendar", title: "No calendars yet", description: "Add your Google Calendar with its secret iCal address.")
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
+                AddRow(title: "Add Calendar") { adding = true }
+            } footer: {
+                if model.settings?.calendars.isEmpty == true { Text("Show a Google, Apple or Outlook calendar on a tile.") }
             }
-            SettingsError()
+            ErrorSection()
         }
+        .calmChange(model.settings)
         .sheet(isPresented: $adding) { AddCalendarSheet().environment(model) }
     }
 }
@@ -47,16 +46,10 @@ private struct AddCalendarSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("1. Open Google Calendar on a computer, then Settings.")
-                    Text("2. Under Settings for my calendars, choose the calendar, then Integrate calendar.")
-                    Text("3. Copy Secret address in iCal format and paste it below.")
-                }
-                .font(.subheadline)
-                Section {
-                    TextField("Family", text: $name)
-                    SecureField("Secret iCal address", text: $url).textInputAutocapitalization(.never)
+                    TextField("Name", text: $name, prompt: Text("Family"))
+                    SecureField("Secret iCal Address", text: $url).textInputAutocapitalization(.never)
                 } footer: {
-                    Text("Anyone with this address can read the calendar, so treat it like a password. Apple and Outlook links that start with webcal:// work too. It is encrypted, and Hearth only ever reads from it.")
+                    Text("In Google Calendar on the web, open the calendar's settings, then Integrate calendar, and copy Secret address in iCal format. Apple and Outlook webcal:// links work too. Keep it private, like a password.")
                 }
                 Section("Colour") {
                     HStack {
@@ -73,13 +66,15 @@ private struct AddCalendarSheet: View {
                     }
                     .padding(.vertical, 6)
                 }
-                if let error = model.error { Section { Text(error).foregroundStyle(.red).font(.footnote) } header: { Text("Could not add the calendar") } }
+                ErrorSection()
             }
-            .navigationTitle("Add a calendar")
+            .calmChange(color)
+            .calmChange(model.error)
+            .navigationTitle("Add Calendar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.error = nil; dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(busy ? "Adding" : "Add") { add() }.disabled(busy || name.isEmpty || url.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button("Add") { add() }.disabled(name.isEmpty || url.isEmpty) } }
             }
         }
     }

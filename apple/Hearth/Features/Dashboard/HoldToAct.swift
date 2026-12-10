@@ -27,7 +27,7 @@ struct HoldState {
 /// every touch through, so a button keeps its identity, and its animations, as its command changes.
 struct HoldToAct: ViewModifier {
     static let duration = 0.6
-    static let calm = Animation.smooth(duration: 0.4)
+    static let calm = Motion.gentle
     /// `-holdHint <seconds>` keeps the hint up longer, for UI tests on a busy machine.
     static let hintDuration = UserDefaults.standard.object(forKey: "holdHint") as? Double ?? 1.5
 
