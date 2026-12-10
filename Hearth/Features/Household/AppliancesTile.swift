@@ -51,8 +51,8 @@ struct ApplianceRow: View {
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(running ? Color(hex: "#3b82f6") : done != nil ? Color(hex: "#22c55e").opacity(0.16) : Color.primary.opacity(0.07)))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(appliance.name).font(.subheadline.weight(.medium)).lineLimit(1)
-                    Text(words).font(.caption).foregroundStyle(done != nil ? Color(hex: "#16a34a") : .secondary).lineLimit(1)
+                    Text(appliance.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(words).font(.caption).foregroundStyle(done != nil ? Color(hex: "#16a34a") : .secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
                 if done != nil {
@@ -84,7 +84,7 @@ struct ApplianceRow: View {
 
     static func minutes(_ ms: Double) -> String {
         let total = max(1, Int((ms / 60_000).rounded()))
-        return total < 60 ? "\(total) min" : "\(total / 60) h" + (total % 60 > 0 ? " \(total % 60) min" : "")
+        return total < 60 ? "\(total)m" : "\(total / 60)h" + (total % 60 > 0 ? " \(total % 60)m" : "")
     }
 }
 
