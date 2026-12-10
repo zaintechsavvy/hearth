@@ -4,7 +4,7 @@ import CoreSpotlight
 /// A device Siri, Shortcuts, Spotlight, widgets and controls can name: anything Hearth can switch, lock, open or set.
 struct DeviceItem: AppEntity, IndexedEntity, Hashable {
     enum Filter: Sendable {
-        case any, power, light, lock, garage, thermostat
+        case any, power, light, lock, garage, thermostat, speaker
 
         func matches(_ device: Device) -> Bool {
             switch (self, device) {
@@ -14,6 +14,7 @@ struct DeviceItem: AppEntity, IndexedEntity, Hashable {
             case (.lock, .lock): true
             case (.garage, .cover(let e)): ["garage", "door", "gate"].contains(e.coverClass)
             case (.thermostat, .thermostat): true
+            case (.speaker, .mediaPlayer(let e)): e.auxiliary != true
             default: false
             }
         }
@@ -50,7 +51,7 @@ extension DeviceItem {
 
 struct DeviceQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [DeviceItem] {
-        try await DeviceItem.all(.any).filter { identifiers.contains($0.id) }
+        try await HomeService.snapshot(cached: true).devices.filter { identifiers.contains($0.id) }.map(DeviceItem.init)
     }
 
     func entities(matching string: String) async throws -> [DeviceItem] {
@@ -74,6 +75,10 @@ struct LockOptions: DynamicOptionsProvider {
 
 struct GarageOptions: DynamicOptionsProvider {
     func results() async throws -> [DeviceItem] { try await DeviceItem.all(.garage) }
+}
+
+struct SpeakerOptions: DynamicOptionsProvider {
+    func results() async throws -> [DeviceItem] { try await DeviceItem.all(.speaker) }
 }
 
 struct ThermostatOptions: DynamicOptionsProvider {

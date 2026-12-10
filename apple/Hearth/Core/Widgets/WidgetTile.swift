@@ -1,9 +1,9 @@
-import WidgetKit
+import Foundation
 
 /// A device or scene as a widget draws it, with the action a tap runs.
 struct WidgetTile: Hashable, Identifiable, Sendable {
     enum Action: Hashable, Sendable {
-        case device(DeviceItem, DeviceActionIntent.Action)
+        case device(DeviceItem, DeviceCommand, sensitive: Bool)
         case scene(SceneItem)
         case none
     }
@@ -15,6 +15,7 @@ struct WidgetTile: Hashable, Identifiable, Sendable {
     var active: Bool
     var color: String?
     var action: Action
+    var armedUntil: Date?
 
     init(_ device: Device, color: String? = nil) {
         let style = TileIcons.defaultStyle(device)
@@ -24,7 +25,14 @@ struct WidgetTile: Hashable, Identifiable, Sendable {
         state = device.state.text
         active = device.state.active
         self.color = color ?? style.color
-        action = device.available ? device.tapCommand.map { .device(DeviceItem(device), DeviceActionIntent.Action($0)) } ?? .none : .none
+        if case .scene = device {
+            action = device.available ? .scene(SceneItem(id: device.id, name: device.name, symbol: symbol)) : .none
+        } else if device.available, let command = device.tapCommand {
+            action = .device(DeviceItem(device), command, sensitive: device.isSensitive(command))
+            if device.isSensitive(command) { armedUntil = ArmedAction.expiry(device.id, .init(command)) }
+        } else {
+            action = .none
+        }
     }
 
     init(_ scene: HearthScene) {
@@ -49,13 +57,4 @@ struct WidgetTile: Hashable, Identifiable, Sendable {
         let saved = snapshot.pages.first?.layout.filter { $0.hidden != true } ?? []
         return saved.compactMap { saved in saved.link.flatMap { tile($0, color: saved.color) } }
     }
-}
-
-/// What a home widget shows: its tiles, or why it has none.
-struct HomeWidgetEntry: TimelineEntry, Sendable {
-    var date: Date
-    var tiles: [WidgetTile]
-    var message: String?
-
-    static let signedOut = HomeWidgetEntry(date: Date(), tiles: [], message: "Open Hearth to sign in.")
 }

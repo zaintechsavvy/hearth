@@ -12,13 +12,15 @@ struct CameraSource: Hashable, Sendable {
     var origin: Origin
     var name: String
 
-    @MainActor init?(link: String?, in snapshot: HomeSnapshot) {
+    init(origin: Origin, name: String) {
+        self.origin = origin
+        self.name = name
+    }
+
+    /// A camera Hearth knows about. An Apple Home camera is only known to the app, through `init(tile:in:)`.
+    init?(link: String?, in snapshot: HomeSnapshot) {
         guard let link else { return nil }
-        if let id = HomeKitCameras.id(link) {
-            guard let camera = HomeKitCameras.shared.camera(id) else { return nil }
-            origin = .homeKit(id)
-            name = camera.name
-        } else if link.hasPrefix("camera:") {
+        if link.hasPrefix("camera:") {
             let id = String(link.dropFirst("camera:".count))
             guard let camera = snapshot.cameras.first(where: { $0.id == id }) else { return nil }
             origin = .relay(id)
@@ -31,7 +33,7 @@ struct CameraSource: Hashable, Sendable {
     }
 
     /// The camera a notification is about: a camera Hearth relays, a camera device, or the camera a doorbell shows.
-    @MainActor init?(notifying id: String, in snapshot: HomeSnapshot) {
+    init?(notifying id: String, in snapshot: HomeSnapshot) {
         if snapshot.cameras.contains(where: { $0.id == id }) {
             self.init(link: "camera:\(id)", in: snapshot)
         } else if case .event(let bell)? = snapshot.device(id), let camera = bell.camera {

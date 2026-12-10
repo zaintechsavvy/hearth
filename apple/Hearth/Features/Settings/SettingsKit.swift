@@ -1,56 +1,151 @@
 import SwiftUI
 
-/// The pieces the web's settings are built from (`settings-shell`, `settings-section`, `connections.module.css`, `glass`),
-/// so each native section lays out, spaces, and reads like `/settings`.
-enum SettingsGlass {
-    case pane, panel, surface
+extension SyncedBackground {
+    var showsPhoto: Bool { ["lake", "photo"].contains(wallpaper) }
+}
 
-    /// Glass over a photo is more solid, so its text reads, as `:root[data-photo] .glass` is on the web.
-    func fill(dark: Bool, photo: Bool) -> [Color] {
-        switch (self, dark) {
-        case (.panel, false): photo ? [.white.opacity(0.76), .white.opacity(0.6)] : [.white.opacity(0.6), .white.opacity(0.34)]
-        case (.panel, true): photo ? [Color(hex: "#2f3033").opacity(0.74), Color(hex: "#1a1b1d").opacity(0.66)] : [Color(hex: "#3a3c3f").opacity(0.52), Color(hex: "#1f2022").opacity(0.42)]
-        case (_, false): [.white.opacity(0.8), Color(hex: "#f9f9f9").opacity(0.68)]
-        case (_, true): [Color(hex: "#2c2d2f").opacity(0.82), Color(hex: "#1a1b1c").opacity(0.74)]
-        }
+private struct CalmChange<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func body(content: Content) -> some View { content.animation(reduced ? .easeInOut(duration: 0.2) : Motion.spring, value: value) }
+}
+
+extension View {
+    /// Rows that appear, go, or change with `value` do so calmly rather than cutting.
+    func calmChange(_ value: some Equatable) -> some View { modifier(CalmChange(value: value)) }
+}
+
+/// The system switch in the accent, or in system green for the neutral accent, whose ink would hide the white knob in dark mode.
+struct SettingsSwitch: ToggleStyle {
+    let tint: Color?
+
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.switch).tint(tint ?? .green)
     }
+}
 
-    var radius: CGFloat {
-        switch self {
-        case .pane: 22
-        case .panel: 26
-        case .surface: 34
+/// A Settings row's icon: a white symbol on a rounded square of the section's colour.
+struct SettingsChip: View {
+    let symbol: String
+    let color: Color
+    @ScaledMetric(relativeTo: .body) private var side = 29.0
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: side * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: side, height: side)
+            .background(color.gradient, in: .rect(cornerRadius: side * 0.24, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A row's chip and name, with its current value on the right, or under the name at accessibility sizes.
+struct SettingsLabel: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    var value: String?
+    var selected = false
+
+    var body: some View {
+        LabeledContent {
+            if let value { Text(value).foregroundStyle(selected ? AnyShapeStyle(Color(.systemBackground).opacity(0.7)) : AnyShapeStyle(.secondary)) }
+        } label: {
+            Label { Text(title) } icon: { SettingsChip(symbol: symbol, color: color) }
         }
     }
 }
 
-private struct GlassBackground: ViewModifier {
-    let kind: SettingsGlass
-    var radius: CGFloat?
-    @Environment(AppModel.self) private var app
-    @Environment(\.colorScheme) private var scheme
+/// A name over a quieter line, such as an address or an email.
+struct TwoLine: View {
+    let title: String
+    var detail: String?
 
-    func body(content: Content) -> some View {
-        let dark = scheme == .dark
-        let shape = RoundedRectangle(cornerRadius: radius ?? kind.radius, style: .continuous)
-        content
-            .clipShape(shape)
-            .background {
-                shape.fill(.ultraThinMaterial)
-                    .overlay(shape.fill(LinearGradient(colors: kind.fill(dark: dark, photo: app.background.showsPhoto), startPoint: .top, endPoint: .bottom)))
-                    .overlay(shape.strokeBorder(.white.opacity(dark ? 0.1 : 0.66), lineWidth: 1))
-                    .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.14 : 0.95), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.08)), lineWidth: 1))
-                    .shadow(color: (dark ? Color.black : Color(hex: "#1c2433")).opacity(dark ? 0.22 : 0.1), radius: 18, y: dark ? 12 : 10)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// A red button that asks first, with the confirm button named for what it does.
+struct DestructiveButton: View {
+    let title: String
+    let question: String
+    var message: String?
+    var confirm: String?
+    let action: () async -> Void
+    @State private var asking = false
+    @State private var busy = false
+
+    var body: some View {
+        Button(title, role: .destructive) { Haptics.tap(); asking = true }
+            .disabled(busy)
+            .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
+                Button(confirm ?? title, role: .destructive) {
+                    busy = true
+                    Task { await action(); busy = false }
+                }
+            } message: {
+                if let message { Text(message) }
             }
     }
 }
 
-extension View {
-    func settingsGlass(_ kind: SettingsGlass, radius: CGFloat? = nil) -> some View { modifier(GlassBackground(kind: kind, radius: radius)) }
+/// One thing in a list, such as a connection or a camera: what is known about it, and a way to remove it.
+struct ItemPage: View {
+    let title: String
+    let facts: [(String, String)]
+    let remove: String
+    var message: String?
+    let action: () async -> Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(facts, id: \.0) { fact in LabeledContent(fact.0) { Text(fact.1).textSelection(.enabled) } }
+            }
+            Section {
+                DestructiveButton(title: remove, question: "\(remove.split(separator: " ").first ?? "Remove") \(title)?", message: message) {
+                    if await action() { dismiss() }
+                }
+            }
+            ErrorSection()
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }
 
-extension SyncedBackground {
-    var showsPhoto: Bool { ["lake", "photo"].contains(wallpaper) }
+/// The model's last error, as a section of its own.
+struct ErrorSection: View {
+    @Environment(SettingsModel.self) private var model
+
+    var body: some View {
+        if let error = model.error {
+            Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+        }
+    }
+}
+
+/// A row that adds something, in the accent, as Mail's Add Account.
+struct AddRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Label(title, systemImage: "plus") }
+    }
+}
+
+/// A value as the JSON object a settings change sends.
+func jsonBody(_ value: some Encodable) -> [String: JSONValue] {
+    guard let data = try? JSONEncoder().encode(value), let body = try? JSONDecoder().decode([String: JSONValue].self, from: data) else { return [:] }
+    return body
 }
 
 enum SettingsInk {
@@ -59,27 +154,22 @@ enum SettingsInk {
     static let well = Color.primary.opacity(0.06)
 }
 
-/// A section's heading and the panels under it: its name, a line on what it holds, and an action such as Add beside them.
+/// A page of panels for a screen not built as a `Form`. The navigation bar carries its title, so only its line and action show.
 struct SettingsPage<Action: View, Content: View>: View {
     let title: String
     var description: String?
     @ViewBuilder var action: Action
     @ViewBuilder var content: Content
-    @Environment(AppModel.self) private var app
-    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.title2.weight(.medium)).tracking(-0.6).accessibilityAddTraits(.isHeader)
-                    if let description { Text(description).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                if let description { Text(description).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                Spacer(minLength: 0)
                 action
             }
-            .padding(.horizontal, size == .compact && app.background.showsPhoto ? 8 : 0)
-            VStack(alignment: .leading, spacing: 12) { content }
+            .padding(.horizontal, 20)
+            VStack(alignment: .leading, spacing: 20) { content }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -98,7 +188,7 @@ struct SettingsPanel<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { Rows { content } }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .settingsGlass(.panel)
+            .background(Color(.secondarySystemGroupedBackground), in: Radius.card())
     }
 }
 
@@ -184,34 +274,13 @@ struct StackedRow<Content: View>: View {
     }
 }
 
-/// A setting with a few choices: the words beside the choices, or above them when the row is too narrow.
-struct ChoiceRow<Value: Hashable>: View {
-    let title: String
-    var meta: String?
-    let options: [(Value, String)]
-    @Binding var selection: Value
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                RowText(title: title, meta: meta).frame(minWidth: 220)
-                SegmentedChoice(options: options, selection: $selection).fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 12) {
-                RowText(title: title, meta: meta)
-                SegmentedChoice(options: options, selection: $selection, fill: true)
-            }
-        }
-        .rowInsets()
-    }
-}
-
 /// The web's segmented control: a quiet track with a raised highlight that glides to the choice.
 struct SegmentedChoice<Value: Hashable>: View {
     let options: [(Value, String)]
     @Binding var selection: Value
     var fill = false
     @Namespace private var glide
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
     @Environment(\.horizontalSizeClass) private var size
@@ -224,7 +293,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                 let chosen = value == selection
                 Button {
                     Haptics.tick()
-                    withAnimation(.spring(duration: 0.35, bounce: 0.15)) { selection = value }
+                    withAnimation(reduced ? .easeInOut(duration: 0.2) : Motion.snappy) { selection = value }
                 } label: {
                     Text(label)
                         .font(.subheadline.weight(.medium))
@@ -284,7 +353,7 @@ struct SettingsButton: ButtonStyle {
             .contentShape(shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(duration: 0.3), value: configuration.isPressed)
+            .animation(Motion.reduced(Motion.snappy), value: configuration.isPressed)
     }
 
     private func foreground(_ dark: Bool) -> Color {
@@ -302,104 +371,18 @@ extension ButtonStyle where Self == SettingsButton {
     static func settings(_ kind: SettingsButton.Kind = .secondary, small: Bool = false) -> SettingsButton { SettingsButton(kind: kind, small: small) }
 }
 
-/// The web's ConfirmMorph: an action that turns into its own question in place, so a removal takes a second, deliberate tap.
-struct ConfirmButton: View {
-    let label: String
-    let prompt: String
-    var confirm: String?
-    let action: () async -> Void
-    @State private var asking = false
-    @State private var busy = false
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if asking {
-                Text(prompt).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).padding(.leading, 12)
-                Button(busy ? "\(confirm ?? label)…" : confirm ?? label) {
-                    busy = true
-                    Task {
-                        await action()
-                        busy = false
-                        withAnimation(.smooth) { asking = false }
-                    }
-                }
-                .foregroundStyle(.red)
-                .fontWeight(.semibold)
-                .disabled(busy)
-                Button("Cancel", systemImage: "xmark") { withAnimation(.smooth) { asking = false } }
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(.secondary)
-                    .padding(.trailing, 10)
-            } else {
-                Button(label) { Haptics.tap(); withAnimation(.smooth) { asking = true } }.padding(.horizontal, 12)
-            }
-        }
-        .font(.subheadline.weight(.medium))
-        .buttonStyle(.plain)
-        .frame(height: 36)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(scheme == .dark ? Color.white.opacity(0.1) : .white).shadow(color: .black.opacity(0.06), radius: 1, y: 1))
-        .fixedSize()
-    }
-}
-
-/// A small pill for a state, such as Connected or Guest.
-struct SettingsBadge: View {
-    enum Tone { case neutral, success, danger, info }
-    let text: String
-    var tone = Tone.neutral
-
-    var body: some View {
-        let color: Color = switch tone {
-        case .neutral: .primary
-        case .success: .green
-        case .danger: .red
-        case .info: .blue
-        }
-        Text(text)
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(tone == .neutral ? Color.primary : color)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 22)
-            .background(Capsule().fill(color.opacity(tone == .neutral ? 0.06 : 0.12)))
-            .overlay(Capsule().strokeBorder(color.opacity(tone == .neutral ? 0.1 : 0.3)))
-    }
-}
-
-/// What a panel shows when it holds nothing yet: an icon in a soft well, a title, and a line on how to add one.
-struct SettingsEmpty: View {
-    let icon: String
-    let title: String
-    let description: String
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .light))
-                .foregroundStyle(.secondary)
-                .frame(width: 48, height: 48)
-                .background(Circle().fill(SettingsInk.well))
-                .overlay(Circle().strokeBorder(SettingsInk.hairline))
-            Text(title).font(.callout.weight(.medium)).padding(.top, 20)
-            Text(description).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 300).padding(.top, 8)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 44)
-        .padding(.horizontal, 20)
-    }
-}
-
 /// Options most people never change, folded away as the last rows of a panel, or `inline` inside a row.
 struct MoreOptions<Content: View>: View {
     var label = "Advanced"
     var inline = false
     @ViewBuilder var content: Content
     @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.spring(duration: 0.35, bounce: 0.1)) { open.toggle() }
+                withAnimation(reduced ? .easeInOut(duration: 0.2) : Motion.spring) { open.toggle() }
             } label: {
                 HStack(spacing: 6) {
                     Text(label)
@@ -457,79 +440,6 @@ struct SettingsToggle: View {
     }
 }
 
-/// A text field under its label, in the web's rounded well, with a line under it for help or a problem.
-struct SettingsField<Field: View>: View {
-    let label: String
-    var help: String?
-    var problem: String?
-    @ViewBuilder var field: Field
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.medium))
-            field
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(scheme == .dark ? Color.white.opacity(0.08) : .white.opacity(0.85)))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(problem == nil ? Color.primary.opacity(0.12) : .red.opacity(0.6)))
-            if let text = problem ?? help {
-                Text(text).font(.footnote).foregroundStyle(problem == nil ? Color.secondary : .red).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
-/// A notice above or below a panel, as the web's Alert: a tinted box with a title and a line.
-struct SettingsNotice: View {
-    let title: String
-    var text: String?
-    var ok = false
-
-    var body: some View {
-        let tint: Color = ok ? .green : .red
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: ok ? "checkmark.circle" : "exclamationmark.triangle").foregroundStyle(tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.medium))
-                if let text { Text(text).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(tint.opacity(0.1)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint.opacity(0.25)))
-    }
-}
-
-/// The model's last error, as each web section shows "Could not save".
-struct SettingsError: View {
-    @Environment(SettingsModel.self) private var model
-
-    var body: some View {
-        if let error = model.error { SettingsNotice(title: "Could not save", text: error) }
-    }
-}
-
-/// A menu that looks like the web's Select: the choice, and a chevron, on the glass.
-struct SettingsMenu<Items: View>: View {
-    let title: String
-    @ViewBuilder var items: Items
-
-    var body: some View {
-        Menu {
-            items
-        } label: {
-            HStack(spacing: 8) {
-                Text(title).lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            }
-        }
-        .buttonStyle(.settings())
-    }
-}
-
 /// A tickable item, as the web's Checkbox.
 struct CheckToggle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -548,7 +458,7 @@ struct CheckToggle: ToggleStyle {
 }
 
 /// The web's switch: a track in the accent, or ink, with a knob in the page colour, so it reads in dark mode, where the
-/// system switch's white knob would vanish into the ink accent.
+/// system switch's white knob would vanish into the ink accent. `LabeledContent` is what makes `labelsHidden()` hide its label.
 struct InkSwitch: ToggleStyle {
     var tint: Color?
 
@@ -560,17 +470,17 @@ struct InkSwitch: ToggleStyle {
         @Environment(\.isEnabled) private var enabled
 
         var body: some View {
-            HStack(spacing: 12) {
-                configuration.label
-                Spacer(minLength: 0)
+            LabeledContent {
                 Capsule()
                     .fill(configuration.isOn ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(Color.primary.opacity(0.16)))
                     .frame(width: 51, height: 31)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Circle().fill(Color(uiColor: .systemBackground)).padding(2.5).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                     }
-                    .animation(.smooth(duration: 0.2), value: configuration.isOn)
+                    .animation(Motion.reduced(Motion.snappy), value: configuration.isOn)
                     .opacity(enabled ? 1 : 0.4)
+            } label: {
+                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
             }
             .contentShape(.rect)
             .onTapGesture { if enabled { configuration.isOn.toggle() } }

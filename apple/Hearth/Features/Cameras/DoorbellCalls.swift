@@ -122,7 +122,7 @@ private struct DoorbellCallView: View {
 
     var body: some View {
         if let call = calls.call {
-            DoorbellCallContent(call: call, camera: store.snapshot.flatMap { CameraSource(link: call.doorbell.camera, in: $0) }, backend: store.backend) { calls.dismiss() }
+            DoorbellCallContent(call: call, camera: store.snapshot.flatMap { CameraSource(tile: call.doorbell.camera, in: $0) }, backend: store.backend) { calls.dismiss() }
                 .id("\(call.doorbell.id) \(call.doorbell.last ?? "") \(call.looking)")
         }
     }

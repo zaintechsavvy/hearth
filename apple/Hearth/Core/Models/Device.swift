@@ -221,25 +221,29 @@ enum Device: Hashable, Sendable, Identifiable {
     var room: String? { base.room }
     var available: Bool { base.available }
 
-    func inRoom(_ room: String?) -> Device {
-        func moved<S>(_ entity: Entity<S>) -> Entity<S> { var entity = entity; entity.base.room = room; return entity }
+    func inRoom(_ room: String?) -> Device { updatingBase { $0.room = room } }
+
+    func changed(at date: Date) -> Device { updatingBase { $0.changedAt = ISO8601.string(date) } }
+
+    private func updatingBase(_ change: (inout DeviceBase) -> Void) -> Device {
+        func updated<S>(_ entity: Entity<S>) -> Entity<S> { var entity = entity; change(&entity.base); return entity }
         switch self {
-        case .light(let e): return .light(moved(e))
-        case .switch(let e): return .switch(moved(e))
-        case .fan(let e): return .fan(moved(e))
-        case .thermostat(let e): return .thermostat(moved(e))
-        case .lock(let e): return .lock(moved(e))
-        case .cover(let e): return .cover(moved(e))
-        case .binarySensor(let e): return .binarySensor(moved(e))
-        case .sensor(let e): return .sensor(moved(e))
-        case .event(let e): return .event(moved(e))
-        case .scene(let e): return .scene(moved(e))
-        case .mediaPlayer(let e): return .mediaPlayer(moved(e))
-        case .person(let e): return .person(moved(e))
-        case .vacuum(let e): return .vacuum(moved(e))
-        case .alarm(let e): return .alarm(moved(e))
-        case .todo(let e): return .todo(moved(e))
-        case .other(let kind, var base): base.room = room; return .other(kind: kind, base)
+        case .light(let e): return .light(updated(e))
+        case .switch(let e): return .switch(updated(e))
+        case .fan(let e): return .fan(updated(e))
+        case .thermostat(let e): return .thermostat(updated(e))
+        case .lock(let e): return .lock(updated(e))
+        case .cover(let e): return .cover(updated(e))
+        case .binarySensor(let e): return .binarySensor(updated(e))
+        case .sensor(let e): return .sensor(updated(e))
+        case .event(let e): return .event(updated(e))
+        case .scene(let e): return .scene(updated(e))
+        case .mediaPlayer(let e): return .mediaPlayer(updated(e))
+        case .person(let e): return .person(updated(e))
+        case .vacuum(let e): return .vacuum(updated(e))
+        case .alarm(let e): return .alarm(updated(e))
+        case .todo(let e): return .todo(updated(e))
+        case .other(let kind, var base): change(&base); return .other(kind: kind, base)
         }
     }
 

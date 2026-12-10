@@ -25,12 +25,15 @@ struct HearthActivitySymbol: View {
     let state: HearthActivity.ContentState
 
     var body: some View {
-        switch attributes.kind {
-        case .garage: Image(systemName: state.state == "Closed" ? "door.garage.closed" : "door.garage.open").foregroundStyle(.orange)
-        case .fanTimer: Image(systemName: "fan").foregroundStyle(.teal)
-        case .doorbell: Image(systemName: "bell.and.waves.left.and.right").foregroundStyle(.pink)
-        case .timer: Image(systemName: "timer").foregroundStyle(.orange)
+        Group {
+            switch attributes.kind {
+            case .garage: Image(systemName: state.state == "Closed" ? "door.garage.closed" : "door.garage.open").foregroundStyle(.orange)
+            case .fanTimer: Image(systemName: "fan").foregroundStyle(.teal)
+            case .doorbell: Image(systemName: "bell.and.waves.left.and.right").foregroundStyle(.pink)
+            case .timer: Image(systemName: "timer").foregroundStyle(.orange)
+            }
         }
+        .contentTransition(.symbolEffect(.replace))
     }
 }
 
@@ -39,12 +42,15 @@ struct HearthActivityDetail: View {
     let state: HearthActivity.ContentState
 
     var body: some View {
-        switch attributes.kind {
-        case .garage: Text(state.moving ? state.state : "\(state.state) since \(state.since.formatted(date: .omitted, time: .shortened))")
-        case .fanTimer: Text(state.endsAt.map { "Until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Stopped")
-        case .doorbell: Text("Rang at \(state.since.formatted(date: .omitted, time: .shortened))")
-        case .timer: Text(state.endsAt.map { "Rings at \($0.formatted(date: .omitted, time: .shortened))" } ?? state.state)
+        Group {
+            switch attributes.kind {
+            case .garage: Text(state.moving ? state.state : "\(state.state) since \(state.since.formatted(date: .omitted, time: .shortened))")
+            case .fanTimer: Text(state.endsAt.map { "Until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Stopped")
+            case .doorbell: Text("Rang at \(state.since.formatted(date: .omitted, time: .shortened))")
+            case .timer: Text(state.endsAt.map { "Rings at \($0.formatted(date: .omitted, time: .shortened))" } ?? state.state)
+            }
         }
+        .contentTransition(.numericText())
     }
 }
 
@@ -65,6 +71,7 @@ struct HearthActivityTrailing: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.orange)
+            .transition(.blurReplace)
         }
     }
 }

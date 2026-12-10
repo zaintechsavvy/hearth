@@ -30,15 +30,20 @@ struct PlayerView: View {
         Group {
             if let player {
                 GeometryReader { proxy in
-                    Group {
-                        if beside, let panel {
-                            besidePanel(panel, player, size: proxy.size)
-                        } else {
-                            content(player, size: proxy.size, wide: proxy.size.width > 700 && proxy.size.width > proxy.size.height)
+                    let drawer = beside ? panel : nil
+                    let column = min(max(proxy.size.width * 0.4, 360), 460)
+                    HStack(spacing: 0) {
+                        let width = drawer == nil ? proxy.size.width : column
+                        content(player, size: CGSize(width: width, height: proxy.size.height), wide: width > 700 && width > proxy.size.height)
+                            .frame(width: width)
+                        if let drawer {
+                            drawerContent(drawer, player)
+                                .padding(.vertical, 8)
+                                .padding(.trailing, 32)
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                    .animation(.calm, value: panel)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
                 }
                 .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { beside = $0 }
                 .background { backdrop }
@@ -56,76 +61,53 @@ struct PlayerView: View {
 
     // MARK: Layout
 
-    @ViewBuilder private func content(_ player: Player, size: CGSize, wide: Bool) -> some View {
+    /// One arrangement that only changes its stack, so the cover and controls glide between side by side and stacked as a
+    /// drawer opens or the window turns, rather than being rebuilt.
+    private func content(_ player: Player, size: CGSize, wide: Bool) -> some View {
         let column = min(size.width, 560)
-        let side = wide ? min(size.height * 0.62, size.width * 0.42) : min(column - 56, size.height * 0.5)
-        VStack(spacing: 0) {
+        let side = wide ? min(size.height * 0.62, size.width * 0.42) : min(column - 56, size.height * (panel != nil && beside ? 0.42 : 0.5))
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 56)) : AnyLayout(VStackLayout(spacing: 0))
+        return VStack(spacing: 0) {
             header(player)
             VStack(spacing: 0) {
-                if wide {
-                    HStack(spacing: 56) {
-                        if showsCover { cover(player, side: side).transition(.scale(scale: 0.8).combined(with: .opacity)) }
-                        VStack(spacing: 0) {
-                            if showsCover { titleRow(player) } else { bare(player) }
-                            controls(player)
-                        }
-                        .frame(maxWidth: 480)
-                    }
-                    .frame(maxHeight: .infinity)
-                } else {
+                layout {
                     if showsCover {
-                        Spacer(minLength: 8)
-                        cover(player, side: side).transition(.scale(scale: 0.8).combined(with: .opacity))
-                        Spacer(minLength: 8)
-                        titleRow(player)
-                    } else {
-                        bare(player).frame(maxHeight: .infinity)
+                        cover(player, side: side)
+                            .frame(maxHeight: wide ? nil : .infinity)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            .zIndex(1)
                     }
-                    controls(player)
+                    VStack(spacing: 0) {
+                        if showsCover { titleRow(player) } else { bare(player).frame(maxHeight: .infinity) }
+                        controls(player)
+                    }
+                    .frame(maxWidth: wide ? 480 : nil)
                 }
-                footer(player, roomy: column > 500).padding(.top, wide ? 8 : 22)
+                .frame(maxHeight: wide ? .infinity : nil)
+                footer(player, roomy: column >= 440).padding(.top, wide ? 8 : 22)
             }
             .frame(maxWidth: wide ? .infinity : 560)
         }
         .padding(.horizontal, wide ? 48 : 28)
         .padding(.bottom, 12)
-        .animation(.calm, value: showsCover)
+        .animation(Motion.gentle, value: showsCover)
     }
 
-    /// The player in a column with the open panel beside it, as the web lays out a wide screen.
-    private func besidePanel(_ panel: Panel, _ player: Player, size: CGSize) -> some View {
-        let column = min(max(size.width * 0.4, 360), 460)
-        let side = min(column - 40, size.height * 0.4)
-        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
-        return HStack(spacing: 28) {
-            VStack(spacing: 0) {
-                header(player)
-                Spacer(minLength: 12)
-                if showsCover {
-                    cover(player, side: side).transition(.opacity)
-                    titleRow(player)
-                } else {
-                    bare(player).frame(maxHeight: .infinity)
-                }
-                controls(player)
-                Spacer(minLength: 12)
-                footer(player, roomy: column >= 440)
-            }
-            .frame(width: column)
+    /// The open panel beside the player on a wide screen. The drawer stays put while its page changes, which crossfades with a
+    /// short slide.
+    private func drawerContent(_ panel: Panel, _ player: Player) -> some View {
+        let shape = Radius.card(Radius.large)
+        return ZStack {
             panelContent(panel, player)
                 .environment(store)
                 .environment(music)
-                .background(.thinMaterial, in: shape)
-                .clipShape(shape)
-                .overlay { shape.strokeBorder(Color.primary.opacity(0.08)) }
-                .shadow(color: .black.opacity(0.12), radius: 24, y: 10)
-                .padding(.vertical, 8)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
                 .id(panel)
+                .transition(UIAccessibility.isReduceMotionEnabled ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))))
         }
-        .padding(.horizontal, 32)
-        .padding(.bottom, 12)
-        .animation(.calm, value: showsCover)
+        .background(.thinMaterial, in: shape)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.primary.opacity(0.08)) }
+        .shadow(color: .black.opacity(0.12), radius: 24, y: 10)
     }
 
     private func header(_ player: Player) -> some View {
@@ -220,8 +202,8 @@ struct PlayerView: View {
         let open = beside && self.panel == panel
         return Button {
             Haptics.tap()
-            self.panel = self.panel == panel ? nil : panel
             detent = panel == .library ? .large : .medium
+            withAnimation(Motion.reduced(Motion.drawer)) { self.panel = self.panel == panel ? nil : panel }
         } label: {
             Group {
                 if iconOnly { Image(systemName: symbol) } else { Label(title, systemImage: symbol) }
@@ -241,9 +223,9 @@ struct PlayerView: View {
     }
 
     @ViewBuilder private func panelContent(_ panel: Panel, _ player: Player) -> some View {
-        let close = { self.panel = nil }
+        let close = { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = nil } }
         switch panel {
-        case .library: LibraryView(player: player, onSpeakers: beside ? { self.panel = .speakers } : nil, onClose: close)
+        case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, onClose: close)
         case .queue: UpNextView(player: player, onClose: close)
         case .speakers:
             NavigationStack {

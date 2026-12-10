@@ -50,16 +50,16 @@ struct HouseholdPanel<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(tile.label ?? title).font(.subheadline.weight(.medium)).lineLimit(1)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Text(tile.label ?? title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 if let meta { Text(meta).font(.caption).foregroundStyle(warn ? Color.activityWarning : .secondary).lineLimit(1) }
             }
             content
             Spacer(minLength: 0)
         }
-        .padding(18)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .householdSurface(tile)
     }
