@@ -83,13 +83,12 @@ struct DashboardGrid: View {
                     .transition(.opacity)
             }
             ForEach(shown) { tile in
-                GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone) {
-                    TileView(tile: tile, snapshot: snapshot)
-                }
-                .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
-                .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
-                .zIndex(editor?.dragging == tile.id ? 1 : 0)
-                .transition(.opacity)
+                GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone, content: TileView(tile: tile, snapshot: snapshot))
+                    .equatable()
+                    .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
+                    .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                    .zIndex(editor?.dragging == tile.id ? 1 : 0)
+                    .transition(.opacity)
             }
         }
         .environment(\.tilesEditing, editor != nil)
@@ -100,17 +99,32 @@ struct DashboardGrid: View {
     }
 }
 
-struct TileView: View {
+/// A tile drawn from only what it shows, so a change elsewhere in the home leaves its body alone.
+struct TileView: View, Equatable {
     let tile: Tile
-    let snapshot: HomeSnapshot
+    let device: Device?
+    let scene: HearthScene?
+    let camera: CameraSource?
+    let pinOpens: Bool
     @Environment(\.tileNamespace) private var namespace
+
+    init(tile: Tile, snapshot: HomeSnapshot) {
+        self.tile = tile
+        device = snapshot.device(tile.link)
+        scene = tile.link.flatMap { link in snapshot.scenes.first { "scene:\($0.id)" == link } }
+        camera = tile.kind == "camera" ? CameraSource(tile: tile.link, in: snapshot) : nil
+        pinOpens = snapshot.openMethod == "pin"
+    }
+
+    static func == (a: TileView, b: TileView) -> Bool {
+        a.tile == b.tile && a.device == b.device && a.scene == b.scene && a.camera == b.camera && a.pinOpens == b.pinOpens
+    }
 
     var body: some View {
         content.zoomSource(tile.id, namespace)
     }
 
     @ViewBuilder private var content: some View {
-        let device = snapshot.device(tile.link)
         if tile.kind == "activity" {
             ActivityTile(tile: tile)
         } else if EverydayTile.kinds.contains(tile.kind) {
@@ -120,15 +134,15 @@ struct TileView: View {
         } else if GadgetTile.handles(tile, device) {
             GadgetTile(tile: tile, device: device)
         } else if tile.kind == "camera" {
-            CameraTile(tile: tile, snapshot: snapshot)
-        } else if let link = tile.link, link.hasPrefix("scene:") {
-            if let scene = snapshot.scenes.first(where: { "scene:\($0.id)" == link }) { SceneTile(tile: tile, scene: scene) } else { PlaceholderTile(tile: tile, device: nil) }
+            CameraTile(tile: tile, source: camera, device: device)
+        } else if tile.link?.hasPrefix("scene:") == true {
+            if let scene { SceneTile(tile: tile, scene: scene) } else { PlaceholderTile(tile: tile, device: nil) }
         } else if let device {
             switch device {
             case .light, .switch, .fan: ToggleTile(tile: tile, device: device)
             case .thermostat(let thermostat): ThermostatTile(tile: tile, device: thermostat)
             case .event(let event) where event.eventClass == "doorbell": DoorbellTile(tile: tile, doorbell: event)
-            case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device)
+            case .lock, .cover, .binarySensor, .sensor, .event, .scene: StateTile(tile: tile, device: device, pinOpens: pinOpens)
             case .mediaPlayer(let player): MusicTile(tile: tile, player: player)
             case .other, .person, .vacuum, .alarm, .todo: PlaceholderTile(tile: tile, device: device)
             }

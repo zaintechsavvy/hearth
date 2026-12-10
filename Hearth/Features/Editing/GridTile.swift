@@ -10,7 +10,7 @@ struct GridTile<Content: View>: View {
     let cells: [String: Cell]
     let spans: [String: TileSize]
     var phone = false
-    @ViewBuilder var content: () -> Content
+    let content: Content
     @Environment(\.scrollLock) private var lock
     @Environment(\.startEditing) private var startEditing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,7 +22,7 @@ struct GridTile<Content: View>: View {
     private var name: String { tile.label ?? KindInfo.label(tile.kind) }
 
     var body: some View {
-        content()
+        content
             .allowsHitTesting(editor == nil)
             .modifier(Wobble(active: editor != nil && picked == nil && !dragging && !reduceMotion))
             .scaleEffect(dragging ? 1.03 : 1)
@@ -103,6 +103,13 @@ struct GridTile<Content: View>: View {
                 lock?.locked = false
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { editor?.drop(columns: columns, phone: phone) }
             }
+    }
+}
+
+/// Compared by what it draws, so the grid redrawing for one tile's change leaves the others alone.
+extension GridTile: Equatable where Content: Equatable {
+    static func == (a: GridTile, b: GridTile) -> Bool {
+        a.tile == b.tile && a.editor === b.editor && a.step == b.step && a.columns == b.columns && a.cells == b.cells && a.spans == b.spans && a.phone == b.phone && a.content == b.content
     }
 }
 
