@@ -22,7 +22,7 @@ struct ActivityView: View {
 
     private var days: [(day: Date, entries: [ActivityEntry])] {
         let calendar = Calendar.current
-        return Dictionary(grouping: entries) { calendar.startOfDay(for: $0.date) }
+        return Dictionary(grouping: ActivityGrouping.group(entries)) { calendar.startOfDay(for: $0.date) }
             .map { ($0.key, $0.value.sorted { $0.date > $1.date }) }
             .sorted { $0.day > $1.day }
     }

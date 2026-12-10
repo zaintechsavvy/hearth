@@ -42,7 +42,7 @@ struct ActivityTile: View {
         .tileGesture(onTap: { showActivity(()) }, onHold: nil)
         .task(id: store.changes) {
             do {
-                let latest = Array(try await store.activity().entries.prefix(12))
+                let latest = Array(ActivityGrouping.group(try await store.activity().entries).prefix(12))
                 if latest != entries { entries = latest }
                 error = nil
             } catch {
