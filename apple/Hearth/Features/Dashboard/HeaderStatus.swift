@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// The end of the dashboard's summary line, as on the web: what plays in the home, which opens the player, and
-/// whether changes made elsewhere arrive as they happen.
+/// The end of the dashboard's summary line: on iPad what plays in the home, which opens the player (an iPhone keeps it in
+/// the tab bar's accessory), and a quiet note while live updates reconnect.
 struct HeaderStatus: View {
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @Environment(MusicStore.self) private var music: MusicStore?
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var playing: String?
 
     var body: some View {
         HStack(spacing: 12) {
-            if let player = music?.nowPlaying, let title = player.title {
+            if sizeClass == .regular, let player = music?.nowPlaying, let title = player.title {
                 Button { playing = player.id } label: {
                     HStack(spacing: 8) {
                         ArtworkView(address: player.artwork, radius: 13).frame(width: 26, height: 26).clipShape(.circle)
@@ -17,16 +19,17 @@ struct HeaderStatus: View {
                     }
                     .padding(3)
                     .padding(.trailing, 9)
-                    .background(Capsule().fill(Color.gray.opacity(0.12)))
+                    .background(Capsule().fill(.primary.opacity(0.08)))
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Now playing \(title). Open the player")
                 .transition(.opacity)
             }
-            LiveMarker(live: store.live).fixedSize()
+            if !wall.settings.enabled && !store.live { LiveMarker().fixedSize().transition(.opacity) }
         }
-        .animation(.smooth(duration: 0.3), value: music?.nowPlaying?.title)
+        .animation(Motion.fade, value: store.live)
+        .animation(Motion.gentle, value: music?.nowPlaying?.title)
         .fullScreenCover(isPresented: Binding(get: { playing != nil }, set: { if !$0 { playing = nil } })) {
             if let music, let playing {
                 PlayerView(playerId: playing).environment(store).environment(music)
@@ -35,21 +38,14 @@ struct HeaderStatus: View {
     }
 }
 
+/// Shown only while the live stream is down, since live is the normal state and needs no badge.
 private struct LiveMarker: View {
-    let live: Bool
-    @State private var dim = false
-
     var body: some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(live ? Color.green : Color.secondary)
-                .frame(width: 6, height: 6)
-                .opacity(live && dim ? 0.35 : 1)
-                .animation(live ? .easeInOut(duration: 1.2).repeatForever(autoreverses: true) : .default, value: dim)
-            Text(live ? "Live" : "Connecting").font(.caption)
+            ProgressView().controlSize(.mini)
+            Text("Connecting").font(.caption)
         }
         .foregroundStyle(.secondary)
-        .onAppear { dim = true }
-        .accessibilityLabel(live ? "Live. Updates arrive as they happen" : "Connecting to live updates")
+        .accessibilityLabel("Connecting to live updates")
     }
 }

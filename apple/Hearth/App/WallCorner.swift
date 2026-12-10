@@ -1,44 +1,43 @@
 import SwiftUI
 
-/// A wall tablet hides the tabs, as the web hides its header: the clock and one menu at the top right carry the way around the app and out of wall tablet mode.
+/// A wall tablet hides the tabs, as the web hides its header: one menu at the top right carries the way around the app and
+/// out of wall tablet mode. It sits `inset` from the top, or just under the status bar or Dynamic Island where they reach
+/// lower, as the web's `max(margin, safe-area-inset-top)`; pages keep `size + gap` clear beside it.
 struct WallCorner: View {
+    static let size: CGFloat = 44
+    static let gap: CGFloat = 12
+    static let inset: CGFloat = 20
+
     @Binding var tab: AppTab
     @Binding var room: String?
+    var safeTop: CGFloat = 0
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
 
     private static let places: [(String, AppTab)] = [("Home", .home), ("Activity", .activity), ("Automations", .automations), ("Settings", .settings)]
 
     var body: some View {
-        HStack(spacing: 12) {
-            if tab == .home {
-                TimelineView(.everyMinute) { _ in
-                    Text(WallClock.now.formatted(date: .omitted, time: .shortened)).font(.title3).monospacedDigit()
-                }
-                .onBackground()
+        Menu {
+            Picker("Go to", selection: $tab) {
+                ForEach(Self.places, id: \.0) { Text($0.0).tag($0.1) }
             }
-            Menu {
-                Picker("Go to", selection: $tab) {
-                    ForEach(Self.places, id: \.0) { Text($0.0).tag($0.1) }
+            if let rooms = store.snapshot?.rooms, rooms.count > 1 {
+                Picker("Room", selection: Binding(get: { room }, set: { next in tab = .home; withAnimation(Tiles.spring) { room = next } })) {
+                    Text("Every room").tag(String?.none)
+                    ForEach(rooms, id: \.self) { Text($0).tag(Optional($0)) }
                 }
-                if let rooms = store.snapshot?.rooms, rooms.count > 1 {
-                    Picker("Room", selection: Binding(get: { room }, set: { room = $0; tab = .home })) {
-                        Text("Every room").tag(String?.none)
-                        ForEach(rooms, id: \.self) { Text($0).tag(Optional($0)) }
-                    }
-                    .pickerStyle(.menu)
-                }
-                Section {
-                    Button("Rest the screen", systemImage: "moon") { wall.rest() }
-                    Button("Leave wall tablet mode", systemImage: "rectangle.portrait.and.arrow.right") { wall.settings.enabled = false }
-                }
-            } label: {
-                Image(systemName: "square.grid.2x2").font(.body).frame(width: 44, height: 44).contentShape(.circle)
+                .pickerStyle(.menu)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel("Wall tablet options")
+            Section {
+                Button("Rest the screen", systemImage: "moon") { wall.rest() }
+                Button("Leave wall tablet mode", systemImage: "rectangle.portrait.and.arrow.right") { wall.leave() }
+            }
+        } label: {
+            Image(systemName: "square.grid.2x2").font(.body).frame(width: Self.size, height: Self.size).contentShape(.circle)
         }
-        .padding(.trailing, 20)
-        .padding(.top, 6)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("Wall tablet options")
+        .padding(.top, max(0, Self.inset - safeTop))
+        .padding(.trailing, Self.inset)
     }
 }

@@ -13,22 +13,25 @@ struct AddTileSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     if query.isEmpty {
                         ForEach(KindInfo.gallery, id: \.title) { section in
                             VStack(alignment: .leading, spacing: 10) {
-                                Text(section.title).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4)
+                                Text(section.title).font(.headline).padding(.leading, Space.xxs).accessibilityAddTraits(.isHeader)
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
                                     ForEach(section.kinds, id: \.self) { kind in card(kind) }
                                 }
                             }
                         }
+                        .transition(.opacity)
                     } else {
                         DeviceList(kind: nil, query: query, editor: editor, snapshot: snapshot) { add(kind: $0, link: $1) }
+                            .transition(.opacity)
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.bottom, Space.l)
+                .animation(Motion.fade, value: query.isEmpty)
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search devices and rooms")
             .navigationTitle("Add a tile")
@@ -64,8 +67,8 @@ struct AddTileSheet: View {
                 Button { add(kind: kind, link: nil) } label: { label }
             }
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
+        .buttonStyle(PressStyle())
+        .background(.primary.opacity(0.05), in: .rect(cornerRadius: 20))
         .accessibilityIdentifier("kind-\(kind)")
     }
 

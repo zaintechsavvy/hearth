@@ -33,7 +33,7 @@ struct SearchView: View {
                 let places = terms.isEmpty ? [] : Self.places.filter { Search.matches([$0.0, $0.3], terms) }
 
                 Text("Search")
-                    .font(.largeTitle.weight(.medium))
+                    .font(.largeTitle.bold())
                     .onBackground()
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: 0, trailing: 4))
@@ -120,7 +120,7 @@ struct SearchView: View {
             .navigationTitle("Search")
             .toolbar(.hidden, for: .navigationBar)
             .scrollDismissesKeyboard(.immediately)
-            .animation(.smooth, value: terms)
+            .animation(Motion.snappy, value: terms)
         }
         .sheet(item: $asking) { question in
             AssistantSheet(first: question.text.isEmpty ? nil : question.text).environment(store)
