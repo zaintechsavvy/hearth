@@ -127,6 +127,6 @@ struct WeatherTile: View {
 
 enum Degrees {
     static func format(_ celsius: Double, _ units: String?) -> String {
-        "\(Int((units == "F" ? celsius * 9 / 5 + 32 : celsius).rounded()))°"
+        "\(Temperature.format((units == "F" ? celsius * 9 / 5 + 32 : celsius).rounded()))°"
     }
 }
