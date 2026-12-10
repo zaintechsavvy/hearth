@@ -85,16 +85,16 @@ struct SettingsView: View {
 }
 
 private struct SettingsStack: View {
-    @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var path = SettingsSection.launch.map { [$0] } ?? []
 
     var body: some View {
         NavigationStack(path: $path) {
             SettingsRoot { path.append($0) }
-                .toolbar(.hidden, for: .navigationBar)
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(removing: .title)
                 .navigationDestination(for: SettingsSection.self) { SettingsDetail(section: $0) }
         }
-        .toggleStyle(SettingsSwitch(tint: accent.color))
     }
 }
 
@@ -184,11 +184,10 @@ private struct SettingsRoot: View {
     }
 
     private var version: some View {
-        Text("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+        GlassFooter("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+            .monospacedDigit()
             .frame(maxWidth: .infinity)
             .padding(.top, Space.m)
-            .onBackground()
     }
 }
 

@@ -52,9 +52,9 @@ struct HouseholdPanel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                Text(tile.label ?? title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(tile.label ?? title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                if let meta { Text(meta).font(.caption).foregroundStyle(warn ? Color.activityWarning : .secondary).lineLimit(1) }
+                if let meta { Text(meta).font(.caption).foregroundStyle(warn ? Color.activityWarning : .secondary).lineLimit(1).minimumScaleFactor(0.8) }
             }
             content
             Spacer(minLength: 0)

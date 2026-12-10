@@ -96,9 +96,9 @@ enum RelativeTime {
         let seconds = max(0, now.timeIntervalSince(date))
         if seconds < 60 { return "just now" }
         let minutes = Int((seconds / 60).rounded())
-        if minutes < 60 { return "\(minutes) min ago" }
+        if minutes < 60 { return "\(minutes)m ago" }
         let hours = Int((Double(minutes) / 60).rounded())
-        if hours < 24 { return "\(hours) h ago" }
+        if hours < 24 { return "\(hours)h ago" }
         return date.formatted(.dateTime.month(.abbreviated).day())
     }
 

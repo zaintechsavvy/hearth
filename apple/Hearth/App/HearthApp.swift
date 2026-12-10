@@ -13,7 +13,7 @@ struct HearthApp: App {
                 .environment(app)
                 .preferredColorScheme(theme.scheme)
                 .tint(accent.color)
-                .toggleStyle(InkSwitch(tint: accent.color))
+                .toggleStyle(SystemSwitch())
         }
     }
 }

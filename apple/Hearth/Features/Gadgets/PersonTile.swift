@@ -22,8 +22,8 @@ struct PersonTile: View {
                 HStack(spacing: 12) {
                     PersonAvatar(person: person, size: 38)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(name).font(.subheadline.weight(.medium)).lineLimit(1)
-                        Text([person.whereabouts, since].compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text([person.whereabouts, since].compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 0)
                 }

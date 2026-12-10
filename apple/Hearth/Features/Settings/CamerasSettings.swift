@@ -32,7 +32,7 @@ struct CamerasSettings: View {
                         }
                     }
                 } footer: {
-                    if settings?.homeAssistants.isEmpty != false { GlassFooter("Cameras stream through your go2rtc relay.") }
+                    if settings?.homeAssistants.isEmpty != false { GlassFooter(settings?.relayUrl.isEmpty == false ? "Cameras stream through your go2rtc relay." : "Add your go2rtc relay to stream cameras through it.") }
                 }
             }
             ErrorSection()

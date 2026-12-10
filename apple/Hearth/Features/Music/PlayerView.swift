@@ -214,7 +214,8 @@ struct PlayerView: View {
         return Button {
             Haptics.tap()
             detent = panel == .library ? .large : .medium
-            withAnimation(Motion.reduced(Motion.drawer)) { self.panel = self.panel == panel ? nil : panel }
+            let next = self.panel == panel ? nil : panel
+            if beside { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = next } } else { self.panel = next }
         } label: {
             Group {
                 if iconOnly { Image(systemName: symbol) } else { Label(title, systemImage: symbol) }
@@ -234,7 +235,7 @@ struct PlayerView: View {
     @ViewBuilder private func panelContent(_ panel: Panel, _ player: Player) -> some View {
         let close = { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = nil } }
         switch panel {
-        case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, onClose: close)
+        case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, zooms: beside, onClose: close)
         case .queue: UpNextView(player: player, onClose: close)
         case .speakers:
             NavigationStack {

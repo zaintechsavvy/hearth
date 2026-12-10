@@ -15,9 +15,9 @@ struct HomeKitSettings: View {
                 Label { TwoLine(title: camera.name, detail: detail(camera)) } icon: { Image(systemName: "video") }
             }
         } header: {
-            Text("Apple Home")
+            GlassHeader("Apple Home")
         } footer: {
-            Text("Cameras from the Home app, streamed by your home hub straight to this device. Each iPhone or iPad sees the homes of its own Apple Account.")
+            GlassFooter("Cameras from the Home app, streamed by your home hub straight to this device. Each iPhone or iPad sees the homes of its own Apple Account.")
         }
         .animation(.smooth, value: cameras.access)
         .animation(.smooth, value: cameras.cameras.map(\.id))
