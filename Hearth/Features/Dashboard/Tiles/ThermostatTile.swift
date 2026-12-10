@@ -226,9 +226,9 @@ struct ThermostatTile: View {
         let style: ThermostatModeRow.Style = switch layout {
         case .compact: .icons(min(36, max(28, size.width * 0.12)))
         case .large: .pills(height: 34, text: 14)
-        case .wide: dialed ? .pills(height: 34, text: 14) : .pills(height: min(52, max(40, size.height * 0.15)), text: 16)
+        case .wide: .pills(height: min(52, max(40, size.height * 0.15)), text: 16)
         }
-        ThermostatModeRow(device: device, style: style, spacing: layout == .wide && !dialed ? 8 : 4) { mode in
+        ThermostatModeRow(device: device, style: style, spacing: layout == .wide ? 8 : 4) { mode in
             setter.send(.thermostatMode(mode), device, store)
         }
         .frame(maxWidth: .infinity, alignment: dialed ? .center : .leading)
