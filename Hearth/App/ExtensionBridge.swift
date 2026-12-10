@@ -23,18 +23,13 @@ struct ExtensionBridge: ViewModifier {
                 #endif
             }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
-            .onOpenURL { url in if let camera = CameraLink.camera(url) { inbox.camera = camera } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                let activity = if case .demo(let demo) = store.backend { Array(ActivityGrouping.group(demo.activity.filter { !demo.quiet.contains($0.deviceId ?? "") }).prefix(8)) } else { [ActivityEntry]?.none }
-                await Task.detached(priority: .utility) {
-                    AppGroup.cache(snapshot)
-                    if let activity { AppGroup.cache(activity) }
-                }.value
+                await Task.detached(priority: .utility) { AppGroup.cache(snapshot) }.value
                 guard !Task.isCancelled else { return }
                 ControlCenter.shared.reloadAllControls()
                 WidgetCenter.shared.reloadAllTimelines()
@@ -52,7 +47,7 @@ struct ExtensionBridge: ViewModifier {
             }
             #if DEBUG
             .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
-                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot).environment(store) }
+                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
             }
             #endif
     }

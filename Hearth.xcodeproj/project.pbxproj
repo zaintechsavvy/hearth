@@ -62,10 +62,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Assets.xcassets,
-				Features/Cameras/CameraSource.swift,
 				Features/Cameras/DemoCameras.swift,
 				Features/Music/DemoMusic.swift,
-				Features/Music/Speakers.swift,
 				Features/Music/SpotifyAPI.swift,
 			);
 			target = A1000000000000000000E002 /* HearthWidgets */;
@@ -82,7 +80,6 @@
 		A1000000000000000000B103 /* Exceptions for "Core (shared)" folder in "HearthNotificationService" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Intents/CameraItem.swift,
 				Intents/DeviceIntents.swift,
 				Intents/DeviceItem.swift,
 				Intents/RoomItem.swift,
@@ -90,18 +87,12 @@
 				Intents/WidgetIntents.swift,
 				LiveActivities/HearthActivity.swift,
 				LiveActivities/HearthActivityViews.swift,
-				Widgets/AccessWidgetView.swift,
-				Widgets/ActivityWidgetView.swift,
 				Widgets/ArmedAction.swift,
-				Widgets/CameraWidgetView.swift,
-				Widgets/DeviceWidgetView.swift,
-				Widgets/HomeWidgetView.swift,
-				Widgets/NowPlayingWidgetView.swift,
-				Widgets/RoomWidgetView.swift,
-				Widgets/SceneWidgetView.swift,
-				Widgets/ThermostatWidgetView.swift,
+				Widgets/ClimateReading.swift,
+				Widgets/HearthWidgetView.swift,
 				Widgets/WidgetStyle.swift,
 				Widgets/WidgetTile.swift,
+				Widgets/WidgetTileView.swift,
 			);
 			target = A1000000000000000000E003 /* HearthNotificationService */;
 		};
