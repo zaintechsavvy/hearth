@@ -203,7 +203,8 @@ struct PlayerView: View {
         return Button {
             Haptics.tap()
             detent = panel == .library ? .large : .medium
-            withAnimation(Motion.reduced(Motion.drawer)) { self.panel = self.panel == panel ? nil : panel }
+            let next = self.panel == panel ? nil : panel
+            if beside { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = next } } else { self.panel = next }
         } label: {
             Group {
                 if iconOnly { Image(systemName: symbol) } else { Label(title, systemImage: symbol) }
