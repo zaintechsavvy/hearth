@@ -23,7 +23,11 @@ final class HomeStore {
     private static let fallbackPoll: TimeInterval = 15
 
     let backend: Backend
-    private(set) var snapshot: HomeSnapshot?
+    private(set) var snapshot: HomeSnapshot? {
+        didSet { if !loaded, snapshot != nil { loaded = true } }
+    }
+    /// Whether a home has been shown yet, for views that wait for it without redrawing at every change.
+    private(set) var loaded = false
     private(set) var live = false
     private(set) var loadError: String?
     /// Bumped whenever something changes at home, so readers such as the Activity tile reload.
@@ -43,6 +47,7 @@ final class HomeStore {
         self.backend = backend
         if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
         else if case .server(let client) = backend { snapshot = Self.cached(for: client.server) }
+        loaded = snapshot != nil
     }
 
     var isDemo: Bool { if case .demo = backend { true } else { false } }
