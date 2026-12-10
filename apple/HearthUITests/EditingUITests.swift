@@ -121,7 +121,7 @@ final class EditingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 3))
         snap("select")
         app.buttons["Delete"].tap()
-        XCTAssertFalse(tile("tile-dining").waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+        XCTAssertFalse(tile("tile-dining").exists)
     }
 }
