@@ -84,7 +84,7 @@ struct PlayerView: View {
                     .frame(maxWidth: wide ? 480 : nil)
                 }
                 .frame(maxHeight: wide ? .infinity : nil)
-                footer(player, roomy: column >= 440).padding(.top, wide ? 8 : 22)
+                footer(player).padding(.top, wide ? 8 : 22)
             }
             .frame(maxWidth: wide ? .infinity : 560)
         }
@@ -187,15 +187,26 @@ struct PlayerView: View {
         }
     }
 
-    private func footer(_ player: Player, roomy: Bool) -> some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                footButton("Library", symbol: "square.stack", panel: .library, iconOnly: !roomy)
-                footButton("Up next", symbol: "list.bullet", panel: .queue, iconOnly: !roomy)
-                footButton(Speakers.playingOn(player), symbol: "hifispeaker", panel: .speakers)
-                    .accessibilityLabel("Playing on \(Speakers.playingOn(player)). Choose where it plays")
+    /// Library, Up next and the speaker, labelled while the speaker's whole name fits beside them, then as icons, then
+    /// with the speaker on a row of its own.
+    private func footer(_ player: Player) -> some View {
+        let speaker = footButton(Speakers.playingOn(player), symbol: "hifispeaker", panel: .speakers)
+            .accessibilityLabel("Playing on \(Speakers.playingOn(player)). Choose where it plays")
+        return GlassEffectContainer(spacing: 10) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { panelButtons(iconOnly: false); speaker }.lineLimit(1)
+                HStack(spacing: 10) { panelButtons(iconOnly: true); speaker }.lineLimit(1)
+                VStack(spacing: 10) {
+                    speaker.lineLimit(2)
+                    HStack(spacing: 10) { panelButtons(iconOnly: false) }
+                }
             }
         }
+    }
+
+    @ViewBuilder private func panelButtons(iconOnly: Bool) -> some View {
+        footButton("Library", symbol: "square.stack", panel: .library, iconOnly: iconOnly)
+        footButton("Up next", symbol: "list.bullet", panel: .queue, iconOnly: iconOnly)
     }
 
     private func footButton(_ title: String, symbol: String, panel: Panel, iconOnly: Bool = false) -> some View {
@@ -209,7 +220,6 @@ struct PlayerView: View {
                 if iconOnly { Image(systemName: symbol) } else { Label(title, systemImage: symbol) }
             }
                 .font(.subheadline.weight(.medium))
-                .lineLimit(1)
                 .frame(maxWidth: panel == .speakers ? .infinity : nil)
                 .frame(minWidth: iconOnly ? 30 : nil)
                 .padding(.vertical, 6)
