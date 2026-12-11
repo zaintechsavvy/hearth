@@ -2,15 +2,17 @@ import SwiftUI
 
 enum HomeSheet: Identifiable {
     case tile(String)
+    case ask
 
     var id: String {
         switch self {
         case .tile(let id): "tile:\(id)"
+        case .ask: "ask"
         }
     }
 }
 
-/// The dashboard: the person's saved layout on the web's grid, over their background, filtered to one room from its room bar or Search.
+/// The dashboard: the person's saved layout on the web's grid, over their background, filtered to one room from its room bar.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
@@ -132,7 +134,9 @@ struct HomeView: View {
             .refreshable { await store.refresh() }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
-                guard store.snapshot != nil, let id = launchTile else { return }
+                guard store.snapshot != nil else { return }
+                if UserDefaults.standard.bool(forKey: "ask") { sheet = .ask }
+                guard let id = launchTile else { return }
                 launchTile = nil
                 open(id)
             }
@@ -141,6 +145,7 @@ struct HomeView: View {
                 Group {
                     switch sheet {
                     case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
+                    case .ask: AssistantSheet()
                     }
                 }
                 .environment(store)
@@ -328,6 +333,12 @@ struct HomeView: View {
                         .padding(.horizontal, Space.xxs)
                     }
                     .accessibilityLabel("Page: \(page?.name ?? "")")
+                }
+            }
+            if editor == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Ask Hearth", systemImage: "sparkles") { sheet = .ask }
+                        .accessibilityIdentifier("askHearth")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
