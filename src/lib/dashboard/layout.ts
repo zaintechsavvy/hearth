@@ -202,7 +202,7 @@ export function spanOf(size: TileSize) {
 export function defaultSize(kind: TileKind, adjustable = false): TileSize {
   switch (kind) {
     case "thermostat":
-      return "3x3";
+      return "4x2";
     case "camera":
       return "4x3";
     case "lock":

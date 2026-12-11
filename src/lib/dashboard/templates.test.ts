@@ -31,6 +31,10 @@ describe("templateTiles", () => {
     expect(tiles.filter(tile => tile.kind === "camera").map(tile => tile.size)).toEqual(["4x2", "4x2"]);
   });
 
+  it("leads the Minimal template with the wide thermostat", () => {
+    expect(byLink(templateTiles(template("minimal"), full), "a:thermostat")).toMatchObject({ size: "4x2", at: { 8: { column: 0, row: 0 } } });
+  });
+
   it("links each device once and never suggests hidden ones", () => {
     const links = templateTiles(template("home"), full).flatMap(tile => tile.link ?? []);
     expect(new Set(links).size).toBe(links.length);

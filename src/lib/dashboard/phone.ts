@@ -40,7 +40,7 @@ export function phoneSpan({ kind, size, options }: Pick<TileConfig, "kind" | "si
 
 export function phoneSize({ kind, size }: Pick<TileConfig, "kind" | "size">): TileSize {
   if (kind === "camera") return "4x2";
-  if (kind === "thermostat") return "4x3";
+  if (kind === "thermostat") return spanOf(size).rows >= 3 ? "4x3" : "4x2";
   const instead = INSTEAD[kind]?.[size];
   if (instead) return instead;
   const allowed = SIZE_OPTIONS[kind].map(option => option.size);

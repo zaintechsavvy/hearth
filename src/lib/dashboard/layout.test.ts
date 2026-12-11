@@ -32,10 +32,10 @@ describe("resolveLayout", () => {
 });
 
 describe("suggestedTiles", () => {
-  it("suggests what is worth showing, thermostats first, the first one large", () => {
+  it("suggests what is worth showing, thermostats first, the first one wide", () => {
     const tiles = suggestedTiles(sources);
     expect(tiles.map(tile => [tile.link, tile.size])).toEqual([
-      ["a:thermo", "3x3"],
+      ["a:thermo", "4x2"],
       ["a:thermo2", "2x2"],
       ["a:light", "1x2"],
       ["a:plug", "1x1"],
