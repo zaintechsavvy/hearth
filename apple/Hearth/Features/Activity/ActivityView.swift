@@ -50,7 +50,7 @@ struct ActivityView: View {
                             .onBackground()
                             .transition(Motion.arrive)
                     } else if !loaded {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl).transition(.opacity)
+                        SkeletonRows().padding(.horizontal, Space.m).padding(.vertical, Space.xxs).panel().transition(.opacity)
                     }
                     ForEach(days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: Space.xs) {
