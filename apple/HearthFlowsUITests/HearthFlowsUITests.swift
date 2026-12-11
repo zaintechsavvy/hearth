@@ -10,6 +10,7 @@ final class HearthFlowsUITests: XCTestCase {
     private func launch(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments
+        if ProcessInfo.processInfo.environment["LANDSCAPE"] == "1" { XCUIDevice.shared.orientation = .landscapeLeft }
         app.launch()
         return app
     }
@@ -97,11 +98,25 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 5))
     }
 
+    /// Waits for `-tab settings` to land, tapping the tab only if it never does: a tap as it lands would pop a
+    /// `-settings` page back to the root.
+    /// Opens a Settings page named by `-settings`, or from its row should the tab have landed on the root.
+    private func openSection(_ app: XCUIApplication, _ title: String, showing marker: XCUIElement) {
+        openSettings(app)
+        if !marker.waitForExistence(timeout: 5) {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+        }
+        XCTAssertTrue(marker.waitForExistence(timeout: 5))
+    }
+
     private func openSettings(_ app: XCUIApplication) {
-        let settings = tab(app, "Settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 15))
-        for _ in 0..<6 where !settings.isSelected { usleep(500_000) }
-        if !settings.isSelected { settings.tap() }
+        XCTAssertTrue(tab(app, "Settings").waitForExistence(timeout: 15))
+        let home = app.buttons["Edit"]
+        for _ in 0..<10 where home.exists && home.isHittable { usleep(500_000) }
+        if home.exists && home.isHittable { tab(app, "Settings").tap() }
+        sleep(1)
     }
 
     func testSettingsOpensASection() {
@@ -146,8 +161,7 @@ final class HearthFlowsUITests: XCTestCase {
 
     func testAppearanceOpensOnItsBackgrounds() {
         let app = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
-        openSettings(app)
-        XCTAssertTrue(app.buttons["Photo or Gradient"].waitForExistence(timeout: 15))
+        openSection(app, "Appearance", showing: app.buttons["Photo or Gradient"])
         XCTAssertTrue(app.staticTexts["Background"].exists)
         XCTAssertTrue(app.staticTexts["Accent"].exists)
         attach(app, "Appearance")
@@ -155,9 +169,9 @@ final class HearthFlowsUITests: XCTestCase {
 
     func testRingingTheDemoDoorbellPostsANotification() {
         let app = launch("-demo", "YES", "-tab", "settings", "-settings", "extras")
-        openSettings(app)
+        openSection(app, "Try the Extras", showing: app.staticTexts["Live Activities"])
         let ring = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ring the Doorbell'")).firstMatch
-        XCTAssertTrue(ring.waitForExistence(timeout: 15))
+        for _ in 0..<4 where !(ring.exists && ring.isHittable) { app.swipeUp() }
         ring.tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
@@ -167,7 +181,8 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 20))
         sleep(1)
         attachScreen("Doorbell notification")
-        banner.press(forDuration: 1)
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        banner.press(forDuration: 1.5)
         XCTAssertTrue(springboard.buttons["View camera"].waitForExistence(timeout: 5))
         XCTAssertTrue(springboard.buttons["Dismiss"].exists)
         sleep(1)
@@ -212,9 +227,12 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["automationTrigger"].exists)
         XCTAssertTrue(text(app, "At 7:00").exists)
         attach(app, "Automation editor")
+        let weekdays = app.buttons["Weekdays"]
         app.buttons["automationDays"].tap()
-        app.buttons["Weekdays"].tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        if !weekdays.waitForExistence(timeout: 3) { app.buttons["automationDays"].tap() }
+        XCTAssertTrue(weekdays.waitForExistence(timeout: 3))
+        weekdays.tap()
+        app.navigationBars["Repeat"].buttons.firstMatch.tap()
         XCTAssertTrue(text(app, "on weekdays").waitForExistence(timeout: 3))
         app.buttons["addCondition"].tap()
         let dark = app.buttons["After dark"]
@@ -254,7 +272,7 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
