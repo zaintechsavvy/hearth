@@ -7,6 +7,7 @@ struct PinEntry: View {
     @State private var pin = ""
     @State private var error: String?
     @State private var busy = false
+    @State private var accepted = 0
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -22,7 +23,7 @@ struct PinEntry: View {
             Button {
                 Task {
                     busy = true
-                    do { try await submit(pin); error = nil } catch { Haptics.error(); self.error = error.localizedDescription; pin = "" }
+                    do { try await submit(pin); error = nil; accepted += 1 } catch { Haptics.error(); self.error = error.localizedDescription; pin = "" }
                     busy = false
                 }
             } label: {
@@ -35,5 +36,6 @@ struct PinEntry: View {
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
         .onAppear { focused = true }
+        .haptic(.success, trigger: accepted)
     }
 }

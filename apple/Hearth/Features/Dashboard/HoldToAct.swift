@@ -40,6 +40,7 @@ struct HoldToAct: ViewModifier {
     @Environment(\.scrollLock) private var lock
     @State private var build: Task<Void, Never>?
     @State private var settle: Task<Void, Never>?
+    @State private var step = 0
 
     func body(content: Content) -> some View {
         content
@@ -55,6 +56,8 @@ struct HoldToAct: ViewModifier {
                 try? await Task.sleep(for: .seconds(Self.hintDuration))
                 withAnimation(Self.calm) { state.hint = false }
             }
+            .haptic(trigger: step) { _, step in step > 0 ? .impact(flexibility: .soft, intensity: 0.35 + Double(step - 1) * 0.18) : nil }
+            .haptic(.success, trigger: state.done, when: { !$0 && $1 })
             .alert("\(verb) \(name)?", isPresented: enabled ? $state.confirming : .constant(false)) {
                 Button(verb) { succeed() }
                 Button("Cancel", role: .cancel) {}
@@ -68,9 +71,10 @@ struct HoldToAct: ViewModifier {
         lock?.holding = true
         withAnimation(Self.calm) { state.hint = false; state.done = false; state.faded = false }
         withAnimation(.linear(duration: Self.duration * (1 - state.progress))) { state.progress = 1 }
+        step = 0
         build = Task {
-            for step in 0..<4 {
-                Haptics.build(0.35 + Double(step) * 0.18)
+            for _ in 0..<4 {
+                step += 1
                 try? await Task.sleep(for: .seconds(Self.duration / 4))
                 if Task.isCancelled { return }
             }
@@ -97,7 +101,6 @@ struct HoldToAct: ViewModifier {
 
     /// The fill stays full under a checkmark, then fades away while the button settles on what it does next.
     private func succeed() {
-        Haptics.success()
         perform()
         withAnimation(Self.calm) { state.progress = 1; state.done = true }
         settle = Task {

@@ -86,7 +86,7 @@ struct ActivityView: View {
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
-            .refreshable { await load(more: false) }
+            .refreshes { await load(more: false) }
             .task(id: "\(store.changes)|\(category ?? "")|\(room ?? "")") { await load(more: false) }
             .safeAreaInset(edge: .bottom) {
                 if let undo {

@@ -48,7 +48,7 @@ struct AutomationsView: View {
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Automations")
             .toolbar(.hidden, for: .navigationBar)
-            .refreshable { await load() }
+            .refreshes { await load() }
             .task(id: store.changes) { await load() }
             .sheet(item: $editing) { rule in
                 AutomationEditor(rule: rule, location: listing?.location, sun: listing?.sun).environment(store)
