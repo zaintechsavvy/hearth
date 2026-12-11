@@ -15,8 +15,19 @@ extension View {
 /// Every switch in the app: the system's, in system green whatever the accent, so on reads the same in light and dark and the
 /// white knob never sits on an ink track.
 struct SystemSwitch: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration).toggleStyle(.switch).tint(.green)
+    func makeBody(configuration: Configuration) -> some View { Switch(configuration: configuration) }
+
+    /// Ticks when flipped by hand, not when the value it shows changes underneath it.
+    private struct Switch: View {
+        let configuration: Configuration
+        @State private var flips = 0
+
+        var body: some View {
+            Toggle(isOn: Binding(get: { configuration.isOn }, set: { configuration.isOn = $0; flips += 1 })) { configuration.label }
+                .toggleStyle(.switch)
+                .tint(.green)
+                .haptic(.selection, trigger: flips)
+        }
     }
 }
 
@@ -224,6 +235,7 @@ struct DestructiveButton: View {
     var body: some View {
         Button(title, role: .destructive) { Haptics.tap(); asking = true }
             .disabled(busy)
+            .haptic(.warning, trigger: busy, when: { !$0 && $1 })
             .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
                 Button(confirm ?? title, role: .destructive) {
                     busy = true

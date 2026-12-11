@@ -102,7 +102,6 @@ struct VerticalSlider: View {
                         let start = from ?? value
                         from = start
                         let next = min(100, max(0, (start - drag.translation.height / proxy.size.height * 100).rounded()))
-                        if Int(next / 10) != Int(shown / 10) { Haptics.tick() }
                         draft = next
                     }
                     .onEnded { _ in
@@ -114,6 +113,7 @@ struct VerticalSlider: View {
             .animation(from == nil ? Tiles.spring : nil, value: shown)
         }
         .frame(width: 132, height: 300)
+        .haptic(.selection, trigger: draft.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityValue(shown == 0 ? "Off" : "\(Int(shown))%")
@@ -134,7 +134,7 @@ struct PowerControls: View {
                 VerticalSlider(value: fan.on ? fan.speed : 0, tint: .tile("teal"), label: "\(fan.name) speed", lit: false) { value in
                     send(.fanSpeed(value))
                 }
-                Toggle("Power", isOn: Binding(get: { device.isOn }, set: { on in Haptics.tap(); send(.power(on)) }))
+                Toggle("Power", isOn: Binding(get: { device.isOn }, set: { on in send(.power(on)) }))
                     .font(.body.weight(.medium))
                     .frame(maxWidth: 260)
             } else {

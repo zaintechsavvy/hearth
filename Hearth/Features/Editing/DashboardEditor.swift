@@ -182,7 +182,6 @@ final class DashboardEditor {
             if let cell = cells[tile.id] { tile.at[key] = cell }
             return tile
         }
-        Haptics.tap()
         save()
     }
 

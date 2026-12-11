@@ -131,7 +131,7 @@ struct HomeView: View {
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
             }
             .task(id: editor?.added) { await reveal(editor?.added) }
-            .refreshable { await store.refresh() }
+            .refreshes { await store.refresh() }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
                 guard store.snapshot != nil else { return }
@@ -188,6 +188,7 @@ struct HomeView: View {
             .animation(Tiles.spring, value: editor?.undo?.label)
             .animation(Tiles.fade, value: editor?.selected == nil)
         }
+        .haptic(trigger: editor != nil) { _, editing in .impact(weight: editing ? .medium : .light) }
         .environment(\.openTile, openAction { open($0) })
         .environment(\.tileNamespace, zoom)
         .environment(\.tileFrames, tileFrames)
@@ -280,7 +281,6 @@ struct HomeView: View {
 
     private func finishEditing() {
         guard let editor else { return }
-        Haptics.tap()
         Task {
             await editor.finish()
             withAnimation(Tiles.spring) { self.editor = nil }
@@ -348,7 +348,7 @@ struct HomeView: View {
                         .tint(.primary)
                         .foregroundStyle(Color(uiColor: .systemBackground))
                 } else {
-                    Button("Edit") { Haptics.tap(); startEditing() }
+                    Button("Edit") { startEditing() }
                 }
             }
         }

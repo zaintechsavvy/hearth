@@ -154,6 +154,7 @@ struct TileGesture: ViewModifier {
             .onTapGesture { if !editing { onTap?() } }
             .gesture(dim, including: onLevel != nil && !editing ? .all : .subviews)
             .onChange(of: editing) { reset() }
+            .haptic(.selection, trigger: draft.map { Int($0 / 25) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             .accessibilityAction { onTap?() }
             .accessibilityAction(named: "Show controls") { onHold?() }
@@ -176,7 +177,6 @@ struct TileGesture: ViewModifier {
                     lock?.dimming = true
                 }
                 let next = min(100, max(0, (start - drag.translation.height / height * 100).rounded()))
-                if Int(next / 25) != Int((draft ?? start) / 25) { Haptics.tick() }
                 draft = next
             }
             .onEnded { _ in
