@@ -3,8 +3,8 @@ import WidgetKit
 
 enum IntentCommands {
     /// Sends a command, confirming anything that opens the home first. Siri asks out loud when the household holds to
-    /// confirm; the PIN, and any other confirmation from a widget or control, continue in the app. A second tap on an
-    /// armed widget or control button is the hold, so `confirmed` sends it unless the household uses a PIN. Returns false
+    /// confirm; the PIN, and any other confirmation from a control, continue in the app. A second tap on an
+    /// armed control button is the hold, so `confirmed` sends it unless the household uses a PIN. Returns false
     /// when the app took over.
     @MainActor
     static func send(_ command: DeviceCommand, to item: DeviceItem, by intent: some AppIntent, canAsk: Bool, confirmed: Bool = false) async throws -> Bool {
@@ -43,36 +43,17 @@ struct SetPowerIntent: SetValueIntent {
     }
 }
 
-/// What a widget or control button does to a device: a fixed action, so a closed garage's button means open. Anything
-/// that opens the home continues in the app to be confirmed.
-struct DeviceActionIntent: AppIntent {
-    enum Action: String, AppEnum {
-        case toggle, lock, unlock, open, close, stop
+/// What a control's button does to a device: a fixed action, so a closed garage's button means open.
+enum DeviceAction: String, AppEnum {
+    case toggle, lock, unlock, open, close, stop
 
-        static let typeDisplayRepresentation: TypeDisplayRepresentation = "Action"
-        static let caseDisplayRepresentations: [Action: DisplayRepresentation] = [
-            .toggle: "Toggle", .lock: "Lock", .unlock: "Unlock", .open: "Open", .close: "Close", .stop: "Stop",
-        ]
-    }
-
-    static let title: LocalizedStringResource = "Control a device"
-    static let isDiscoverable = false
-    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
-
-    @Parameter(title: "Device") var device: DeviceItem
-    @Parameter(title: "Action") var action: Action
-
-    init() {}
-    init(device: DeviceItem, action: Action) { self.device = device; self.action = action }
-
-    func perform() async throws -> some IntentResult {
-        guard let command = try await action.command(for: device) else { return .result() }
-        _ = try await IntentCommands.send(command, to: device, by: self, canAsk: false)
-        return .result()
-    }
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Action"
+    static let caseDisplayRepresentations: [DeviceAction: DisplayRepresentation] = [
+        .toggle: "Toggle", .lock: "Lock", .unlock: "Unlock", .open: "Open", .close: "Close", .stop: "Stop",
+    ]
 }
 
-/// Opens or unlocks from a widget or control in two taps: the first arms the button for a few seconds, and a second
+/// Opens or unlocks from a control in two taps: the first arms the button for a few seconds, and a second
 /// inside that window sends it. It runs only on an unlocked device, and a household PIN is still asked for in the app.
 /// Anything else, such as closing or locking from a control whose button cannot switch intents, is sent at once.
 struct ConfirmedActionIntent: AppIntent {
@@ -82,17 +63,16 @@ struct ConfirmedActionIntent: AppIntent {
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
     @Parameter(title: "Device") var device: DeviceItem
-    @Parameter(title: "Action") var action: DeviceActionIntent.Action
+    @Parameter(title: "Action") var action: DeviceAction
 
     init() {}
-    init(device: DeviceItem, action: DeviceActionIntent.Action) { self.device = device; self.action = action }
+    init(device: DeviceItem, action: DeviceAction) { self.device = device; self.action = action }
 
     func perform() async throws -> some IntentResult {
         guard let command = try await action.command(for: device) else { return .result() }
         let id = ArmedAction.id(device.id, action)
         if try await HomeService.snapshot().device(device.id)?.isSensitive(command) ?? true, !ArmedAction.take(id) {
             ArmedAction.arm(id)
-            WidgetCenter.shared.reloadAllTimelines()
             ControlCenter.shared.reloadAllControls()
             return .result()
         }
@@ -101,8 +81,8 @@ struct ConfirmedActionIntent: AppIntent {
     }
 }
 
-/// Runs a scene from a widget or control. The Siri and Shortcuts actions live only in the app, so the system runs them
-/// there, beside the `AppShortcutsProvider`; this one is all the widget extension declares for scenes.
+/// Runs a scene from a control. The Siri and Shortcuts actions live only in the app, so the system runs them
+/// there, beside the `AppShortcutsProvider`; this one is all the controls' extension declares for scenes.
 struct SceneButtonIntent: AppIntent {
     static let title: LocalizedStringResource = "Run a scene"
     static let isDiscoverable = false
@@ -118,7 +98,7 @@ struct SceneButtonIntent: AppIntent {
     }
 }
 
-extension DeviceActionIntent.Action {
+extension DeviceAction {
     @MainActor
     func command(for device: DeviceItem) async throws -> DeviceCommand? {
         switch self {
