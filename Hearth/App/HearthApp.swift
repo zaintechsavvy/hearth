@@ -50,23 +50,22 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case home, activity, automations, settings, search
+    case home, activity, automations, settings
 
-    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-search` and `-ask` start on Search, `-automation` on Automations.
+    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-automation` starts on Automations.
     init(launch defaults: UserDefaults) {
         switch defaults.string(forKey: "tab") {
         case "activity": self = .activity
         case "automations": self = .automations
         case "settings": self = .settings
-        case "search": self = .search
         default:
-            if defaults.string(forKey: "automation") != nil { self = .automations } else { self = defaults.string(forKey: "search") != nil || defaults.bool(forKey: "ask") ? .search : .home }
+            self = defaults.string(forKey: "automation") != nil ? .automations : .home
         }
     }
 }
 
-/// The web's four places plus Search: a bar at the bottom on iPhone, and on iPad a bar at the top that opens into a sidebar.
-/// Rooms stay on Home as its room filter, and Ask Hearth lives in Search, so neither needs an entry of its own.
+/// The web's four places: a bar at the bottom on iPhone, and on iPad a bar at the top that opens into a sidebar.
+/// Rooms stay on Home as its room filter, and Ask Hearth is a button in Home's bar, so neither needs an entry of its own.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
@@ -81,11 +80,10 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar) } label: { Self.label("Home", "house") }
-            Tab(value: AppTab.activity) { place(ActivityView()) } label: { Self.label("Activity", "waveform.path.ecg") }
-            Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
-            Tab(value: AppTab.settings) { place(SettingsView()) } label: { Self.label("Settings", "gearshape") }
-            Tab(value: AppTab.search, role: .search) { place(SearchView()) }
+            Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar) } label: { Label("Home", systemImage: "house") }
+            Tab(value: AppTab.activity) { place(ActivityView()) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
+            Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Label("Automations", systemImage: "point.3.connected.trianglepath.dotted") }
+            Tab(value: AppTab.settings) { place(SettingsView()) } label: { Label("Settings", systemImage: "gearshape") }
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -95,7 +93,6 @@ struct MainTabs: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
-        .environment(\.selectTab, EnvironmentAction { tab = $0 })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
         .environment(\.homeEditing, $editing)
@@ -113,20 +110,10 @@ struct MainTabs: View {
             .toolbarVisibility(bar, for: .tabBar)
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: wall.settings.enabled ? WallCorner.size + WallCorner.gap : 0) }
     }
+}
 
-    /// Each drawn once: a new image on every redraw would make the tab bar rebuild its items and move focus each time.
-    private static var outlines: [String: UIImage] = [:]
-
-    /// Outlined like the web's icons. The tab bar swaps any symbol for its filled variant, so it gets the outline drawn as a plain image.
-    private static func label(_ title: String, _ symbol: String) -> some View {
-        Label { Text(title) } icon: { Image(uiImage: outline(symbol)) }
-    }
-
-    private static func outline(_ name: String) -> UIImage {
-        if let image = outlines[name] { return image }
-        guard let symbol = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)) else { return UIImage() }
-        let image = UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
-        outlines[name] = image
-        return image
-    }
+extension EnvironmentValues {
+    @Entry var homeRoom: Binding<String?> = .constant(nil)
+    @Entry var homeWelcoming: Binding<Bool> = .constant(false)
+    @Entry var homeEditing: Binding<Bool> = .constant(false)
 }

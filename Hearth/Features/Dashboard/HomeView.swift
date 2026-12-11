@@ -2,15 +2,17 @@ import SwiftUI
 
 enum HomeSheet: Identifiable {
     case tile(String)
+    case ask
 
     var id: String {
         switch self {
         case .tile(let id): "tile:\(id)"
+        case .ask: "ask"
         }
     }
 }
 
-/// The dashboard: the person's saved layout on the web's grid, over their background, filtered to one room from its room bar or Search.
+/// The dashboard: the person's saved layout on the web's grid, over their background, filtered to one room from its room bar.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
@@ -129,10 +131,12 @@ struct HomeView: View {
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
             }
             .task(id: editor?.added) { await reveal(editor?.added) }
-            .refreshable { await store.refresh() }
+            .refreshes { await store.refresh() }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
-                guard store.snapshot != nil, let id = launchTile else { return }
+                guard store.snapshot != nil else { return }
+                if UserDefaults.standard.bool(forKey: "ask") { sheet = .ask }
+                guard let id = launchTile else { return }
                 launchTile = nil
                 open(id)
             }
@@ -141,6 +145,7 @@ struct HomeView: View {
                 Group {
                     switch sheet {
                     case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
+                    case .ask: AssistantSheet()
                     }
                 }
                 .environment(store)
@@ -183,6 +188,7 @@ struct HomeView: View {
             .animation(Tiles.spring, value: editor?.undo?.label)
             .animation(Tiles.fade, value: editor?.selected == nil)
         }
+        .haptic(trigger: editor != nil) { _, editing in .impact(weight: editing ? .medium : .light) }
         .environment(\.openTile, openAction { open($0) })
         .environment(\.tileNamespace, zoom)
         .environment(\.tileFrames, tileFrames)
@@ -275,7 +281,6 @@ struct HomeView: View {
 
     private func finishEditing() {
         guard let editor else { return }
-        Haptics.tap()
         Task {
             await editor.finish()
             withAnimation(Tiles.spring) { self.editor = nil }
@@ -322,12 +327,18 @@ struct HomeView: View {
                         }
                     } label: {
                         HStack(spacing: Space.xxs) {
-                            Text(page?.name ?? "Pages").font(.headline)
+                            Text(page?.name ?? "Pages").font(.body.weight(.medium))
                             Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, Space.xxs)
                     }
                     .accessibilityLabel("Page: \(page?.name ?? "")")
+                }
+            }
+            if editor == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Ask Hearth", systemImage: "sparkles") { sheet = .ask }
+                        .accessibilityIdentifier("askHearth")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -337,7 +348,7 @@ struct HomeView: View {
                         .tint(.primary)
                         .foregroundStyle(Color(uiColor: .systemBackground))
                 } else {
-                    Button("Edit") { Haptics.tap(); startEditing() }
+                    Button("Edit") { startEditing() }
                 }
             }
         }

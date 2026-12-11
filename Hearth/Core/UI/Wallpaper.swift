@@ -96,7 +96,7 @@ struct PageHeader<Accessory: View>: View {
     }
 
     private var heading: some View {
-        Text(title).font(.largeTitle.bold()).contentTransition(.interpolate).lineLimit(1).minimumScaleFactor(0.7)
+        Text(title).font(.largeTitle.weight(.medium)).contentTransition(.interpolate).lineLimit(1).minimumScaleFactor(0.7)
     }
 
     @ViewBuilder private var lede: some View {

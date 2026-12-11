@@ -196,21 +196,15 @@ final class HearthFlowsUITests: XCTestCase {
         add(attachment)
     }
 
-    func testSearchRunsAndOpens() {
+    func testAskHearthFromHome() {
         let app = launch("-demo", "YES")
-        XCTAssertTrue(tab(app, "Search").waitForExistence(timeout: 10))
-        tab(app, "Search").tap()
-        let field = app.textFields["searchField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("kitchen")
-        let open = app.buttons["Open Kitchen"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Ask Hearth \u{201C}kitchen\u{201D}"].exists)
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Turn off Pendants'")).firstMatch.exists)
-        open.tap()
-        XCTAssertTrue(app.buttons["Pendants"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Garage door"].exists)
+        let ask = app.buttons["askHearth"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertFalse(tab(app, "Search").exists)
+        ask.tap()
+        XCTAssertTrue(app.textFields["Ask Hearth"].waitForExistence(timeout: 5))
+        app.buttons["Turn off the downstairs lights"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Done. I turned off'")).firstMatch.waitForExistence(timeout: 10))
     }
 
     func testCreatingAnAutomation() {

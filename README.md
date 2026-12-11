@@ -21,7 +21,7 @@ The project uses Xcode's synchronized folders, so a file added under `Hearth/` i
 
 ## UI tests
 
-`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (the tour, the welcome, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's connect and template steps, tabs, search, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side: nothing under the corner menu, no tiles overlapping, its settings pages, waking and closing a moment) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad), which attaches a screenshot at each step.
+`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (the tour, the welcome, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's connect and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side: nothing under the corner menu, no tiles overlapping, its settings pages, waking and closing a moment) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad), which attaches a screenshot at each step.
 
 ## Signing in
 
@@ -33,7 +33,7 @@ Signed out, the app opens on a short tour of four pages (tiles, Activity, the wa
 
 | Folder | What lives there |
 | --- | --- |
-| `Hearth/App` | The app entry, the root view, and the tabs: Home, Activity, Automations, Settings and Search, a bottom bar on iPhone and a top bar that opens into a sidebar on iPad |
+| `Hearth/App` | The app entry, the root view, and the tabs: Home, Activity, Automations and Settings, a bottom bar on iPhone and a top bar that opens into a sidebar on iPad |
 | `Hearth/Core/Models` | Codable types matching the server JSON: `Device`, `DeviceCommand`, `HomeSnapshot`, layout tiles, Activity |
 | `Hearth/Core/Networking` | `APIClient` (every server call), the `/api/home/stream` reader, and the Keychain |
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
@@ -43,7 +43,7 @@ Signed out, the app opens on a short tour of four pages (tiles, Activity, the wa
 | `HearthWidgets` | The widget extension, which holds only the Control Center controls and the Live Activity UI |
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
 | `Config` | Entitlements and the extensions' Info.plists |
-| `HearthFlowsUITests` | UI tests for the welcome, signing in, the first run's steps, switching tabs, search, making an automation, opening a room, Activity's grouping and muting, and wall tablet mode's layout |
+| `HearthFlowsUITests` | UI tests for the welcome, signing in, the first run's steps, switching tabs, Ask Hearth, making an automation, opening a room, Activity's grouping and muting, and wall tablet mode's layout |
 | `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat full screen, and holding Unlock |
 
 ## Extensions
@@ -96,7 +96,7 @@ Live Activities start locally from the stream. Push updates and push-to-start wo
 
 ## Launch arguments for screenshots
 
-`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet, or a thermostat full screen. `-page <page id>` picks a dashboard page (the demo home also has `climate`, `everyday`, `household` and `gadgets`), `-automation <id|new|scene>` opens the automation or scene editor, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. With the library open, `-libraryOpen <id>` opens a demo album or playlist (such as `demo:album:2` or `demo:playlist:1`) and `-librarySearch <text>` starts a search. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-search <text>` starts a search, `-ask YES` opens Ask Hearth from Search, `-edit YES` starts editing, `-welcome YES` shows the first run's connect step over any home, `-welcome template` its template step, and `-welcome signin`, signed out, opens on signing in. `-holdHint <seconds>` keeps the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests.
+`-tab activity|automations|settings` starts on a tab, and `-tile <tile id>` opens a tile's sheet, or a thermostat full screen. `-page <page id>` picks a dashboard page (the demo home also has `climate`, `everyday`, `household` and `gadgets`), `-automation <id|new|scene>` opens the automation or scene editor, `-player <tile id>` opens a music tile's full player, `-playerPanel library|queue|speakers` opens one of its panels, and `-playerCover NO` starts it without the cover. With the library open, `-libraryOpen <id>` opens a demo album or playlist (such as `demo:album:2` or `demo:playlist:1`) and `-librarySearch <text>` starts a search. In the demo home, `-ring YES` rings the doorbell just after launch. Debug builds also take `-signInServer`, `-signInEmail` and `-signInPassword`, which sign in on launch. For wall tablet mode, `-wallRest YES` starts resting, `-wallNight YES|NO` pins the night window, `-wallTime HH:mm` sets the clock, `-wallMoment light|fan|lock|garage|door|window|leak|doorbell` plays a moment, and `-settings wall` opens its settings. `-settings <section>` opens any Settings section, `-ask YES` opens Ask Hearth, `-edit YES` starts editing, `-welcome YES` shows the first run's connect step over any home, `-welcome template` its template step, and `-welcome signin`, signed out, opens on signing in. `-holdHint <seconds>` keeps the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests.
 
 ## Cameras
 

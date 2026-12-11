@@ -20,6 +20,7 @@ struct PlayerView: View {
     @State private var panel = UserDefaults.standard.string(forKey: "playerPanel").flatMap(Panel.init(rawValue:))
     @State private var beside = UIDevice.current.userInterfaceIdiom == .pad
     @State private var detent = PresentationDetent.large
+    private let phone = UIDevice.current.userInterfaceIdiom == .phone
 
     private var player: Player? {
         guard case .mediaPlayer(let player)? = store.snapshot?.device(playerId) else { return nil }
@@ -119,9 +120,30 @@ struct PlayerView: View {
                 Text(Speakers.playingOn(player)).font(.footnote.weight(.semibold)).lineLimit(1)
             }
             Spacer()
-            Color.clear.frame(width: 44, height: 44)
+            if player.can.shuffle || player.can.repeat { options(player) } else { Color.clear.frame(width: 44, height: 44) }
         }
         .padding(.top, 6)
+    }
+
+    private func options(_ player: Player) -> some View {
+        Menu {
+            if player.can.shuffle {
+                Toggle("Shuffle", systemImage: "shuffle", isOn: Binding(get: { player.shuffle == true }, set: { music.act(player, .shuffle($0)) }))
+            }
+            if player.can.repeat {
+                Picker("Repeat", systemImage: "repeat", selection: Binding(get: { player.repeat ?? .off }, set: { music.act(player, .repeat($0)) })) {
+                    Text("Off").tag(RepeatMode.off)
+                    Text("All").tag(RepeatMode.all)
+                    Text("This track").tag(RepeatMode.one)
+                }
+                .pickerStyle(.menu)
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("More")
     }
 
     private var closeButton: some View {
@@ -181,15 +203,40 @@ struct PlayerView: View {
     private func controls(_ player: Player) -> some View {
         VStack(spacing: 0) {
             Timeline(player: player).padding(.top, 22)
-            Transport(player: player, size: .large, onSkip: SeekController.seekable(player) ? { side in seek.tap(side, player: player, music: music, immediate: true) } : nil)
-                .padding(.vertical, 18)
+            Transport(player: player, size: .full).padding(.vertical, 20)
             if player.can.volume { VolumeSlider(player: player) }
         }
     }
 
+    @ViewBuilder private func footer(_ player: Player) -> some View {
+        if phone { phoneFooter(player) } else { padFooter(player) }
+    }
+
+    /// Library, the speaker and Up next as quiet glyphs spread across the bottom; the header names the speaker.
+    private func phoneFooter(_ player: Player) -> some View {
+        HStack(spacing: 0) {
+            footGlyph("Library", symbol: "square.stack", panel: .library)
+            footGlyph("Playing on \(Speakers.playingOn(player)). Choose where it plays", symbol: "hifispeaker", panel: .speakers)
+            footGlyph("Up next", symbol: "list.bullet", panel: .queue)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .feedback(trigger: panel) { $1 != nil }
+    }
+
+    private func footGlyph(_ label: String, symbol: String, panel: Panel) -> some View {
+        Button {
+            detent = panel == .library ? .large : .medium
+            self.panel = panel
+        } label: {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .accessibilityLabel(label)
+    }
+
     /// Library, Up next and the speaker, labelled while the speaker's whole name fits beside them, then as icons, then
     /// with the speaker on a row of its own.
-    private func footer(_ player: Player) -> some View {
+    private func padFooter(_ player: Player) -> some View {
         let speaker = footButton(Speakers.playingOn(player), symbol: "hifispeaker", panel: .speakers)
             .accessibilityLabel("Playing on \(Speakers.playingOn(player)). Choose where it plays")
         return GlassEffectContainer(spacing: 10) {

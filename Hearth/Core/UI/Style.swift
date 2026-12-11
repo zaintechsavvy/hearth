@@ -68,11 +68,6 @@ enum Motion {
     static let fade = Animation.easeOut(duration: 0.2)
     static let gentle = Animation.smooth(duration: 0.45)
     static let drawer = Animation.spring(response: 0.45, dampingFraction: 0.92)
-    /// Seconds a door or blind takes to cross its whole travel when the device does not say where it is.
-    static let travel = 1.2
-    /// A padlock's shackle swinging open, with a bounce of under 2%, and dropping shut.
-    static let latch = Animation.spring(duration: 0.5, bounce: 0.2)
-    static let click = Animation.easeIn(duration: 0.14)
 
     @MainActor static func reduced(_ animation: Animation) -> Animation {
         UIAccessibility.isReduceMotionEnabled ? .easeInOut(duration: 0.2) : animation
@@ -91,10 +86,48 @@ enum Haptics {
 
     static func tap() { guard phone else { return }; UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func press() { guard phone else { return }; UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
-    static func build(_ intensity: Double) { guard phone else { return }; UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: intensity) }
     static func tick() { guard phone else { return }; UISelectionFeedbackGenerator().selectionChanged() }
     static func success() { guard phone else { return }; UINotificationFeedbackGenerator().notificationOccurred(.success) }
     static func error() { guard phone else { return }; UINotificationFeedbackGenerator().notificationOccurred(.error) }
+}
+
+/// `sensoryFeedback` on iPhone while haptics are on in Settings; iPads have no haptics.
+private struct Haptic<Trigger: Equatable>: ViewModifier {
+    let trigger: Trigger
+    let feedback: (Trigger, Trigger) -> SensoryFeedback?
+    @AppStorage(Haptics.key) private var enabled = true
+
+    func body(content: Content) -> some View {
+        let on = enabled && UIDevice.current.userInterfaceIdiom == .phone
+        content.sensoryFeedback(trigger: trigger) { old, new in on ? feedback(old, new) : nil }
+    }
+}
+
+extension View {
+    func haptic<Trigger: Equatable>(_ feedback: SensoryFeedback, trigger: Trigger, when: @escaping (Trigger, Trigger) -> Bool = { _, _ in true }) -> some View {
+        modifier(Haptic(trigger: trigger) { when($0, $1) ? feedback : nil })
+    }
+
+    func haptic<Trigger: Equatable>(trigger: Trigger, _ feedback: @escaping (Trigger, Trigger) -> SensoryFeedback?) -> some View {
+        modifier(Haptic(trigger: trigger, feedback: feedback))
+    }
+
+    /// Pull to refresh, with a light tap once it lands.
+    func refreshes(_ action: @escaping @Sendable () async -> Void) -> some View { modifier(Refresh(action: action)) }
+}
+
+private struct Refresh: ViewModifier {
+    let action: @Sendable () async -> Void
+    @State private var count = 0
+
+    func body(content: Content) -> some View {
+        content
+            .refreshable {
+                await action()
+                count += 1
+            }
+            .haptic(.impact(weight: .light), trigger: count)
+    }
 }
 
 enum Temperature {

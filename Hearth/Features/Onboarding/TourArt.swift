@@ -165,7 +165,7 @@ struct TourHold: View {
                 try? await Task.sleep(for: .seconds(1))
                 withAnimation(.linear(duration: 1.1)) { progress = 1 }
                 try? await Task.sleep(for: .seconds(1.1))
-                withAnimation(Motion.latch) { open = true }
+                withAnimation(Motion.spring) { open = true }
                 try? await Task.sleep(for: .seconds(2))
                 withAnimation(Motion.gentle) { open = false; progress = 0 }
             }
