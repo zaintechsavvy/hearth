@@ -80,19 +80,13 @@
 		A1000000000000000000B103 /* Exceptions for "Core (shared)" folder in "HearthNotificationService" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Intents/ArmedAction.swift,
 				Intents/DeviceIntents.swift,
 				Intents/DeviceItem.swift,
 				Intents/RoomItem.swift,
 				Intents/SceneItem.swift,
-				Intents/WidgetIntents.swift,
 				LiveActivities/HearthActivity.swift,
 				LiveActivities/HearthActivityViews.swift,
-				Widgets/ArmedAction.swift,
-				Widgets/ClimateReading.swift,
-				Widgets/HearthWidgetView.swift,
-				Widgets/WidgetStyle.swift,
-				Widgets/WidgetTile.swift,
-				Widgets/WidgetTileView.swift,
 			);
 			target = A1000000000000000000E003 /* HearthNotificationService */;
 		};

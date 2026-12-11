@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import UserNotifications
 
-/// Starts every Live Activity, sends each kind of notification, and says where to add the widgets, controls, Siri phrases
+/// Starts every Live Activity, sends each kind of notification, and says where to add the controls, Siri phrases
 /// and Focus filter, so all of them can be tried in the demo home or the simulator.
 struct ExtrasSettings: View {
     @Environment(HomeStore.self) private var store
@@ -52,19 +52,6 @@ struct ExtrasSettings: View {
     }
 
     private static let guides: [(title: String, symbol: String, steps: [String])] = [
-        ("Widgets", "square.grid.2x2", [
-            "On the Home Screen, touch and hold an empty spot.",
-            "Tap Edit at the top left, then Add Widget.",
-            "Search for Hearth and add it in any size.",
-            "Touch and hold it and tap Edit Widget to choose what it controls.",
-            "StandBy shows the small ones on an iPhone charging on its side.",
-        ]),
-        ("Lock Screen", "lock.rectangle", [
-            "Lock with Device, Lock (⌘L) and wake with ⇧⌘H.",
-            "Touch and hold the Lock Screen, then tap Customize.",
-            "Tap Add Widgets under the clock, then Hearth.",
-            "Tap the circle, rectangle or line, then Edit Widget to choose what it controls.",
-        ]),
         ("Control Center", "switch.2", [
             "Drag down from the top right corner.",
             "Touch and hold an empty spot, then tap Add a Control.",
