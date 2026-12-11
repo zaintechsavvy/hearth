@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import type { CSSProperties } from "react";
 import { Geist, Inter, Source_Serif_4 } from "next/font/google";
 import Script from "next/script";
 import { ServiceWorker } from "@/components/shell/service-worker";
-import { BUILT_IN_PHOTOS, THEME_BOOTSTRAP } from "@/lib/theme";
+import { THEME_BOOTSTRAP } from "@/lib/theme";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
@@ -32,12 +31,9 @@ export const viewport: Viewport = {
   ],
 };
 
-/** The default backdrop in full, so the server's markup already paints it before the bootstrap script runs. */
-const LAKE_STYLE = { "--photo": `url(${BUILT_IN_PHOTOS.lake.src})`, "--photo-blur": `${BUILT_IN_PHOTOS.lake.blur}px` } as CSSProperties;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="light" data-accent="neutral" data-wallpaper="lake" data-photo="" data-backdrop="dark" style={LAKE_STYLE} className={`${geist.variable} ${inter.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-accent="neutral" data-wallpaper="studio" className={`${geist.variable} ${inter.variable} ${serif.variable}`} suppressHydrationWarning>
       <body>
         <Script id="theme-bootstrap" strategy="beforeInteractive">{THEME_BOOTSTRAP}</Script>
         {children}

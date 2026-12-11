@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { PHOTO_EDGES_KEY, type ShownPhoto } from "@/lib/theme";
+import { PHOTO_EDGES_KEY, type PhotoBackground } from "@/lib/theme";
 
 const COLS = 32;
 /** How much of the top and bottom of the photo stands for the colour Safari paints behind its bars. */
@@ -33,7 +33,7 @@ function lvh() {
   return value;
 }
 
-export function usePhotoInk(photo: ShownPhoto | null, theme: "light" | "dark") {
+export function usePhotoInk(photo: PhotoBackground | null, theme: "light" | "dark") {
   useEffect(() => {
     if (!photo) return;
     let grid: Float32Array | null = null;
@@ -41,7 +41,7 @@ export function usePhotoInk(photo: ShownPhoto | null, theme: "light" | "dark") {
     let height = 1;
     let frame = 0;
     const image = new Image();
-    image.src = photo.src;
+    image.src = `/api/backgrounds/${photo.id}`;
 
     const sample = () => {
       if (!image.naturalWidth) return;
