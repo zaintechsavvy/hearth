@@ -383,7 +383,7 @@ private struct TargetDegrees: View {
         let value = reading.target ?? reading.current
         HStack(alignment: .top, spacing: 0) {
             Text(value.map(Temperature.format) ?? "--")
-                .font(.system(size: size, weight: .regular, design: .rounded).monospacedDigit())
+                .font(.system(size: size, weight: .regular).monospacedDigit())
                 .contentTransition(.numericText(value: value ?? 0))
                 .invalidatableContent()
             Text("°").font(.system(size: size * 0.5, weight: .regular)).opacity(0.6)

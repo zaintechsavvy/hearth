@@ -30,7 +30,7 @@ struct VacuumTile: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                TileBadge(symbol: "circle.circle", tone: tone, tint: tint, spin: cleaning)
+                TileBadge(symbol: "circle.circle", tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? vacuum.name).font(.subheadline.weight(.medium)).lineLimit(1)
                     Text(error ?? Device.vacuum(vacuum).state.text).font(.caption).foregroundStyle(error == nil ? (vacuum.state == "error" ? Color.red : tone.secondary) : .red).lineLimit(1)

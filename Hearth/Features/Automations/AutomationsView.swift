@@ -44,12 +44,11 @@ struct AutomationsView: View {
                 .padding(.horizontal, Space.m)
                 .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
-                .animation(Motion.gentle, value: listing == nil)
             }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Automations")
             .toolbar(.hidden, for: .navigationBar)
-            .refreshable { await load() }
+            .refreshes { await load() }
             .task(id: store.changes) { await load() }
             .sheet(item: $editing) { rule in
                 AutomationEditor(rule: rule, location: listing?.location, sun: listing?.sun).environment(store)
@@ -152,7 +151,7 @@ struct AutomationsView: View {
     private func load() async {
         do {
             let next = try await store.automations()
-            withAnimation(Tiles.spring) { listing = next }
+            withAnimation(listing == nil ? nil : Tiles.spring) { listing = next }
             error = nil
         } catch {
             self.error = error.localizedDescription
