@@ -121,7 +121,6 @@ final class DemoHome {
         activity = [
             entry(3, "kitchen-pendants", "Pendants", "Kitchen", "turned on", "lights", by: "Alex"),
             entry(64, "back-door", "Back door", "Kitchen", "opened", "doors", by: nil, via: "at the device"),
-            entry(130, "bedroom-fan", "Ceiling fan", "Bedroom", "turned on", "lights", by: "Alex"),
             entry(140, "dining", "Dining chandelier", "Dining room", "turned on", "lights", by: "Alex"),
             entry(1500, "thermostat", "Living room", "Living room", "was set to 20°", "climate", by: "Alex"),
         ]
@@ -130,6 +129,10 @@ final class DemoHome {
         activity += [(52, "locked"), (55, "unlocked")].map { entry($0, "front-lock", "Front door", "Entry", $1, "doors", by: "Sam") }
         activity += [(94, "22"), (94.5, "21.5"), (95, "21"), (96, "20.5")].map { entry($0, "thermostat", "Living room", "Living room", "was set to \($1)°", "climate", by: "Alex") }
         activity += (0..<6).map { entry(1580 + Double($0) * 2, "dining", "Dining chandelier", "Dining room", $0.isMultiple(of: 2) ? "turned off" : "turned on", "lights", by: "Sam") }
+        var together = entry(130, "bedroom-fan", "Ceiling fan and Floor lamp", nil, "turned on", "lights", by: "Alex")
+        together.deviceIds = ["\(integration):bedroom-fan", "\(integration):living-lamp"]
+        together.members = [ActivityMember(name: "Floor lamp", at: ISO8601.string(now.addingTimeInterval(-130 * 60 + 3))), ActivityMember(name: "Ceiling fan", at: together.at)]
+        activity.append(together)
         activity.sort { $0.at > $1.at }
         automations = Self.sampleAutomations(now)
     }

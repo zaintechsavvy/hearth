@@ -13,6 +13,8 @@ struct ActivityEntry: Codable, Hashable, Sendable, Identifiable {
     var via: String?
     var group: [ActivityEntry]?
     var deviceIds: [String]?
+    /// Each device in a line of several changing together and when it changed, newest first.
+    var members: [ActivityMember]?
 
     var date: Date { ISO8601.parse(at) ?? .distantPast }
 
@@ -21,6 +23,13 @@ struct ActivityEntry: Codable, Hashable, Sendable, Identifiable {
         let what = group?.first?.what ?? self.what
         return ["turned on", "opened", "unlocked", "started", "noticed", "came home"].contains { what.hasPrefix($0) }
     }
+}
+
+struct ActivityMember: Codable, Hashable, Sendable {
+    var name: String
+    var at: String
+
+    var date: Date { ISO8601.parse(at) ?? .distantPast }
 }
 
 struct ActivityPage: Codable, Sendable {
