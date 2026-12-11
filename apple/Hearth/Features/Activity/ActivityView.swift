@@ -82,7 +82,6 @@ struct ActivityView: View {
                 .padding(.horizontal, Space.m)
                 .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
-                .animation(Motion.gentle, value: loaded)
             }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Activity")
@@ -234,7 +233,7 @@ struct ActivityView: View {
         muted = store.muted
         do {
             let page = try await store.activity(before: earlier ? next ?? entries.last?.at : nil, category: category, room: room)
-            withAnimation(Tiles.spring) {
+            withAnimation(loaded ? Tiles.spring : nil) {
                 if earlier {
                     let known = Set(entries.map(\.id))
                     entries += page.entries.filter { !known.contains($0.id) }
