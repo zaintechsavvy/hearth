@@ -12,13 +12,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		F1F000000000000000000201 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A1000000000000000000F000 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A1000000000000000000E001;
-			remoteInfo = Hearth;
-		};
 		A1000000000000000000A201 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A1000000000000000000F000 /* Project object */;
@@ -34,6 +27,13 @@
 			remoteInfo = HearthNotificationService;
 		};
 		A1000000000000000000A203 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000F000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1000000000000000000E001;
+			remoteInfo = Hearth;
+		};
+		F1F000000000000000000201 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A1000000000000000000F000 /* Project object */;
 			proxyType = 1;
@@ -56,6 +56,15 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A1000000000000000000A001 /* Hearth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hearth.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000A002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000000000000000000A003 /* HearthWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HearthWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000A004 /* HearthNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HearthNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000A005 /* HearthUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HearthUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1F000000000000000000001 /* HearthFlowsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HearthFlowsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
 		A1000000000000000000B101 /* Exceptions for "Hearth" folder in "HearthWidgets" target */ = {
@@ -92,33 +101,53 @@
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
-/* Begin PBXFileReference section */
-		F1F000000000000000000001 /* HearthFlowsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HearthFlowsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1000000000000000000A001 /* Hearth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hearth.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1000000000000000000A002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A1000000000000000000A004 /* HearthNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HearthNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1000000000000000000A003 /* HearthWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HearthWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1000000000000000000A005 /* HearthUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HearthUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-/* End PBXFileReference section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		F1F000000000000000000101 /* HearthFlowsUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HearthFlowsUITests; sourceTree = "<group>"; };
-		A1000000000000000000B001 /* Hearth */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A1000000000000000000B101 /* Exceptions for "Hearth" folder in "HearthWidgets" target */, A1000000000000000000B102 /* Exceptions for "Hearth" folder in "HearthNotificationService" target */, ); path = Hearth; sourceTree = "<group>"; };
-		A1000000000000000000B002 /* Config */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Config; sourceTree = "<group>"; };
-		A1000000000000000000B003 /* HearthWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HearthWidgets; sourceTree = "<group>"; };
-		A1000000000000000000B005 /* HearthNotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HearthNotificationService; sourceTree = "<group>"; };
-		A1000000000000000000B004 /* Core */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A1000000000000000000B103 /* Exceptions for "Core (shared)" folder in "HearthNotificationService" target */, ); name = "Core (shared)"; path = Hearth/Core; sourceTree = "<group>"; };
-		A1000000000000000000B006 /* HearthUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HearthUITests; sourceTree = "<group>"; };
+		A1000000000000000000B001 /* Hearth */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1000000000000000000B101 /* Exceptions for "Hearth" folder in "HearthWidgets" target */,
+				A1000000000000000000B102 /* Exceptions for "Hearth" folder in "HearthNotificationService" target */,
+			);
+			path = Hearth;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000B002 /* Config */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000B003 /* HearthWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HearthWidgets;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000B004 /* Core (shared) */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1000000000000000000B103 /* Exceptions for "Core (shared)" folder in "HearthNotificationService" target */,
+			);
+			name = "Core (shared)";
+			path = Hearth/Core;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000B005 /* HearthNotificationService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HearthNotificationService;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000B006 /* HearthUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HearthUITests;
+			sourceTree = "<group>";
+		};
+		F1F000000000000000000101 /* HearthFlowsUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HearthFlowsUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		F1F000000000000000000301 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A1000000000000000000C001 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -147,6 +176,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1F000000000000000000301 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -156,7 +192,7 @@
 				A1000000000000000000B001 /* Hearth */,
 				A1000000000000000000B002 /* Config */,
 				A1000000000000000000B003 /* HearthWidgets */,
-				A1000000000000000000B004 /* Core */,
+				A1000000000000000000B004 /* Core (shared) */,
 				A1000000000000000000B005 /* HearthNotificationService */,
 				A1000000000000000000B006 /* HearthUITests */,
 				F1F000000000000000000101 /* HearthFlowsUITests */,
@@ -180,27 +216,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		F1F000000000000000000401 /* HearthFlowsUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = F1F000000000000000000601 /* Build configuration list for PBXNativeTarget "HearthFlowsUITests" */;
-			buildPhases = (
-				F1F000000000000000000302 /* Sources */,
-				F1F000000000000000000301 /* Frameworks */,
-				F1F000000000000000000303 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				F1F000000000000000000202 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				F1F000000000000000000101 /* HearthFlowsUITests */,
-			);
-			name = HearthFlowsUITests;
-			productName = HearthFlowsUITests;
-			productReference = F1F000000000000000000001 /* HearthFlowsUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 		A1000000000000000000E001 /* Hearth */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1000000000000000000F002 /* Build configuration list for PBXNativeTarget "Hearth" */;
@@ -238,7 +253,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A1000000000000000000B003 /* HearthWidgets */,
-				A1000000000000000000B004 /* Core */,
+				A1000000000000000000B004 /* Core (shared) */,
 			);
 			name = HearthWidgets;
 			productName = HearthWidgets;
@@ -258,8 +273,8 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				A1000000000000000000B004 /* Core (shared) */,
 				A1000000000000000000B005 /* HearthNotificationService */,
-				A1000000000000000000B004 /* Core */,
 			);
 			name = HearthNotificationService;
 			productName = HearthNotificationService;
@@ -285,6 +300,27 @@
 			name = HearthUITests;
 			productName = HearthUITests;
 			productReference = A1000000000000000000A005 /* HearthUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		F1F000000000000000000401 /* HearthFlowsUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F1F000000000000000000601 /* Build configuration list for PBXNativeTarget "HearthFlowsUITests" */;
+			buildPhases = (
+				F1F000000000000000000302 /* Sources */,
+				F1F000000000000000000301 /* Frameworks */,
+				F1F000000000000000000303 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F1F000000000000000000202 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F1F000000000000000000101 /* HearthFlowsUITests */,
+			);
+			name = HearthFlowsUITests;
+			productName = HearthFlowsUITests;
+			productReference = F1F000000000000000000001 /* HearthFlowsUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
@@ -340,13 +376,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		F1F000000000000000000303 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A1000000000000000000C003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -375,16 +404,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-/* End PBXResourcesBuildPhase section */
-
-/* Begin PBXSourcesBuildPhase section */
-		F1F000000000000000000302 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
+		F1F000000000000000000303 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
 		A1000000000000000000C002 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -413,14 +442,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1F000000000000000000302 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		F1F000000000000000000202 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A1000000000000000000E001 /* Hearth */;
-			targetProxy = F1F000000000000000000201 /* PBXContainerItemProxy */;
-		};
 		A1000000000000000000A301 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A1000000000000000000E002 /* HearthWidgets */;
@@ -436,49 +467,14 @@
 			target = A1000000000000000000E001 /* Hearth */;
 			targetProxy = A1000000000000000000A203 /* PBXContainerItemProxy */;
 		};
+		F1F000000000000000000202 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1000000000000000000E001 /* Hearth */;
+			targetProxy = F1F000000000000000000201 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		F1F000000000000000000501 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zaintechsavvy.hearth.flows-uitests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_STRICT_CONCURRENCY = complete;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = Hearth;
-			};
-			name = Debug;
-		};
-		F1F000000000000000000502 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zaintechsavvy.hearth.flows-uitests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_STRICT_CONCURRENCY = complete;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = Hearth;
-			};
-			name = Release;
-		};
 		A1000000000000000000F101 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -532,6 +528,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Hearth.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
@@ -566,6 +563,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Hearth.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
@@ -599,6 +597,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/HearthWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/HearthWidgets.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Hearth;
@@ -628,6 +627,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/HearthWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/HearthWidgets.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Hearth;
@@ -657,6 +657,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/HearthNotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/HearthNotificationService.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Hearth;
@@ -666,7 +667,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zaintechsavvy.hearth.notification-service;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.zaintechsavvy.hearth.notification-service";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -686,6 +687,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/HearthNotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/HearthNotificationService.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Hearth;
@@ -695,7 +697,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zaintechsavvy.hearth.notification-service;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.zaintechsavvy.hearth.notification-service";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -713,6 +715,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zaintechsavvy.hearth.uitests;
@@ -732,6 +735,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zaintechsavvy.hearth.uitests;
@@ -746,18 +750,51 @@
 			};
 			name = Release;
 		};
+		F1F000000000000000000501 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.zaintechsavvy.hearth.flows-uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Hearth;
+			};
+			name = Debug;
+		};
+		F1F000000000000000000502 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9HV9TFKY8Y;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.zaintechsavvy.hearth.flows-uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Hearth;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		F1F000000000000000000601 /* Build configuration list for PBXNativeTarget "HearthFlowsUITests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				F1F000000000000000000501 /* Debug */,
-				F1F000000000000000000502 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		A1000000000000000000F001 /* Build configuration list for PBXProject "Hearth" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -799,6 +836,15 @@
 			buildConfigurations = (
 				A1000000000000000000F501 /* Debug */,
 				A1000000000000000000F502 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F1F000000000000000000601 /* Build configuration list for PBXNativeTarget "HearthFlowsUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1F000000000000000000501 /* Debug */,
+				F1F000000000000000000502 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
