@@ -54,30 +54,35 @@ struct StateTile: View {
     @ViewBuilder private var content: some View {
         if tall, let command = device.tapCommand {
             let large = tile.size.columns >= 2
-            VStack(alignment: .leading, spacing: large ? 10 : 6) {
-                TileBadge(symbol: icon, tone: tone, tint: tint, size: large ? 56 : 46)
-                Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(text)
-                        .font(large ? .title.weight(.semibold) : .title3.weight(.semibold))
-                        .contentTransition(.interpolate)
-                    Text(tile.label ?? device.name).font(large ? .headline : .subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                    if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
+            let inset: CGFloat = large ? 10 : 8
+            VStack(alignment: .leading, spacing: large ? 12 : 8) {
+                VStack(alignment: .leading, spacing: large ? 10 : 6) {
+                    TileBadge(symbol: icon, tone: tone, tint: tint, size: large ? 56 : 46)
+                    Spacer(minLength: 0)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(text)
+                            .font(large ? .title.weight(.semibold) : .title3.weight(.semibold))
+                            .contentTransition(.interpolate)
+                        Text(tile.label ?? device.name).font(large ? .headline : .subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
+                        if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
+                    }
                 }
-                let button = RoundedRectangle(cornerRadius: Tiles.radius - 14, style: .continuous)
+                .padding([.top, .horizontal], (large ? 20 : 14) - inset)
+                let button = RoundedRectangle(cornerRadius: Tiles.radius - inset, style: .continuous)
                 HoldLabel(word: command.actionWord, state: hold)
                     .font(large ? .body.weight(.medium) : .subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
-                    .frame(height: large ? 46 : 38)
+                    .frame(height: large ? 40 : 34)
                     .foregroundStyle(tone == .rest ? Color.primary : Color.white)
                     .background { HoldFill(state: hold, shape: button) }
                     .background(button.fill(actionFill))
                     .overlay(button.strokeBorder(Color.primary.opacity(tone == .rest ? 0.08 : 0), lineWidth: 1))
                     .contentShape(button)
                     .holdToAct(command.actionWord, device.name, enabled: held != nil, state: $hold, perform: act)
+                    .padding(.bottom, large ? 16 : 10)
             }
             .foregroundStyle(tone.primary)
-            .padding(large ? 20 : 14)
+            .padding(inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else if tile.size == TileSize(1, 1) {
             VStack(spacing: 6) {
