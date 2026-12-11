@@ -25,7 +25,6 @@ struct HomeView: View {
     @Environment(\.homeEditing) private var homeEditing
     @State private var sheet: HomeSheet?
     @State private var expanded: HomeSheet?
-    @State private var tileFrames = TileFrames()
     /// `-tile <id>` opens a tile once the home has loaded, so it can tell a tile with a sheet from one that opens a tab.
     @State private var launchTile = UserDefaults.standard.string(forKey: "tile").flatMap { $0.isEmpty ? nil : $0 }
     @State private var width: CGFloat = 0
@@ -155,7 +154,6 @@ struct HomeView: View {
                     ThermostatScreen(tileId: id, pageId: page?.id) { present(nil) }
                         .environment(store)
                         .environment(app)
-                        .environment(\.tileFrames, tileFrames)
                         .presentationBackground(.clear)
                 }
             }
@@ -191,21 +189,18 @@ struct HomeView: View {
         .haptic(trigger: editor != nil) { _, editing in .impact(weight: editing ? .medium : .light) }
         .environment(\.openTile, openAction { open($0) })
         .environment(\.tileNamespace, zoom)
-        .environment(\.tileFrames, tileFrames)
         .environment(\.scrollLock, lock)
         .environment(\.startEditing, editAction { _ in startEditing() })
     }
 
-    /// The thermostat's full screen animates itself out of its tile and back, so the cover comes and goes without the
-    /// system's slide.
+    /// The thermostat's full screen fades itself in and out in place, so the cover comes and goes without the system's slide.
     private func present(_ next: HomeSheet?) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { expanded = next }
     }
 
-    /// Activity has nothing to control, so opening it goes to the Activity tab; a thermostat grows out of its tile to
-    /// fill the screen.
+    /// Activity has nothing to control, so opening it goes to the Activity tab; a thermostat opens full screen in place.
     private func open(_ tileId: String) {
         guard let snapshot = store.snapshot, let tile = tiles(snapshot).first(where: { $0.id == tileId }) else { return sheet = .tile(tileId) }
         if tile.kind == "activity" { showActivity(()) } else if snapshot.device(tile.link)?.kind == "thermostat" { present(.tile(tileId)) } else { sheet = .tile(tileId) }
