@@ -48,23 +48,22 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case home, activity, automations, settings, search
+    case home, activity, automations, settings
 
-    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-search` and `-ask` start on Search, `-automation` on Automations.
+    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-automation` starts on Automations.
     init(launch defaults: UserDefaults) {
         switch defaults.string(forKey: "tab") {
         case "activity": self = .activity
         case "automations": self = .automations
         case "settings": self = .settings
-        case "search": self = .search
         default:
-            if defaults.string(forKey: "automation") != nil { self = .automations } else { self = defaults.string(forKey: "search") != nil || defaults.bool(forKey: "ask") ? .search : .home }
+            self = defaults.string(forKey: "automation") != nil ? .automations : .home
         }
     }
 }
 
-/// The web's four places plus Search: a bar at the bottom on iPhone, and on iPad a bar at the top that opens into a sidebar.
-/// Rooms stay on Home as its room filter, and Ask Hearth lives in Search, so neither needs an entry of its own.
+/// The web's four places: a bar at the bottom on iPhone, and on iPad a bar at the top that opens into a sidebar.
+/// Rooms stay on Home as its room filter, and Ask Hearth is a button in Home's bar, so neither needs an entry of its own.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
@@ -83,7 +82,6 @@ struct MainTabs: View {
             Tab(value: AppTab.activity) { place(ActivityView()) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
             Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Label("Automations", systemImage: "point.3.connected.trianglepath.dotted") }
             Tab(value: AppTab.settings) { place(SettingsView()) } label: { Label("Settings", systemImage: "gearshape") }
-            Tab(value: AppTab.search, role: .search) { place(SearchView()) }
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -93,7 +91,6 @@ struct MainTabs: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
-        .environment(\.selectTab, EnvironmentAction { tab = $0 })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
         .environment(\.homeEditing, $editing)
@@ -111,4 +108,10 @@ struct MainTabs: View {
             .toolbarVisibility(bar, for: .tabBar)
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: wall.settings.enabled ? WallCorner.size + WallCorner.gap : 0) }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var homeRoom: Binding<String?> = .constant(nil)
+    @Entry var homeWelcoming: Binding<Bool> = .constant(false)
+    @Entry var homeEditing: Binding<Bool> = .constant(false)
 }
