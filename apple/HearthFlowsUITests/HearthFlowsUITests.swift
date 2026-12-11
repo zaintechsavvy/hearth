@@ -18,8 +18,25 @@ final class HearthFlowsUITests: XCTestCase {
         app.tabBars.buttons[name].exists ? app.tabBars.buttons[name] : app.buttons[name].firstMatch
     }
 
+    func testTourPagesThroughToTheWelcome() {
+        let app = launch("-demo", "NO")
+        let next = app.buttons["tourContinue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        for title in ["Your home at a glance", "See who did what", "Made for the wall", "Hold to unlock"] {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3))
+            sleep(2)
+            attach(app, title)
+            next.tap()
+        }
+        XCTAssertTrue(app.buttons["welcomeSignIn"].waitForExistence(timeout: 5))
+        attach(app, "Welcome")
+    }
+
     func testWelcomeSignInAndTheDemo() {
         let app = launch("-demo", "NO")
+        let skip = app.buttons["tourSkip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
         let signIn = app.buttons["welcomeSignIn"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tryDemo"].exists)
