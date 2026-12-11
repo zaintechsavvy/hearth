@@ -39,6 +39,8 @@ struct TileSurface: ViewModifier {
     var tone: TileTone
     /// A small dimmable light fills from the bottom to its brightness instead of lighting whole.
     var fill: Double?
+    /// Points at the top the fill never reaches, so a control set there stays off the level.
+    var reserve: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
@@ -57,7 +59,7 @@ struct TileSurface: ViewModifier {
         case (.lit(let tint), let fill?):
             GeometryReader { proxy in
                 TileTone.litGradient(tint)
-                    .frame(height: proxy.size.height * fill)
+                    .frame(height: (proxy.size.height - reserve) * fill)
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }
         case (.lit(let tint), nil):
@@ -71,7 +73,7 @@ struct TileSurface: ViewModifier {
 }
 
 extension View {
-    func tileSurface(_ tone: TileTone, fill: Double? = nil) -> some View { modifier(TileSurface(tone: tone, fill: fill)) }
+    func tileSurface(_ tone: TileTone, fill: Double? = nil, reserve: CGFloat = 0) -> some View { modifier(TileSurface(tone: tone, fill: fill, reserve: reserve)) }
 
     /// A panel of rows on the wallpaper. It holds content rather than controls, so it is frosted material, not glass.
     func panel(_ radius: CGFloat = Radius.card) -> some View {
