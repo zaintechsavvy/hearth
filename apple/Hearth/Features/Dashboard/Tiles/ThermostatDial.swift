@@ -292,12 +292,20 @@ struct ThermostatGlow: View {
 }
 
 /// A thermostat's target while it is chosen: shown at once, sent after the taps or the drag pause, and the glow's pulse.
+/// A target or mode that lands is offered back as `undo` for five seconds.
 @MainActor
 @Observable
 final class ThermostatSetter {
+    struct Undo: Equatable {
+        let id = UUID()
+        let label: String
+        let command: DeviceCommand
+    }
+
     var draft: Double?
     var error: String?
     private(set) var pulse: ThermostatPulse?
+    private(set) var undo: Undo?
     private var wait: Task<Void, Never>?
 
     var setting: Bool { wait != nil }
@@ -336,7 +344,32 @@ final class ThermostatSetter {
 
     func send(_ command: DeviceCommand, _ device: Entity<Thermostat>, _ store: HomeStore) {
         Task {
-            do { try await store.send(.thermostat(device), command); error = nil } catch { show(error) }
+            do {
+                try await store.send(.thermostat(device), command)
+                error = nil
+                if case .thermostatMode(let mode) = command { offer("\(mode == "off" ? "Turned off" : "Set to \(mode.capitalized)")", .thermostatMode(device.mode)) }
+            } catch {
+                show(error)
+            }
+        }
+    }
+
+    /// Sends the change being offered back, without offering it again.
+    func restore(_ device: Entity<Thermostat>, _ store: HomeStore) {
+        guard let undo else { return }
+        self.undo = nil
+        Haptics.tap()
+        Task {
+            do { try await store.send(.thermostat(device), undo.command); error = nil } catch { show(error) }
+        }
+    }
+
+    private func offer(_ label: String, _ command: DeviceCommand) {
+        let next = Undo(label: label, command: command)
+        undo = next
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if undo == next { undo = nil }
         }
     }
 
@@ -344,6 +377,7 @@ final class ThermostatSetter {
         do {
             try await store.send(.thermostat(device), .targetTemperature(value))
             error = nil
+            if let from = device.target { offer("Set to \(Temperature.format(value))°", .targetTemperature(from)) }
         } catch {
             show(error)
         }

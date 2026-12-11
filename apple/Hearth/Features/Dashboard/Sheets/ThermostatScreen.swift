@@ -179,6 +179,14 @@ struct ThermostatScreen: View {
         }
         .padding(EdgeInsets(top: insets.top, leading: insets.leading, bottom: 0, trailing: insets.trailing))
         .frame(width: size.width, height: size.height, alignment: .top)
+        .overlay(alignment: .bottom) {
+            if let undo = setter.undo, let device {
+                UndoBar(label: undo.label) { setter.restore(device, store) }
+                    .padding(.bottom, insets.bottom)
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            }
+        }
+        .animation(Self.calm, value: setter.undo)
     }
 
     private var header: some View {
