@@ -1,12 +1,10 @@
 import PhotosUI
 import SwiftUI
 
-/// Background, theme and accent, with a small dashboard on top that shows each choice as it is made. The background is
-/// saved for every screen this person uses; theme and accent are this device's.
+/// Background, theme and accent. The background is saved for every screen this person uses; theme and accent are this device's.
 struct AppearanceSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.horizontalSizeClass) private var size
     @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
 
@@ -14,12 +12,6 @@ struct AppearanceSettings: View {
         let options = BackgroundOption.choices(dark: scheme == .dark)
         let custom = !options.contains { $0.matches(app.background) }
         GlassForm {
-            Section {
-                LivePreview(background: app.background, photo: app.photo)
-                    .frame(height: size == .regular ? 240 : 164)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-            }
             Section {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Space.s) {
@@ -69,55 +61,6 @@ struct AppearanceSettings: View {
         .calmChange(theme)
         .calmChange(accent)
         .calmChange(custom)
-    }
-}
-
-/// The dashboard in miniature on the current background: the greeting and a row of tiles, one lit in the accent.
-private struct LivePreview: View {
-    let background: SyncedBackground
-    let photo: UIImage?
-    @AppStorage(Accent.key) private var accent = Accent.neutral
-
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        return hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
-    }
-
-    var body: some View {
-        let tile = RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
-        ZStack(alignment: .topLeading) {
-            BackgroundPreview(background: background, photo: photo, dashboard: false)
-                .id(background)
-                .transition(.opacity)
-            VStack(alignment: .leading, spacing: Space.s) {
-                Text(greeting).font(.title2.bold()).environment(\.colorScheme, Wallpaper.isDark(background, scheme: .light) ? .dark : .light)
-                HStack(spacing: Space.xs) {
-                    tile.fill(TileTone.litGradient(accent.color ?? .tile(nil))).overlay(alignment: .bottomLeading) { label("Pendants", "On", ink: .litInk) }
-                    tile.fill(.regularMaterial).overlay(alignment: .bottomLeading) { label("Front door", "Locked", ink: .primary) }
-                    tile.fill(.regularMaterial).overlay(alignment: .bottomLeading) { label("Fan", "Off", ink: .primary) }
-                }
-                .frame(maxWidth: 440)
-                .frame(height: 84)
-            }
-            .padding(Space.l)
-        }
-        .clipShape(Radius.card())
-        .overlay(Radius.card().strokeBorder(.white.opacity(0.22)))
-        .shadow(color: .black.opacity(0.14), radius: 16, y: 8)
-        .animation(Motion.gentle, value: background)
-        .animation(Motion.snappy, value: accent)
-        .accessibilityHidden(true)
-    }
-
-    private func label(_ title: String, _ state: String, ink: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(state).font(.subheadline.bold())
-            Text(title).font(.caption2).opacity(0.7)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .foregroundStyle(ink)
-        .padding(Space.s)
     }
 }
 
@@ -206,7 +149,6 @@ struct BackgroundOption: Identifiable {
 struct BackgroundPreview: View {
     let background: SyncedBackground
     var photo: UIImage?
-    var dashboard = true
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -220,7 +162,7 @@ struct BackgroundPreview: View {
                     Wallpaper(background: background, photo: nil)
                 }
             }
-            .overlay { if dashboard { silhouette } }
+            .overlay { silhouette }
             .clipped()
     }
 

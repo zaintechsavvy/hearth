@@ -1,16 +1,19 @@
 import SwiftUI
 
-/// The first launch, signed out: the welcome over the Lake photo, then signing in or creating an account. The demo home
-/// needs neither. `-welcome signin` opens on signing in.
+/// Signed out: a short tour of how Hearth works, the welcome with its two ways in, then signing in or creating an
+/// account. The demo home needs neither. `-welcome signin` opens on signing in.
 struct OnboardingView: View {
-    enum Step { case welcome, signIn }
+    enum Step { case tour, welcome, signIn }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step: Step = UserDefaults.standard.string(forKey: "welcome") == "signin" ? .signIn : .welcome
+    @State private var step: Step = UserDefaults.standard.string(forKey: "welcome") == "signin" ? .signIn : .tour
 
     var body: some View {
         ZStack {
             switch step {
+            case .tour:
+                TourView { go(.welcome) }
+                    .transition(move(edge: .leading))
             case .welcome:
                 WelcomeStep { go(.signIn) }
                     .transition(move(edge: .leading))
@@ -19,7 +22,7 @@ struct OnboardingView: View {
                     .transition(move(edge: .trailing))
             }
         }
-        .background { Wallpaper(background: .lake, photo: nil).ignoresSafeArea() }
+        .background { OnboardingBackdrop() }
     }
 
     private func move(edge: Edge) -> AnyTransition {
@@ -31,7 +34,7 @@ struct OnboardingView: View {
     }
 }
 
-/// One idea: what Hearth is, then the two ways in. It sits on the photo's dark sky and water in light and dark alike.
+/// What Hearth is, then the two ways in.
 private struct WelcomeStep: View {
     let signIn: () -> Void
     @Environment(AppModel.self) private var app
@@ -43,12 +46,12 @@ private struct WelcomeStep: View {
             Spacer(minLength: Space.xxl)
             VStack(spacing: Space.m) {
                 HearthMark()
-                    .stroke(.white, style: StrokeStyle(lineWidth: 5.5, lineJoin: .round))
+                    .stroke(.primary, style: StrokeStyle(lineWidth: 5.5, lineJoin: .round))
                     .frame(width: 50, height: 52)
                     .accessibilityHidden(true)
                 VStack(spacing: Space.xs) {
                     Text("Hearth").font(.system(.largeTitle, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    Text("Your home, calm and at hand").font(.title3).foregroundStyle(.white.opacity(0.78))
+                    Text("Your home, calm and at hand").font(.title3).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
             }
@@ -57,29 +60,22 @@ private struct WelcomeStep: View {
             Spacer(minLength: Space.xxl)
             Spacer(minLength: Space.xxl)
             VStack(spacing: Space.s) {
-                Button(action: signIn) {
-                    Text("Sign in").frame(maxWidth: .infinity, minHeight: 52)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
-                .accessibilityIdentifier("welcomeSignIn")
+                Button(action: signIn) { Text("Sign in").onboardingButton() }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("welcomeSignIn")
                 Button { app.startDemo() } label: {
-                    Text("Try the demo home").frame(maxWidth: .infinity, minHeight: 52)
+                    Text("Try the demo home").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52)
                 }
                 .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("tryDemo")
             }
-            .font(.body.weight(.semibold))
-            .buttonBorderShape(.capsule)
             .frame(maxWidth: 400)
             .opacity(shown ? 1 : 0)
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .environment(\.colorScheme, .dark)
         .onAppear { withAnimation(.smooth(duration: 0.7)) { shown = true } }
     }
 }

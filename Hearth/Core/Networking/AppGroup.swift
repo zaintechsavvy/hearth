@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the app shares with its widgets, controls and extensions: which Hearth it is signed in to, and the last home it saw.
+/// What the app shares with its controls and extensions: which Hearth it is signed in to, and the last home it saw.
 /// The token itself stays in the Keychain, under the same group.
 enum AppGroup {
     static let id = "group.com.zaintechsavvy.hearth"

@@ -16,8 +16,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Task { await Push.register() }
     }
 
+    /// In front, the doorbell takeover answers a ring, so its notification only waits in Notification Center.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        notification.request.trigger == nil && notification.request.content.categoryIdentifier == Push.doorbell ? [.list] : [.banner, .list, .sound]
     }
 
     @MainActor
@@ -27,6 +28,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         switch response.actionIdentifier {
         case Push.openGarage: if let deviceId { IntentInbox.post(PendingCommand(deviceId: deviceId, command: .cover("open"))) }
         case Push.viewCamera: IntentInbox.shared.camera = info["cameraId"] as? String ?? deviceId
+        case Push.closeDoor: if let deviceId { try? await HomeService.send(deviceId, .cover("close")) }
         default: break
         }
     }
