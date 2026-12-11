@@ -33,15 +33,15 @@ struct HomeView: View {
     @State private var editor: DashboardEditor?
     @State private var position = ScrollPosition(idType: String.self)
     @State private var scrollY: CGFloat = 0
-    /// `-welcome YES` shows the first run over any home, for screenshots and UI tests.
-    @State private var welcome = UserDefaults.standard.bool(forKey: "welcome")
+    /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
+    /// shows it over any home, for screenshots and UI tests.
+    @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
     @Namespace private var zoom
     @State private var openAction = StableAction<String>()
     @State private var editAction = StableAction<String>()
 
-    private var welcoming: Bool {
-        editor == nil && (welcome || store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true)
-    }
+    private var welcoming: Bool { editor == nil && setup }
+    private var unset: Bool { store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true }
 
     private var shownRoom: String? { chosenRoom.wrappedValue }
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
@@ -60,8 +60,9 @@ struct HomeView: View {
                             PageHeader(title: title, subtitle: subtitle) { HeaderStatus() }
                         }
                     }
-                    if welcoming {
-                        WelcomeView { welcome = false }
+                    if welcoming, store.snapshot != nil {
+                        SetupView { withAnimation(Motion.gentle) { setup = false } }
+                            .transition(.opacity)
                     } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
                         Group {
@@ -122,6 +123,7 @@ struct HomeView: View {
             .toolbar { toolbar }
             .toolbarVisibility(wall.settings.enabled || (editor == nil && welcoming) ? .hidden : .automatic, for: .navigationBar)
             .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
+            .onChange(of: unset, initial: true) { _, value in if value { setup = true } }
             // The tab bar leaves once the touch that started editing lifts: hiding it under a finger cancels the drag.
             .onChange(of: editor != nil && !lock.locked) { _, value in
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }

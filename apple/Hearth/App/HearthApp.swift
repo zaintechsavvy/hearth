@@ -32,7 +32,7 @@ struct RootView: View {
                     .task(id: ObjectIdentifier(store)) { store.start() }
                     .extensionBridge(store)
             } else {
-                SignInView()
+                OnboardingView()
             }
         }
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
