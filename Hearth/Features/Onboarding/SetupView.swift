@@ -184,16 +184,17 @@ private struct ConnectStep: View {
 private struct TemplateStep: View {
     let done: () -> Void
     @Environment(HomeStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var templates: [LayoutTemplate]?
     @State private var error: String?
     @State private var busy = false
 
     var body: some View {
-        SetupCard(title: "Start from a template", detail: "Each one is filled with your own devices. You can change anything after.", width: 680) {
+        SetupCard(title: "Start from a template", detail: "Each one is filled with your own devices. You can change anything after.", width: 640) {
             if let error {
                 Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red)
             } else if let templates, let snapshot = store.snapshot {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12, alignment: .top)], spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: sizeClass == .regular ? 2 : 1), spacing: 12) {
                     ForEach(templates) { template in
                         TemplateCard(template: template, snapshot: snapshot) { apply(template) }.disabled(busy)
                     }
