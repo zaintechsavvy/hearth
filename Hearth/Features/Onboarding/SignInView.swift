@@ -31,7 +31,7 @@ struct SignInView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
-        .overlay(alignment: .topLeading) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             Button {
                 field = nil
                 back()
@@ -41,8 +41,9 @@ struct SignInView: View {
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .accessibilityLabel("Back")
-                .padding(.leading, Space.m)
-                .padding(.top, Space.xs)
+            .padding(.leading, Space.m)
+            .padding(.top, Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         #if DEBUG
         .task {
