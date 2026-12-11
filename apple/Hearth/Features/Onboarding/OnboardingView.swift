@@ -59,16 +59,24 @@ private struct WelcomeStep: View {
             .offset(y: shown || reduceMotion ? 0 : 10)
             Spacer(minLength: Space.xxl)
             Spacer(minLength: Space.xxl)
-            VStack(spacing: Space.s) {
-                Button(action: signIn) { Text("Sign in").onboardingButton() }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("welcomeSignIn")
-                Button { app.startDemo() } label: {
-                    Text("Try the demo home").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52)
+            VStack(spacing: Space.l) {
+                VStack(spacing: Space.xs) {
+                    Button(action: signIn) { Text("Sign in").onboardingButton() }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("welcomeSignIn")
+                        .accessibilityHint("Use your Hearth account to connect your home")
+                    caption("Use your Hearth account to connect your home")
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier("tryDemo")
+                VStack(spacing: Space.xs) {
+                    Button { app.startDemo() } label: {
+                        Text("Try the demo home").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("tryDemo")
+                    .accessibilityHint("Explore with sample devices, no account needed")
+                    caption("Explore with sample devices, no account needed")
+                }
             }
             .frame(maxWidth: 400)
             .opacity(shown ? 1 : 0)
@@ -77,5 +85,9 @@ private struct WelcomeStep: View {
         .padding(.bottom, Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { withAnimation(.smooth(duration: 0.7)) { shown = true } }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).accessibilityHidden(true)
     }
 }
