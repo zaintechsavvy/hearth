@@ -62,29 +62,39 @@ private extension View {
     }
 }
 
-/// The mini player in the tab bar: the cover, what plays, play or pause, and next. A tap opens the full player.
+/// The mini player in the tab bar: the cover, what plays, play or pause, and next. A tap opens the full player. The cover is a
+/// circle, so its curve follows the pill's ends.
 private struct NowPlayingAccessory: View {
     let player: Player?
     let onOpen: () -> Void
     @Environment(MusicStore.self) private var music
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @State private var plays = 0
+    @State private var skips = 0
 
     var body: some View {
+        let inline = placement == .inline
         HStack(spacing: 12) {
-            ArtworkView(address: player?.artwork, radius: 6).frame(width: 32, height: 32)
+            ArtworkView(address: player?.artwork, radius: inline ? 13 : 15).frame(width: inline ? 26 : 30, height: inline ? 26 : 30)
             if let player {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(player.title ?? "Nothing playing").font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if placement != .inline, let artist = player.artist { Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    if !inline, let artist = player.artist { Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
-                Button { music.act(player, player.playing ? .pause : .play) } label: {
+                Button {
+                    plays += 1
+                    music.act(player, player.playing ? .pause : .play)
+                } label: {
                     Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 17)).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36)
                 }
                 .accessibilityLabel(player.playing ? "Pause" : "Play")
-                if placement != .inline, player.can.next {
-                    Button { music.act(player, .next) } label: {
-                        Image(systemName: "forward.end.fill").font(.system(size: 17)).frame(width: 36, height: 36)
+                if !inline, player.can.next {
+                    Button {
+                        skips += 1
+                        music.act(player, .next)
+                    } label: {
+                        Image(systemName: "forward.fill").font(.system(size: 17)).symbolEffect(.bounce.down, options: .speed(1.5), value: skips).frame(width: 36, height: 36)
                     }
                     .accessibilityLabel("Next")
                 }
@@ -94,9 +104,11 @@ private struct NowPlayingAccessory: View {
             }
         }
         .buttonStyle(.plain)
-        .padding(.leading, 8)
-        .padding(.trailing, 6)
+        .padding(.leading, inline ? 8 : 12)
+        .padding(.trailing, 12)
+        .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
+        .feedback(trigger: [plays, skips])
         .onTapGesture { if player != nil { onOpen() } }
         .accessibilityAction(named: "Open the player") { onOpen() }
     }
