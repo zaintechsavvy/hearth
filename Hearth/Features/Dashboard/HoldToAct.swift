@@ -153,36 +153,34 @@ struct HoldLabel: View {
 }
 
 /// A sheet's action button. With `holds` it opens the home on a press and hold; without, a tap does it, so the same
-/// button carries on as the command changes. Pass `state` to follow the hold from outside.
+/// button carries on as the command changes.
 struct HoldButton: View {
     let verb: String
     let name: String
     var holds = true
-    var state: Binding<HoldState>?
     let action: () -> Void
-    @State private var own = HoldState()
-    private var hold: Binding<HoldState> { state ?? $own }
+    @State private var hold = HoldState()
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let dark = scheme == .dark
-        HoldLabel(word: verb, state: hold.wrappedValue)
+        HoldLabel(word: verb, state: hold)
             .font(.headline.weight(.medium))
             .foregroundStyle(dark ? .black : .white)
             .frame(maxWidth: 260, minHeight: 50)
             .padding(.horizontal, 20)
-            .background { HoldFill(state: hold.wrappedValue, shape: Capsule(), color: dark ? .black.opacity(0.16) : .white.opacity(0.22)) }
+            .background { HoldFill(state: hold, shape: Capsule(), color: dark ? .black.opacity(0.16) : .white.opacity(0.22)) }
             .glassEffect(.regular.tint(dark ? .white : .onInk).interactive(), in: .capsule)
             .contentShape(.capsule)
             .onTapGesture { if !holds { Haptics.tap(); action() } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(verb) \(name)")
-            .accessibilityValue(hold.wrappedValue.hint ? "Hold to \(verb.lowercased())" : "")
+            .accessibilityValue(hold.hint ? "Hold to \(verb.lowercased())" : "")
             .accessibilityHint(holds ? "Touch and hold to \(verb.lowercased())." : "")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { if holds { hold.wrappedValue.tapped() } else { action() } }
+            .accessibilityAction { if holds { hold.tapped() } else { action() } }
             .accessibilityIdentifier("action-\(verb.lowercased())")
-            .holdToAct(verb, name, enabled: holds, state: hold, perform: action)
+            .holdToAct(verb, name, enabled: holds, state: $hold, perform: action)
     }
 }
 
