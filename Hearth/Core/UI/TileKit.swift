@@ -224,9 +224,12 @@ struct TileBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.46))
+            .resizable()
+            .symbolRenderingMode(.monochrome)
+            .scaledToFit()
             .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
             .contentTransition(.symbolEffect(.replace))
+            .frame(width: size * 0.48, height: size * 0.48)
             .frame(width: size, height: size)
             .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
     }
