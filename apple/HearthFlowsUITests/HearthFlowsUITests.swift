@@ -127,6 +127,22 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(leave.exists)
     }
 
+    func testLeavingTheDemoFromAccountReturnsToTheTour() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        openSettings(app)
+        XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 15))
+        let account = app.buttons["accountRow"]
+        for _ in 0..<5 where !(account.exists && account.isHittable) { app.swipeUp() }
+        attach(app, "Settings account row")
+        account.tap()
+        let leave = app.buttons["Leave Demo Home"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        attach(app, "Account")
+        leave.tap()
+        app.buttons["Leave"].tap()
+        XCTAssertTrue(app.buttons["tourContinue"].waitForExistence(timeout: 10))
+    }
+
     func testSearchRunsAndOpens() {
         let app = launch("-demo", "YES")
         XCTAssertTrue(tab(app, "Search").waitForExistence(timeout: 10))

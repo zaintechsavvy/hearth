@@ -144,8 +144,6 @@ private struct SettingsRoot: View {
                     }
                 } header: {
                     GlassHeader(group.title)
-                } footer: {
-                    if group.title == groups.last?.title, store.isDemo { version }
                 }
             }
             if !store.isDemo, let url = URL(string: app.server) {
@@ -154,10 +152,23 @@ private struct SettingsRoot: View {
                     Link(destination: url.appending(path: "how-it-works")) { Label("How Hearth Works", systemImage: "questionmark.circle") }
                 } header: {
                     GlassHeader("Help")
+                }
+                .foregroundStyle(.primary)
+            }
+            if let account = app.account {
+                Section {
+                    NavigationLink(value: SettingsSection.account) {
+                        HStack(spacing: Space.s) {
+                            Avatar(name: account.name).frame(width: 40, height: 40)
+                            TwoLine(title: account.name, detail: store.isDemo ? "Demo home" : account.email)
+                        }
+                    }
+                    .accessibilityIdentifier("accountRow")
+                } header: {
+                    GlassHeader("Account")
                 } footer: {
                     version
                 }
-                .foregroundStyle(.primary)
             }
         }
         .labelStyle(OutlineLabel())
