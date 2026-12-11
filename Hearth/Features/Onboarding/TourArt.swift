@@ -1,28 +1,72 @@
 import SwiftUI
 
-/// Four tiles from a dashboard, the kitchen light coming on a moment after the page shows.
+/// Four tiles from a dashboard to try: the light, lock and fan toggle, and the thermostat opens a small card to set it.
 struct TourTiles: View {
     let shown: Bool
-    @State private var on = false
+    @State private var light = false
+    @State private var unlocked = false
+    @State private var fan = false
+    @State private var target = 21.0
+    @State private var dialing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Grid(horizontalSpacing: Space.s, verticalSpacing: Space.s) {
             GridRow {
-                TourTile(symbol: "lamp.ceiling", name: "Kitchen", state: on ? "On · 80%" : "Off", tone: on ? .lit(.tile("amber")) : .rest, tint: .tile("amber"))
-                TourTile(symbol: "lock", name: "Front door", state: "Locked", tone: .rest, tint: .tile("blue"))
+                TourTile(symbol: "lamp.ceiling", name: "Kitchen", state: light ? "On · 80%" : "Off", tone: light ? .lit(.tile("amber")) : .rest, tint: .tile("amber"))
+                    .tourToggle($light)
+                TourTile(symbol: unlocked ? "lock.open" : "lock", name: "Front door", state: unlocked ? "Unlocked" : "Locked", tone: unlocked ? .on : .rest, tint: .tile("blue"))
+                    .tourToggle($unlocked)
             }
             GridRow {
-                TourTile(symbol: "thermometer.medium", name: "Living room", state: "Heating to 21°", tone: .rest, tint: .tile("orange"))
-                TourTile(symbol: "door.garage.closed", name: "Garage", state: "Closed", tone: .rest, tint: .tile("graphite"))
+                TourThermostat(target: target, degrees: 34).tourToggle($dialing)
+                TourTile(symbol: "fan", name: "Ceiling fan", state: fan ? "On" : "Off", tone: fan ? .on : .rest, tint: .tile("teal"))
+                    .tourToggle($fan)
+            }
+        }
+        .frame(height: 112 * 2 + Space.s)
+        .overlay {
+            if dialing {
+                TourThermostatCard(target: $target)
+                    .tourToggle($dialing)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
         .task(id: shown) {
-            guard shown else { return on = false }
-            if reduceMotion { return on = true }
+            guard shown else { dialing = false; return light = false }
+            if reduceMotion { return light = true }
             try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(Motion.spring) { on = true }
+            withAnimation(Motion.spring) { light = true }
         }
+    }
+}
+
+private extension View {
+    /// A tap flips `value` with a light tap of haptics, as a tile on the dashboard does.
+    func tourToggle(_ value: Binding<Bool>) -> some View {
+        contentShape(.rect).onTapGesture {
+            Haptics.tap()
+            withAnimation(Tiles.spring) { value.wrappedValue.toggle() }
+        }
+    }
+
+    /// The tour's cards on the backdrop: a whiter frost in light and a lifted one in dark, with a hairline edge and a soft shadow.
+    func tourCard(_ radius: CGFloat = Radius.card) -> some View { modifier(TourCard(radius: radius)) }
+}
+
+private struct TourCard: ViewModifier {
+    var radius: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = Radius.card(radius), dark = scheme == .dark
+        content
+            .background {
+                shape.fill(.regularMaterial)
+                    .overlay(shape.fill(Color.white.opacity(dark ? 0.08 : 0.72)))
+                    .shadow(color: .black.opacity(dark ? 0.45 : 0.1), radius: 18, y: 8)
+            }
+            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.16 : 0.07)))
     }
 }
 
@@ -42,71 +86,158 @@ private struct TourTile: View {
         }
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 112)
         .tileSurface(tone)
+        .tourCard()
     }
 }
 
-/// Three lines of Activity, one of them several lights turned off together.
-struct TourActivity: View {
-    private static func entry(_ name: String, _ what: String, room: String? = nil, by: String?, minutes: Double, group: Int = 0) -> ActivityEntry {
-        let at = ISO8601.string(Date().addingTimeInterval(-minutes * 60))
-        let members = (0..<group).map { ActivityEntry(id: "\(name)\($0)", at: at, name: name, what: what, category: "doors", tone: "info") }
-        return ActivityEntry(id: name, at: at, name: name, room: room, what: what, category: "doors", tone: "info", by: by, group: group > 0 ? members : nil)
+/// The dashboard's compact thermostat: the room, its target in large digits with the arrows beside, and what it is doing.
+private struct TourThermostat: View {
+    let target: Double
+    let degrees: CGFloat
+
+    private var heating: Bool { target > 20 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Living room").font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("°C").font(.system(size: 14)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .center, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    BigDegrees(value: target, size: degrees)
+                    Text(heating ? "Heating · Indoor 20°" : "Holding · Indoor 20°").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(spacing: 4) {
+                    Image(systemName: "chevron.up")
+                    Image(systemName: "chevron.down")
+                }
+                .font(.system(size: degrees * 0.5, weight: .light))
+            }
+        }
+        .padding(Space.s)
+        .background { ThermostatGlow(heating: heating, cooling: false) }
+        .tileSurface(.rest)
+        .tourCard()
+    }
+}
+
+/// The thermostat opened from its tile: the target between a minus and a plus.
+private struct TourThermostatCard: View {
+    @Binding var target: Double
+
+    var body: some View {
+        VStack(spacing: Space.s) {
+            Text("Living room").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            HStack(spacing: Space.l) {
+                step(-0.5, "minus")
+                BigDegrees(value: target, size: 56).frame(minWidth: 96)
+                step(0.5, "plus")
+            }
+            Text(target > 20 ? "Heating · Indoor 20°" : "Holding · Indoor 20°").font(.caption).foregroundStyle(.secondary).contentTransition(.opacity)
+        }
+        .padding(.vertical, Space.l)
+        .padding(.horizontal, Space.m)
+        .tourCard(Radius.large)
     }
 
-    private static let entries = [
+    private func step(_ by: Double, _ symbol: String) -> some View {
+        Button {
+            Haptics.tick()
+            withAnimation(Motion.snappy) { target = min(28, max(12, target + by)) }
+        } label: {
+            Image(systemName: symbol).font(.title3.weight(.medium)).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+    }
+}
+
+/// Three lines of Activity; the back door's two changes share a line that opens to show each.
+struct TourActivity: View {
+    @State private var open = false
+
+    private static func at(_ minutes: Double) -> String { ISO8601.string(Date().addingTimeInterval(-minutes * 60)) }
+
+    private static func entry(_ name: String, _ what: String, room: String, by: String, minutes: Double, steps: [(String, Double)] = []) -> ActivityEntry {
+        let group = steps.map { ActivityEntry(id: name + $0.0, at: at($0.1), name: name, what: $0.0, category: "doors", tone: "info") }
+        return ActivityEntry(id: name, at: at(minutes), name: name, room: room, what: what, category: "doors", tone: "info", by: by, group: group.isEmpty ? nil : group)
+    }
+
+    fileprivate static let entries = [
         entry("Front door", "unlocked", room: "Entry", by: "Sam", minutes: 4),
-        entry("Back door", "unlocked and locked", room: "Kitchen", by: "Alex", minutes: 38, group: 2),
-        entry("Garage door", "closed", room: "Garage", by: "Alex", minutes: 41),
+        entry("Back door", "unlocked and locked", room: "Kitchen", by: "Alex", minutes: 38, steps: [("unlocked", 41), ("locked", 38)]),
+        entry("Garage door", "closed", room: "Garage", by: "Alex", minutes: 44),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Today").font(.subheadline.weight(.semibold)).padding(.bottom, Space.xs)
             ForEach(Self.entries) { entry in
-                ActivityRow(entry: entry, device: nil, expanded: entry.group == nil ? nil : false).padding(.vertical, Space.s)
+                if let group = entry.group {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        ActivityRow(entry: entry, device: nil, expanded: open)
+                        if open {
+                            ForEach(group) { step in
+                                HStack(spacing: 8) {
+                                    Circle().fill(step.lit ? Color.activityLit : Color.secondary.opacity(0.6)).frame(width: 6, height: 6)
+                                    Text(step.what.capitalized).font(.subheadline).foregroundStyle(.secondary)
+                                    Spacer(minLength: 8)
+                                    Text(step.date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                .padding(.leading, 32)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
+                        }
+                    }
+                    .padding(.vertical, Space.xs)
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        Haptics.tap()
+                        withAnimation(Motion.gentle) { open.toggle() }
+                    }
+                } else {
+                    ActivityRow(entry: entry, device: nil).padding(.vertical, Space.xs)
+                }
                 if entry.id != Self.entries.last?.id { Divider().padding(.leading, 32) }
             }
         }
         .padding(Space.m)
-        .panel()
+        .tourCard()
     }
 }
 
-/// A tablet on the wall, resting as a clock and waking to its tiles in turn.
+/// A tablet on the wall, resting as the Digital face and waking to its dashboard in turn. Both are drawn at a tablet's
+/// size and scaled into the frame, so the clock is the wall's own at the same proportions.
 struct TourWall: View {
     let shown: Bool
     @State private var awake = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let screen = CGSize(width: 640, height: 480)
+
     var body: some View {
         RoundedRectangle(cornerRadius: 26, style: .continuous)
             .fill(Color(hex: "#111214"))
             .overlay {
-                ZStack {
-                    if awake {
-                        HStack(spacing: 8) {
-                            ForEach([("lamp.ceiling", true), ("lock", false), ("thermometer.medium", false)], id: \.0) { symbol, lit in
-                                Image(systemName: symbol)
-                                    .font(.title3)
-                                    .foregroundStyle(lit ? Color.litInk : .white.opacity(0.85))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(lit ? AnyShapeStyle(TileTone.litGradient(.tile("amber"))) : AnyShapeStyle(.white.opacity(0.1))))
-                            }
+                GeometryReader { proxy in
+                    ZStack {
+                        if awake {
+                            TourWallDashboard().transition(.opacity)
+                        } else {
+                            DigitalGlance(settings: WallSettings(), night: false, size: Self.screen).transition(.opacity)
                         }
-                        .padding(18)
-                        .transition(.opacity)
-                    } else {
-                        VStack(spacing: 2) {
-                            Text("9:41").font(.system(size: 64, weight: .thin, design: .rounded)).monospacedDigit()
-                            Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.footnote).foregroundStyle(.white.opacity(0.55))
-                        }
-                        .foregroundStyle(.white.opacity(0.9))
-                        .transition(.opacity)
                     }
+                    .frame(width: Self.screen.width, height: Self.screen.height)
+                    .scaleEffect(min(proxy.size.width / Self.screen.width, proxy.size.height / Self.screen.height))
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-                .padding(10)
+                .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                .padding(8)
             }
             .overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color(hex: "#2c2d31"), lineWidth: 8) }
             .aspectRatio(4 / 3, contentMode: .fit)
@@ -120,6 +251,43 @@ struct TourWall: View {
                     withAnimation(.smooth(duration: 0.8)) { awake.toggle() }
                 }
             }
+    }
+}
+
+/// The wall's dashboard on a photo: a large thermostat, an Activity tile and lights and doors of mixed sizes.
+private struct TourWallDashboard: View {
+    private let gap: CGFloat = 12
+
+    var body: some View {
+        HStack(spacing: gap) {
+            VStack(spacing: gap) {
+                TourThermostat(target: 21, degrees: 72).frame(maxHeight: .infinity).layoutPriority(2)
+                HStack(spacing: gap) {
+                    TourTile(symbol: "sofa", name: "Lounge", state: "Off", tone: .rest, tint: .tile("amber"))
+                    TourTile(symbol: "moon.stars", name: "Good night", state: "Scene", tone: .rest, tint: .tile("violet"))
+                }
+                .frame(height: 136)
+            }
+            VStack(spacing: gap) {
+                HStack(spacing: gap) {
+                    TourTile(symbol: "lamp.ceiling", name: "Kitchen", state: "On · 80%", tone: .lit(.tile("amber")), tint: .tile("amber"))
+                    TourTile(symbol: "lock", name: "Front door", state: "Locked", tone: .rest, tint: .tile("blue"))
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Activity").font(.subheadline.weight(.medium))
+                    ForEach(TourActivity.entries.prefix(2)) { ActivityRow(entry: $0, device: nil, style: .tile) }
+                    Spacer(minLength: 0)
+                }
+                .padding(18)
+                .tileSurface(.rest)
+                TourTile(symbol: "door.garage.closed", name: "Garage", state: "Closed", tone: .rest, tint: .tile("graphite"))
+            }
+        }
+        .padding(24)
+        .background {
+            Image("Lake").resizable().scaledToFill().overlay(Color.black.opacity(0.25))
+        }
+        .clipped()
     }
 }
 
@@ -156,7 +324,7 @@ struct TourHold: View {
         }
         .padding(Space.l)
         .frame(maxWidth: .infinity)
-        .panel(Radius.large)
+        .tourCard(Radius.large)
         .task(id: shown) {
             progress = 0
             open = false
