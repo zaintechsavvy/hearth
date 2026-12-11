@@ -39,8 +39,10 @@ struct RootView: View {
         .onChange(of: phase) { _, phase in
             guard let store = app.store else { return }
             switch phase {
-            case .active: Task { await store.wake(); await app.loadBackground() }
-            case .background: store.stop()
+            case .active:
+                BackgroundGrace.end()
+                Task { await store.wake(); await app.loadBackground() }
+            case .background: BackgroundGrace.begin(store)
             default: break
             }
         }
