@@ -18,15 +18,53 @@ final class HearthFlowsUITests: XCTestCase {
         app.tabBars.buttons[name].exists ? app.tabBars.buttons[name] : app.buttons[name].firstMatch
     }
 
-    func testSignInToTheDemo() {
+    func testWelcomeSignInAndTheDemo() {
         let app = launch("-demo", "NO")
-        let demo = app.buttons["tryDemo"]
-        XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.textFields["Email"].exists)
+        let signIn = app.buttons["welcomeSignIn"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tryDemo"].exists)
+        attach(app, "Welcome")
+        signIn.tap()
+        XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Password"].exists)
+        XCTAssertFalse(app.textFields["Hearth address"].exists)
+        app.buttons["Use another Hearth"].tap()
+        XCTAssertTrue(app.textFields["Hearth address"].waitForExistence(timeout: 3))
+        app.buttons["Create an account"].tap()
+        XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 3))
+        attach(app, "Create an account")
+        app.buttons["Back"].tap()
+        let demo = app.buttons["tryDemo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 5))
         demo.tap()
         XCTAssertTrue(tab(app, "Activity").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
+    }
+
+    func testConnectStepChecksTheAddressThenOpensTheDemo() {
+        let app = launch("-demo", "YES", "-welcome", "YES")
+        XCTAssertTrue(app.staticTexts["Connect Home Assistant"].waitForExistence(timeout: 10))
+        let address = app.textFields["Address"]
+        address.tap()
+        address.typeText("homeassistant")
+        let token = app.secureTextFields["Access token"]
+        token.tap()
+        token.typeText(String(repeating: "t", count: 24))
+        app.buttons["Connect"].tap()
+        XCTAssertTrue(text(app, "Enter a full address").waitForExistence(timeout: 3))
+        app.buttons["setupDemo"].tap()
+        XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Connect Home Assistant"].exists)
+    }
+
+    func testTemplateStepFillsTheDashboard() {
+        let app = launch("-demo", "YES", "-welcome", "template")
+        let minimal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Minimal'")).firstMatch
+        XCTAssertTrue(minimal.waitForExistence(timeout: 10))
+        attach(app, "Templates")
+        minimal.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "tile-front-lock").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Start from a template"].exists)
     }
 
     func testSwitchingTabs() {

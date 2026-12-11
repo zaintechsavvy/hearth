@@ -81,8 +81,8 @@ struct ThermostatDial<Label: View>: View {
                     .frame(width: size * 0.64, height: size * 0.56)
                     .offset(y: -size * 0.02)
                 buttons(size)
-                    .frame(width: size, height: size, alignment: .bottom)
                     .padding(.bottom, size * 0.05)
+                    .frame(width: size, height: size, alignment: .bottom)
                 Color.clear
                     .contentShape(DialBand(radius: radius, width: 44 * unit, start: start, sweep: sweep))
                     .simultaneousGesture(turn(size: size))
