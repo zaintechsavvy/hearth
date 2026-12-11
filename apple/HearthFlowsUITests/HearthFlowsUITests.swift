@@ -143,6 +143,15 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tourContinue"].waitForExistence(timeout: 10))
     }
 
+    func testAppearanceOpensOnItsBackgrounds() {
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
+        openSettings(app)
+        XCTAssertTrue(app.buttons["Photo or Gradient"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Background"].exists)
+        XCTAssertTrue(app.staticTexts["Accent"].exists)
+        attach(app, "Appearance")
+    }
+
     func testSearchRunsAndOpens() {
         let app = launch("-demo", "YES")
         XCTAssertTrue(tab(app, "Search").waitForExistence(timeout: 10))
