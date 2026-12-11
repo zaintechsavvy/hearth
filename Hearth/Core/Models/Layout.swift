@@ -341,6 +341,13 @@ enum PhoneLayout {
         return wider[tile.size.description]?.first { allowed.contains($0) } ?? tile.size
     }
 
+    /// The template a tile draws on a phone and the cells it covers there.
+    static func drawn(_ tile: Tile) -> (size: TileSize, span: TileSize) {
+        var tile = tile
+        tile.size = size(tile)
+        return (tile.size, span(tile))
+    }
+
     static func tiles(_ tiles: [Tile]) -> [Tile] {
         let cells = Placement.arrange(tiles, columns: 4, placed: true)
         return tiles

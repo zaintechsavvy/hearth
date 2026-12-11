@@ -62,11 +62,13 @@ struct TileSettingsSheet: View {
     }
 
     /// The tile drawn at its size, as the web's preview, leaving out tiles that stream or play.
+    /// On a phone, the tile as the phone's arrangement draws it, which can be a larger template than the one saved.
     @ViewBuilder private func preview(_ tile: Tile) -> some View {
         if !["camera", "media_player"].contains(tile.kind) {
-            let compact = sizeClass == .compact, unit: CGFloat = compact ? 80 : 112, gap: CGFloat = compact ? 10 : 14, row = unit * (compact ? 1.22 : 1), columns = min(tile.size.columns, 4)
-            TileView(tile: tile, snapshot: snapshot)
-                .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(tile.size.rows) * row + CGFloat(tile.size.rows - 1) * gap)
+            let compact = sizeClass == .compact, unit: CGFloat = compact ? 80 : 112, gap: CGFloat = compact ? 10 : 14, row = unit * (compact ? 1.22 : 1)
+            let drawn = phone ? PhoneLayout.drawn(tile) : (size: tile.size, span: tile.size), columns = min(drawn.span.columns, 4)
+            TileView(tile: phone ? resized(tile, drawn.size) : tile, snapshot: snapshot)
+                .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(drawn.span.rows) * row + CGFloat(drawn.span.rows - 1) * gap)
                 .allowsHitTesting(false)
                 .environment(editor.store)
                 .frame(maxWidth: .infinity)
@@ -117,13 +119,17 @@ struct TileSettingsSheet: View {
                     withAnimation(Tiles.spring) { editor.resize(tileId, to: option) }
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        SizePreview(size: option.size, selected: selected, unit: 8)
+                        let onPhone = phone ? phoneNote(resized(tile, option.size), options) : nil
+                        SizePreview(size: phone ? PhoneLayout.drawn(resized(tile, option.size)).span : option.size, selected: selected, unit: 8)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(option.label).font(.subheadline.weight(.medium))
                                 Text("\(option.size.columns)×\(option.size.rows)").font(.caption).foregroundStyle(.secondary)
                             }
                             Text(SizeNotes.note(tile.kind, option.size)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            if let onPhone {
+                                Label(onPhone, systemImage: "iphone").font(.caption.weight(.medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         Spacer(minLength: 0)
                     }
@@ -135,10 +141,28 @@ struct TileSettingsSheet: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(option.label), \(SizeNotes.note(tile.kind, option.size))")
+                .accessibilityLabel([option.label, SizeNotes.note(tile.kind, option.size), phone ? phoneNote(resized(tile, option.size), options) : nil].compactMap(\.self).joined(separator: ", "))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+
+    /// A phone widens narrow tiles, as `PhoneLayout` does, so a template can show there as another one.
+    private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
+
+    private func resized(_ tile: Tile, _ size: TileSize) -> Tile {
+        var tile = tile
+        tile.size = size
+        return tile
+    }
+
+    private func phoneNote(_ tile: Tile, _ options: [SizeOption]) -> String? {
+        let drawn = PhoneLayout.drawn(tile)
+        let wide = drawn.span.columns >= 4 && tile.size.columns < 4
+        guard drawn.size != tile.size || wide else { return nil }
+        guard drawn.size != tile.size else { return "iPhone: full width" }
+        let name = options.first { $0.size == drawn.size }?.label ?? "\(drawn.size.columns)×\(drawn.size.rows)"
+        return wide ? "iPhone: \(name), full width" : "iPhone: \(name)"
     }
 
     private func icons(_ current: String) -> some View {
