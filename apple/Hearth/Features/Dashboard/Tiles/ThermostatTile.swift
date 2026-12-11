@@ -250,6 +250,7 @@ struct BigDegrees: View {
             .animation(.smooth(duration: 0.45), value: value)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+            .frame(height: size)
             .overlay(alignment: .topTrailing) {
                 Text("°")
                     .font(.system(size: size * 0.5, weight: .regular))

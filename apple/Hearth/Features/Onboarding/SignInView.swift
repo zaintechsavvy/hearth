@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The web's sign-in card, led by the demo home, which needs no server or account.
+/// Signing in, or creating an account, on the web's glass card. The address stays on this app's Hearth until "Use
+/// another Hearth" asks for one.
 struct SignInView: View {
+    var back: () -> Void = {}
     @Environment(AppModel.self) private var app
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var server = AppModel.defaultServer
     @State private var name = ""
     @State private var creating = false
@@ -12,7 +13,6 @@ struct SignInView: View {
     @State private var revealed = false
     @State private var busy = false
     @State private var error: String?
-    @State private var shown = false
     @State private var choosingServer = false
     @FocusState private var field: Field?
 
@@ -20,27 +20,31 @@ struct SignInView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Label("Hearth", systemImage: "house")
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(.white)
-                    .padding(.top, 12)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 40)
-                card
-                    .frame(maxWidth: 440)
-                    .frame(maxWidth: .infinity)
-                    .opacity(shown ? 1 : 0)
-                    .offset(y: shown || reduceMotion ? 0 : 12)
-                Spacer(minLength: 40)
+            VStack(spacing: 0) {
+                Spacer(minLength: Space.xl)
+                card.frame(maxWidth: 440)
+                Spacer(minLength: Space.xl)
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 20)
-            .containerRelativeFrame(.vertical, alignment: .top)
+            .containerRelativeFrame(.vertical)
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
-        .background { Wallpaper(background: .lake, photo: nil) }
-        .onAppear { withAnimation(.smooth(duration: 0.5)) { shown = true } }
+        .overlay(alignment: .topLeading) {
+            Button {
+                field = nil
+                back()
+            } label: {
+                Image(systemName: "chevron.left").font(.title3.weight(.medium)).frame(width: 32, height: 32)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .environment(\.colorScheme, .dark)
+            .accessibilityLabel("Back")
+                .padding(.leading, Space.m)
+                .padding(.top, Space.xs)
+        }
         #if DEBUG
         .task {
             let defaults = UserDefaults.standard
@@ -56,38 +60,24 @@ struct SignInView: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(creating ? "Make yourself at home" : "Welcome home").font(.largeTitle.bold()).contentTransition(.opacity)
-                Text(creating ? "Create an account to start connecting your devices." : "Sign in to see your rooms, cameras, and climate.")
+                Text(creating ? "Create your account" : "Sign in").font(.largeTitle.bold()).contentTransition(.opacity).accessibilityAddTraits(.isHeader)
+                Text(creating ? "One account for every screen in your home." : "Welcome back to your home.")
                     .font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
             }
 
-            if !creating {
-                Button { app.startDemo() } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "sparkles").font(.title3).frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Try the demo home").font(.body.weight(.medium))
-                            Text("No account needed.").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .padding(Space.m)
-                    .contentShape(.rect(cornerRadius: Radius.inside(Radius.large, padding: Space.s)))
-                }
-                .buttonStyle(.plain)
-                .background(.primary.opacity(0.06), in: .rect(cornerRadius: Radius.inside(Radius.large, padding: Space.s)))
-                .accessibilityIdentifier("tryDemo")
-
-                HStack(spacing: 12) {
-                    line
-                    Text("or sign in").font(.footnote).foregroundStyle(.secondary).fixedSize()
-                    line
-                }
-            }
-
             VStack(alignment: .leading, spacing: 14) {
-                if choosingServer { input("Hearth address", text: $server, focus: .server, content: .URL, keyboard: .URL) }
+                if choosingServer {
+                    VStack(alignment: .leading, spacing: 6) {
+                        input("Hearth address", text: $server, focus: .server, content: .URL, keyboard: .URL)
+                        if APIClient.normalize(server).map(Self.local) == true {
+                            Text("Hearth will ask to find devices on your local network, so it can reach this address.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .transition(.opacity)
+                        }
+                    }
+                }
                 if creating { input("Name", text: $name, focus: .name, content: .name, keyboard: .default) }
                 input("Email", text: $email, focus: .email, content: .username, keyboard: .emailAddress)
                 VStack(alignment: .leading, spacing: 6) {
@@ -127,39 +117,45 @@ struct SignInView: View {
             .buttonStyle(.plain)
             .opacity(canSubmit ? 1 : 0.4)
             .disabled(!canSubmit)
+            .accessibilityIdentifier("signInSubmit")
 
-            HStack(spacing: 4) {
-                Text(creating ? "Already have an account?" : "New to Hearth?").foregroundStyle(.secondary)
-                Button(creating ? "Sign in" : "Create an account") {
-                    withAnimation(Tiles.spring) { creating.toggle() }
-                    error = nil
+            VStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    Text(creating ? "Already have an account?" : "New to Hearth?").foregroundStyle(.secondary)
+                    Button(creating ? "Sign in" : "Create an account") {
+                        withAnimation(Tiles.spring) { creating.toggle() }
+                        error = nil
+                    }
+                    .foregroundStyle(.primary)
+                    .underline()
                 }
-                .foregroundStyle(.primary)
-                .underline()
+                .font(.subheadline)
+                if !choosingServer {
+                    Button("Use another Hearth") {
+                        withAnimation(Tiles.spring) { choosingServer = true }
+                        field = .server
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
             }
-            .font(.subheadline)
             .frame(maxWidth: .infinity)
-
-            if !choosingServer {
-                Button {
-                    withAnimation(Tiles.spring) { choosingServer = true }
-                    field = .server
-                } label: {
-                    Text("Your own Hearth? \(Text("Use a different address").underline().foregroundStyle(.primary))").foregroundStyle(.secondary)
-                }
-                .font(.footnote)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity)
-            }
         }
         .padding(Space.l)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
         .animation(Motion.fade, value: error)
+        .animation(Motion.fade, value: APIClient.normalize(server).map(Self.local))
+    }
+
+    /// An address only the local network reaches, which iOS asks about the first time Hearth connects to it.
+    private static func local(_ url: URL) -> Bool {
+        guard let host = url.host()?.lowercased() else { return false }
+        let parts = host.split(separator: ".").compactMap { Int($0) }
+        let privateIP = parts.count == 4 && (parts[0] == 10 || parts[0] == 192 && parts[1] == 168 || parts[0] == 172 && (16...31).contains(parts[1]))
+        return host.hasSuffix(".local") || host == "localhost" || privateIP
     }
 
     private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty && (!creating || (!name.isEmpty && PasswordRules.strong(password))) }
-
-    private var line: some View { Rectangle().fill(.primary.opacity(0.12)).frame(height: 1) }
 
     private func input(_ title: String, text: Binding<String>, focus: Field, content: UITextContentType, keyboard: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -222,7 +218,8 @@ private struct PasswordRules: View {
     }
 }
 
-private struct SignInField: ViewModifier {
+/// A text field on a glass card: near white in light, a faint lift in dark, with a hairline edge.
+struct GlassField: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
@@ -235,6 +232,6 @@ private struct SignInField: ViewModifier {
     }
 }
 
-private extension View {
-    func fieldBox() -> some View { modifier(SignInField()) }
+extension View {
+    func fieldBox() -> some View { modifier(GlassField()) }
 }

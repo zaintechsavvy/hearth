@@ -41,22 +41,7 @@ struct TemplateSheet: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
                 ForEach(templates ?? []) { template in
-                    Button { choose(template) } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            LayoutPreview(tiles: tiles(template), snapshot: snapshot)
-                            Text(template.name).font(.headline.weight(.medium))
-                            Text(template.usable ? template.description : "Nothing connected fits it yet")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Tiles.radius))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!template.usable)
-                    .opacity(template.usable ? 1 : 0.5)
+                    TemplateCard(template: template, snapshot: snapshot) { choose(template) }
                 }
             }
         }
@@ -95,6 +80,32 @@ struct TemplateSheet: View {
         Haptics.success()
         withAnimation(Tiles.spring) { editor.replace(with: tiles(template), label: "\(template.name) layout applied") }
         dismiss()
+    }
+}
+
+/// A template to choose: its layout drawn small, its name, and what it holds, or that nothing connected fits it.
+struct TemplateCard: View {
+    let template: LayoutTemplate
+    let snapshot: HomeSnapshot
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(alignment: .leading, spacing: 10) {
+                LayoutPreview(tiles: DashboardLayout.resolve(template.tiles, devices: snapshot.devices), snapshot: snapshot)
+                Text(template.name).font(.headline.weight(.medium))
+                Text(template.usable ? template.description : "Nothing connected fits it yet")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Tiles.radius))
+        }
+        .buttonStyle(.plain)
+        .disabled(!template.usable)
+        .opacity(template.usable ? 1 : 0.5)
     }
 }
 
