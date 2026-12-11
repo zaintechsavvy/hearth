@@ -227,6 +227,7 @@ final class HomeStore {
 
     private func agrees(_ device: Device, _ command: DeviceCommand) -> Bool {
         if case .light(let light) = device, case .brightness(let value) = command { return light.on && abs(light.brightness - value) <= 1 }
+        if case .cover(let cover) = device, case .cover(let action) = command, cover.state == ["open": "open", "close": "closed"][action] { return true }
         return device.applying(command) == device
     }
 

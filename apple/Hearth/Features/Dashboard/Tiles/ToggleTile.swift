@@ -97,7 +97,7 @@ struct ToggleTile: View {
         case (2, 2) where adjustable:
             HStack(spacing: 12) {
                 VStack(alignment: .leading) {
-                    TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
+                    DeviceIcon(device: device, icon: icon, size: 40 * 0.46, level: draft, glow: tint).tileBadge(tone, tint: tint)
                     Spacer()
                     Text(tile.label ?? device.name).font(.headline).wordLines(tile.label ?? device.name, 2)
                     Text(meta).font(.footnote).foregroundStyle(tone.secondary).lineLimit(1)
@@ -111,7 +111,7 @@ struct ToggleTile: View {
             .padding(12)
         default:
             HStack(spacing: 12) {
-                TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint, spin: spinning)
+                DeviceIcon(device: device, icon: icon, size: 40 * 0.46, level: draft, glow: tint).tileBadge(tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85) }
@@ -141,15 +141,10 @@ struct ToggleTile: View {
         }
     }
 
-    private var spinning: Bool { device.kind == "fan" && on && icon == "fan" }
-
     private func symbol(_ size: CGFloat, ink: TileTone? = nil) -> some View {
         let ink = ink ?? tone
-        return Image(systemName: TileIcons.symbol(icon))
-            .font(.system(size: size, weight: .regular))
-            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
-            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spinning)
-            .contentTransition(.symbolEffect(.replace))
+        return DeviceIcon(device: device, icon: icon, size: size, level: draft, glow: tint)
+            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink.ink(tint))
     }
 
     private func toggle() {
