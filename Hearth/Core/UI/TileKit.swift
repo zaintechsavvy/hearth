@@ -22,6 +22,15 @@ enum TileTone: Equatable {
         }
     }
 
+    /// The colour of a card's icon on this tone.
+    func ink(_ tint: Color) -> Color {
+        switch self {
+        case .rest: Color.secondary
+        case .on: tint
+        case .lit: primary
+        }
+    }
+
     static func litGradient(_ tint: Color) -> LinearGradient {
         LinearGradient(colors: [Color(hex: "#fdf6e0").mix(with: tint, by: 0.58), Color(hex: "#ecdcb4").mix(with: tint, by: 0.8)], startPoint: .top, endPoint: .bottom)
     }
@@ -218,10 +227,17 @@ struct TileBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.46))
-            .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
             .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spin)
             .contentTransition(.symbolEffect(.replace))
+            .tileBadge(tone, tint: tint, size: size)
+    }
+}
+
+extension View {
+    /// Sets an icon in the round badge of a card, sized and inked for its tone.
+    func tileBadge(_ tone: TileTone, tint: Color, size: CGFloat = 40) -> some View {
+        font(.system(size: size * 0.46))
+            .foregroundStyle(tone.ink(tint))
             .frame(width: size, height: size)
             .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
     }
