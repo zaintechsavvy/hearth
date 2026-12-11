@@ -44,7 +44,7 @@ struct GlassForm<Content: View>: View {
 
 extension View {
     /// Frosted glass under every row of a `Form` or `List`, unless a row sets its own.
-    func glassRows() -> some View { listRowBackground(Rectangle().fill(.regularMaterial)) }
+    func glassRows() -> some View { listRowBackground(Frost(shape: Rectangle())) }
 
     /// A `Form`, `List` or `ScrollView` on the wallpaper, its content held to a readable column on a wide screen.
     func glassBackdrop() -> some View { modifier(GlassBackdrop()) }

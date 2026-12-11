@@ -67,7 +67,7 @@ struct TileSurface: ViewModifier {
         case (.on, _):
             LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
         case (.rest, _):
-            Color(uiColor: .systemBackground).opacity(style.fill(opacity))
+            Color(uiColor: .systemBackground).opacity(scheme == .light && opacity == 0 ? style.lightFill : style.fill(opacity))
         }
     }
 }
@@ -77,7 +77,17 @@ extension View {
 
     /// A panel of rows on the wallpaper. It holds content rather than controls, so it is frosted material, not glass.
     func panel(_ radius: CGFloat = Radius.card) -> some View {
-        background(.regularMaterial, in: Radius.card(radius))
+        background { Frost(shape: Radius.card(radius)) }
+    }
+}
+
+/// Frosted material, whitened in light mode so a dark wallpaper does not grey the rows on it.
+struct Frost<S: Shape>: View {
+    var shape: S
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        shape.fill(.regularMaterial).overlay(shape.fill(Color.white.opacity(scheme == .light ? 0.45 : 0)))
     }
 }
 
