@@ -40,6 +40,14 @@ struct ToggleTile: View {
         return [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") ? nil : state].compactMap(\.self).joined(separator: " · ")
     }
 
+    private var colored: Bool {
+        guard case .light(let light) = device else { return false }
+        return (light.supportsColor || light.temperatureRange != nil) && device.available && tile.size != TileSize(1, 1)
+    }
+
+    /// A tall slider keeps its swatch's row clear of the fill.
+    private var reserve: CGFloat { tile.size == TileSize(1, 2) && colored ? 52 : 0 }
+
     private var levelAction: ((Double) -> Void)? {
         guard adjustable else { return nil }
         return { commit($0) }
@@ -48,8 +56,8 @@ struct ToggleTile: View {
     var body: some View {
         content
             .animation(Motion.snappy, value: on)
-            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill)
-            .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { swatch }
+            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill, reserve: reserve)
+            .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { if tile.size != TileSize(2, 2) || !adjustable { swatch.padding(12) } }
             .opacity(device.available ? 1 : 0.55)
             .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction)
             .accessibilityElement(children: .ignore)
@@ -81,7 +89,7 @@ struct ToggleTile: View {
             .foregroundStyle(tone.primary)
             .padding(8)
         case (1, 2) where adjustable:
-            SplitLabels(fill: level / 100, top: .rest, bottom: tone) { ink in
+            SplitLabels(fill: level / 100, reserve: reserve, top: .rest, bottom: tone) { ink in
                 VStack(alignment: .leading) {
                     Text(level == 0 ? "Off" : "\(Int(level))%")
                         .font(.title2.weight(.medium))
@@ -97,7 +105,11 @@ struct ToggleTile: View {
         case (2, 2) where adjustable:
             HStack(spacing: 12) {
                 VStack(alignment: .leading) {
-                    DeviceIcon(device: device, icon: icon, size: 40 * 0.46, level: draft, glow: tint).tileBadge(tone, tint: tint)
+                    HStack(alignment: .top) {
+                        TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+                        Spacer(minLength: 0)
+                        swatch
+                    }
                     Spacer()
                     Text(tile.label ?? device.name).font(.headline).wordLines(tile.label ?? device.name, 2)
                     Text(meta).font(.footnote).foregroundStyle(tone.secondary).lineLimit(1)
@@ -111,7 +123,7 @@ struct ToggleTile: View {
             .padding(12)
         default:
             HStack(spacing: 12) {
-                DeviceIcon(device: device, icon: icon, size: 40 * 0.46, level: draft, glow: tint).tileBadge(tone, tint: tint)
+                TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85) }
@@ -119,13 +131,14 @@ struct ToggleTile: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(tone.primary)
-            .padding(.horizontal, 14)
+            .padding(.leading, 14)
+            .padding(.trailing, colored ? 52 : 14)
         }
     }
 
     /// A coloured or tunable light carries a dot of its colour, a rainbow while it has none, which opens its controls.
     @ViewBuilder private var swatch: some View {
-        if case .light(let light) = device, light.supportsColor || light.temperatureRange != nil, device.available, tile.size != TileSize(1, 1) {
+        if case .light(let light) = device, colored {
             let shown: Color? = !light.on ? nil : light.colorMode == "color" ? Color.light(light.color) : light.colorMode == "white" ? light.temperature.map(LightColor.kelvin) : nil
             Button { open(tile.id) } label: {
                 Circle()
@@ -136,15 +149,16 @@ struct ToggleTile: View {
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
-            .padding(12)
             .accessibilityLabel("Colour and brightness for \(device.name)")
         }
     }
 
     private func symbol(_ size: CGFloat, ink: TileTone? = nil) -> some View {
         let ink = ink ?? tone
-        return DeviceIcon(device: device, icon: icon, size: size, level: draft, glow: tint)
-            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink.ink(tint))
+        return Image(systemName: TileIcons.symbol(icon))
+            .font(.system(size: size, weight: .regular))
+            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
+            .contentTransition(.symbolEffect(.replace))
     }
 
     private func toggle() {
@@ -176,13 +190,14 @@ struct ToggleTile: View {
 /// A level's words drawn twice and cut at the fill line, so they read over the empty part and the fill alike.
 struct SplitLabels<Content: View>: View {
     var fill: Double
+    var reserve: CGFloat = 0
     var top: TileTone
     var bottom: TileTone
     @ViewBuilder var content: (TileTone) -> Content
 
     var body: some View {
         GeometryReader { proxy in
-            let line = proxy.size.height * (1 - fill)
+            let line = reserve + (proxy.size.height - reserve) * (1 - fill)
             ZStack {
                 content(top).mask(alignment: .top) { Rectangle().frame(height: max(0, line)) }
                 content(bottom).mask(alignment: .bottom) { Rectangle().frame(height: max(0, proxy.size.height - line)) }

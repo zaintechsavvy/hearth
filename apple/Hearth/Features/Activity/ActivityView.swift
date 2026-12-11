@@ -55,7 +55,7 @@ struct ActivityView: View {
                     ForEach(days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(label(day.day))
-                                .font(.title3.weight(.semibold))
+                                .font(.title3.weight(.medium))
                                 .padding(.horizontal, Space.xxs)
                                 .onBackground()
                                 .accessibilityAddTraits(.isHeader)
@@ -82,12 +82,11 @@ struct ActivityView: View {
                 .padding(.horizontal, Space.m)
                 .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
-                .animation(Motion.gentle, value: loaded)
             }
             .background { Wallpaper(background: app.background, photo: app.photo) }
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
-            .refreshable { await load(more: false) }
+            .refreshes { await load(more: false) }
             .task(id: "\(store.changes)|\(category ?? "")|\(room ?? "")") { await load(more: false) }
             .safeAreaInset(edge: .bottom) {
                 if let undo {
@@ -234,7 +233,7 @@ struct ActivityView: View {
         muted = store.muted
         do {
             let page = try await store.activity(before: earlier ? next ?? entries.last?.at : nil, category: category, room: room)
-            withAnimation(Tiles.spring) {
+            withAnimation(loaded ? Tiles.spring : nil) {
                 if earlier {
                     let known = Set(entries.map(\.id))
                     entries += page.entries.filter { !known.contains($0.id) }

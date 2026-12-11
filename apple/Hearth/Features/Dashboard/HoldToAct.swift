@@ -40,6 +40,7 @@ struct HoldToAct: ViewModifier {
     @Environment(\.scrollLock) private var lock
     @State private var build: Task<Void, Never>?
     @State private var settle: Task<Void, Never>?
+    @State private var step = 0
 
     func body(content: Content) -> some View {
         content
@@ -55,6 +56,8 @@ struct HoldToAct: ViewModifier {
                 try? await Task.sleep(for: .seconds(Self.hintDuration))
                 withAnimation(Self.calm) { state.hint = false }
             }
+            .haptic(trigger: step) { _, step in step > 0 ? .impact(flexibility: .soft, intensity: 0.35 + Double(step - 1) * 0.18) : nil }
+            .haptic(.success, trigger: state.done, when: { !$0 && $1 })
             .alert("\(verb) \(name)?", isPresented: enabled ? $state.confirming : .constant(false)) {
                 Button(verb) { succeed() }
                 Button("Cancel", role: .cancel) {}
@@ -68,9 +71,10 @@ struct HoldToAct: ViewModifier {
         lock?.holding = true
         withAnimation(Self.calm) { state.hint = false; state.done = false; state.faded = false }
         withAnimation(.linear(duration: Self.duration * (1 - state.progress))) { state.progress = 1 }
+        step = 0
         build = Task {
-            for step in 0..<4 {
-                Haptics.build(0.35 + Double(step) * 0.18)
+            for _ in 0..<4 {
+                step += 1
                 try? await Task.sleep(for: .seconds(Self.duration / 4))
                 if Task.isCancelled { return }
             }
@@ -97,7 +101,6 @@ struct HoldToAct: ViewModifier {
 
     /// The fill stays full under a checkmark, then fades away while the button settles on what it does next.
     private func succeed() {
-        Haptics.success()
         perform()
         withAnimation(Self.calm) { state.progress = 1; state.done = true }
         settle = Task {
@@ -153,36 +156,34 @@ struct HoldLabel: View {
 }
 
 /// A sheet's action button. With `holds` it opens the home on a press and hold; without, a tap does it, so the same
-/// button carries on as the command changes. Pass `state` to follow the hold from outside.
+/// button carries on as the command changes.
 struct HoldButton: View {
     let verb: String
     let name: String
     var holds = true
-    var state: Binding<HoldState>?
     let action: () -> Void
-    @State private var own = HoldState()
-    private var hold: Binding<HoldState> { state ?? $own }
+    @State private var hold = HoldState()
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let dark = scheme == .dark
-        HoldLabel(word: verb, state: hold.wrappedValue)
+        HoldLabel(word: verb, state: hold)
             .font(.headline.weight(.medium))
             .foregroundStyle(dark ? .black : .white)
             .frame(maxWidth: 260, minHeight: 50)
             .padding(.horizontal, 20)
-            .background { HoldFill(state: hold.wrappedValue, shape: Capsule(), color: dark ? .black.opacity(0.16) : .white.opacity(0.22)) }
+            .background { HoldFill(state: hold, shape: Capsule(), color: dark ? .black.opacity(0.16) : .white.opacity(0.22)) }
             .glassEffect(.regular.tint(dark ? .white : .onInk).interactive(), in: .capsule)
             .contentShape(.capsule)
             .onTapGesture { if !holds { Haptics.tap(); action() } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(verb) \(name)")
-            .accessibilityValue(hold.wrappedValue.hint ? "Hold to \(verb.lowercased())" : "")
+            .accessibilityValue(hold.hint ? "Hold to \(verb.lowercased())" : "")
             .accessibilityHint(holds ? "Touch and hold to \(verb.lowercased())." : "")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { if holds { hold.wrappedValue.tapped() } else { action() } }
+            .accessibilityAction { if holds { hold.tapped() } else { action() } }
             .accessibilityIdentifier("action-\(verb.lowercased())")
-            .holdToAct(verb, name, enabled: holds, state: hold, perform: action)
+            .holdToAct(verb, name, enabled: holds, state: $hold, perform: action)
     }
 }
 

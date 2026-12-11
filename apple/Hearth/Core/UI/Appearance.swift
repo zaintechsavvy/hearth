@@ -33,6 +33,9 @@ enum TileStyle: String, CaseIterable, Identifiable {
     var title: String { rawValue.capitalized }
     var opacity: Double { self == .solid ? 1 : self == .clear ? 0.3 : 0.55 }
 
+    /// The white under a resting tile's glass in light mode, so a dark wallpaper does not grey it.
+    var lightFill: Double { self == .solid ? 0.92 : self == .clear ? 0.2 : 0.5 }
+
     /// The fill under a resting tile's glass: none for the glass styles, unless an opacity is chosen.
     func fill(_ chosen: Double) -> Double {
         chosen > 0 ? max(0, (chosen - 0.3) / 0.7) * 0.92 : self == .solid ? 0.92 : 0

@@ -22,15 +22,6 @@ enum TileTone: Equatable {
         }
     }
 
-    /// The colour of a card's icon on this tone.
-    func ink(_ tint: Color) -> Color {
-        switch self {
-        case .rest: Color.secondary
-        case .on: tint
-        case .lit: primary
-        }
-    }
-
     static func litGradient(_ tint: Color) -> LinearGradient {
         LinearGradient(colors: [Color(hex: "#fdf6e0").mix(with: tint, by: 0.58), Color(hex: "#ecdcb4").mix(with: tint, by: 0.8)], startPoint: .top, endPoint: .bottom)
     }
@@ -48,6 +39,8 @@ struct TileSurface: ViewModifier {
     var tone: TileTone
     /// A small dimmable light fills from the bottom to its brightness instead of lighting whole.
     var fill: Double?
+    /// Points at the top the fill never reaches, so a control set there stays off the level.
+    var reserve: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
@@ -66,7 +59,7 @@ struct TileSurface: ViewModifier {
         case (.lit(let tint), let fill?):
             GeometryReader { proxy in
                 TileTone.litGradient(tint)
-                    .frame(height: proxy.size.height * fill)
+                    .frame(height: (proxy.size.height - reserve) * fill)
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }
         case (.lit(let tint), nil):
@@ -74,17 +67,27 @@ struct TileSurface: ViewModifier {
         case (.on, _):
             LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
         case (.rest, _):
-            Color(uiColor: .systemBackground).opacity(style.fill(opacity))
+            Color(uiColor: .systemBackground).opacity(scheme == .light && opacity == 0 ? style.lightFill : style.fill(opacity))
         }
     }
 }
 
 extension View {
-    func tileSurface(_ tone: TileTone, fill: Double? = nil) -> some View { modifier(TileSurface(tone: tone, fill: fill)) }
+    func tileSurface(_ tone: TileTone, fill: Double? = nil, reserve: CGFloat = 0) -> some View { modifier(TileSurface(tone: tone, fill: fill, reserve: reserve)) }
 
     /// A panel of rows on the wallpaper. It holds content rather than controls, so it is frosted material, not glass.
     func panel(_ radius: CGFloat = Radius.card) -> some View {
-        background(.regularMaterial, in: Radius.card(radius))
+        background { Frost(shape: Radius.card(radius)) }
+    }
+}
+
+/// Frosted material, whitened in light mode so a dark wallpaper does not grey the rows on it.
+struct Frost<S: Shape>: View {
+    var shape: S
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        shape.fill(.regularMaterial).overlay(shape.fill(Color.white.opacity(scheme == .light ? 0.45 : 0)))
     }
 }
 
@@ -151,6 +154,7 @@ struct TileGesture: ViewModifier {
             .onTapGesture { if !editing { onTap?() } }
             .gesture(dim, including: onLevel != nil && !editing ? .all : .subviews)
             .onChange(of: editing) { reset() }
+            .haptic(.selection, trigger: draft.map { Int($0 / 25) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             .accessibilityAction { onTap?() }
             .accessibilityAction(named: "Show controls") { onHold?() }
@@ -173,7 +177,6 @@ struct TileGesture: ViewModifier {
                     lock?.dimming = true
                 }
                 let next = min(100, max(0, (start - drag.translation.height / height * 100).rounded()))
-                if Int(next / 25) != Int((draft ?? start) / 25) { Haptics.tick() }
                 draft = next
             }
             .onEnded { _ in
@@ -223,21 +226,12 @@ struct TileBadge: View {
     var tone: TileTone
     var tint: Color
     var size: CGFloat = 40
-    var spin = false
 
     var body: some View {
         Image(systemName: symbol)
-            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: spin)
+            .font(.system(size: size * 0.46))
+            .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
             .contentTransition(.symbolEffect(.replace))
-            .tileBadge(tone, tint: tint, size: size)
-    }
-}
-
-extension View {
-    /// Sets an icon in the round badge of a card, sized and inked for its tone.
-    func tileBadge(_ tone: TileTone, tint: Color, size: CGFloat = 40) -> some View {
-        font(.system(size: size * 0.46))
-            .foregroundStyle(tone.ink(tint))
             .frame(width: size, height: size)
             .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
     }
