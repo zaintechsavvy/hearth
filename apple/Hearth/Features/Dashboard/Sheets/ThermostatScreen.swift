@@ -270,7 +270,7 @@ struct ThermostatScreen: View {
                     stat("High", history?.max)
                 }
                 ZStack {
-                    HistoryChart(history: history, tint: device.accent ?? .tile("teal"), format: { "\(Temperature.format(($0 * 10).rounded() / 10))°" })
+                    HistoryChart(history: history, tint: device.accent ?? .tile("teal"), scrubs: true, trend: (ThermostatModes.warm, ThermostatModes.cool), format: { "\(Temperature.format(($0 * 10).rounded() / 10))°" })
                         .id(history?.points.first?.t ?? 0)
                         .transition(.opacity)
                 }
