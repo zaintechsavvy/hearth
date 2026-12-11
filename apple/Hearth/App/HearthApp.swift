@@ -79,7 +79,7 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing ? .hidden : bar, for: .tabBar) } label: { Self.label("Home", "house") }
+            Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar) } label: { Self.label("Home", "house") }
             Tab(value: AppTab.activity) { place(ActivityView()) } label: { Self.label("Activity", "waveform.path.ecg") }
             Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Self.label("Automations", "point.3.connected.trianglepath.dotted") }
             Tab(value: AppTab.settings) { place(SettingsView()) } label: { Self.label("Settings", "gearshape") }
