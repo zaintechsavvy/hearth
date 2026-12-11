@@ -68,7 +68,7 @@ struct ExtrasSettings: View {
         ("Control Center", "switch.2", [
             "Drag down from the top right corner.",
             "Touch and hold an empty spot, then tap Add a Control.",
-            "Search for Hearth and pick Accessory or Scene.",
+            "Search for Hearth and pick Accessory, Door or garage, or Scene.",
         ]),
         ("Siri & Shortcuts", "mic", [
             "In Shortcuts, tap Library, then Hearth, for its ready-made shortcuts. Tap one to run it.",

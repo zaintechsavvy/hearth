@@ -25,6 +25,24 @@ enum IntentCommands {
     }
 }
 
+/// Sets a light, switch or fan on or off; the action behind the Control Center toggle.
+struct SetPowerIntent: SetValueIntent {
+    static let title: LocalizedStringResource = "Turn a device on or off"
+
+    @Parameter(title: "Device", optionsProvider: PowerOptions()) var device: DeviceItem
+    @Parameter(title: "On") var value: Bool
+
+    static var parameterSummary: some ParameterSummary { Summary("Turn \(\.$device) \(\.$value)") }
+
+    init() {}
+    init(device: DeviceItem, value: Bool) { self.device = device; self.value = value }
+
+    func perform() async throws -> some IntentResult {
+        try await HomeService.send(device.id, .power(value))
+        return .result()
+    }
+}
+
 /// What a widget or control button does to a device: a fixed action, so a closed garage's button means open. Anything
 /// that opens the home continues in the app to be confirmed.
 struct DeviceActionIntent: AppIntent {
@@ -56,7 +74,7 @@ struct DeviceActionIntent: AppIntent {
 
 /// Opens or unlocks from a widget or control in two taps: the first arms the button for a few seconds, and a second
 /// inside that window sends it. It runs only on an unlocked device, and a household PIN is still asked for in the app.
-/// Anything else, such as a light, or closing or locking from a control whose button cannot switch intents, is sent at once.
+/// Anything else, such as closing or locking from a control whose button cannot switch intents, is sent at once.
 struct ConfirmedActionIntent: AppIntent {
     static let title: LocalizedStringResource = "Open or unlock a device"
     static let isDiscoverable = false
