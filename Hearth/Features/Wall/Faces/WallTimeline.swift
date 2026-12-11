@@ -41,8 +41,9 @@ struct DigitalTime: View {
 
     var body: some View {
         let (hour, minute, period) = ClockWords.parts(date)
+        let room = size.width * 0.86
         if layout == .stacked {
-            let digits = (sizeOverride ?? ClockWords.clamp(120, size.height * 0.34, 400)) * scale
+            let digits = min((sizeOverride ?? ClockWords.clamp(120, size.height * 0.34, 400)) * scale, room / 1.25)
             VStack(spacing: -digits * 0.2) {
                 line(hour.count == 1 ? "0" + hour : hour, digits, tracking: -0.04)
                 line(minute, digits, tracking: -0.04)
@@ -50,12 +51,14 @@ struct DigitalTime: View {
                     Text(period).font(.system(size: digits * 0.09, weight: .medium)).tracking(digits * 0.09 * 0.08).opacity(0.55).padding(.top, digits * 0.25)
                 }
             }
+            .frame(maxWidth: room)
         } else {
-            let digits = (sizeOverride ?? ClockWords.clamp(96, size.width * 0.21, 280)) * scale
+            let digits = min((sizeOverride ?? ClockWords.clamp(96, size.width * 0.21, 280)) * scale, room / (period == nil ? 2.7 : 3.1))
             HStack(alignment: .firstTextBaseline, spacing: ClockWords.clamp(8, size.width * 0.012, 18)) {
                 line("\(hour):\(minute)", digits, tracking: -0.055)
-                if let period { Text(period).font(.system(size: digits * 0.17, weight: .medium)).opacity(0.55) }
+                if let period { Text(period).font(.system(size: digits * 0.17, weight: .medium)).fixedSize().opacity(0.55) }
             }
+            .frame(maxWidth: room)
         }
     }
 
@@ -64,7 +67,8 @@ struct DigitalTime: View {
             .font(.system(size: size, weight: .medium).monospacedDigit())
             .tracking(size * tracking)
             .lineLimit(1)
-            .fixedSize()
+            .minimumScaleFactor(0.5)
+            .fixedSize(horizontal: false, vertical: true)
             .contentTransition(.numericText())
     }
 }
