@@ -10,10 +10,27 @@ enum Clock {
 extension MusicStore {
     /// Sends `command` and says nothing when it fails: the next reading shows what really happened.
     func act(_ player: Player, _ command: MediaCommand) {
-        Haptics.tap()
         Task {
             do { try await send(player, command) } catch { Haptics.error() }
         }
+    }
+}
+
+extension View {
+    /// `.sensoryFeedback` that respects the Haptics setting.
+    func feedback<T: Equatable>(_ feedback: SensoryFeedback = .impact(weight: .light), trigger: T, when condition: @escaping (T, T) -> Bool = { _, _ in true }) -> some View {
+        modifier(Feedback(feedback: feedback, trigger: trigger, condition: condition))
+    }
+}
+
+private struct Feedback<T: Equatable>: ViewModifier {
+    let feedback: SensoryFeedback
+    let trigger: T
+    let condition: (T, T) -> Bool
+    @AppStorage(Haptics.key) private var enabled = true
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(feedback, trigger: trigger) { old, new in enabled && condition(old, new) }
     }
 }
 
@@ -92,6 +109,7 @@ struct Timeline: View {
                     .animation(.spring(response: 0.3, dampingFraction: 0.8), value: scrub == nil)
                 }
                 .frame(height: compact ? 12 : 20)
+                .feedback(.selection, trigger: scrub.map { duration > 0 ? Int($0 / duration * 20) : 0 }) { $0 != nil && $1 != nil }
                 HStack {
                     Text(Clock.string(shown))
                     Spacer()
@@ -114,58 +132,76 @@ struct Timeline: View {
     private var seekable: Bool { player.can.seek && (player.duration ?? 0) > 0 && player.position != nil }
 }
 
-/// The transport: `bar` keeps play and next, `mini` adds previous, and `large` adds shuffle and repeat. With `onSkip`,
-/// ten seconds back and forward sit either side of previous and next.
+/// The transport: `bar` keeps play and next, and `mini` adds previous. With `onSkip`, ten seconds back and forward sit
+/// either side of previous and next. `full` is previous, play and next alone, as bare
+/// glyphs spread evenly, for the open player.
 struct Transport: View {
-    enum Size { case bar, mini, large }
+    enum Size { case bar, mini, full }
 
     let player: Player
     var size: Size
     var onSkip: ((SeekSide) -> Void)?
     @Environment(MusicStore.self) private var music
+    @State private var taps: [String: Int] = [:]
 
     var body: some View {
-        let large = size == .large
-        return HStack(spacing: 0) {
-            if large, player.can.shuffle {
-                mode("shuffle", on: player.shuffle == true, label: "Shuffle") { music.act(player, .shuffle(player.shuffle != true)) }
-                Spacer(minLength: 0)
+        Group {
+            if size == .full { full } else { row }
+        }
+        .buttonStyle(.plain)
+        .feedback(trigger: taps)
+    }
+
+    private var full: some View {
+        HStack(spacing: 0) {
+            button("backward.fill", font: .system(size: 30), label: "Previous") { music.act(player, .previous) }
+                .disabled(!player.can.previous)
+            Button {
+                press(player.playing ? "pause" : "play")
+                music.act(player, player.playing ? .pause : .play)
+            } label: {
+                Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 40))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .contentShape(Rectangle())
             }
+            .accessibilityLabel(player.playing ? "Pause" : "Play")
+            button("forward.fill", font: .system(size: 30), label: "Next") { music.act(player, .next) }
+                .disabled(!player.can.next)
+        }
+        .frame(maxWidth: 320)
+    }
+
+    private var row: some View {
+        HStack(spacing: 0) {
             if let onSkip, size != .bar {
-                button("gobackward.10", font: skipFont, label: "Back 10 seconds") { onSkip(.back) }
+                button("gobackward.10", font: .system(size: 16, weight: .medium), label: "Back 10 seconds") { onSkip(.back) }
                 Spacer(minLength: 0)
             }
             if player.can.previous, size != .bar {
-                button("backward.end.fill", font: sideFont, label: "Previous") { music.act(player, .previous) }
+                button("backward.end.fill", font: .system(size: 18), label: "Previous") { music.act(player, .previous) }
                 Spacer(minLength: 0)
             }
             play
             if player.can.next {
                 Spacer(minLength: 0)
-                button("forward.end.fill", font: sideFont, label: "Next") { music.act(player, .next) }
+                button("forward.end.fill", font: .system(size: 18), label: "Next") { music.act(player, .next) }
             }
             if let onSkip, size != .bar {
                 Spacer(minLength: 0)
-                button("goforward.10", font: skipFont, label: "Forward 10 seconds") { onSkip(.forward) }
-            }
-            if large, player.can.repeat {
-                Spacer(minLength: 0)
-                let repeatMode = player.repeat ?? .off
-                mode(repeatMode == .one ? "repeat.1" : "repeat", on: repeatMode != .off, label: repeatMode == .off ? "Repeat" : repeatMode == .all ? "Repeating all" : "Repeating this track") {
-                    music.act(player, .repeat(repeatMode.next))
-                }
+                button("goforward.10", font: .system(size: 16, weight: .medium), label: "Forward 10 seconds") { onSkip(.forward) }
             }
         }
-        .buttonStyle(.plain)
         .fixedSize(horizontal: size == .bar, vertical: false)
     }
 
-    private var sideFont: Font { size == .large ? .system(size: 30) : .system(size: 18) }
-    private var skipFont: Font { size == .large ? .system(size: 24, weight: .medium) : .system(size: 16, weight: .medium) }
+    private func press(_ symbol: String) { taps[symbol, default: 0] += 1 }
 
     private var play: some View {
-        let side: CGFloat = size == .large ? 76 : size == .mini ? 42 : 40
+        let side: CGFloat = size == .mini ? 42 : 40
         return Button {
+            press("play")
             music.act(player, player.playing ? .pause : .play)
         } label: {
             Image(systemName: player.playing ? "pause.fill" : "play.fill")
@@ -174,7 +210,7 @@ struct Transport: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: side, height: side)
                 .background(Color(uiColor: .label), in: .circle)
-                .shadow(color: .black.opacity(size == .large ? 0.18 : 0.1), radius: size == .large ? 12 : 6, y: size == .large ? 6 : 3)
+                .shadow(color: .black.opacity(0.1), radius: 6, y: 3)
                 .contentShape(.circle)
         }
         .buttonStyle(PressStyle())
@@ -182,23 +218,18 @@ struct Transport: View {
     }
 
     private func button(_ symbol: String, font: Font, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(font).frame(minWidth: size == .large ? 48 : 34, minHeight: size == .large ? 48 : 34).contentShape(Rectangle())
-        }
-        .accessibilityLabel(label)
-    }
-
-    private func mode(_ symbol: String, on: Bool, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            press(symbol)
+            action()
+        } label: {
             Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(on ? Color.primary : .secondary)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(Color.primary.opacity(on ? 0.14 : 0)))
-                .contentShape(.circle)
+                .font(font)
+                .symbolEffect(.bounce.down, options: .speed(1.5), value: taps[symbol, default: 0])
+                .frame(maxWidth: size == .full ? .infinity : nil)
+                .frame(minWidth: 34, minHeight: size == .full ? 64 : 34)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -222,9 +253,8 @@ struct VolumeSlider: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { drag in
-                        let next = (min(1, max(0, drag.location.x / proxy.size.width)) * 100).rounded()
-                        if Int(next / 10) != Int(value / 10) { Haptics.tick() }
-                        draft = next
+                        let fraction = min(1, max(0, drag.location.x / proxy.size.width))
+                        draft = (fraction * 100).rounded()
                     }
                     .onEnded { _ in
                         guard let level = draft else { return }
@@ -238,6 +268,7 @@ struct VolumeSlider: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.8), value: draft == nil)
             }
             .frame(height: 24)
+            .feedback(.selection, trigger: draft.map { Int($0 / 10) }) { $0 != nil && $1 != nil }
             Image(systemName: "speaker.wave.3.fill").frame(width: 28)
         }
         .font(.footnote)
@@ -289,12 +320,11 @@ final class SeekController {
             try? await Task.sleep(for: .seconds(SeekTaps.streakWindow + 0.15))
             if !Task.isCancelled { flash = nil }
         }
-        Haptics.tick()
         Task { try? await music.send(player, .seek(next.target(duration))) }
     }
 }
 
-/// The ripple, chevrons, and running total on the side a seek went.
+/// The chevrons and running total on the side a seek went.
 struct SeekFlash: View {
     let flash: SeekController.Flash?
     var onCover = true
@@ -303,15 +333,12 @@ struct SeekFlash: View {
         GeometryReader { proxy in
             if let flash {
                 let back = flash.side == .back
-                ZStack {
-                    Ripple(key: flash.key, tint: onCover ? .white : .primary)
-                    VStack(spacing: 6) {
-                        Image(systemName: back ? "chevron.backward.2" : "chevron.forward.2").font(.system(size: 26, weight: .bold))
-                        Text(flash.label).font(.headline.monospacedDigit()).contentTransition(.numericText())
-                    }
-                    .foregroundStyle(onCover ? Color.white : .primary)
-                    .shadow(color: .black.opacity(onCover ? 0.35 : 0), radius: 6)
+                VStack(spacing: 6) {
+                    Image(systemName: back ? "chevron.backward.2" : "chevron.forward.2").font(.system(size: 26, weight: .bold))
+                    Text(flash.label).font(.headline.monospacedDigit()).contentTransition(.numericText())
                 }
+                .foregroundStyle(onCover ? Color.white : .primary)
+                .shadow(color: .black.opacity(onCover ? 0.35 : 0), radius: 6)
                 .frame(width: proxy.size.width / 2, height: proxy.size.height)
                 .background {
                     if onCover {
@@ -325,24 +352,8 @@ struct SeekFlash: View {
         }
         .animation(.smooth(duration: 0.18), value: flash?.side)
         .animation(.smooth(duration: 0.18), value: flash == nil)
+        .feedback(.selection, trigger: flash?.key) { $1 != nil }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-private struct Ripple: View {
-    let key: Int
-    let tint: Color
-    @State private var grown = false
-
-    var body: some View {
-        Circle()
-            .fill(tint.opacity(grown ? 0 : 0.28))
-            .scaleEffect(grown ? 1.6 : 0.2)
-            .onAppear { withAnimation(.easeOut(duration: 0.55)) { grown = true } }
-            .onChange(of: key) {
-                grown = false
-                withAnimation(.easeOut(duration: 0.55)) { grown = true }
-            }
     }
 }
