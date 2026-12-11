@@ -19,7 +19,7 @@ struct TourView: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button("Skip", action: done)
+                Button("Skip") { Haptics.tap(); done() }
                     .font(.body.weight(.medium))
                     .foregroundStyle(.secondary)
                     .opacity(last ? 0 : 1)
@@ -43,7 +43,7 @@ struct TourView: View {
                 .accessibilityElement()
                 .accessibilityLabel("Page \(page + 1) of \(Self.pages.count)")
                 Button {
-                    if last { done() } else { withAnimation(Motion.gentle) { page += 1 } }
+                    if last { Haptics.tap(); done() } else { withAnimation(Motion.gentle) { page += 1 } }
                 } label: {
                     Text(last ? "Get Started" : "Continue").contentTransition(.opacity).onboardingButton()
                 }
@@ -55,6 +55,7 @@ struct TourView: View {
             .padding(.bottom, Space.l)
             .animation(Motion.snappy, value: page)
         }
+        .haptic(.impact(weight: .light), trigger: page)
     }
 }
 
