@@ -4,15 +4,19 @@ import UserNotifications
 /// The notification categories and the APNs token, which the server keeps beside its Web Push subscriptions.
 @MainActor
 enum Push {
-    static let openGarage = "open-garage", viewCamera = "view-camera"
+    nonisolated static let openGarage = "open-garage", viewCamera = "view-camera", closeDoor = "close-door", dismiss = "dismiss"
+    nonisolated static let doorbell = "doorbell", leftOpen = "left-open"
     private static let key = "apnsToken"
 
     static var categories: Set<UNNotificationCategory> {
         let open = UNNotificationAction(identifier: openGarage, title: "Open garage", options: [.foreground, .authenticationRequired], icon: .init(systemImageName: "door.garage.open"))
         let camera = UNNotificationAction(identifier: viewCamera, title: "View camera", options: [.foreground], icon: .init(systemImageName: "video"))
+        let close = UNNotificationAction(identifier: closeDoor, title: "Close", options: [], icon: .init(systemImageName: "arrow.down.to.line"))
+        let dismiss = UNNotificationAction(identifier: dismiss, title: "Dismiss", options: [], icon: .init(systemImageName: "xmark"))
         return [
             UNNotificationCategory(identifier: "garage", actions: [open, camera], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "doorbell", actions: [camera], intentIdentifiers: []),
+            UNNotificationCategory(identifier: doorbell, actions: [camera, dismiss], intentIdentifiers: []),
+            UNNotificationCategory(identifier: leftOpen, actions: [close], intentIdentifiers: []),
             UNNotificationCategory(identifier: "camera", actions: [camera], intentIdentifiers: []),
         ]
     }

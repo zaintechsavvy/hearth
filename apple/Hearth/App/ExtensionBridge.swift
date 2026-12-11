@@ -22,6 +22,7 @@ struct ExtensionBridge: ViewModifier {
                 for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
                 #endif
             }
+            .task(id: ObjectIdentifier(store)) { await HomeAlerts(store: store).watch() }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
@@ -32,7 +33,6 @@ struct ExtensionBridge: ViewModifier {
                 await Task.detached(priority: .utility) { AppGroup.cache(snapshot) }.value
                 guard !Task.isCancelled else { return }
                 ControlCenter.shared.reloadAllControls()
-                WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in
@@ -46,9 +46,7 @@ struct ExtensionBridge: ViewModifier {
                 }
             }
             #if DEBUG
-            .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
-                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
-            }
+            .fullScreenCover(isPresented: .constant(UserDefaults.standard.string(forKey: "gallery") == "activity")) { ActivityGallery() }
             #endif
     }
 

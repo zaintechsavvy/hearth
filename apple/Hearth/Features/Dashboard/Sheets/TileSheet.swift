@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A tile opened large: the controls that do not fit on it, live as the home changes. With only `deviceId`, the device's
-/// controls, for a command handed over from a widget, control, Shortcut or notification.
+/// controls, for a command handed over from a control, Shortcut or notification.
 struct TileSheet: View {
     var tileId: String?
     var pageId: String?

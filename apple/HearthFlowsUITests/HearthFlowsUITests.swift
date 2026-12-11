@@ -18,8 +18,25 @@ final class HearthFlowsUITests: XCTestCase {
         app.tabBars.buttons[name].exists ? app.tabBars.buttons[name] : app.buttons[name].firstMatch
     }
 
+    func testTourPagesThroughToTheWelcome() {
+        let app = launch("-demo", "NO")
+        let next = app.buttons["tourContinue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        for title in ["Your home at a glance", "See who did what", "Made for the wall", "Hold to unlock"] {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3))
+            sleep(2)
+            attach(app, title)
+            next.tap()
+        }
+        XCTAssertTrue(app.buttons["welcomeSignIn"].waitForExistence(timeout: 5))
+        attach(app, "Welcome")
+    }
+
     func testWelcomeSignInAndTheDemo() {
         let app = launch("-demo", "NO")
+        let skip = app.buttons["tourSkip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
         let signIn = app.buttons["welcomeSignIn"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tryDemo"].exists)
@@ -83,6 +100,7 @@ final class HearthFlowsUITests: XCTestCase {
     private func openSettings(_ app: XCUIApplication) {
         let settings = tab(app, "Settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !settings.isSelected { usleep(500_000) }
         if !settings.isSelected { settings.tap() }
     }
 
@@ -110,6 +128,59 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(leave.exists)
     }
 
+    func testLeavingTheDemoFromAccountReturnsToTheTour() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        openSettings(app)
+        XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 15))
+        let account = app.buttons["accountRow"]
+        for _ in 0..<5 where !(account.exists && account.isHittable) { app.swipeUp() }
+        attach(app, "Settings account row")
+        account.tap()
+        let leave = app.buttons["Leave Demo Home"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        attach(app, "Account")
+        leave.tap()
+        app.buttons["Leave"].tap()
+        XCTAssertTrue(app.buttons["tourContinue"].waitForExistence(timeout: 10))
+    }
+
+    func testAppearanceOpensOnItsBackgrounds() {
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
+        openSettings(app)
+        XCTAssertTrue(app.buttons["Photo or Gradient"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Background"].exists)
+        XCTAssertTrue(app.staticTexts["Accent"].exists)
+        attach(app, "Appearance")
+    }
+
+    func testRingingTheDemoDoorbellPostsANotification() {
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "extras")
+        openSettings(app)
+        let ring = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ring the Doorbell'")).firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 15))
+        ring.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Someone is at the door'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 20))
+        sleep(1)
+        attachScreen("Doorbell notification")
+        banner.press(forDuration: 1)
+        XCTAssertTrue(springboard.buttons["View camera"].waitForExistence(timeout: 5))
+        XCTAssertTrue(springboard.buttons["Dismiss"].exists)
+        sleep(1)
+        attachScreen("Doorbell notification expanded")
+    }
+
+    private func attachScreen(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testAskHearthFromHome() {
         let app = launch("-demo", "YES")
         let ask = app.buttons["askHearth"]
@@ -132,8 +203,19 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Kettle reminder")
-        XCTAssertTrue(app.buttons["Starts: At"].exists)
-        XCTAssertTrue(app.buttons["Days: every day"].exists)
+        XCTAssertTrue(app.buttons["automationTrigger"].exists)
+        XCTAssertTrue(text(app, "At 7:00").exists)
+        attach(app, "Automation editor")
+        app.buttons["automationDays"].tap()
+        app.buttons["Weekdays"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(text(app, "on weekdays").waitForExistence(timeout: 3))
+        app.buttons["addCondition"].tap()
+        let dark = app.buttons["After dark"]
+        XCTAssertTrue(dark.waitForExistence(timeout: 3))
+        dark.tap()
+        XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 3))
+        attach(app, "Automation editor with a condition")
         app.buttons["saveAutomation"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kettle reminder")).firstMatch.waitForExistence(timeout: 5))
     }
