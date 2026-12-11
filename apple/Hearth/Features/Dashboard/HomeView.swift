@@ -322,7 +322,7 @@ struct HomeView: View {
                         }
                     } label: {
                         HStack(spacing: Space.xxs) {
-                            Text(page?.name ?? "Pages").font(.headline)
+                            Text(page?.name ?? "Pages").font(.body.weight(.medium))
                             Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, Space.xxs)

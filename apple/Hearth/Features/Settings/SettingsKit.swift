@@ -82,7 +82,7 @@ private struct GlassTitle: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) { Text(title).font(.headline).lineLimit(1).onBackground().accessibilityAddTraits(.isHeader) }
+                ToolbarItem(placement: .principal) { Text(title).font(.body.weight(.medium)).lineLimit(1).onBackground().accessibilityAddTraits(.isHeader) }
             }
     }
 }
@@ -107,7 +107,7 @@ struct GlassHeader: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title).font(.title3.weight(.semibold)).textCase(nil).modifier(WallpaperInk()).accessibilityAddTraits(.isHeader)
+        Text(title).font(.title3.weight(.medium)).textCase(nil).modifier(WallpaperInk()).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -186,7 +186,7 @@ struct Avatar: View {
                 .fill(LinearGradient(colors: [tint.mix(with: .white, by: 0.22), tint], startPoint: .top, endPoint: .bottom))
                 .overlay {
                     Text(name.prefix(1).uppercased())
-                        .font(.system(size: proxy.size.width * 0.44, weight: .semibold, design: .rounded))
+                        .font(.system(size: proxy.size.width * 0.44, weight: .semibold))
                         .foregroundStyle(.white)
                 }
         }

@@ -55,7 +55,7 @@ struct ActivityView: View {
                     ForEach(days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(label(day.day))
-                                .font(.title3.weight(.semibold))
+                                .font(.title3.weight(.medium))
                                 .padding(.horizontal, Space.xxs)
                                 .onBackground()
                                 .accessibilityAddTraits(.isHeader)
