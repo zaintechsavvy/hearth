@@ -26,6 +26,7 @@ struct GridTile<Content: View>: View {
             .allowsHitTesting(editor == nil)
             .modifier(Wobble(active: editor != nil && picked == nil && !dragging && !reduceMotion))
             .scaleEffect(dragging ? 1.03 : 1)
+            .haptic(.impact(weight: .light), trigger: dragging)
             .shadow(color: .black.opacity(dragging ? 0.28 : 0), radius: 20, y: 10)
             .offset(dragging ? editor?.dragOffset ?? .zero : .zero)
             .animation(Tiles.spring, value: dragging)
@@ -94,10 +95,7 @@ struct GridTile<Content: View>: View {
                     lock?.locked = true
                     return startEditing(tile.id)
                 }
-                if editor.dragging == nil {
-                    lock?.locked = true
-                    Haptics.tap()
-                }
+                if editor.dragging == nil { lock?.locked = true }
                 editor.drag(tile.id, offset: drag?.translation ?? .zero, step: step, cells: cells, spans: spans, columns: columns)
             }
             .onEnded { _ in

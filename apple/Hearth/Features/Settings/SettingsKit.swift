@@ -15,8 +15,19 @@ extension View {
 /// Every switch in the app: the system's, in system green whatever the accent, so on reads the same in light and dark and the
 /// white knob never sits on an ink track.
 struct SystemSwitch: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration).toggleStyle(.switch).tint(.green)
+    func makeBody(configuration: Configuration) -> some View { Switch(configuration: configuration) }
+
+    /// Ticks when flipped by hand, not when the value it shows changes underneath it.
+    private struct Switch: View {
+        let configuration: Configuration
+        @State private var flips = 0
+
+        var body: some View {
+            Toggle(isOn: Binding(get: { configuration.isOn }, set: { configuration.isOn = $0; flips += 1 })) { configuration.label }
+                .toggleStyle(.switch)
+                .tint(.green)
+                .haptic(.selection, trigger: flips)
+        }
     }
 }
 
@@ -44,7 +55,7 @@ struct GlassForm<Content: View>: View {
 
 extension View {
     /// Frosted glass under every row of a `Form` or `List`, unless a row sets its own.
-    func glassRows() -> some View { listRowBackground(Rectangle().fill(.regularMaterial)) }
+    func glassRows() -> some View { listRowBackground(Frost(shape: Rectangle())) }
 
     /// A `Form`, `List` or `ScrollView` on the wallpaper, its content held to a readable column on a wide screen.
     func glassBackdrop() -> some View { modifier(GlassBackdrop()) }
@@ -82,7 +93,7 @@ private struct GlassTitle: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) { Text(title).font(.headline).lineLimit(1).onBackground().accessibilityAddTraits(.isHeader) }
+                ToolbarItem(placement: .principal) { Text(title).font(.body.weight(.medium)).lineLimit(1).onBackground().accessibilityAddTraits(.isHeader) }
             }
     }
 }
@@ -107,7 +118,7 @@ struct GlassHeader: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title).font(.title3.weight(.semibold)).textCase(nil).modifier(WallpaperInk()).accessibilityAddTraits(.isHeader)
+        Text(title).font(.title3.weight(.medium)).textCase(nil).modifier(WallpaperInk()).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -186,7 +197,7 @@ struct Avatar: View {
                 .fill(LinearGradient(colors: [tint.mix(with: .white, by: 0.22), tint], startPoint: .top, endPoint: .bottom))
                 .overlay {
                     Text(name.prefix(1).uppercased())
-                        .font(.system(size: proxy.size.width * 0.44, weight: .semibold, design: .rounded))
+                        .font(.system(size: proxy.size.width * 0.44, weight: .semibold))
                         .foregroundStyle(.white)
                 }
         }
@@ -224,6 +235,7 @@ struct DestructiveButton: View {
     var body: some View {
         Button(title, role: .destructive) { Haptics.tap(); asking = true }
             .disabled(busy)
+            .haptic(.warning, trigger: busy, when: { !$0 && $1 })
             .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
                 Button(confirm ?? title, role: .destructive) {
                     busy = true

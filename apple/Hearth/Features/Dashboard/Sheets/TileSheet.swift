@@ -102,7 +102,6 @@ struct VerticalSlider: View {
                         let start = from ?? value
                         from = start
                         let next = min(100, max(0, (start - drag.translation.height / proxy.size.height * 100).rounded()))
-                        if Int(next / 10) != Int(shown / 10) { Haptics.tick() }
                         draft = next
                     }
                     .onEnded { _ in
@@ -114,6 +113,7 @@ struct VerticalSlider: View {
             .animation(from == nil ? Tiles.spring : nil, value: shown)
         }
         .frame(width: 132, height: 300)
+        .haptic(.selection, trigger: draft.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityValue(shown == 0 ? "Off" : "\(Int(shown))%")
@@ -134,7 +134,7 @@ struct PowerControls: View {
                 VerticalSlider(value: fan.on ? fan.speed : 0, tint: .tile("teal"), label: "\(fan.name) speed", lit: false) { value in
                     send(.fanSpeed(value))
                 }
-                Toggle("Power", isOn: Binding(get: { device.isOn }, set: { on in Haptics.tap(); send(.power(on)) }))
+                Toggle("Power", isOn: Binding(get: { device.isOn }, set: { on in send(.power(on)) }))
                     .font(.body.weight(.medium))
                     .frame(maxWidth: 260)
             } else {
@@ -142,9 +142,11 @@ struct PowerControls: View {
                     Haptics.tap()
                     send(.power(!device.isOn))
                 } label: {
-                    DeviceIcon(device: device, icon: style.icon, size: 64)
+                    Image(systemName: TileIcons.symbol(style.icon))
+                        .font(.system(size: 64))
                         .symbolVariant(device.isOn ? .fill : .none)
                         .foregroundStyle(device.isOn ? Color.tile(style.color) : .secondary)
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 160, height: 160)
                         .background(Circle().fill(device.isOn ? Color.tile(style.color).opacity(0.18) : Color.primary.opacity(0.06)))
                         .contentShape(.circle)
@@ -174,15 +176,16 @@ struct StateControls: View {
     let device: Device
     @Environment(HomeStore.self) private var store
     @State private var error: String?
-    @State private var hold = HoldState()
 
     var body: some View {
         let style = TileIcons.defaultStyle(device)
         let active = device.state.active
         VStack(spacing: 20) {
-            DeviceIcon(device: device, icon: style.icon, size: 60, hold: device.tapCommand == .lock(false) ? hold.progress : 0)
+            Image(systemName: TileIcons.stateSymbol(device, icon: style.icon))
+                .font(.system(size: 60))
                 .symbolVariant(active ? .fill : .none)
                 .foregroundStyle(active ? Color.tile(style.color) : .secondary)
+                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
                 .frame(width: 150, height: 150)
                 .background(Circle().fill(active ? Color.tile(style.color).opacity(0.18) : Color.primary.opacity(0.06)))
                 .padding(.top, Space.s)
@@ -199,7 +202,7 @@ struct StateControls: View {
                 if device.isSensitive(command), store.snapshot?.openMethod == "pin" {
                     PinEntry(verb: command.actionWord) { pin in try await store.send(device, command, pin: pin) }
                 } else {
-                    HoldButton(verb: command.actionWord, name: device.name, holds: device.isSensitive(command), state: $hold) { send(command) }
+                    HoldButton(verb: command.actionWord, name: device.name, holds: device.isSensitive(command)) { send(command) }
                 }
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }

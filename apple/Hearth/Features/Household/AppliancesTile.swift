@@ -47,7 +47,6 @@ struct ApplianceRow: View {
             HStack(spacing: 10) {
                 Image(systemName: Self.symbol[appliance.type] ?? "washer").font(.system(size: 16, weight: .medium))
                     .foregroundStyle(running ? .white : done != nil ? Color(hex: "#22c55e") : .secondary)
-                    .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 2)), isActive: running)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(running ? Color(hex: "#3b82f6") : done != nil ? Color(hex: "#22c55e").opacity(0.16) : Color.primary.opacity(0.07)))
                 VStack(alignment: .leading, spacing: 0) {

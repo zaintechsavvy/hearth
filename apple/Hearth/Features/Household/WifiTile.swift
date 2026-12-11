@@ -61,7 +61,7 @@ struct PasswordLine: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(shown ? wifi.password : String(repeating: "•", count: min(12, max(8, wifi.password.count))))
-                        .font(.subheadline.monospaced()).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.opacity)
+                        .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.opacity)
                     Image(systemName: shown ? "eye.slash" : "eye").font(.caption)
                 }
                 .foregroundStyle(.secondary)
