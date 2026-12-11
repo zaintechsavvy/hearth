@@ -40,7 +40,6 @@ struct SignInView: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
-            .environment(\.colorScheme, .dark)
             .accessibilityLabel("Back")
                 .padding(.leading, Space.m)
                 .padding(.top, Space.xs)
