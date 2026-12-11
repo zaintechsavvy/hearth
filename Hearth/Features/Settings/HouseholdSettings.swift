@@ -130,7 +130,7 @@ private struct InviteSheet: View {
                         }
                     }
                     Section {
-                        Text(link).font(.callout.monospaced()).textSelection(.enabled)
+                        Text(link).font(.callout).textSelection(.enabled)
                         ShareLink(item: link) { Label("Share Link", systemImage: "square.and.arrow.up") }
                         Button(copied ? "Copied" : "Copy Link", systemImage: copied ? "checkmark" : "doc.on.doc") { UIPasteboard.general.string = link; copied = true; Haptics.success() }
                     } footer: {

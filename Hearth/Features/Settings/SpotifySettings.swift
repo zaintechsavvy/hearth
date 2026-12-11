@@ -87,7 +87,6 @@ struct SpotifySettings: View {
             TextField("Client ID", text: $clientId, prompt: Text(spotify.fromEnv ? "Set by SPOTIFY_CLIENT_ID" : "32 letters and numbers"))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .font(.body.monospaced())
         } header: {
             GlassHeader("2. Paste Its Client ID")
         } footer: {
