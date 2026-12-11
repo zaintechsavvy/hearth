@@ -68,11 +68,6 @@ enum Motion {
     static let fade = Animation.easeOut(duration: 0.2)
     static let gentle = Animation.smooth(duration: 0.45)
     static let drawer = Animation.spring(response: 0.45, dampingFraction: 0.92)
-    /// Seconds a door or blind takes to cross its whole travel when the device does not say where it is.
-    static let travel = 1.2
-    /// A padlock's shackle swinging open, with a bounce of under 2%, and dropping shut.
-    static let latch = Animation.spring(duration: 0.5, bounce: 0.2)
-    static let click = Animation.easeIn(duration: 0.14)
 
     @MainActor static func reduced(_ animation: Animation) -> Animation {
         UIAccessibility.isReduceMotionEnabled ? .easeInOut(duration: 0.2) : animation
