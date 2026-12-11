@@ -100,6 +100,7 @@ final class HearthFlowsUITests: XCTestCase {
     private func openSettings(_ app: XCUIApplication) {
         let settings = tab(app, "Settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !settings.isSelected { usleep(500_000) }
         if !settings.isSelected { settings.tap() }
     }
 
@@ -150,6 +151,34 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Background"].exists)
         XCTAssertTrue(app.staticTexts["Accent"].exists)
         attach(app, "Appearance")
+    }
+
+    func testRingingTheDemoDoorbellPostsANotification() {
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "extras")
+        openSettings(app)
+        let ring = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ring the Doorbell'")).firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 15))
+        ring.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Someone is at the door'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 20))
+        sleep(1)
+        attachScreen("Doorbell notification")
+        banner.press(forDuration: 1)
+        XCTAssertTrue(springboard.buttons["View camera"].waitForExistence(timeout: 5))
+        XCTAssertTrue(springboard.buttons["Dismiss"].exists)
+        sleep(1)
+        attachScreen("Doorbell notification expanded")
+    }
+
+    private func attachScreen(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     func testSearchRunsAndOpens() {

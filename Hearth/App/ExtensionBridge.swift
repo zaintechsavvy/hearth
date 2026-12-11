@@ -22,6 +22,7 @@ struct ExtensionBridge: ViewModifier {
                 for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
                 #endif
             }
+            .task(id: ObjectIdentifier(store)) { await HomeAlerts(store: store).watch() }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
             .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }

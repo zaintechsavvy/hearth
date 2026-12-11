@@ -22,7 +22,8 @@ struct ExtrasSettings: View {
                 GlassFooter("On the Lock Screen and in the Dynamic Island.")
             }
             Section {
-                ForEach(TestNotification.allCases) { kind in
+                ExtraRow(title: "Ring the Doorbell", detail: "In five seconds, with the camera and View camera", symbol: "bell.badge") { await ring() }
+                ForEach(TestNotification.allCases.filter { $0 != .doorbell }) { kind in
                     ExtraRow(title: kind.title, detail: kind.detail, symbol: kind.symbol) { await send(kind) }
                 }
             } header: {
@@ -103,32 +104,35 @@ struct ExtrasSettings: View {
 
     // MARK: Notifications
 
-    private func send(_ kind: TestNotification) async {
-        let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else {
+    private func allowed() async -> Bool {
+        guard (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) == true else {
             note = "Notifications are off for Hearth. Turn them on in the Settings app."
-            return
+            return false
         }
-        guard let snapshot = store.snapshot else { return }
+        return true
+    }
+
+    /// The demo doorbell rings as a real one would, so the notification comes from the same place a stream ring's does.
+    private func ring() async {
+        guard store.isDemo else { return await send(.doorbell) }
+        guard await allowed() else { return }
+        note = "The doorbell rings in five seconds. Lock the screen or go to the Home Screen to see its notification."
+        try? await Task.sleep(for: .seconds(5))
+        await DemoCameras.ring(store)
+    }
+
+    private func send(_ kind: TestNotification) async {
+        guard await allowed(), let snapshot = store.snapshot else { return }
         let content = kind.content(snapshot)
-        if let camera = content.userInfo["cameraId"] as? String, let data = await still(camera, snapshot), let attachment = UNNotificationAttachment.snapshot(data) {
+        if let camera = content.userInfo["cameraId"] as? String, let data = await HomeAlert.still(camera, snapshot, store.backend), let attachment = UNNotificationAttachment.snapshot(data) {
             content.attachments = [attachment]
         }
         let request = UNNotificationRequest(identifier: kind.rawValue, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false))
         do {
-            try await center.add(request)
+            try await UNUserNotificationCenter.current().add(request)
             note = "The \(kind.title.lowercased()) notification arrives in five seconds. Touch and hold it for its actions."
         } catch {
             note = error.localizedDescription
-        }
-    }
-
-    private func still(_ camera: String, _ snapshot: HomeSnapshot) async -> Data? {
-        switch store.backend {
-        case .demo: return DemoCameras.samples[camera].flatMap { UIImage(named: $0) }?.jpegData(compressionQuality: 0.85)
-        case .server(let client):
-            guard let path = CameraSource(notifying: camera, in: snapshot)?.snapshotPath else { return nil }
-            return try? await client.download(path)
         }
     }
 }
