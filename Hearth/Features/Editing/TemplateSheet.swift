@@ -83,7 +83,8 @@ struct TemplateSheet: View {
     }
 }
 
-/// A template to choose: its layout drawn small, its name, and what it holds, or that nothing connected fits it.
+/// A template to choose: its layout scaled into a 2:1 box, its name, and two lines on what it holds, so every card in a
+/// grid is the same height.
 struct TemplateCard: View {
     let template: LayoutTemplate
     let snapshot: HomeSnapshot
@@ -92,12 +93,14 @@ struct TemplateCard: View {
     var body: some View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 10) {
-                LayoutPreview(tiles: DashboardLayout.resolve(template.tiles, devices: snapshot.devices), snapshot: snapshot)
-                Text(template.name).font(.headline.weight(.medium))
+                Color.clear
+                    .aspectRatio(2, contentMode: .fit)
+                    .overlay { LayoutPreview(tiles: DashboardLayout.resolve(template.tiles, devices: snapshot.devices), snapshot: snapshot) }
+                Text(template.name).font(.headline.weight(.medium)).lineLimit(1)
                 Text(template.usable ? template.description : "Nothing connected fits it yet")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2, reservesSpace: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
