@@ -34,6 +34,7 @@ final class DemoHome {
             .switch(Entity(base: base("tv", "Television", "Living room"), state: Switch(on: false))),
             .lock(Entity(base: base("front-lock", "Front door", "Entry"), state: Lock(state: "locked"))),
             .cover(Entity(base: base("garage", "Garage door", "Garage"), state: Cover(coverClass: "garage", state: "closed", position: 0, canStop: true, canSetPosition: false))),
+            .cover(Entity(base: base("bedroom-blinds", "Blinds", "Bedroom"), state: Cover(coverClass: "blind", state: "closed", position: 0, canStop: true, canSetPosition: true))),
             .binarySensor(Entity(base: base("back-door", "Back door", "Kitchen"), state: BinarySensor(sensorClass: "door", active: false))),
             .binarySensor(Entity(base: base("bedroom-window", "Bedroom window", "Bedroom"), state: BinarySensor(sensorClass: "window", active: true))),
             .binarySensor(Entity(base: base("hall-motion", "Hallway motion", "Entry"), state: BinarySensor(sensorClass: "motion", active: false))),
@@ -88,6 +89,7 @@ final class DemoHome {
         let night = [
             tile("scene:good-night", "scene", TileSize(4, 1)), tile("front-lock", "lock", TileSize(2, 2)), tile("garage", "cover", TileSize(2, 2)),
             tile("bedside", "light", TileSize(1, 2)), tile("porch", "light", TileSize(1, 1)), tile("bedroom-window", "binary_sensor", TileSize(2, 1)),
+            tile("bedroom-blinds", "cover", TileSize(2, 1)),
         ]
         templates = [
             LayoutTemplate(id: "home", name: "Home", description: "Front door, climate, and garage up top, lights in the middle", tiles: layout, usable: true),
