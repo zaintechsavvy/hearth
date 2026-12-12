@@ -35,8 +35,11 @@ struct HoldThenDrag: UIGestureRecognizerRepresentable {
             if recognizer.state == .began { context.coordinator.start = point }
             let start = context.coordinator.start
             changed(Value(location: context.converter.localLocation, translation: CGSize(width: point.x - start.x, height: point.y - start.y)))
-        case .ended, .cancelled:
+        case .ended:
             ended()
+        case .cancelled:
+            // Turning the recognizer off mid-touch cancels it inside a view update, which must not change state.
+            Task { ended() }
         default:
             break
         }
