@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// People, the robot vacuum, the alarm, shopping lists, leak sensors, reading charts, energy, and announcements.
+/// People, the robot vacuum, the alarm, shopping lists, leak sensors, reading charts, energy, device health, and announcements.
 struct GadgetTile: View {
-    static let kinds: Set<String> = ["people", "energy", "announce"]
+    static let kinds: Set<String> = ["people", "energy", "announce", "health"]
     let tile: Tile
     let device: Device?
 
@@ -27,6 +27,7 @@ struct GadgetTile: View {
             switch tile.kind {
             case "people": PeopleTile(tile: tile)
             case "energy": EnergyTile(tile: tile)
+            case "health": HealthTile(tile: tile)
             default: AnnounceTile(tile: tile)
             }
         }
@@ -49,6 +50,7 @@ struct GadgetSheet: View {
             switch tile.kind {
             case "people": PeopleControls()
             case "energy": EnergyControls(tile: tile)
+            case "health": HealthControls()
             default: AnnounceForm(tile: tile).padding(.top, 8)
             }
         }

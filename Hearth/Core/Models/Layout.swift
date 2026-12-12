@@ -30,6 +30,20 @@ struct PhoneTemplate: Codable, Hashable, Sendable {
     var variant: String?
 }
 
+/// When a tile shows: while a device is in a state, or past a number for `above` and `below`, and only on one kind of screen.
+struct TileWhen: Codable, Hashable, Sendable {
+    struct Rule: Codable, Hashable, Sendable {
+        var id: String
+        var state: String
+        var value: Double?
+
+        private enum CodingKeys: String, CodingKey { case id, state = "is", value }
+    }
+
+    var device: Rule?
+    var screen: String?
+}
+
 struct Cell: Codable, Hashable, Sendable {
     var column: Int
     var row: Int
@@ -47,9 +61,10 @@ struct SavedTile: Codable, Hashable, Sendable {
     var hidden: Bool?
     var options: TileOptions?
     var phone: PhoneTemplate?
+    var when: TileWhen?
     var at: [String: Cell]?
 
-    private enum Key: String, CodingKey { case id, kind, link, size, icon, color, label, hidden, options, phone, at }
+    private enum Key: String, CodingKey { case id, kind, link, size, icon, color, label, hidden, options, phone, when, at }
 
     /// `link` is written even when null: the server's schema requires it on every tile.
     func encode(to encoder: any Encoder) throws {
@@ -64,6 +79,7 @@ struct SavedTile: Codable, Hashable, Sendable {
         try c.encodeIfPresent(hidden, forKey: .hidden)
         if let options, !options.isEmpty { try c.encode(options, forKey: .options) }
         try c.encodeIfPresent(phone, forKey: .phone)
+        try c.encodeIfPresent(when, forKey: .when)
         if let at, !at.isEmpty { try c.encode(at, forKey: .at) }
     }
 }
@@ -79,10 +95,11 @@ struct Tile: Hashable, Sendable, Identifiable {
     var label: String?
     var options: TileOptions
     var phone: PhoneTemplate?
+    var when: TileWhen?
     var at: [String: Cell]
 
     var saved: SavedTile {
-        SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, phone: phone, at: at)
+        SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, phone: phone, when: when, at: at)
     }
 
     static func new(kind: String, link: String?, size: TileSize) -> Tile {
@@ -147,6 +164,7 @@ enum DashboardLayout {
         "energy": options([("2x2", "Today"), ("4x2", "With chart")]),
         "people": options([("2x1", "Card"), ("2x2", "Large"), ("4x1", "Wide")]),
         "activity": options([("2x2", "Card"), ("2x3", "Tall"), ("4x2", "Wide")]),
+        "health": options([("2x2", "Card"), ("2x3", "Tall"), ("4x2", "Wide")]),
         "appliances": options([("2x1", "Card"), ("2x2", "Large"), ("4x1", "Wide")]),
         "announce": options([("2x2", "Card"), ("4x2", "Wide")]),
         "departures": options([("2x2", "Next few"), ("2x3", "List"), ("4x2", "Board")]),
@@ -158,7 +176,7 @@ enum DashboardLayout {
         "lock": ("lock", "blue"), "cover": ("garage", "graphite"), "binary_sensor": ("door-closed", "orange"), "leak": ("droplets", "blue"),
         "sensor": ("gauge", "teal"), "camera": ("camera", "graphite"), "event": ("bell-ring", "rose"), "scene": ("clapperboard", "violet"),
         "person": ("user", "blue"), "vacuum": ("circle-dot", "teal"), "alarm": ("siren", "rose"), "todo": ("shopping-cart", "green"),
-        "media_player": ("music", "rose"), "energy": ("zap", "amber"), "people": ("users", "blue"), "activity": ("activity", "graphite"),
+        "media_player": ("music", "rose"), "energy": ("zap", "amber"), "people": ("users", "blue"), "activity": ("activity", "graphite"), "health": ("battery", "green"),
         "appliances": ("washing-machine", "blue"), "announce": ("megaphone", "violet"), "departures": ("bus", "green"), "weather": ("sun", "blue"),
         "calendar": ("calendar", "rose"), "reminders": ("list-checks", "amber"), "clock": ("clock", "graphite"), "bins": ("recycle", "green"),
         "medications": ("pill", "rose"), "countdown": ("hourglass", "violet"), "notes": ("sticky-note", "amber"), "wifi": ("wifi", "blue"),
@@ -168,7 +186,7 @@ enum DashboardLayout {
     /// Ports `KIND_INFO`'s names for the widgets, which link to nothing.
     static let widgets: [(kind: String, label: String, icon: String)] = [
         ("weather", "Weather", "sun"), ("calendar", "Calendar", "calendar"), ("reminders", "Reminders", "list-checks"), ("clock", "Clock", "clock"),
-        ("activity", "Activity", "activity"), ("people", "Who's home", "users"), ("energy", "Energy", "zap"), ("bins", "Bins", "trash"),
+        ("activity", "Activity", "activity"), ("health", "Device health", "battery"), ("people", "Who's home", "users"), ("energy", "Energy", "zap"), ("bins", "Bins", "trash"),
         ("medications", "Medications", "pill"), ("countdown", "Countdown", "hourglass"), ("notes", "Notes", "sticky-note"), ("wifi", "Wi-Fi", "wifi"),
         ("timers", "Timers", "timer"), ("plants", "Plants", "sprout"), ("packages", "Packages", "package"), ("appliances", "Appliances", "washing-machine"),
         ("announce", "Announce", "megaphone"), ("departures", "Departures", "bus"),
@@ -181,7 +199,7 @@ enum DashboardLayout {
         case "lock", "event", "scene", "weather", "clock", "vacuum", "alarm", "people", "appliances", "countdown", "timers", "wifi", "leak": TileSize(2, 1)
         case "calendar", "reminders", "todo": TileSize(2, 3)
         case "bins", "media_player": TileSize(4, 1)
-        case "energy", "announce", "departures", "activity", "medications", "notes", "plants", "packages": TileSize(2, 2)
+        case "energy", "announce", "departures", "activity", "health", "medications", "notes", "plants", "packages": TileSize(2, 2)
         case "cover": adjustable ? TileSize(1, 2) : TileSize(2, 1)
         case "switch", "sensor", "binary_sensor": TileSize(1, 1)
         default: adjustable ? TileSize(1, 2) : TileSize(1, 1)
@@ -206,7 +224,7 @@ enum DashboardLayout {
             var size = entry.size
             if let allowed = sizeOptions[resolved], !allowed.contains(where: { $0.size == size }) { size = defaultSize(resolved, adjustable: device?.hasLevel ?? false) }
             let phone = entry.phone.flatMap { phone in sizeOptions[resolved]?.contains { $0.size == phone.size } == true ? phone : nil }
-            return Tile(id: entry.id, kind: resolved, link: link, size: size, icon: entry.icon, color: entry.color, label: entry.label, options: entry.options ?? [:], phone: phone, at: entry.at ?? [:])
+            return Tile(id: entry.id, kind: resolved, link: link, size: size, icon: entry.icon, color: entry.color, label: entry.label, options: entry.options ?? [:], phone: phone, when: entry.when, at: entry.at ?? [:])
         }
     }
 }
@@ -221,6 +239,14 @@ enum Placement {
             guard cell.column >= 0, cell.row >= 0, cell.column + span.columns <= columns else { return false }
             for row in cell.row..<(cell.row + span.rows) where row < taken.count {
                 for column in cell.column..<(cell.column + span.columns) where taken[row][column] { return false }
+            }
+            return true
+        }
+
+        func covers(_ cell: Cell, _ span: TileSize) -> Bool {
+            guard cell.row + span.rows <= taken.count else { return false }
+            for row in cell.row..<(cell.row + span.rows) {
+                for column in cell.column..<(cell.column + span.columns) where column >= columns || !taken[row][column] { return false }
             }
             return true
         }
@@ -315,6 +341,35 @@ enum Placement {
         page < starts.count ? starts[page] : (starts.last ?? 0) + (page - starts.count + 1) * rows
     }
 
+    /// Ports `collapse`: the cells without the `hidden` tiles. In reading order, each tile left moves up its column, then
+    /// left along its row, into cells a hidden or moved tile gave up, and a row left empty closes. A gap left on purpose stays.
+    static func collapse(_ cells: [String: Cell], spans: [String: TileSize], columns: Int, hidden: Set<String>) -> [String: Cell] {
+        guard cells.keys.contains(where: hidden.contains) else { return cells }
+        let span = { (id: String) in within(spans[id] ?? TileSize(1, 1), columns) }
+        var used = Board(columns: columns)
+        for (id, cell) in cells { used.take(cell, span(id)) }
+        var next = cells.filter { !hidden.contains($0.key) }
+        func overlaps(_ a: Cell, _ one: TileSize, _ b: Cell, _ two: TileSize) -> Bool {
+            a.column < b.column + two.columns && b.column < a.column + one.columns && a.row < b.row + two.rows && b.row < a.row + one.rows
+        }
+        for id in next.keys.sorted(by: { order(next[$0]!, next[$1]!) }) {
+            let size = span(id)
+            func free(_ cell: Cell) -> Bool {
+                used.covers(cell, size) && next.allSatisfy { $0.key == id || !overlaps(cell, size, $0.value, span($0.key)) }
+            }
+            guard var at = next[id] else { continue }
+            while at.row > 0, free(Cell(column: at.column, row: at.row - 1)) { at.row -= 1 }
+            while at.column > 0, free(Cell(column: at.column - 1, row: at.row)) { at.column -= 1 }
+            next[id] = at
+        }
+        func rows(_ map: [String: Cell]) -> Set<Int> { Set(map.flatMap { id, cell in cell.row..<(cell.row + span(id).rows) }) }
+        let after = rows(next)
+        for row in rows(cells).subtracting(after).sorted(by: >) {
+            for (id, cell) in next where cell.row > row { next[id] = Cell(column: cell.column, row: cell.row - 1) }
+        }
+        return next
+    }
+
     /// Reading order, top row first.
     static func order(_ a: Cell, _ b: Cell) -> Bool { a.row != b.row ? a.row < b.row : a.column < b.column }
 
@@ -349,7 +404,7 @@ enum PhoneLayout {
     ]
     private static let lists: Set<String> = [
         "activity", "calendar", "reminders", "todo", "timers", "medications", "plants", "packages", "departures", "bins", "appliances", "notes",
-        "people", "announce", "energy", "wifi",
+        "people", "announce", "energy", "wifi", "health",
     ]
     private static let cramped: [String: Set<String>] = [
         "leak": ["2x1"], "clock": ["2x2"], "countdown": ["2x2"], "vacuum": ["2x2"], "media_player": ["2x2"],

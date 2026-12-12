@@ -107,6 +107,10 @@ final class DashboardEditor {
         update(id) { $0.options[key] = value }
     }
 
+    func setWhen(_ id: String, _ when: TileWhen?) {
+        update(id) { $0.when = when?.device == nil && when?.screen == nil ? nil : when }
+    }
+
     func relink(_ id: String, to link: String) {
         update(id) { $0.link = link }
     }

@@ -8,6 +8,12 @@ struct DeviceBase: Codable, Hashable, Sendable {
     var available: Bool
     var changedAt: String?
     var quiet: Bool?
+    /// A settings or diagnostic entity, or one hidden in its source.
+    var isAuxiliary: Bool?
+    /// Its battery in percent, when the integration reports one on the device itself.
+    var batteryLevel: Double?
+
+    private enum CodingKeys: String, CodingKey { case id, integrationId, name, room, available, changedAt, quiet, isAuxiliary = "auxiliary", batteryLevel = "battery" }
 }
 
 /// One device kind's own fields, decoded from the same JSON object as its `DeviceBase`.

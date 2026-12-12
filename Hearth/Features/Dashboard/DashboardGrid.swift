@@ -78,6 +78,8 @@ struct DashboardGrid: View {
     /// Set on a tablet: rows past a page's height go onto the pages to its right.
     var paging: GridPaging?
     @Binding var pages: Int
+    /// Tiles whose Show when does not hold: left out and closed up, or dimmed and marked while editing.
+    var hidden: Set<String> = []
     @State private var width: CGFloat = 0
 
     private var step: CGSize {
@@ -85,13 +87,16 @@ struct DashboardGrid: View {
         return CGSize(width: column + metrics.gap, height: column * metrics.rowScale + metrics.gap)
     }
 
-    private var shown: [Tile] { phone ? PhoneLayout.tiles(tiles) : tiles }
     private func span(_ tile: Tile) -> TileSize { phone ? PhoneLayout.span(tile) : tile.size }
 
     var body: some View {
-        let shown = shown
-        let origin = Placement.arrange(shown, columns: metrics.columns, placed: placed && !phone, span: span)
-        let spans = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, span($0)) })
+        let all = phone ? PhoneLayout.tiles(tiles) : tiles
+        let gone = editor == nil ? hidden : []
+        let shown = gone.isEmpty ? all : all.filter { !gone.contains($0.id) }
+        let spans = Dictionary(uniqueKeysWithValues: all.map { ($0.id, span($0)) })
+        let origin = placed && !phone
+            ? Placement.collapse(Placement.arrange(all, columns: metrics.columns, placed: true, span: span), spans: spans, columns: metrics.columns, hidden: gone)
+            : Placement.arrange(shown, columns: metrics.columns, placed: false, span: span)
         let cells = editor?.preview ?? origin
         let settling = editor?.settling ?? [:]
         let filled = paging.map { Placement.pages(origin, spans: spans, rows: $0.rows) } ?? [0]
@@ -116,6 +121,7 @@ struct DashboardGrid: View {
                         .layoutValue(key: GridCell.self, value: local(at))
                         .layoutValue(key: GridPage.self, value: page(at))
                         .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                        .opacity(editor != nil && hidden.contains(tile.id) && editor?.dragging != tile.id ? 0.45 : 1)
                         .zIndex(editor?.dragging == tile.id ? 1000 : settling[tile.id] ?? 0)
                         .transition(.opacity)
                 }
@@ -128,6 +134,7 @@ struct DashboardGrid: View {
                     ForEach(shown) { tile in
                         let at = cells[tile.id] ?? Cell(column: 0, row: 0)
                         TileCorner(tile: tile, editor: editor)
+                            .overlay(alignment: .bottomLeading) { if hidden.contains(tile.id), editor.dragging != tile.id { HiddenNowMark() } }
                             .layoutValue(key: GridCell.self, value: local(at))
                             .layoutValue(key: GridPage.self, value: page(at))
                             .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
@@ -194,5 +201,18 @@ struct TileView: View, Equatable {
         } else {
             PlaceholderTile(tile: tile, device: nil)
         }
+    }
+}
+
+/// Marks a tile, while editing, whose Show when does not hold right now.
+private struct HiddenNowMark: View {
+    var body: some View {
+        Label("Hidden now", systemImage: "eye.slash")
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .glassEffect(.regular, in: .capsule)
+            .padding(8)
+            .allowsHitTesting(false)
     }
 }

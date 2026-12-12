@@ -30,6 +30,7 @@ struct TileSettingsSheet: View {
                         }
                         if tile.kind == "camera" { section("Video") { video(tile) } }
                         if let device { section("On this tile") { onTile(tile, device: device) } }
+                        section("Show When") { showWhen(tile) }
                         remove(title)
                     }
                     .padding(20)
@@ -100,6 +101,24 @@ struct TileSettingsSheet: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
         }
+    }
+
+    private func showWhen(_ tile: Tile) -> some View {
+        NavigationLink {
+            ShowWhenPicker(tileId: tileId, editor: editor, snapshot: snapshot)
+        } label: {
+            HStack(spacing: 12) {
+                Text(ShowWhenPicker.summary(tile.when, in: snapshot)).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(2)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+        .accessibilityIdentifier("show-when")
     }
 
     private func linkedName(_ tile: Tile) -> String? {
