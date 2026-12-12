@@ -34,13 +34,12 @@ struct AccountSettings: View {
             Section {
                 DestructiveButton(title: store.isDemo ? "Leave Demo Home" : "Sign Out", question: store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?",
                                   message: store.isDemo ? "Changes you made to it are not kept." : nil, confirm: store.isDemo ? "Leave" : "Sign Out") { await app.signOut() }
-                    .frame(maxWidth: .infinity)
             } footer: {
                 if store.isDemo { GlassFooter("Sign in to your own Hearth to manage an account.") }
             }
             if !store.isDemo {
                 Section {
-                    Button("Delete Account", role: .destructive) { deleting = true }.frame(maxWidth: .infinity)
+                    Button("Delete Account", role: .destructive) { deleting = true }
                 }
             }
         }
