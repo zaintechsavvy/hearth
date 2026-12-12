@@ -286,7 +286,7 @@ final class OnDeviceAssistant {
         }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
-        let named = names.isEmpty ? devices.map(\.name) : names
+        let named = devices.isEmpty ? names : devices.map(\.name)
         doing = Self.doing(action, ListFormatter.localizedString(byJoining: named), value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }, from: devices)
         guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
         return await apply(devices, action, value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }).joined(separator: " ")
@@ -311,6 +311,7 @@ final class OnDeviceAssistant {
                 until = try await timer(device, on: !on, after: seconds)
             } catch {
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+                if Self.outdated(error) { return [Self.updateServer] }
                 lines.append("Nothing changed: \(device.name) could not get a timer to turn \(on ? "off" : "on") again. \(error.localizedDescription)")
                 continue
             }
@@ -345,12 +346,18 @@ final class OnDeviceAssistant {
                 scheduled.append(device.name)
             } catch {
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
-                failures.append("I couldn't set a timer for \(device.name). \(error.localizedDescription)")
+                let failure = Self.outdated(error) ? Self.updateServer : "I couldn't set a timer for \(device.name). \(error.localizedDescription)"
+                if !failures.contains(failure) { failures.append(failure) }
             }
         }
         let done = scheduled.isEmpty ? [] : ["I'll turn \(verb) \(ListFormatter.localizedString(byJoining: scheduled)) in \(Self.words(seconds))."]
         return (done + failures).joined(separator: " ")
     }
+
+    private static let updateServer = "Your Hearth server needs updating before timers work."
+
+    /// A server from before `switchLater`, which answers that the action is not known.
+    private static func outdated(_ error: Error) -> Bool { (error as? APIError)?.status == 404 }
 
     /// Switches a device once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
     /// here in the demo, returning when it will.
