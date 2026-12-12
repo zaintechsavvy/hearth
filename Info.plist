@@ -33,6 +33,10 @@
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hearth listens while you ask it something aloud, and turns what you say into text on this device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Hearth turns what you say to Ask Hearth into text on this device.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hearth connects to the Hearth server on your home network.</string>
 </dict>

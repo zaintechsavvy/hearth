@@ -26,6 +26,10 @@ final class LiveActivityCenter {
         let running = Set(timers.map(\.item.id))
         for activity in activities(.timer) where previousTimers.contains(activity.attributes.sourceId) && !running.contains(activity.attributes.sourceId) { end(activity) }
         previousTimers = running
+        for activity in activities(.fanTimer) {
+            guard let device = snapshot.device(activity.attributes.sourceId), device.kind != "thermostat" else { continue }
+            if !device.isOn || activity.content.state.endsAt.map({ $0 <= Date() }) ?? true { end(activity) }
+        }
         for activity in activities(.doorbell) where Date().timeIntervalSince(activity.content.state.since) > Self.doorbellShown { end(activity) }
     }
 
@@ -60,6 +64,18 @@ final class LiveActivityCenter {
               let before = previous?.device(base.id), case .event(let earlier) = before, earlier.last != last else { return }
         if let current = activity(.doorbell, base.id) { end(current) }
         start(HearthActivity(kind: .doorbell, sourceId: base.id, name: base.name), .init(state: "Rang", since: rang), stale: rang.addingTimeInterval(Self.doorbellShown))
+    }
+
+    /// A light, switch or fan on a timer from Ask Hearth, counting down like a thermostat's fan timer until it turns off.
+    static func deviceTimer(_ device: Device, until: Date) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let content = ActivityContent(state: HearthActivity.ContentState(state: "Running", since: Date(), endsAt: until), staleDate: until)
+        if let current = Activity<HearthActivity>.activities.first(where: { $0.attributes.kind == .fanTimer && $0.attributes.sourceId == device.id }) {
+            let id = current.id
+            Task { await find(id)?.update(content) }
+        } else {
+            _ = try? Activity.request(attributes: HearthActivity(kind: .fanTimer, sourceId: device.id, name: device.name), content: content, pushType: nil)
+        }
     }
 
     func start(_ attributes: HearthActivity, _ state: HearthActivity.ContentState, stale: Date? = nil) {
