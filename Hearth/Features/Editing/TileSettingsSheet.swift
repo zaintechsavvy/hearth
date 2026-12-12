@@ -106,7 +106,7 @@ struct TileSettingsSheet: View {
         guard let link = tile.link else { return nil }
         if link.hasPrefix("scene:") { return snapshot.scenes.first { "scene:\($0.id)" == link }?.name }
         if link.hasPrefix("camera:") { return snapshot.cameras.first { "camera:\($0.id)" == link }?.name }
-        if let id = HomeKitCameras.id(link) { return HomeKitCameras.shared.camera(id)?.name ?? "Apple Home camera" }
+        if let id = HomeKitCameras.id(link), snapshot.device(link) == nil { return HomeKitCameras.shared.camera(id)?.name ?? "Apple Home camera" }
         return snapshot.device(link)?.name
     }
 

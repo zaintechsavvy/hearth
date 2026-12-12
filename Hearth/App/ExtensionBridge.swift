@@ -16,6 +16,7 @@ struct ExtensionBridge: ViewModifier {
         content
             .task(id: ObjectIdentifier(store)) {
                 HomeService.store = store
+                HomeKitDevices.shared.attach(store)
                 collect()
                 await Push.register()
                 #if DEBUG
