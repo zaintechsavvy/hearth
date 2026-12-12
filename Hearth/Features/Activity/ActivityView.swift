@@ -83,7 +83,7 @@ struct ActivityView: View {
                 .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
             }
-            .background { Wallpaper(background: app.background, photo: app.photo, blur: 6) }
+            .background { Wallpaper(background: app.background, photo: app.photo, blur: 48) }
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
             .refreshes { await load(more: false) }

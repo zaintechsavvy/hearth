@@ -158,6 +158,7 @@ private struct SettingsRoot: View {
         }
         .labelStyle(OutlineLabel())
         .listSectionSpacing(Space.l)
+        .contentMargins(.top, Space.xxs, for: .scrollContent)
         .calmChange(groups)
     }
 }

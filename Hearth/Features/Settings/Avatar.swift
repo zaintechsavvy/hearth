@@ -1,35 +1,19 @@
 import SwiftUI
 
-/// A generated avatar in the manner of Boring Avatars: shapes and gradients from a small calm palette, drawn from a
-/// person's name so they always get the same one until they choose a style or shuffle its colours.
-enum AvatarStyle: String, CaseIterable, Identifiable {
-    case marble, beam
-
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-}
-
-/// A chosen style and colour shuffle, kept on this device under `avatar.<id>` as `style:seed`.
+/// A colour shuffle for a generated Marble avatar, kept on this device under `avatar.<id>` as `marble:seed`. A style no longer
+/// offered, such as Beam, keeps its seed and draws as Marble.
 struct AvatarChoice: Equatable {
-    var style: AvatarStyle
     var seed: Int
 
     static func key(_ id: String) -> String { "avatar.\(id)" }
 
-    init(style: AvatarStyle, seed: Int) {
-        self.style = style
-        self.seed = seed
+    init(seed: Int) { self.seed = seed }
+
+    init(stored: String) {
+        seed = stored.split(separator: ":").last.flatMap { Int($0) } ?? 0
     }
 
-    /// The stored choice, Marble for a style no longer offered, or the one the name picks.
-    init(stored: String, name: String) {
-        let parts = stored.split(separator: ":")
-        let hash = Avatar.hash(name)
-        style = parts.first.map { AvatarStyle(rawValue: String($0)) ?? .marble } ?? AvatarStyle.allCases[Int(hash % UInt64(AvatarStyle.allCases.count))]
-        seed = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
-    }
-
-    var stored: String { "\(style.rawValue):\(seed)" }
+    var stored: String { "marble:\(seed)" }
 }
 
 /// A person's avatar, as they chose it on this device when `id` is theirs, otherwise as their name picks it.
@@ -43,7 +27,7 @@ struct Avatar: View {
     }
 
     var body: some View {
-        AvatarArt(name: name, choice: AvatarChoice(stored: stored, name: name))
+        AvatarArt(name: name, choice: AvatarChoice(stored: stored))
     }
 
     /// FNV-1a, so the same name draws the same avatar on every launch and device.
@@ -74,46 +58,14 @@ struct AvatarArt: View {
     }
 
     @ViewBuilder private func art(_ colors: [Color], _ turns: [Double], _ side: CGFloat) -> some View {
-        switch choice.style {
-        case .marble:
-            colors[0]
-            ForEach(1..<4, id: \.self) { index in
-                Ellipse()
-                    .fill(colors[index])
-                    .frame(width: side * 0.9, height: side * 0.45)
-                    .rotationEffect(.degrees(turns[index] * 360))
-                    .offset(x: side * (turns[index] - 0.5) * 0.7, y: side * (turns[(index + 1) % 4] - 0.5) * 0.7)
-                    .blur(radius: side * 0.12)
-            }
-        case .beam:
-            let tilt = (turns[0] - 0.5) * 50
-            colors[0]
-            RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
-                .fill(colors[1])
-                .frame(width: side * 0.78, height: side * 0.78)
-                .rotationEffect(.degrees(tilt))
-                .offset(x: side * (turns[1] - 0.5) * 0.2, y: side * 0.06)
-            VStack(spacing: side * 0.07) {
-                HStack(spacing: side * 0.15) {
-                    Capsule().frame(width: side * 0.055, height: side * 0.08)
-                    Capsule().frame(width: side * 0.055, height: side * 0.08)
-                }
-                Smile()
-                    .stroke(style: StrokeStyle(lineWidth: side * 0.04, lineCap: .round))
-                    .frame(width: side * (0.14 + turns[2] * 0.06), height: side * 0.05)
-            }
-            .foregroundStyle(Color(hex: "#2d2a32").opacity(0.75))
-            .rotationEffect(.degrees(tilt * 0.6))
-            .offset(x: side * (turns[1] - 0.5) * 0.2, y: side * 0.08)
-        }
-    }
-}
-
-private struct Smile: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.minY + rect.height * 2))
+        colors[0]
+        ForEach(1..<4, id: \.self) { index in
+            Ellipse()
+                .fill(colors[index])
+                .frame(width: side * 0.9, height: side * 0.45)
+                .rotationEffect(.degrees(turns[index] * 360))
+                .offset(x: side * (turns[index] - 0.5) * 0.7, y: side * (turns[(index + 1) % 4] - 0.5) * 0.7)
+                .blur(radius: side * 0.12)
         }
     }
 }
