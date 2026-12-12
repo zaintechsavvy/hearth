@@ -168,6 +168,9 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
             try await trigger.enable(true)
         } catch {
             await remove([name], from: home)
+            if let error = error as? HMError, [.noHomeHub, .noCompatibleHomeHub].contains(error.code) {
+                throw APIError(status: 503, message: "Timers for Apple Home devices need a home hub, such as an Apple TV or HomePod, set up in the Home app.")
+            }
             throw error
         }
         Task { [weak self] in

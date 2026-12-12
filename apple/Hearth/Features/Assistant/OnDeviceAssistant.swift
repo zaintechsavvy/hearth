@@ -70,7 +70,8 @@ final class OnDeviceAssistant {
             You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
             run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
             anything is doing. Answer only what was asked, in one short sentence from what the tools return, and never \
-            mention other devices. If a tool says to confirm, say it is ready to confirm below.
+            mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
+            If a tool says to confirm, say it is ready to confirm below.
             Devices by room:
             \(rooms.joined(separator: "\n"))
             Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
@@ -81,13 +82,14 @@ final class OnDeviceAssistant {
     // MARK: Commands without the model
 
     /// "Turn off the kitchen lights", "lock the front door", "dim the lamp to 30%", "set the bedroom to 21", "run good
-    /// night", "is the front door locked": when the words name something in the home, it acts or answers without a
+    /// night", "is the front door locked", "in 5 minutes turn off the fan": when the words name something in the home, it acts or answers without a
     /// round trip to the model.
     private func command(_ question: String) async -> String? {
         let words = Self.words(question)
         var line = Self.line(words)
         if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(Array(words.drop { Self.filler.contains($0) })) { return answer }
+        if let delay = Self.delay(in: &line) { return await later(line, after: delay) }
         let seconds = Self.duration(in: &line)
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
@@ -129,6 +131,7 @@ final class OnDeviceAssistant {
     private func guess(_ question: String) -> String? {
         let words = Self.words(question)
         var line = Self.line(words)
+        if Self.delay(in: &line) != nil { return "Setting a timer…" }
         let seconds = Self.duration(in: &line)
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) { return Self.doing(String(match.1), String(match.2), value: nil, for: seconds) }
         if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) { return Self.doing(String(match.2), String(match.1), value: nil, for: seconds) }
@@ -151,14 +154,28 @@ final class OnDeviceAssistant {
 
     /// Takes "for 10 minutes", "for an hour" or "for half an hour" off the end of `line`, as seconds.
     private static func duration(in line: inout String) -> Int? {
-        guard let match = line.wholeMatch(of: /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/) else { return nil }
-        let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty five": 45]
-        let unit = match.3.hasPrefix("h") ? 3600.0 : match.3.hasPrefix("m") ? 60 : 1
-        let count = match.2.hasPrefix("half") ? 0.5 : Double(Int(match.2) ?? numbers[String(match.2)] ?? 0)
-        let seconds = Int(count * unit)
-        guard seconds > 0, seconds <= 12 * 3600 else { return nil }
+        guard let match = line.wholeMatch(of: /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/),
+              let seconds = seconds(match.2, match.3) else { return nil }
         line = String(match.1)
         return seconds
+    }
+
+    /// Takes "in 5 minutes", "after an hour" or "10 minutes from now" out of `line`, before or after the command, as seconds.
+    private static func delay(in line: inout String) -> Int? {
+        guard let match = line.firstMatch(of: /(?:^| )(?:(?:in|after) (?:exactly |about |around |roughly |just )?(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)(?: from now)?|(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?) from now)(?: and| then)?(?= |$)/),
+              let count = match.1 ?? match.3, let unit = match.2 ?? match.4, let seconds = seconds(count, unit) else { return nil }
+        line.removeSubrange(match.range)
+        line = line.trimmingCharacters(in: .whitespaces)
+        return seconds
+    }
+
+    private static func seconds(_ count: Substring, _ unit: Substring) -> Int? {
+        let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15,
+                       "twenty": 20, "thirty": 30, "forty": 40, "forty five": 45, "sixty": 60, "ninety": 90]
+        let scale = unit.hasPrefix("h") ? 3600.0 : unit.hasPrefix("m") ? 60 : 1
+        let value = count.hasPrefix("half") ? 0.5 : Double(Int(count) ?? numbers[String(count)] ?? 0)
+        let seconds = Int(value * scale)
+        return seconds > 0 && seconds <= 12 * 3600 ? seconds : nil
     }
 
     private static func words(_ seconds: Int) -> String {
@@ -225,9 +242,14 @@ final class OnDeviceAssistant {
         }
     }
 
-    fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?) async -> String {
+    fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?, after delay: Int?) async -> String {
         let kinds = Self.kinds(action)
         var devices = names.flatMap { resolve($0, kinds: kinds) }
+        if let delay {
+            guard ["on", "off"].contains(action) else { return "Nothing changed: only switching on or off can wait." }
+            guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", ")). Nothing changed." }
+            return await schedule(devices, on: action == "on", after: min(12 * 3600, max(1, delay)))
+        }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
         let named = names.isEmpty ? devices.map(\.name) : names
@@ -249,34 +271,66 @@ final class OnDeviceAssistant {
             default: nil
             }
             guard let command else { lines.append("\(device.name) cannot do that."); continue }
+            guard let seconds, case .power(let on) = command else { lines.append(await send(device, command)); continue }
+            let until: Date
+            do {
+                until = try await timer(device, on: !on, after: seconds)
+            } catch {
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+                lines.append("Nothing changed: \(device.name) could not get a timer to turn \(on ? "off" : "on") again. \(error.localizedDescription)")
+                continue
+            }
             let line = await send(device, command)
-            guard let seconds, case .power(let on) = command, actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
-            lines.append(line + " " + (await switchLater(device, on: !on, after: seconds)))
+            guard actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
+            if on { LiveActivityCenter.deviceTimer(device, until: until) }
+            lines.append(line + " It turns \(on ? "off" : "on") in \(Self.words(seconds)).")
         }
         return lines
     }
 
-    /// Switches a device back once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
-    /// here in the demo. Turning something off later shows the countdown as a Live Activity.
-    private func switchLater(_ device: Device, on: Bool, after seconds: Int) async -> String {
-        var until = Date().addingTimeInterval(Double(seconds))
-        do {
-            if device.isHomeKit {
-                until = try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds)
-            } else if store.isDemo {
-                Task { [store] in
-                    try? await Task.sleep(for: .seconds(seconds))
-                    if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
-                }
-            } else {
-                try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
+    /// "In 5 minutes, turn off the fan": nothing changes now; the switch is left to a timer.
+    private func later(_ line: String, after seconds: Int) async -> String {
+        let parsed = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/).map { (String($0.1), String($0.2)) }
+            ?? line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
+        guard let (action, target) = parsed else { return "I can only turn lights, switches and fans on or off later." }
+        let devices = resolve(Self.bare(target), kinds: Self.kinds(action))
+        guard !devices.isEmpty else { return "I couldn't find \(Self.bare(target)) to turn \(action) later." }
+        return await schedule(devices, on: action == "on", after: seconds)
+    }
+
+    fileprivate func schedule(_ devices: [Device], on: Bool, after seconds: Int) async -> String {
+        let verb = on ? "on" : "off"
+        var scheduled: [String] = []
+        var failures: [String] = []
+        for device in Set(devices).sorted(by: { $0.name < $1.name }) {
+            doing = "Setting a timer for \(device.name)…"
+            do {
+                let until = try await timer(device, on: on, after: seconds)
+                if !on, device.isOn { LiveActivityCenter.deviceTimer(device, until: until) }
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "\(on ? "On" : "Off") in \(Self.words(seconds))", ok: true))
+                scheduled.append(device.name)
+            } catch {
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+                failures.append("I couldn't set a timer for \(device.name). \(error.localizedDescription)")
             }
-        } catch {
-            actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
-            return "It will not turn \(on ? "on" : "off") by itself: \(error.localizedDescription)"
         }
-        if !on { LiveActivityCenter.deviceTimer(device, until: until) }
-        return "It turns \(on ? "on" : "off") in \(Self.words(seconds))."
+        let done = scheduled.isEmpty ? [] : ["I'll turn \(verb) \(ListFormatter.localizedString(byJoining: scheduled)) in \(Self.words(seconds))."]
+        return (done + failures).joined(separator: " ")
+    }
+
+    /// Switches a device once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
+    /// here in the demo, returning when it will.
+    private func timer(_ device: Device, on: Bool, after seconds: Int) async throws -> Date {
+        if device.isHomeKit { return try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds) }
+        if store.isDemo {
+            Task { [store] in
+                try? await Task.sleep(for: .seconds(seconds))
+                if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
+            }
+        } else {
+            try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
+        }
+        return Date().addingTimeInterval(Double(seconds))
     }
 
     private func scene(named name: String) -> HearthScene? {
@@ -339,7 +393,7 @@ final class OnDeviceAssistant {
 
 private struct ControlTool: Tool {
     let name = "controlDevice"
-    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat; switches back after a duration if one is asked for."
+    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat; switches back after a duration, or switches only later, if asked."
     let assistant: OnDeviceAssistant
 
     @Generable
@@ -352,10 +406,12 @@ private struct ControlTool: Tool {
         var value: Double?
         @Guide(description: "For on or off with a duration, such as for 5 minutes, the seconds until it switches back (300)")
         var forSeconds: Int?
+        @Guide(description: "For on or off later, such as in 5 minutes, the seconds to wait (300); nothing changes until then")
+        var afterSeconds: Int?
     }
 
     @concurrent func call(arguments: Arguments) async throws -> String {
-        await assistant.control(arguments.devices, arguments.action, value: arguments.value, for: arguments.forSeconds)
+        await assistant.control(arguments.devices, arguments.action, value: arguments.value, for: arguments.forSeconds, after: arguments.afterSeconds)
     }
 }
 
