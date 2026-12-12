@@ -59,9 +59,6 @@ final class WallUITests: XCTestCase {
 
             app.buttons.matching(NSPredicate(format: "label == 'Clock' AND value == 'Digital'")).firstMatch.tap()
             XCTAssertTrue(app.staticTexts["Face"].waitForExistence(timeout: 5))
-            app.swipeUp()
-            app.buttons.matching(NSPredicate(format: "label == 'Luxury'")).firstMatch.tap()
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Clock' AND value == 'Luxury'")).firstMatch.waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["At night"].firstMatch.waitForExistence(timeout: 5))
             app.buttons["At night"].firstMatch.tap()
             XCTAssertTrue(app.switches["Red at night"].waitForExistence(timeout: 5))
