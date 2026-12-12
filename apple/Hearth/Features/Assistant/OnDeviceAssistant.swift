@@ -376,18 +376,19 @@ final class OnDeviceAssistant {
         }
     }
 
-    /// A device by its name, every device in a named room, or every device of a kind ("lights"), narrowed to `kinds`.
+    /// A device by its name, every device in a named room, or every device of a kind ("lights"), narrowed to `kinds`. Names
+    /// are split into words as the question is, so "Zain's fan" matches "zain s fan".
     func resolve(_ name: String, kinds: Set<String>?) -> [Device] {
         let devices = (store.snapshot?.devices ?? []).filter { kinds?.contains($0.kind) ?? true }
-        let terms = Search.terms(name)
+        let terms = Self.words(name)
         guard !terms.isEmpty else { return [] }
-        if let exact = devices.first(where: { Search.terms($0.name) == terms }) { return [exact] }
-        let room = devices.filter { Search.terms($0.room ?? "") == terms }
+        if let exact = devices.first(where: { Self.words($0.name) == terms }) { return [exact] }
+        let room = devices.filter { Self.words($0.room ?? "") == terms }
         if !room.isEmpty { return room }
         let mentioned = devices.filter { device in terms.contains { $0.hasPrefix(device.kind) } }
         let words = terms.filter { term in !["the", "all", "every"].contains(term) && !devices.contains { term.hasPrefix($0.kind) } }
         guard !words.isEmpty else { return mentioned }
-        return (mentioned.isEmpty ? devices : mentioned).filter { device in words.allSatisfy((Search.terms(device.name) + Search.terms(device.room ?? "")).contains) }
+        return (mentioned.isEmpty ? devices : mentioned).filter { device in words.allSatisfy((Self.words(device.name) + Self.words(device.room ?? "")).contains) }
     }
 }
 
