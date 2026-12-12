@@ -13,7 +13,7 @@ import { Slider } from "@/components/arc/slider/slider";
 import { WeekdayChoice } from "@/components/dashboard/household/choices";
 import { glassSheetClass } from "@/components/glass/glass";
 import { saveAutomation } from "@/lib/actions";
-import { summarize } from "@/lib/automations/logic";
+import { isPress, summarize } from "@/lib/automations/logic";
 import { commandKey, commandOptions, matchOptions } from "@/lib/automations/options";
 import type { Action, AutomationInput, Condition, StateMatch, Trigger } from "@/lib/automations/types";
 import type { Device } from "@/lib/devices/types";
@@ -166,7 +166,7 @@ function TriggerFields({ trigger, devices, byId, hasLocation, onChange }: { trig
         <>
           <DeviceSelect label="Device" devices={devices} value={trigger.deviceId} onChange={deviceId => { const device = byId.get(deviceId); if (device) onChange({ ...trigger, deviceId, match: matchOptions(device)[0].match }); }} />
           <MatchFields device={byId.get(trigger.deviceId)} match={trigger.match} onChange={match => onChange({ ...trigger, match })} />
-          {trigger.match.is !== "rang" && (
+          {!isPress(trigger.match) && (
             <Slider label="And stays that way for" value={trigger.forMinutes} min={0} max={60} step={1} format={value => value === 0 ? "Straight away" : `${value} min`} onValueChange={forMinutes => onChange({ ...trigger, forMinutes })} />
           )}
         </>
@@ -188,7 +188,7 @@ function ConditionFields({ condition, devices, byId, onChange }: { condition: Co
     );
   }
   const device = byId.get(condition.deviceId);
-  const options = device ? matchOptions(device).filter(option => option.match.is !== "rang") : [];
+  const options = device ? matchOptions(device).filter(option => !isPress(option.match)) : [];
   return (
     <div className={styles.inline}>
       <DeviceSelect label="Device" devices={devices} value={condition.deviceId} onChange={deviceId => { const next = byId.get(deviceId); if (next) onChange({ ...condition, deviceId, match: matchOptions(next)[0].match }); }} />

@@ -6,7 +6,7 @@ const days = z.array(z.number().int().min(0).max(6)).max(7).default([]);
 
 /** What a device should be: on, open, locked, a reading above a value, and so on. */
 export const stateMatch = z.discriminatedUnion("is", [
-  z.object({ is: z.enum(["on", "off", "open", "closed", "locked", "unlocked", "active", "clear", "rang", "offline"]) }),
+  z.object({ is: z.enum(["on", "off", "open", "closed", "locked", "unlocked", "active", "clear", "rang", "double", "long", "offline"]) }),
   z.object({ is: z.enum(["above", "below"]), value: z.number().min(-1000).max(100_000) }),
 ]);
 

@@ -144,12 +144,18 @@ export interface CameraDevice extends DeviceBase {
 }
 
 export type EventClass = "doorbell" | "button" | "motion" | "other";
+/** How a button was pressed. */
+export type Press = "single" | "double" | "long";
 
 export interface EventDevice extends DeviceBase {
   kind: "event";
   eventClass: EventClass;
   /** ISO time of the last event. */
   last: string | null;
+  /** How the last event pressed the button: null when it was not a press of its own, such as a release; absent when the integration does not say. */
+  press?: Press | null;
+  /** The presses the button reports, when the integration says. */
+  presses?: Press[];
   /** The camera chosen for a doorbell in Hearth, as a device id. */
   camera?: string;
   /** A doorbell whose call leaves out Listen (the speaker) or Talk (the microphone). */
