@@ -19,7 +19,6 @@ struct AccountSettings: View {
                             Text(account.email).font(.subheadline).foregroundStyle(.secondary)
                         }
                         .multilineTextAlignment(.center)
-                        .onBackground()
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Space.s)

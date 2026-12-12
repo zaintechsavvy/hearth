@@ -50,7 +50,7 @@ struct ActivityView: View {
                             .onBackground()
                             .transition(Motion.arrive)
                     } else if !loaded {
-                        SkeletonRows().padding(.horizontal, Space.m).padding(.vertical, Space.xxs).panel().transition(.opacity)
+                        SkeletonRows().padding(.horizontal, Space.m).padding(.vertical, Space.xxs).background { DayPanel() }.transition(.opacity)
                     }
                     ForEach(days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: Space.xs) {
@@ -67,7 +67,7 @@ struct ActivityView: View {
                             }
                             .padding(.horizontal, Space.m)
                             .padding(.vertical, Space.xxs)
-                            .panel()
+                            .background { DayPanel() }
                         }
                         .transition(Motion.arrive)
                     }
@@ -83,7 +83,7 @@ struct ActivityView: View {
                 .padding(.bottom, Space.xl)
                 .frame(maxWidth: .infinity)
             }
-            .background { Wallpaper(background: app.background, photo: app.photo) }
+            .background { Wallpaper(background: app.background, photo: app.photo, blur: 6) }
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
             .refreshes { await load(more: false) }
@@ -259,6 +259,16 @@ struct ActivityView: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// A day's frosted panel, thinner than the app's so more of the wallpaper shows through.
+private struct DayPanel: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = Radius.card()
+        shape.fill(.thinMaterial).overlay(shape.fill(Color.white.opacity(scheme == .light ? 0.3 : 0)))
     }
 }
 
