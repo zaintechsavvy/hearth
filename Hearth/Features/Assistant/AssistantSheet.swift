@@ -237,7 +237,7 @@ struct AssistantSheet: View {
 
     /// Unlocking and opening wait here for the same hold, or PIN, as the device's own card.
     private func confirmation(_ item: OnDeviceAssistant.Confirmation) -> some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(item.device.name).font(.subheadline).foregroundStyle(.secondary)
             if store.snapshot?.openMethod == "pin", !item.device.isHomeKit {
                 PinEntry(verb: item.command.actionWord) { pin in try await store.send(item.device, item.command, pin: pin) }
