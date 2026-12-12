@@ -104,7 +104,14 @@ struct AssistantSheet: View {
                         ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
                     }
                     ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
-                    if thinking, turns.last?.role == "user" { ThinkingOrb().padding(.leading, 4).id("thinking").transition(.scale(0.6).combined(with: .opacity)) }
+                    if thinking, turns.last?.role == "user" {
+                        HStack(spacing: 8) {
+                            ThinkingOrb(size: 32)
+                            Text("Thinking").foregroundStyle(.secondary)
+                        }
+                        .id("thinking")
+                        .transition(.opacity)
+                    }
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
                 .padding(.horizontal, 20)
