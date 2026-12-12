@@ -10,16 +10,16 @@ enum HomeService {
         if let snapshot = store?.snapshot { return snapshot }
         switch AppGroup.connection {
         case .server(let url):
-            if cached, let snapshot = AppGroup.cachedSnapshot() { return snapshot }
+            if cached, let snapshot = AppGroup.cachedSnapshot() { return SentCommands.apply(to: snapshot) }
             do {
                 let snapshot = try await client(url).home()
                 AppGroup.cache(snapshot)
-                return snapshot
+                return SentCommands.apply(to: snapshot)
             } catch let error as APIError where error.unauthorized {
                 throw error
             } catch {
                 guard let snapshot = AppGroup.cachedSnapshot() else { throw error }
-                return snapshot
+                return SentCommands.apply(to: snapshot)
             }
         case .demo:
             return AppGroup.cachedSnapshot() ?? DemoHome().snapshot
@@ -29,6 +29,16 @@ enum HomeService {
     }
 
     static func send(_ deviceId: String, _ command: DeviceCommand, pin: String? = nil) async throws {
+        SentCommands.record(command, for: deviceId)
+        do {
+            try await deliver(deviceId, command, pin: pin)
+        } catch {
+            SentCommands.forget(command, for: deviceId)
+            throw error
+        }
+    }
+
+    private static func deliver(_ deviceId: String, _ command: DeviceCommand, pin: String?) async throws {
         if let store, let device = store.snapshot?.device(deviceId) {
             try await store.send(device, command, pin: pin)
             return share(store)
