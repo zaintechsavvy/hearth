@@ -101,12 +101,12 @@ final class EditingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 3))
     }
 
-    func testHoldAndDragDimsALight() {
+    func testDragSidewaysDimsALight() {
         launch(page: "night")
         let lamp = tile("tile-bedside")
         let before = light("tile-bedside", named: "Bedside lamp").label
-        lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-            .press(forDuration: 0.3, thenDragTo: lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)), withVelocity: .default, thenHoldForDuration: 0.1)
+        lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)), withVelocity: .default, thenHoldForDuration: 0.1)
         let changed = expectation(for: NSPredicate { _, _ in self.light("tile-bedside", named: "Bedside lamp").label != before }, evaluatedWith: nil)
         wait(for: [changed], timeout: 4)
         XCTAssertFalse(done.exists)

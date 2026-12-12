@@ -133,8 +133,9 @@ extension EnvironmentValues {
     @Entry var tilesEditing = false
 }
 
-/// Tap to act. With a level, a short press then a drag up or down sets it. Holding still is left to the dashboard, which
-/// starts editing, so `onHold` (the tile's controls) is reached by VoiceOver and by whatever button the tile draws.
+/// Tap to act. With a level, a drag sideways sets it, right to brighten, while a drag up or down scrolls the page.
+/// Holding still is left to the dashboard, which starts editing, so `onHold` (the tile's controls) is reached by
+/// VoiceOver and by whatever button the tile draws.
 struct TileGesture: ViewModifier {
     var onTap: (() -> Void)?
     var onHold: (() -> Void)?
@@ -143,40 +144,35 @@ struct TileGesture: ViewModifier {
     var onLevel: ((Double) -> Void)?
 
     @State private var from: Double?
-    @State private var moved = false
-    @State private var height: CGFloat = 1
+    @State private var width: CGFloat = 1
     @Environment(\.scrollLock) private var lock
     @Environment(\.tilesEditing) private var editing
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = max(1, $0) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
             .onTapGesture { if !editing { onTap?() } }
-            .gesture(HoldThenDrag(duration: 0.25, enabled: onLevel != nil && !editing, changed: { dim($0.translation) }, ended: dimmed))
+            .gesture(HorizontalPan(enabled: onLevel != nil && !editing, changed: dim, ended: dimmed))
             .onChange(of: editing) { reset() }
-            .haptic(.selection, trigger: draft.map { Int($0 / 25) }, when: { $0 != nil && $1 != nil })
+            .haptic(.selection, trigger: draft.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             .accessibilityAction { onTap?() }
             .accessibilityAction(named: "Show controls") { onHold?() }
     }
 
-    private func dim(_ translation: CGSize) {
+    private func dim(_ translation: CGFloat) {
         guard !editing else { return }
         let start = from ?? level
         if from == nil {
             from = start
             lock?.locked = true
-        }
-        if !moved {
-            guard abs(translation.height) > 6 else { return }
-            moved = true
             lock?.dimming = true
         }
-        draft = min(100, max(0, (start - translation.height / height * 100).rounded()))
+        draft = min(100, max(0, (start + translation / width * 100).rounded()))
     }
 
     private func dimmed() {
-        if moved, !editing, let value = draft, let onLevel { onLevel(value) }
+        if from != nil, !editing, let value = draft, let onLevel { onLevel(value) }
         reset()
     }
 
@@ -184,7 +180,6 @@ struct TileGesture: ViewModifier {
         if from != nil, !editing { lock?.locked = false }
         lock?.dimming = false
         from = nil
-        moved = false
     }
 }
 
