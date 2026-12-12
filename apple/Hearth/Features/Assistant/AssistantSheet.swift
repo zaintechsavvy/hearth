@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed. Apple's
-/// on-device model answers where Apple Intelligence is ready, otherwise the server's assistant, or the demo's.
+/// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed. Plain
+/// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
+/// server's assistant, or the demo's.
 struct AssistantSheet: View {
     let onClose: () -> Void
     @Environment(HomeStore.self) private var store
@@ -46,10 +47,10 @@ struct AssistantSheet: View {
         }
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
+            let assistant = OnDeviceAssistant(store: store)
+            local = assistant
             if OnDeviceAssistant.available {
-                let assistant = OnDeviceAssistant(store: store)
                 assistant.prewarm()
-                local = assistant
                 status = AssistantStatus(configured: true, label: "On device")
             } else {
                 do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
@@ -220,10 +221,9 @@ struct AssistantSheet: View {
         Task {
             defer { thinking = false }
             do {
-                if let local {
-                    let answer = try await local.ask(question) { partial in
+                if let local, let answer = try await local.ask(question, partial: { partial in
                         if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
-                    }
+                    }) {
                     if turns.last?.role != "assistant" { turns.append(Turn(role: "assistant", text: answer.text)) }
                     turns[turns.count - 1].actions = answer.actions
                     turns[turns.count - 1].confirmations = answer.confirmations

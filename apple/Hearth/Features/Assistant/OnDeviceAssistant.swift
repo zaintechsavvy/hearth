@@ -1,7 +1,7 @@
 import Foundation
 import FoundationModels
 
-/// Ask Hearth on Apple's on-device model, used whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
+/// Ask Hearth's plain commands, and Apple's on-device model for the rest whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
 /// so the server's PIN and guest rules still apply, and they never send an unlock or open: those come back as
 /// `confirmations` for the sheet to hold or take the PIN for.
 @MainActor
@@ -31,12 +31,13 @@ final class OnDeviceAssistant {
     /// Loads the model and its instructions while the person is still typing.
     func prewarm() { session.prewarm() }
 
-    /// Answers a plain command at once, otherwise streams the model's reply into `partial`; a conversation that outgrows
-    /// the context window starts over once.
-    func ask(_ question: String, partial: (String) -> Void) async throws -> Answer {
+    /// Answers a plain command at once, otherwise streams the model's reply into `partial`, or returns nil without the
+    /// model; a conversation that outgrows the context window starts over once.
+    func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
         actions = []
         confirmations = []
         if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
+        guard Self.available else { return nil }
         var text = ""
         do {
             for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
