@@ -22,19 +22,7 @@ struct CamerasSettings: View {
             } footer: {
                 if settings?.cameras.isEmpty == true { GlassFooter("Add an RTSP camera with its address and sign-in.") }
             }
-            if settings != nil {
-                Section {
-                    NavigationLink { RelayPage() } label: {
-                        LabeledContent {
-                            Text(settings?.relayUrl.isEmpty == false ? URL(string: settings?.relayUrl ?? "")?.host ?? "On" : "Off")
-                        } label: {
-                            Label("Stream Relay", systemImage: "antenna.radiowaves.left.and.right")
-                        }
-                    }
-                } footer: {
-                    if settings?.homeAssistants.isEmpty != false { GlassFooter(settings?.relayUrl.isEmpty == false ? "Cameras stream through your go2rtc relay." : "Add your go2rtc relay to stream cameras through it.") }
-                }
-            }
+            if settings != nil { RelaySection() }
             ErrorSection()
             HomeKitSettings()
         }
@@ -44,36 +32,32 @@ struct CamerasSettings: View {
 }
 
 /// The go2rtc relay cameras stream through when Home Assistant does not.
-private struct RelayPage: View {
+private struct RelaySection: View {
     @Environment(SettingsModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var relay = ""
     @State private var busy = false
 
     var body: some View {
-        GlassForm {
-            Section {
-                TextField("Address", text: $relay, prompt: Text("http://192.168.1.10:1984")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            } footer: {
-                GlassFooter("The go2rtc address, reachable from your Hearth server.")
-            }
-            ErrorSection()
-        }
-        .glassTitle("Stream Relay")
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
+        let saved = model.settings?.relayUrl ?? ""
+        Section {
+            TextField("Address", text: $relay, prompt: Text("http://192.168.1.10:1984")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            if relay.trimmingCharacters(in: .whitespaces) != saved {
+                Button("Save Relay") {
                     let url = relay.trimmingCharacters(in: .whitespaces)
                     busy = true
                     Task {
-                        if await model.send("cameras", "PUT", ["url": .string(url)], demo: { $0.relayUrl = url }) != nil { Haptics.success(); dismiss() }
+                        if await model.send("cameras", "PUT", ["url": .string(url)], demo: { $0.relayUrl = url }) != nil { Haptics.success() }
                         busy = false
                     }
                 }
-                .disabled(busy || relay == model.settings?.relayUrl)
+                .disabled(busy)
             }
+        } header: {
+            GlassHeader("Stream Relay")
+        } footer: {
+            GlassFooter(model.settings?.homeAssistants.isEmpty != false && saved.isEmpty ? "Add your go2rtc relay, reachable from your Hearth server, to stream cameras through it." : "The go2rtc address, reachable from your Hearth server.")
         }
-        .onAppear { relay = model.settings?.relayUrl ?? "" }
+        .onAppear { relay = saved }
     }
 }
 

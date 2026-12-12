@@ -63,7 +63,7 @@ struct AlertsSettings: View {
             return
         }
         Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .criticalAlert])
             permission = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         }
     }

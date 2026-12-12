@@ -1,12 +1,15 @@
 import PhotosUI
 import SwiftUI
 
-/// Background, theme and accent. The background is saved for every screen this person uses; theme and accent are this device's.
+/// Background, theme and accent, with your own photo or gradient and the rarer choices unfolding in place. The background is
+/// saved for every screen this person uses; theme, accent, tiles and page times are this device's.
 struct AppearanceSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
     @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
+    @State private var own = false
+    @State private var advanced = false
 
     var body: some View {
         let options = BackgroundOption.choices(dark: scheme == .dark)
@@ -33,10 +36,11 @@ struct AppearanceSettings: View {
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.viewAligned)
                 .listRowInsets(EdgeInsets())
-                NavigationLink { BackgroundPage() } label: { Label("Photo or Gradient", systemImage: "photo.on.rectangle") }
+                MoreRow(title: "Photo or Gradient", symbol: "photo.on.rectangle", isOpen: $own)
             } header: {
                 GlassHeader("Background")
             }
+            if own { BackgroundPage() }
             Section {
                 LabeledContent {
                     Picker("Theme", selection: $theme) {
@@ -53,9 +57,8 @@ struct AppearanceSettings: View {
                 }
                 .padding(.vertical, Space.xxs)
             }
-            Section {
-                NavigationLink { AppearanceAdvanced() } label: { Label("Advanced", systemImage: "slider.horizontal.3") }
-            }
+            Section { MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced) }
+            if advanced { AppearanceAdvanced() }
         }
         .listSectionSpacing(Space.l)
         .calmChange(theme)
@@ -196,7 +199,7 @@ extension AppModel {
     }
 }
 
-/// Haptics, tiles and pages by time of day, which most screens never change.
+/// Haptics, tiles and pages by time of day, which most screens never change, as sections of Appearance.
 private struct AppearanceAdvanced: View {
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
@@ -204,7 +207,7 @@ private struct AppearanceAdvanced: View {
 
     var body: some View {
         let shown = opacity > 0 ? opacity : style.opacity
-        GlassForm {
+        Group {
             Section {
                 Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
                     ForEach(TileStyle.allCases) { Text($0.title).tag($0) }
@@ -225,11 +228,11 @@ private struct AppearanceAdvanced: View {
             PageTimes()
         }
         .calmChange(style)
-        .glassTitle("Advanced")
     }
 }
 
-/// A photo or a gradient of your own as the background, how a photo is softened, and whether the household shares it.
+/// A photo or a gradient of your own as the background, how a photo is softened, and whether the household shares it, as
+/// sections of Appearance.
 struct BackgroundPage: View {
     @Environment(AppModel.self) private var app
     @Environment(SettingsModel.self) private var model
@@ -271,7 +274,7 @@ struct BackgroundPage: View {
 
     var body: some View {
         let current = app.background
-        GlassForm {
+        Group {
             Section {
                 Button(uploading ? "Uploading…" : current.wallpaper == "photo" ? "Choose Another Photo…" : "Choose Photo…") { choosingPhoto = true }.disabled(uploading)
                 if current.wallpaper == "photo" {
@@ -283,6 +286,13 @@ struct BackgroundPage: View {
             } footer: {
                 if let error { GlassFooter(error, color: .red) }
             }
+            .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images)
+            .onAppear {
+                blur = app.background.photo?.blur ?? 8
+                dim = app.background.photo?.dim ?? 0.15
+                if let colors = app.background.gradient?.colors, colors.count == 2 { top = Color(hex: colors[0]); bottom = Color(hex: colors[1]) }
+            }
+            .onChange(of: picked) { _, item in if let item { upload(item) } }
             Section {
                 ColorPicker("Top", selection: $top, supportsOpacity: false)
                 ColorPicker("Bottom", selection: $bottom, supportsOpacity: false)
@@ -303,14 +313,6 @@ struct BackgroundPage: View {
         .calmChange(app.background)
         .calmChange(error)
         .calmChange(uploading)
-        .glassTitle("Photo or Gradient")
-        .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images)
-        .onAppear {
-            blur = app.background.photo?.blur ?? 8
-            dim = app.background.photo?.dim ?? 0.15
-            if let colors = app.background.gradient?.colors, colors.count == 2 { top = Color(hex: colors[0]); bottom = Color(hex: colors[1]) }
-        }
-        .onChange(of: picked) { _, item in if let item { upload(item) } }
     }
 
     private func slider(_ title: String, _ value: String, _ amount: Binding<Double>, _ range: ClosedRange<Double>, _ step: Double) -> some View {

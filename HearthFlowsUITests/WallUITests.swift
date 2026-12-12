@@ -58,10 +58,7 @@ final class WallUITests: XCTestCase {
             XCTAssertFalse(toggle.frame.intersects(app.buttons["Wall tablet options"].frame))
 
             app.buttons.matching(NSPredicate(format: "label == 'Clock' AND value == 'Digital'")).firstMatch.tap()
-            let back = app.buttons["Back to Wall tablet"]
-            XCTAssertTrue(back.waitForExistence(timeout: 5))
-            XCTAssertTrue(app.staticTexts["Face"].exists)
-            back.tap()
+            XCTAssertTrue(app.staticTexts["Face"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["At night"].firstMatch.waitForExistence(timeout: 5))
             app.buttons["At night"].firstMatch.tap()
             XCTAssertTrue(app.switches["Red at night"].waitForExistence(timeout: 5))
