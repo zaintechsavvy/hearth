@@ -23,7 +23,7 @@ final class HearthFlowsUITests: XCTestCase {
         let app = launch("-demo", "NO")
         let next = app.buttons["tourContinue"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
-        for title in ["Your home at a glance", "See who did what", "Made for the wall", "Hold to unlock"] {
+        for title in ["Your home at a glance", "Hold to unlock", "Made for the wall"] {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3))
             sleep(2)
             attach(app, title)
@@ -41,7 +41,7 @@ final class HearthFlowsUITests: XCTestCase {
     func testChosenBackgroundStaysWithTheDemo() {
         let app = launch("-demo", "YES", "-tab", "settings")
         leaveDemo(app)
-        app.buttons["tourSkip"].tap()
+        for _ in 0..<3 { app.buttons["tourContinue"].tap() }
         let studio = app.buttons["Studio"]
         XCTAssertTrue(studio.waitForExistence(timeout: 5))
         studio.tap()
@@ -64,9 +64,6 @@ final class HearthFlowsUITests: XCTestCase {
         let skip = app.buttons["tourSkip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
         skip.tap()
-        let background = app.buttons["backgroundContinue"]
-        XCTAssertTrue(background.waitForExistence(timeout: 5))
-        background.tap()
         let signIn = app.buttons["welcomeSignIn"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tryDemo"].exists)
