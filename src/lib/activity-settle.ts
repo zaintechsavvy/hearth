@@ -59,7 +59,7 @@ export function settle(entries: ActivityEntry[], muted: ReadonlySet<string>, now
     const all = named[named.length - 1];
     all.push(entry.name);
     const order = all.map((name, index) => ({ name, id: [...ids, entry.deviceId as string][index] })).sort((a, b) => a.name.localeCompare(b.name));
-    merged[merged.length - 1] = { ...group, name: names(order.map(item => item.name)), room: group.room === entry.room ? group.room : null, deviceIds: order.map(item => item.id), tone: group.tone === "info" ? entry.tone : group.tone };
+    merged[merged.length - 1] = { ...group, name: names(order.map(item => item.name)), room: group.room === entry.room ? group.room : null, deviceIds: order.map(item => item.id), members: [{ name: entry.name, at: entry.at }, ...(group.members ?? [{ name: group.name, at: group.at }])], tone: group.tone === "info" ? entry.tone : group.tone };
   }
   return repeats(steps(merged)).reverse();
 }

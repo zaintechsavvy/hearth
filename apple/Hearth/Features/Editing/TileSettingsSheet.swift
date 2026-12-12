@@ -183,7 +183,7 @@ struct TileSettingsSheet: View {
                 Text("Snapshots").tag(true)
             }
             .pickerStyle(.segmented)
-            Text(snapshots ? "A fresh picture every so often, for a screen that stays on. Tap it to watch live for two minutes." : "Streams the whole time it is on screen.")
+            Text(snapshots ? "A fresh picture every so often, for a screen that stays on. It plays live for two minutes when it comes on screen or is tapped." : "Streams the whole time it is on screen.")
                 .font(.footnote).foregroundStyle(.secondary)
             if snapshots {
                 Picker("New picture every", selection: Binding(get: { tile.options.number("every") ?? 30 }, set: { editor.setValue(tileId, "every", .number($0)) })) {

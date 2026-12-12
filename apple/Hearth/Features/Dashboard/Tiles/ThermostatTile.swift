@@ -66,7 +66,6 @@ struct ThermostatTile: View {
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.tileFrames) private var tileFrames
     @State private var setter = ThermostatSetter()
     @State private var size = CGSize(width: 300, height: 300)
     @State private var lastOn: String?
@@ -96,7 +95,6 @@ struct ThermostatTile: View {
         .background { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse) }
         .tileSurface(.rest)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tileFrames?.frames[tile.id] = $0 }
         .opacity(device.available ? 1 : 0.55)
         .tileGesture(onTap: { open(tile.id) }, onHold: { open(tile.id) })
         .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.28), value: device.off)

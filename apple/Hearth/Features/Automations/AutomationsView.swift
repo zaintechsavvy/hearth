@@ -93,7 +93,7 @@ struct AutomationsView: View {
             }
             .transition(Motion.arrive)
         } else {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl).transition(.opacity)
+            SkeletonRows(count: 3, icon: false).padding(.horizontal, Space.m).padding(.vertical, Space.xxs).panel().transition(.opacity)
         }
     }
 

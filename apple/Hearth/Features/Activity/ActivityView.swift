@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Everything that happened at home, newest first, a day to a panel, filtered by kind and room as on the web. A line
-/// that stands for several changes opens to show each. Tapping a line, or its menu, offers to mute its device, and the
-/// Muted button lists what is muted.
+/// that stands for several changes, or for several devices changing together, opens to show each with its time.
+/// Tapping a line, or its menu, offers to mute its device, and the Muted button lists what is muted.
 struct ActivityView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
@@ -50,7 +50,7 @@ struct ActivityView: View {
                             .onBackground()
                             .transition(Motion.arrive)
                     } else if !loaded {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl).transition(.opacity)
+                        SkeletonRows().padding(.horizontal, Space.m).padding(.vertical, Space.xxs).panel().transition(.opacity)
                     }
                     ForEach(days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: Space.xs) {
@@ -145,21 +145,24 @@ struct ActivityView: View {
     private func row(_ entry: ActivityEntry) -> some View {
         let device = store.snapshot?.device(entry.deviceId)
         let group = entry.group ?? []
+        let members = group.isEmpty ? entry.members ?? [] : []
+        let opens = !group.isEmpty || members.count > 1
         let open = opened.contains(entry.id)
         let ids = entry.deviceIds ?? entry.deviceId.map { [$0] } ?? []
         return VStack(alignment: .leading, spacing: 4) {
             Button {
-                if !group.isEmpty {
+                if opens {
+                    Haptics.tick()
                     withAnimation(Motion.gentle) { if !opened.insert(entry.id).inserted { opened.remove(entry.id) } }
                 } else if device != nil {
                     Haptics.tick()
                     muting = entry.id
                 }
             } label: {
-                ActivityRow(entry: entry, device: device, expanded: group.isEmpty ? nil : open).contentShape(.rect)
+                ActivityRow(entry: entry, device: device, expanded: opens ? open : nil).contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint(!group.isEmpty ? (open ? "Hides each change" : "Shows each change") : device != nil ? "Shows ways to mute it" : "")
+            .accessibilityHint(opens ? (open ? "Hides each change" : "Shows each change") : device != nil ? "Shows ways to mute it" : "")
             .contextMenu {
                 if device != nil {
                     Button("Mute in Activity", systemImage: "bell.slash") { quiet(ids, name: entry.name, true) }
@@ -168,12 +171,10 @@ struct ActivityView: View {
             if open {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(group) { step in
-                        HStack(spacing: 8) {
-                            Circle().fill(step.lit ? Color.activityLit : Color.secondary.opacity(0.6)).frame(width: 6, height: 6)
-                            Text(step.what).font(.subheadline).foregroundStyle(.secondary)
-                            Spacer(minLength: 8)
-                            Text(step.date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                        }
+                        stepLine(step.what, at: step.date, lit: step.lit)
+                    }
+                    ForEach(members, id: \.self) { member in
+                        stepLine(member.name, at: member.date, lit: entry.lit)
                     }
                     if device != nil {
                         Button("Mute \(entry.name)", systemImage: "bell.slash") { Haptics.tick(); muting = entry.id }
@@ -194,6 +195,15 @@ struct ActivityView: View {
                 muting = nil
                 quiet(ids, name: entry.name, true)
             }
+        }
+    }
+
+    private func stepLine(_ text: String, at date: Date, lit: Bool) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(lit ? Color.activityLit : Color.secondary.opacity(0.6)).frame(width: 6, height: 6)
+            Text(text).font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
         }
     }
 

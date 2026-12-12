@@ -31,6 +31,8 @@ export interface ActivityEntry {
   picture?: string;
   /** Every device in a line that tells of several changing together, such as two lights turned on as one. */
   deviceIds?: string[];
+  /** Each device in such a line and when it changed, newest first. */
+  members?: { name: string; at: string }[];
   /** The lines a "turned on and off 4 times" line stands for, newest first, shown when it is opened. */
   group?: ActivityEntry[];
 }

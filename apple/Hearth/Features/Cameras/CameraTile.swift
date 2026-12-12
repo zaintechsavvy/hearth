@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A camera on the dashboard: live or the latest still, with only its name and state on it. A tap opens it full screen, or
-/// plays a camera kept on stills live for two minutes; its sheet, with saving a snapshot, opens from its controls.
+/// A camera on the dashboard: live or the latest still, with only its name and state on it. It streams only while on
+/// screen, and a camera kept on stills plays live for two minutes each time it comes on screen. A tap opens it full
+/// screen, or plays a camera on stills live again; its sheet, with saving a snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
     let source: CameraSource?
@@ -33,6 +34,7 @@ private struct CameraTileContent: View {
     let tile: Tile
     @State var feed: CameraFeed
     @State private var fullScreen = false
+    @State private var onScreen = true
     @Namespace private var zoom
     @Environment(\.openTile) private var open
 
@@ -52,7 +54,11 @@ private struct CameraTileContent: View {
             .matchedTransitionSource(id: CameraFullScreen.zoomID, in: zoom)
             .tileSurface(.rest)
             .tileGesture(onTap: tap, onHold: { open(tile.id) })
-            .task(id: feed.attempt) { await feed.run() }
+            .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
+            .onChange(of: onScreen, initial: true) { _, shown in if shown { feed.watch() } }
+            .task(id: "\(feed.attempt)|\(onScreen || fullScreen || feed.pictureInPicture)") {
+                if onScreen || fullScreen || feed.pictureInPicture { await feed.run() }
+            }
             .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed).navigationTransition(.zoom(sourceID: CameraFullScreen.zoomID, in: zoom)) }
             .onChange(of: feed.restore) { _, restore in
                 guard restore else { return }
