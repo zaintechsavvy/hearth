@@ -79,6 +79,7 @@ export function Landing() {
         <Logo />
         <nav className={styles.headerNav} aria-label="Site">
           <Link href="/how-it-works" className={styles.textLink}>How it works</Link>
+          <Link href="/install" className={styles.textLink}>Install</Link>
           <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">GitHub</a>
           <Link href="/sign-in" className={styles.textLink}>Sign in</Link>
         </nav>
