@@ -88,6 +88,27 @@
   pointer-events: none;
 }
 
+/* A tile whose "Show when" does not hold, shown only while editing. */
+.cell[data-hidden-now]:not([data-held]) .content {
+  opacity: .45;
+}
+
+.hiddenNow {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  color: var(--foreground);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  pointer-events: none;
+}
+
 /* The tile under the finger, lifted above the grid. */
 .lifted {
   width: 100%;

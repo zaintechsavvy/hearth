@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { and, eq, gt } from "drizzle-orm";
 import { headers } from "next/headers";
 import { AccountSection } from "@/components/connections/account-section";
 import { AlertsSection } from "@/components/connections/alerts-section";
 import { AppearanceSection } from "@/components/connections/appearance-section";
+import { BackupSection } from "@/components/connections/backup-section";
 import { BedtimeSection } from "@/components/connections/bedtime-section";
 import { HouseholdSection } from "@/components/connections/household-section";
 import { CalendarsSection } from "@/components/connections/calendars-section";
@@ -15,25 +15,10 @@ import { SettingsShell } from "@/components/connections/settings-shell";
 import { SpotifySection, type SpotifySettings } from "@/components/connections/spotify-section";
 import { WallSection } from "@/components/connections/wall-section";
 import styles from "@/components/connections/connections.module.css";
-import type { CameraSource } from "@/lib/cameras/stream-relay";
-import { unseal } from "@/lib/crypto";
-import { db } from "@/lib/db";
-import { calendar, camera, integration, invite, membership, user as users } from "@/lib/db/schema";
-import { getPreferences, streamRelayUrl } from "@/lib/home";
-import { publicConfig } from "@/lib/integrations/registry";
 import { requireHome } from "@/lib/session";
-import { appOrigin, redirectUri } from "@/lib/spotify/auth";
-import { envClientId, spotifyLinkOf } from "@/lib/spotify/client";
+import { settingsData } from "@/lib/settings-data";
 
 export const metadata: Metadata = { title: "Settings" };
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return "Unknown address";
-  }
-}
 
 const OUTCOMES: Record<string, SpotifySettings["outcome"]> = {
   connected: { tone: "success", title: "Spotify is connected", text: "Open the music player's library to find your playlists and recent plays." },
@@ -50,27 +35,11 @@ async function openedAt() {
 export default async function ConnectionsPage({ searchParams }: PageProps<"/settings">) {
   const home = await requireHome("member");
   const { user } = home;
-  const homeId = home.homeId;
-  const [integrations, cameras, relayUrl, calendars, preferences, spotify, opened, query] = await Promise.all([
-    db.select().from(integration).where(eq(integration.userId, homeId)).orderBy(integration.createdAt),
-    db.select().from(camera).where(eq(camera.userId, homeId)).orderBy(camera.createdAt),
-    streamRelayUrl(homeId),
-    db.select().from(calendar).where(eq(calendar.userId, homeId)).orderBy(calendar.createdAt),
-    getPreferences(homeId),
-    spotifyLinkOf(homeId),
-    openedAt(),
-    searchParams,
-  ]);
-  const owner = home.role === "owner";
+  const [data, query] = await Promise.all([openedAt().then(opened => settingsData(home, opened)), searchParams]);
+  const { integrations, cameras, relayUrl, homeAssistants, calendars, members, invites, pages, security, alerts, shareBackground, spotify } = data;
+  const owner = data.role === "owner";
   const outcome = typeof query.spotify === "string" ? OUTCOMES[query.spotify] ?? { tone: "danger" as const, title: "Spotify did not connect", text: typeof query.reason === "string" ? query.reason : "Spotify did not finish signing in. Try again." } : null;
-  const spotifySettings: SpotifySettings = {
-    clientId: spotify?.clientId ?? "", fromEnv: Boolean(envClientId()), account: spotify?.account ?? null, linked: Boolean(spotify?.refreshToken),
-    redirectUri: redirectUri(opened), openedAt: appOrigin(opened) === new URL(opened).origin ? null : opened, outcome,
-  };
-  const [members, invites] = owner ? await Promise.all([
-    db.select({ id: membership.memberId, role: membership.role, pages: membership.pages, name: users.name, email: users.email }).from(membership).innerJoin(users, eq(users.id, membership.memberId)).where(eq(membership.ownerId, homeId)),
-    db.select({ code: invite.code, role: invite.role, expiresAt: invite.expiresAt }).from(invite).where(and(eq(invite.ownerId, homeId), gt(invite.expiresAt, new Date()))),
-  ]) : [[], []];
+  const spotifySettings: SpotifySettings = { ...spotify, outcome };
 
   return (
     <div className={styles.page}>
@@ -78,11 +47,12 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
         { title: "Your home", description: "Your devices, rooms, and safety.", items: [
           ...(owner ? [{ id: "connections" as const, label: "Connections", summary: integrations.length ? integrations.map(row => row.name).join(", ") : "Nothing connected yet" }] : []),
           { id: "rooms", label: "Rooms", summary: "Names and order" },
-          { id: "security", label: "Doors and alarm", summary: preferences.security.method === "pin" ? "Opened with the household PIN" : "Opened with a hold" },
+          { id: "security", label: "Doors and alarm", summary: security.method === "pin" ? "Opened with the household PIN" : "Opened with a hold" },
           { id: "bedtime", label: "Good night", summary: "What one hold does at night" },
         ] },
         { title: "This screen", description: "How Hearth looks and behaves here.", items: [
           { id: "appearance", label: "Appearance", summary: "Theme, background, and sounds" },
+          { id: "backup", label: "Back up and restore", summary: "Your pages in one file" },
           { id: "wall", label: "Wall tablet", summary: "A screen that stays on the wall" },
           { id: "alerts", label: "Alerts", summary: "Notifications on this device" },
         ] },
@@ -96,17 +66,18 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
           { id: "account", label: "Account", summary: user.email },
         ] },
       ]}>
-      {owner && <IntegrationsSection integrations={integrations.map(row => ({ id: row.id, name: row.name, kind: row.kind, ...publicConfig(row) }))} />}
-      <HouseholdSection role={owner ? "owner" : "member"} ownerName={home.ownerName} members={members} invites={invites.map(item => ({ ...item, expiresAt: item.expiresAt.toISOString() }))} pages={preferences.pages.map(page => ({ id: page.id, name: page.name }))} />
+      {owner && <IntegrationsSection integrations={integrations} />}
+      <HouseholdSection role={owner ? "owner" : "member"} ownerName={home.ownerName} members={members} invites={invites} pages={pages} />
       <RoomsSection />
-      <AlertsSection alerts={preferences.alerts} />
-      <SecuritySection method={preferences.security.method} hasPin={Boolean(preferences.security.hash)} owner={owner} />
+      <AlertsSection alerts={alerts} />
+      <SecuritySection method={security.method} hasPin={security.hasPin} owner={owner} />
       <BedtimeSection owner={owner} />
-      {owner && <CamerasSection cameras={cameras.map(row => ({ id: row.id, name: row.name, host: hostOf(unseal<CameraSource>(row.source).url) }))} relayUrl={relayUrl}
-        homeAssistants={integrations.filter(row => row.kind === "home-assistant").map(row => ({ id: row.id, name: row.name }))} />}
+      {owner && <CamerasSection cameras={cameras} relayUrl={relayUrl}
+        homeAssistants={homeAssistants} />}
       {owner && <SpotifySection settings={spotifySettings} />}
-      <CalendarsSection calendars={calendars.map(row => ({ id: row.id, name: row.name, color: row.color, host: hostOf(unseal<string>(row.url)) }))} />
-      <AppearanceSection pages={preferences.pages.map(page => ({ id: page.id, name: page.name }))} owner={owner} shareBackground={preferences.shareBackground} />
+      <CalendarsSection calendars={calendars} />
+      <AppearanceSection pages={pages} owner={owner} shareBackground={shareBackground} />
+      <BackupSection />
       <WallSection />
       <AccountSection user={{ name: user.name, email: user.email }} />
       </SettingsShell>

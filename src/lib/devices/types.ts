@@ -26,6 +26,8 @@ interface DeviceBase {
   quiet?: boolean;
   /** The integration's kind, when Hearth shows the device as another on/off kind. */
   sourceKind?: SwitchableKind;
+  /** Its battery in percent, when the integration reports one on the device itself. */
+  battery?: number | null;
 }
 
 export interface LightDevice extends DeviceBase {
@@ -141,6 +143,8 @@ export interface CameraDevice extends DeviceBase {
   kind: "camera";
   /** False when the integration can see the camera but cannot relay its video, as with Matter cameras today. */
   streamable: boolean;
+  /** It keeps a list of what it detected, served by `/api/devices/<id>/camera/events`, as Frigate cameras do. */
+  events?: boolean;
 }
 
 export type EventClass = "doorbell" | "button" | "motion" | "other";

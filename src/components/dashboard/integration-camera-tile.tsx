@@ -1,12 +1,13 @@
 "use client";
 
-import { Download, Info, Maximize2, Minimize2, RotateCw, VideoOff } from "lucide-react";
+import { Download, Info, ListVideo, Maximize2, Minimize2, RotateCw, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
 import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer";
 import { glassClass, glassSheetClass } from "@/components/glass/glass";
 import type { CameraDevice } from "@/lib/devices/types";
 import type { IceCandidate, IceServer } from "@/lib/integrations/types";
+import { CameraEvents } from "./camera-events";
 import { candidateHosts, firstFrame, timeout, watchFrames } from "./camera-frames";
 import { useCameraFullScreen } from "./use-camera-full-screen";
 import styles from "./camera-tile.module.css";
@@ -255,6 +256,7 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
   const [poster, setPoster] = useState(true);
   const [held, setHeld] = useState<string | null>(null);
   const [mjpegShown, setMjpegShown] = useState(false);
+  const [eventsShown, setEventsShown] = useState(true);
   const mjpeg = useRef<HTMLImageElement>(null);
   const reconnects = useRef(0);
   const pictureFailures = useRef(0);
@@ -446,8 +448,15 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
           <button type="button" className={styles.noticeButton} onClick={retry} aria-label="Try live video again"><RotateCw size={15} strokeWidth={1.75} aria-hidden="true" /></button>
         </div>
       )}
+      {camera.events && full.active && eventsShown && <CameraEvents camera={camera} />}
       {view.kind !== "offline" && (
         <div className={styles.tools}>
+          {camera.events && full.active && (
+            <button type="button" className={`${glassClass("pill")} ${styles.tool}`} onClick={() => setEventsShown(shown => !shown)} aria-pressed={eventsShown}
+              aria-label={eventsShown ? "Hide events" : "Show events"} title={eventsShown ? "Hide events" : "Events"}>
+              <ListVideo size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
           <a className={`${glassClass("pill")} ${styles.tool}`} href={`${base}?mode=snapshot&save=1`} download={`${camera.name}.jpg`} aria-label={`Save a snapshot from ${camera.name}`} title="Save a snapshot">
             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
           </a>

@@ -21,8 +21,9 @@ import { INTEGRATION_LABELS } from "@/lib/integrations/types";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
 import {
   cameraTileId, createTile, defaultSize, HOME_PAGE_ID, isStyled, isWidget, musicLayout, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
-  type TileConfig, type TileKind, type TileSource,
+  type ScreenKind, type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
+import { hiddenNow, statesOf } from "@/lib/dashboard/conditions";
 import { cameraLayoutTiles } from "@/lib/dashboard/camera-pages";
 import { phoneSpan, phoneTiles } from "@/lib/dashboard/phone";
 import { idealTiles, TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
@@ -51,6 +52,7 @@ import { AnnounceTile } from "./glance/announce-tile";
 import { AppliancesTile } from "./glance/appliances-tile";
 import { EnergyTile } from "./glance/energy-tile";
 import { ActivityTile } from "./glance/activity-tile";
+import { HealthTile } from "./glance/health-tile";
 import { PeopleTile } from "./glance/people-tile";
 import { ChartTile } from "./devices/chart-tile";
 import { LeakTile } from "./devices/leak-tile";
@@ -82,6 +84,7 @@ import { DeparturesTile } from "./transit/departures-tile";
 import { StopsDialog } from "./transit/stops-dialog";
 import { WifiTile } from "./household/wifi-tile";
 import { itemsOf } from "@/lib/widgets/items";
+import { DEFAULT_WALL, WALL_KEY, type WallSettings } from "@/lib/wall";
 import { publishWallRooms, subscribeWallRooms, takeWantedRoom, wallRooms } from "@/lib/wall-rooms";
 import styles from "./dashboard.module.css";
 
@@ -183,6 +186,8 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
   const [templating, setTemplating] = useState(false);
   const [undo, setUndo] = useState<{ label: string; tiles: TileConfig[] } | null>(null);
   const phone = usePhone();
+  const [wall] = useStoredJson<WallSettings>(WALL_KEY, DEFAULT_WALL);
+  const screen: ScreenKind = wall.enabled ? "wall" : phone ? "phone" : "tablet";
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef<TileConfig[] | null>(null);
   const editingRef = useRef(false);
@@ -220,6 +225,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
   const page = home?.pages.find(item => item.id === HOME_PAGE_ID) ?? home?.pages[0];
   const pageId = page?.id ?? HOME_PAGE_ID;
   const tiles = useMemo(() => resolveLayout(draft ?? page?.layout ?? [], sources), [draft, page?.layout, sources]);
+  const hidden = useMemo(() => hiddenNow(tiles, id => devices.get(id), screen), [tiles, devices, screen]);
   const swipe = useRef<{ id: number; x: number; y: number; lastX: number; lastY: number } | null>(null);
   const gridWrap = useRef<HTMLDivElement>(null);
   const swiped = useRef(0);
@@ -296,6 +302,12 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
     change([...tiles, ...clipboard.map(tile => ({ ...tile, id: newTileId(), at: undefined }))]);
   };
   /** A linked camera's button: the camera itself in a sheet, or the page chosen for it, scrolled to that camera. */
+  /** A light opens its controls and a reading its history; anything else is brought into view where it has a tile. */
+  const openDevice = (device: Device) => {
+    if (device.kind === "light" && hasControls(device)) setControlling(device.id);
+    else if (device.kind === "sensor" || device.kind === "thermostat") setCharting(device.id);
+    else setFocus(device.id);
+  };
   const openCamera = (cameraId: string, opens: string | undefined) => {
     const target = opens?.startsWith("page:") ? home.pages.find(item => item.id === opens.slice(5)) : undefined;
     if (!target) return setViewing(cameraId);
@@ -510,6 +522,8 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         return <PeopleTile tile={tile} devices={home.devices} now={minuteNow} />;
       case "activity":
         return <ActivityTile tile={tile} devices={home.devices} interactive={interactive} />;
+      case "health":
+        return <HealthTile tile={tile} devices={home.devices} now={minuteNow} interactive={interactive} onOpen={openDevice} />;
       case "announce":
         return <AnnounceTile tile={tile} devices={home.devices} interactive={interactive} onOptions={patch => change(updateTile(tiles, tile.id, { options: { ...tile.options, ...patch } }))} onCommand={send} />;
       case "appliances":
@@ -609,6 +623,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         onOpenChange={open => !open && setCustomizing(null)}
         onChange={patch => customizing && change(updateTile(tiles, customizing, patch))}
         rooms={home.rooms}
+        whenDevices={home.devices.flatMap(device => statesOf(device).length && !device.auxiliary ? [{ value: device.id, name: [device.name, device.room].filter(Boolean).join(" · "), states: statesOf(device) }] : [])}
         onIdentity={async change => {
           const id = editable?.identity?.id;
           if (!id) return;
@@ -717,7 +732,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         </Glass>
       ) : tiles.length > 0 ? (
         <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} spanFor={phone ? phoneSpan : undefined} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={setCustomizing}
-          selected={selected} onToggle={id => setSelected(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} />
+          hidden={hidden} selected={selected} onToggle={id => setSelected(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} />
       ) : (
         <Glass className={styles.placeholder}>
           <EmptyState

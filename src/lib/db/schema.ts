@@ -64,7 +64,7 @@ export const verification = pgTable("verification", {
 export const integration = pgTable("integration", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["home-assistant", "matter", "demo"] }).notNull(),
+  kind: text("kind", { enum: ["home-assistant", "matter", "frigate", "demo", "jellyfin"] }).notNull(),
   name: text("name").notNull(),
   /** Sealed with `lib/crypto`: holds URLs and access tokens. */
   config: text("config").notNull(),

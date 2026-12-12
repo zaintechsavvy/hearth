@@ -9,7 +9,9 @@ import { StreamRelay, relayStreamName } from "@/lib/cameras/stream-relay";
 import { ASSISTANT_PROVIDER_IDS, ASSISTANT_PROVIDERS, matchModel, providerOfKey, type AssistantProvider } from "@/lib/assistant/providers";
 import { checkAssistantKey } from "@/lib/assistant/run";
 import { seal, unseal } from "@/lib/crypto";
-import { createTile, HOME_PAGE_ID, newTileId, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
+import { saveBackground } from "@/lib/background-sync";
+import { IMPORT_MODES, layoutExportSchema, mergePages } from "@/lib/dashboard/backup";
+import { createTile, type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, newTileId, SCREEN_KINDS, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
 import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, scene } from "@/lib/db/schema";
@@ -23,6 +25,7 @@ import { isServerless } from "@/lib/setup-check";
 import { hashPin } from "@/lib/security";
 import { PIN_PATTERN } from "@/lib/security-types";
 import { MatterProvider } from "@/lib/integrations/matter/provider";
+import { connectJellyfin } from "@/lib/integrations/jellyfin";
 import { createProvider } from "@/lib/integrations/registry";
 import { INTEGRATION_LABELS, IntegrationError, type IntegrationConfig } from "@/lib/integrations/types";
 import { feedUrl, fetchFeed, forgetCalendar } from "@/lib/widgets/calendar";
@@ -35,10 +38,18 @@ export type { ActionResult, CreatedResult } from "@/lib/action-helpers";
 const httpUrl = z.url({ protocol: /^https?$/, error: "Enter a full address, like http://homeassistant.local:8123" });
 const wsUrl = z.url({ protocol: /^wss?$/, error: "Enter a WebSocket address, like ws://homeassistant.local:5580/ws" });
 
+const optional = (max: number) => z.string().trim().max(max).optional().transform(value => value || undefined);
+
 const integrationInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("home-assistant"), name: z.string().trim().max(60), url: httpUrl, token: z.string().trim().min(20, "Paste a long-lived access token from your Home Assistant profile.") }),
   z.object({ kind: z.literal("matter"), name: z.string().trim().max(60), url: wsUrl }),
+  z.object({ kind: z.literal("frigate"), name: z.string().trim().max(60), url: z.url({ protocol: /^https?$/, error: "Enter Frigate's address, like http://frigate.local:5000" }), username: optional(120), password: z.string().max(200).optional().transform(value => value || undefined), token: optional(2000) })
+    .refine(config => !config.password || config.username, { error: "Enter the username that goes with the password.", path: ["username"] }),
   z.object({ kind: z.literal("demo"), name: z.string().trim().max(60) }),
+  z.object({
+    kind: z.literal("jellyfin"), name: z.string().trim().max(60), url: z.url({ protocol: /^https?$/, error: "Enter a full address, like http://jellyfin.local:8096" }),
+    apiKey: z.string().trim().max(200).optional(), username: z.string().trim().max(120).optional(), password: z.string().max(200).optional(),
+  }).refine(input => input.apiKey || input.username, "Paste an API key, or enter your Jellyfin username and password."),
 ]);
 
 const cameraInput = z.object({
@@ -62,8 +73,9 @@ export async function addIntegration(input: unknown): Promise<CreatedResult> {
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const id = crypto.randomUUID();
   const result = await authed(async userId => {
-    const { name, ...config } = parsed.data;
-    const row = { id, userId, kind: config.kind, name: name || INTEGRATION_LABELS[config.kind], config: seal(config satisfies IntegrationConfig), createdAt: new Date() };
+    const { name, ...input } = parsed.data;
+    const config: IntegrationConfig = input.kind === "jellyfin" ? { kind: "jellyfin", ...await connectJellyfin(input) } : input;
+    const row = { id, userId, kind: config.kind, name: name || INTEGRATION_LABELS[config.kind], config: seal(config), createdAt: new Date() };
     await createProvider(row).check();
     await db.insert(integration).values(row);
     if (config.kind === "demo") await placeDemoTiles(userId, id);
@@ -239,6 +251,10 @@ const tileSchema = z.object({
     hold: z.custom<TileHold>(value => typeof value === "string" && /^(controls|history|none|scene:[\w-]{1,100}|device:[\w.:-]{1,300})$/.test(value)).optional(),
   }).optional(),
   phone: z.object({ size: z.enum(TILE_SIZES), variant: z.enum(TILE_VARIANTS).optional() }).optional(),
+  when: z.object({
+    device: z.object({ id: z.string().min(1).max(300), is: z.enum(DEVICE_STATES), value: z.number().optional() }).optional(),
+    screen: z.enum(SCREEN_KINDS).optional(),
+  }).optional(),
   at: z.object({ 4: cellSchema.optional(), 6: cellSchema.optional(), 8: cellSchema.optional() }).optional(),
 });
 
@@ -300,6 +316,32 @@ export async function movePage(id: string, by: number): Promise<ActionResult> {
     const next = [...pages];
     [next[from], next[to]] = [next[to], next[from]];
     await savePreferences(userId, { pages: next, layout: next[0].layout });
+    return OK;
+  });
+}
+
+/** Brings in a layout export's pages, in place of every page or after them. Replacing also takes the file's background. */
+export async function importLayout(file: unknown, mode: unknown): Promise<ActionResult> {
+  const parsed = layoutExportSchema.safeParse(file);
+  if (!parsed.success) return { ok: false, error: "That file is not a Hearth layout export." };
+  const chosen = z.enum(IMPORT_MODES).safeParse(mode);
+  if (!chosen.success) return { ok: false, error: "Choose whether to replace your pages or add to them." };
+  const pages: DashboardPage[] = [];
+  for (const page of parsed.data.pages) {
+    const layout = z.array(tileSchema).safeParse(page.layout);
+    if (!layout.success) return { ok: false, error: `${page.name} has tiles this Hearth cannot read. Update Hearth and try again.` };
+    pages.push({ ...page, layout: layout.data });
+  }
+  return authed(async userId => {
+    const { background } = parsed.data;
+    if (chosen.data === "replace" && background) {
+      const saved = await saveBackground(background);
+      if (!saved.ok) return saved;
+    }
+    const { pages: current } = await getPreferences(userId);
+    const next = mergePages(current, pages, chosen.data);
+    await savePreferences(userId, { pages: next, layout: next[0].layout });
+    revalidatePath("/", "layout");
     return OK;
   });
 }

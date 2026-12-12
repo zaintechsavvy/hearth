@@ -1,0 +1,26 @@
+name: Hearth
+version: "0.1.0"
+slug: hearth
+description: A calm wall-tablet dashboard for Home Assistant.
+url: https://github.com/zaintechsavvy/hearth
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+webui: http://[HOST]:[PORT:3000]
+ports:
+  3000/tcp: 3000
+ports_description:
+  3000/tcp: Hearth web interface
+backup: cold
+options:
+  url: http://homeassistant.local:3000
+  disable_signup: false
+schema:
+  url: url
+  trusted_origins: str?
+  secret: password?
+  database_url: str?
+  stream_relay_url: url?
+  disable_signup: bool

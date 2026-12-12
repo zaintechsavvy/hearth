@@ -1,0 +1,46 @@
+[
+  {
+    "id": "1765540800.512341-k3j9qz",
+    "camera": "front_door",
+    "label": "person",
+    "sub_label": ["Alex", 0.91],
+    "top_score": null,
+    "false_positive": null,
+    "start_time": 1765540800.512341,
+    "end_time": 1765540823.1,
+    "zones": ["porch"],
+    "thumbnail": null,
+    "has_clip": true,
+    "has_snapshot": true,
+    "retain_indefinitely": false,
+    "plus_id": null,
+    "data": { "box": [0.4, 0.2, 0.1, 0.5], "region": [0.3, 0.1, 0.4, 0.4], "score": 0.82, "top_score": 0.87, "attributes": [], "type": "object" }
+  },
+  {
+    "id": "1765541400.004512-a8d7x1",
+    "camera": "driveway",
+    "label": "car",
+    "sub_label": "ABC 123",
+    "top_score": 0.74,
+    "start_time": 1765541400.004512,
+    "end_time": null,
+    "zones": [],
+    "has_clip": true,
+    "has_snapshot": false,
+    "data": { "score": 0.7 }
+  },
+  {
+    "id": "1765539000.9-zz11yy",
+    "camera": "front_door",
+    "label": "dog",
+    "sub_label": null,
+    "start_time": 1765539000.9,
+    "end_time": 1765539012.4,
+    "zones": ["lawn", 7],
+    "has_clip": false,
+    "has_snapshot": true,
+    "data": {}
+  },
+  { "id": "../../etc/passwd", "camera": "front_door", "label": "person", "start_time": 1765539000 },
+  { "id": "1765538000.1-nolabel", "camera": "front_door", "start_time": 1765538000.1 }
+]

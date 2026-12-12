@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, House, Plus, Radio, Sparkles } from "lucide-react";
+import { Cctv, Cpu, House, Library, Plus, Radio, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/arc/badge/badge";
@@ -23,7 +23,7 @@ export interface IntegrationSummary {
   address: string | null;
 }
 
-const ICONS: Record<IntegrationKind, typeof House> = { "home-assistant": House, matter: Radio, demo: Sparkles };
+const ICONS: Record<IntegrationKind, typeof House> = { "home-assistant": House, matter: Radio, frigate: Cctv, demo: Sparkles, jellyfin: Library };
 
 export function IntegrationsSection({ integrations }: { integrations: IntegrationSummary[] }) {
   const router = useRouter();
@@ -37,7 +37,7 @@ export function IntegrationsSection({ integrations }: { integrations: Integratio
   };
 
   return (
-    <SettingsSection id="connections" title="Connections" description={<>Where Hearth finds your devices.</>} action={<Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add</Button>}>
+    <SettingsSection id="connections" title="Connections" description={<>Where Hearth finds your devices and music.</>} action={<Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add</Button>}>
 
       <Glass shape="panel" className={styles.group}>
         {integrations.length === 0 ? (
@@ -65,7 +65,7 @@ export function IntegrationsSection({ integrations }: { integrations: Integratio
               <div className={styles.rowActions}>
                 {status && (
                   <Badge tone={status.ok ? "success" : "danger"} size="sm" title={status.error ?? undefined}>
-                    {status.ok ? `${status.deviceCount} ${status.deviceCount === 1 ? "device" : "devices"}` : "Not responding"}
+                    {!status.ok ? "Not responding" : integration.kind === "jellyfin" ? "Music library" : `${status.deviceCount} ${status.deviceCount === 1 ? "device" : "devices"}`}
                   </Badge>
                 )}
                 {integration.kind === "matter" && <Button variant="ghost" size="sm" onClick={() => setPairing(integration)}>Pair device</Button>}

@@ -1,11 +1,14 @@
+import type { CameraEvent, EventFile, EventGroup } from "@/lib/cameras/camera-events";
 import type { Device, DeviceCommand } from "@/lib/devices/types";
 
-export type IntegrationKind = "home-assistant" | "matter" | "demo";
+export type IntegrationKind = "home-assistant" | "matter" | "frigate" | "demo" | "jellyfin";
 
 export type IntegrationConfig =
   | { kind: "home-assistant"; url: string; token: string }
   | { kind: "matter"; url: string }
-  | { kind: "demo" };
+  | { kind: "frigate"; url: string; username?: string; password?: string; token?: string }
+  | { kind: "demo" }
+  | { kind: "jellyfin"; url: string; token: string; userId: string };
 
 export interface DeviceList {
   devices: Device[];
@@ -38,6 +41,12 @@ export interface Provider {
   startSpotify?(nativeId: string, start: SpotifyStart): Promise<SpotifyWoken>;
   /** Music a media player can find by name: songs, albums, artists, and playlists. */
   searchMedia?(nativeId: string, query: string): Promise<MediaItem[]>;
+  /** One kind of Music Assistant's library, through one of its players. */
+  assistantLibrary?(nativeId: string, type: "track" | "artist" | "album" | "playlist"): Promise<MediaItem[]>;
+  /** Music Assistant's search, by kind, through one of its players. */
+  assistantSearch?(nativeId: string, query: string): Promise<Partial<Record<"track" | "artist" | "album" | "playlist", MediaItem[]>>>;
+  /** Plays addresses on a media player in order, queueing the rest after the first where the player can. Returns how many play. */
+  playUrls?(nativeId: string, urls: string[]): Promise<number>;
   /** What is inside an album, artist, or playlist; with no media, the top of the player's library. */
   browseMedia?(nativeId: string, media: { id: string; type: string } | null): Promise<{ title: string; items: MediaItem[] }>;
   /** The rooms a robot vacuum has mapped and can be sent to clean, by the integration's own area ids. */
@@ -53,6 +62,10 @@ export interface Provider {
   logbook?(from: Date, to: Date, nativeIds?: string[]): Promise<LogbookEntry[]>;
   /** Fetches a playlist or segment of a stream `cameraHls` started. */
   cameraHlsFetch?(path: string, search: string, signal: AbortSignal): Promise<Response>;
+  /** What a camera detected recently, newest first, only of these groups when any are given. */
+  cameraEvents?(nativeId: string, groups: EventGroup[], limit: number): Promise<CameraEvent[]>;
+  /** A detection's picture or clip, for this camera's events only. `range` is passed on so players can seek a clip. */
+  cameraEventMedia?(nativeId: string, eventId: string, file: EventFile, options: { range: string | null; height: number | null; signal: AbortSignal }): Promise<Response>;
 }
 
 /** What can cast Spotify onto an idle Google Cast speaker: Spotcast, or the Google Assistant SDK asked in words. */
@@ -158,5 +171,7 @@ export class WebRtcUnsupportedError extends IntegrationError {
 export const INTEGRATION_LABELS: Record<IntegrationKind, string> = {
   "home-assistant": "Home Assistant",
   matter: "Matter server",
+  frigate: "Frigate",
   demo: "Demo home",
+  jellyfin: "Jellyfin",
 };

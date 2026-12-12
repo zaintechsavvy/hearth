@@ -1,15 +1,27 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 
 const VERSION = "v1";
-let key: Buffer | undefined;
+const keys = new Map<string, Buffer>();
 
-/** Derived from BETTER_AUTH_SECRET so self-hosters manage one secret; the HKDF label keeps it distinct from session signing. */
-function secretKey() {
-  if (key) return key;
+/** Derived from BETTER_AUTH_SECRET so self-hosters manage one secret; the HKDF label keeps each use distinct from session signing. */
+function derivedKey(label: string) {
+  const kept = keys.get(label);
+  if (kept) return kept;
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("BETTER_AUTH_SECRET is not set");
-  key = Buffer.from(hkdfSync("sha256", secret, "hearth", "integration-secrets", 32));
+  const key = Buffer.from(hkdfSync("sha256", secret, "hearth", label, 32));
+  keys.set(label, key);
   return key;
+}
+
+const secretKey = () => derivedKey("integration-secrets");
+
+/** A signature for a link Hearth hands out to something that cannot sign in, such as a speaker fetching a song. */
+export const signLink = (value: string) => createHmac("sha256", derivedKey("signed-links")).update(value).digest("base64url");
+
+export function verifyLink(value: string, signature: string) {
+  const expected = Buffer.from(signLink(value)), given = Buffer.from(signature);
+  return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
 export function seal(value: unknown): string {

@@ -4,6 +4,7 @@ import { Disc3, ListMusic, Play, Shuffle, User } from "lucide-react";
 import useSWR from "swr";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import type { MediaItem } from "@/lib/integrations/types";
+import { sourceBase, type LibrarySource } from "@/lib/music/sources";
 import { fetchJson } from "./media-hooks";
 import { MediaItems } from "./media-items";
 import { SectionHead } from "./section-head";
@@ -12,13 +13,13 @@ import styles from "./media-tile.module.css";
 const KIND_LABEL: Partial<Record<MediaItem["kind"], string>> = { album: "Album", playlist: "Playlist", artist: "Artist" };
 const HERO_ICONS = { track: Disc3, album: Disc3, artist: User, playlist: ListMusic, other: ListMusic };
 
-/** One level of the Spotify library: the top when `item` is null, or what is inside an album, playlist, artist, or folder. */
-export function LibraryBrowse({ item, device, disabled, onOpen, onPlay }: {
-  item: MediaItem | null; device: MediaPlayerDevice; disabled: boolean;
+/** One level of a library: the top when `item` is null, or what is inside an album, playlist, artist, or folder. */
+export function LibraryBrowse({ source, item, device, disabled, onOpen, onPlay }: {
+  source: LibrarySource; item: MediaItem | null; device: MediaPlayerDevice; disabled: boolean;
   onOpen: (item: MediaItem) => void; onPlay: (item: MediaItem, shuffle?: boolean) => void;
 }) {
   const query = item ? `?id=${encodeURIComponent(item.media.id)}&type=${encodeURIComponent(item.media.type)}` : "";
-  const { data, error } = useSWR<{ title: string; items: MediaItem[]; note?: string }>(`/api/spotify/browse${query}`, fetchJson, { revalidateOnFocus: false });
+  const { data, error } = useSWR<{ title: string; items: MediaItem[]; note?: string }>(`${sourceBase(source)}/browse${query}`, fetchJson, { revalidateOnFocus: false });
   const hero = item && (item.playable || item.artwork) && item.kind !== "other";
   const HeroIcon = item ? HERO_ICONS[item.kind] : ListMusic;
   return (
