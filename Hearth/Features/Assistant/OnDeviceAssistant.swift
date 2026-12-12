@@ -31,6 +31,7 @@ final class OnDeviceAssistant {
     @ObservationIgnored private var actions: [AssistantReply.Action] = []
     @ObservationIgnored private var confirmations: [Confirmation] = []
     @ObservationIgnored private var session: LanguageModelSession?
+    @ObservationIgnored private var unsure: [Device] = []
 
     init(store: HomeStore) { self.store = store }
 
@@ -48,6 +49,7 @@ final class OnDeviceAssistant {
     func quick(_ question: String) async -> Answer? {
         actions = []
         confirmations = []
+        unsure = []
         doing = guess(question)
         guard let text = await command(question) ?? (Self.unclear(question) ? "Sorry, I didn't catch that." : nil) else { return nil }
         return Answer(text: text, actions: actions, confirmations: confirmations)
@@ -58,6 +60,7 @@ final class OnDeviceAssistant {
     func think(_ question: String, partial: (String) -> Void) async throws -> Answer {
         actions = []
         confirmations = []
+        unsure = []
         let session = session ?? makeSession()
         defer {
             self.session = nil
@@ -118,7 +121,7 @@ final class OnDeviceAssistant {
         } else if let scene = scene(named: line), Search.terms(scene.name) == words {
             lines = [await self.scene(line)]
         }
-        guard let lines else { return nil }
+        guard let lines else { return whichOne() }
         if !confirmations.isEmpty { return "Ready to confirm below." }
         guard actions.count == lines.count, actions.allSatisfy(\.ok) else { return lines.joined(separator: " ") }
         return seconds.map { "Done, for \(Self.words($0))." } ?? "Done."
@@ -140,10 +143,10 @@ final class OnDeviceAssistant {
 
     /// Whether the question names an Apple Home device, which only this device can see and control.
     func namesAppleHome(_ question: String) -> Bool {
-        let words = Set(Self.words(question))
+        let words = Self.words(question)
         return (store.snapshot?.devices ?? []).contains { device in
-            let name = Self.words(device.name)
-            return device.isHomeKit && !name.isEmpty && name.allSatisfy(words.contains)
+            let name = Self.words(device.name).filter { !Self.ignored.contains($0) }
+            return device.isHomeKit && !name.isEmpty && name.allSatisfy { part in words.contains { Self.similarity($0, part) >= 0.7 } }
         }
     }
 
@@ -278,14 +281,14 @@ final class OnDeviceAssistant {
         var devices = names.flatMap { resolve($0, kinds: kinds) }
         if let delay {
             guard ["on", "off"].contains(action) else { return "Nothing changed: only switching on or off can wait." }
-            guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", ")). Nothing changed." }
+            guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", ")). Nothing changed." }
             return await schedule(devices, on: action == "on", after: min(12 * 3600, max(1, delay)))
         }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
         let named = names.isEmpty ? devices.map(\.name) : names
         doing = Self.doing(action, ListFormatter.localizedString(byJoining: named), value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }, from: devices)
-        guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
+        guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
         return await apply(devices, action, value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }).joined(separator: " ")
     }
 
@@ -325,7 +328,7 @@ final class OnDeviceAssistant {
             ?? line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
         guard let (action, target) = parsed else { return "I can only turn lights, switches and fans on or off later." }
         let devices = resolve(Self.bare(target), kinds: Self.kinds(action))
-        guard !devices.isEmpty else { return "I couldn't find \(Self.bare(target)) to turn \(action) later." }
+        guard !devices.isEmpty else { return whichOne() ?? "I couldn't find \(Self.bare(target)) to turn \(action) later." }
         return await schedule(devices, on: action == "on", after: seconds)
     }
 
@@ -420,7 +423,70 @@ final class OnDeviceAssistant {
         let mentioned = devices.filter { device in terms.contains { $0.hasPrefix(device.kind) } }
         let words = terms.filter { term in !["the", "all", "every"].contains(term) && !devices.contains { term.hasPrefix($0.kind) } }
         guard !words.isEmpty else { return mentioned }
-        return (mentioned.isEmpty ? devices : mentioned).filter { device in words.allSatisfy((Self.words(device.name) + Self.words(device.room ?? "")).contains) }
+        let pool = mentioned.isEmpty ? devices : mentioned
+        let named = pool.filter { device in words.allSatisfy((Self.words(device.name) + Self.words(device.room ?? "")).contains) }
+        return named.isEmpty ? closest(words, in: pool) : named
+    }
+
+    private static let ignored: Set<String> = ["the", "a", "an", "my", "our", "all", "every", "s", "please", "to", "of"]
+
+    /// The one device whose name and room best fit words misheard or misspelt, such as "Zane's standing thin"; none when
+    /// nothing fits well enough, and none but `unsure` set when two fit about as well.
+    private func closest(_ words: [String], in pool: [Device]) -> [Device] {
+        let query = words.filter { !Self.ignored.contains($0) }
+        guard !query.isEmpty else { return [] }
+        let scored = pool.map { device in
+            let name = Self.words(device.name).filter { !Self.ignored.contains($0) }
+            let known = name + Self.words(device.room ?? "")
+            let hits = query.map { word in known.map { Self.similarity(word, $0) }.max() ?? 0 }.reduce(0, +) / Double(query.count)
+            let covered = Double(name.filter { part in query.contains { Self.similarity($0, part) > 0 } }.count) / Double(max(1, name.count))
+            return (device: device, score: hits * 0.9 + covered * 0.1)
+        }
+        .filter { $0.score >= 0.6 }
+        .sorted { $0.score > $1.score }
+        guard let best = scored.first else { return [] }
+        let close = scored.filter { $0.score >= best.score - 0.1 }.map(\.device)
+        if close.count > 1 { unsure = close; return [] }
+        return [best.device]
+    }
+
+    /// "Which one: Zain's desk fan or Zain's standing fan?" after a name that fit more than one device.
+    private func whichOne() -> String? {
+        let names = unsure.map(\.name).sorted()
+        guard let last = names.last, names.count > 1 else { return nil }
+        return "Which one: \(names.dropLast().joined(separator: ", ")) or \(last)?"
+    }
+
+    /// How alike two folded words are, from 1 for the same word down to 0: a plural, one letter off, then the same sound.
+    static func similarity(_ a: String, _ b: String) -> Double {
+        if a == b { return 1 }
+        let shorter = min(a.count, b.count)
+        guard shorter >= 3, a.allSatisfy(\.isLetter), b.allSatisfy(\.isLetter) else { return 0 }
+        if abs(a.count - b.count) <= 2, a.hasPrefix(b) || b.hasPrefix(a) { return 0.9 }
+        if shorter >= 4, oneEdit(Array(a), Array(b)) { return 0.8 }
+        return sound(a) == sound(b) ? 0.7 : 0
+    }
+
+    private static func oneEdit(_ a: [Character], _ b: [Character]) -> Bool {
+        guard abs(a.count - b.count) <= 1 else { return false }
+        guard let i = a.indices.first(where: { $0 >= b.count || a[$0] != b[$0] }) ?? (b.count > a.count ? a.count : nil) else { return true }
+        if a.count == b.count { return a[(i + 1)...] == b[(i + 1)...] }
+        return a.count > b.count ? a[(i + 1)...] == b[i...] : a[i...] == b[(i + 1)...]
+    }
+
+    /// Soundex, so "Zane" and "Zain" sound alike.
+    private static func sound(_ word: String) -> String {
+        let groups = ["bfpv", "cgjkqsxz", "dt", "l", "mn", "r"]
+        let code = { (letter: Character) in groups.firstIndex { $0.contains(letter) } }
+        guard let first = word.first else { return "" }
+        var key = String(first)
+        var last = code(first)
+        for letter in word.dropFirst() {
+            let next = code(letter)
+            if let next, next != last { key += String(next) }
+            if letter != "h" && letter != "w" { last = next }
+        }
+        return String(key.prefix(4))
     }
 }
 
