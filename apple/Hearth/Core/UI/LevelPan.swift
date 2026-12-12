@@ -55,6 +55,8 @@ struct LevelPan: UIGestureRecognizerRepresentable {
             return (moved ?? ProcessInfo.processInfo.systemUptime) - start.time >= LevelPan.rest
         }
 
+        var sliding: Bool { moved != nil && rested && (delegate as? Coordinator)?.onTrack == true }
+
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             if start == nil, let touch = touches.first { start = (touch.location(in: nil), touch.timestamp) }
             super.touchesBegan(touches, with: event)
@@ -82,6 +84,11 @@ struct LevelPan: UIGestureRecognizerRepresentable {
 
         init(converter: CoordinateSpaceConverter) { self.converter = converter }
 
+        var onTrack: Bool {
+            let now = converter.location(in: .local), offset = converter.translation(in: .local) ?? .zero
+            return track?.contains(CGPoint(x: now.x - offset.x, y: now.y - offset.y)) == true
+        }
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? Recognizer else { return false }
             let moved = pan.translation(in: pan.view)
@@ -92,8 +99,7 @@ struct LevelPan: UIGestureRecognizerRepresentable {
                 axis = .horizontal
                 return true
             }
-            let now = converter.location(in: .local), offset = converter.translation(in: .local) ?? .zero
-            guard pan.rested, let track, track.contains(CGPoint(x: now.x - offset.x, y: now.y - offset.y)), abs(speed.y) < LevelPan.flick else { return false }
+            guard pan.rested, onTrack, abs(speed.y) < LevelPan.flick else { return false }
             axis = .vertical
             Haptics.tap()
             return true
@@ -104,7 +110,7 @@ struct LevelPan: UIGestureRecognizerRepresentable {
         }
 
         func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            !(other.view is UIScrollView)
+            !(other.view is UIScrollView) && !(other.delegate is HoldThenDrag.Coordinator)
         }
     }
 }
