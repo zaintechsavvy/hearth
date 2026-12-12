@@ -36,4 +36,12 @@ describe("phone layout", () => {
     expect(phoneTiles(saved).map(item => [item.id, item.size, item.at])).toEqual([["early", "2x2", undefined], ["late", "2x1", undefined]]);
     expect(saved).toEqual(copy);
   });
+
+  it("draws the template picked on a phone, and works one out when that template is not one its kind has", () => {
+    const picked = { ...tile("a", "media_player", "4x2"), options: { variant: "upnext" as const }, phone: { size: "4x1" as const, variant: "recent" as const } };
+    expect(phoneTiles([picked]).map(item => [item.size, item.options?.variant])).toEqual([["4x1", "recent"]]);
+    expect(phoneSize({ ...tile("a", "switch", "1x1"), phone: { size: "1x1" } })).toBe("1x1");
+    expect(phoneSize({ ...tile("a", "camera", "4x3"), phone: { size: "2x2" } })).toBe("2x2");
+    expect(phoneSize({ ...tile("a", "switch", "1x1"), phone: { size: "4x4" } })).toBe("2x1");
+  });
 });
