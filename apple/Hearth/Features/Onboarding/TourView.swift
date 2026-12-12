@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// A few quiet pages on how Hearth works, each one small piece of the app and a line about it, before the ways in.
+/// A few quiet pages on how Hearth works, each one small piece of the app and a line about it. Skip goes straight to the
+/// ways in.
 struct TourView: View {
+    let skip: () -> Void
     let done: () -> Void
     @State private var page = 0
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let pages: [(title: String, line: String)] = [
-        ("Your home at a glance", "Lights, locks and the thermostat are tiles. One tap turns them on or off."),
-        ("See who did what", "Activity keeps a calm record of who came home and what changed."),
-        ("Made for the wall", "On a tablet by the door, Hearth rests as a clock and wakes as you walk up."),
+        ("Your home at a glance", "Lights and fans are tiles. Tap one to switch it, or the thermostat to set it."),
         ("Hold to unlock", "Doors and the garage open only with a press and hold, so nothing opens by accident."),
+        ("Made for the wall", "On a tablet by the door, Hearth rests as a clock and wakes at a touch."),
     ]
 
     private var last: Bool { page == Self.pages.count - 1 }
@@ -19,7 +20,7 @@ struct TourView: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button("Skip") { Haptics.tap(); done() }
+                Button("Skip") { Haptics.tap(); skip() }
                     .font(.body.weight(.medium))
                     .foregroundStyle(.secondary)
                     .opacity(last ? 0 : 1)
@@ -71,9 +72,8 @@ private struct TourPage: View {
             Group {
                 switch index {
                 case 0: TourTiles(shown: shown)
-                case 1: TourActivity()
-                case 2: TourWall(shown: shown)
-                default: TourHold(shown: shown)
+                case 1: TourHold(shown: shown)
+                default: TourWall(shown: shown)
                 }
             }
             .frame(maxWidth: 360, maxHeight: 300)

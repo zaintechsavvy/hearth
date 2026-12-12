@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Signed out: a short tour of how Hearth works, a background, the welcome with its two ways in, then signing in or
-/// creating an account. The demo home needs neither. `-welcome signin` opens on signing in.
+/// creating an account. Skipping the tour skips the background too, which Appearance keeps. The demo home needs neither. `-welcome signin` opens on signing in.
 struct OnboardingView: View {
     enum Step { case tour, background, welcome, signIn }
 
@@ -11,7 +11,7 @@ struct OnboardingView: View {
         ZStack {
             switch step {
             case .tour:
-                TourView { go(.background) }
+                TourView(skip: { go(.welcome) }) { go(.background) }
             case .background:
                 BackgroundStep { go(.welcome) }
             case .welcome:

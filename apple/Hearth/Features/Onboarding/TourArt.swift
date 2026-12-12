@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Four tiles from a dashboard to try: the light, lock and fan toggle, and the thermostat opens a small card to set it.
+/// Four tiles from a dashboard to try: the lights and fan toggle, and the thermostat opens a small card to set it.
 struct TourTiles: View {
     let shown: Bool
     @State private var light = false
-    @State private var unlocked = false
+    @State private var porch = false
     @State private var fan = false
     @State private var target = 21.0
     @State private var dialing = false
@@ -15,8 +15,8 @@ struct TourTiles: View {
             GridRow {
                 TourTile(symbol: "lamp.ceiling", name: "Kitchen", state: light ? "On · 80%" : "Off", tone: light ? .lit(.tile("amber")) : .rest, tint: .tile("amber"))
                     .tourToggle($light)
-                TourTile(symbol: unlocked ? "lock.open" : "lock", name: "Front door", state: unlocked ? "Unlocked" : "Locked", tone: unlocked ? .on : .rest, tint: .tile("blue"))
-                    .tourToggle($unlocked)
+                TourTile(symbol: "lightbulb", name: "Porch", state: porch ? "On" : "Off", tone: porch ? .lit(.tile("amber")) : .rest, tint: .tile("amber"))
+                    .tourToggle($porch)
             }
             GridRow {
                 TourThermostat(target: target, degrees: 34).tourToggle($dialing)
@@ -157,60 +157,6 @@ private struct TourThermostatCard: View {
     }
 }
 
-/// Three lines of Activity; the back door's two changes share a line that opens to show each.
-struct TourActivity: View {
-    @State private var open = false
-
-    private static func at(_ minutes: Double) -> String { ISO8601.string(Date().addingTimeInterval(-minutes * 60)) }
-
-    private static func entry(_ name: String, _ what: String, room: String, by: String, minutes: Double, steps: [(String, Double)] = []) -> ActivityEntry {
-        let group = steps.map { ActivityEntry(id: name + $0.0, at: at($0.1), name: name, what: $0.0, category: "doors", tone: "info") }
-        return ActivityEntry(id: name, at: at(minutes), name: name, room: room, what: what, category: "doors", tone: "info", by: by, group: group.isEmpty ? nil : group)
-    }
-
-    fileprivate static let entries = [
-        entry("Front door", "unlocked", room: "Entry", by: "Sam", minutes: 4),
-        entry("Back door", "unlocked and locked", room: "Kitchen", by: "Alex", minutes: 38, steps: [("unlocked", 41), ("locked", 38)]),
-        entry("Garage door", "closed", room: "Garage", by: "Alex", minutes: 44),
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Today").font(.subheadline.weight(.semibold)).padding(.bottom, Space.xs)
-            ForEach(Self.entries) { entry in
-                if let group = entry.group {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        ActivityRow(entry: entry, device: nil, expanded: open)
-                        if open {
-                            ForEach(group) { step in
-                                HStack(spacing: 8) {
-                                    Circle().fill(step.lit ? Color.activityLit : Color.secondary.opacity(0.6)).frame(width: 6, height: 6)
-                                    Text(step.what.capitalized).font(.subheadline).foregroundStyle(.secondary)
-                                    Spacer(minLength: 8)
-                                    Text(step.date.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                                }
-                                .padding(.leading, 32)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-                        }
-                    }
-                    .padding(.vertical, Space.xs)
-                    .contentShape(.rect)
-                    .onTapGesture {
-                        Haptics.tap()
-                        withAnimation(Motion.gentle) { open.toggle() }
-                    }
-                } else {
-                    ActivityRow(entry: entry, device: nil).padding(.vertical, Space.xs)
-                }
-                if entry.id != Self.entries.last?.id { Divider().padding(.leading, 32) }
-            }
-        }
-        .padding(Space.m)
-        .tourCard()
-    }
-}
-
 /// A tablet on the wall, resting as the Digital face and waking to its dashboard in turn. Both are drawn at a tablet's
 /// size and scaled into the frame, so the clock is the wall's own at the same proportions.
 struct TourWall: View {
@@ -258,6 +204,15 @@ struct TourWall: View {
 private struct TourWallDashboard: View {
     private let gap: CGFloat = 12
 
+    private static func entry(_ name: String, _ what: String, room: String, by: String, minutes: Double) -> ActivityEntry {
+        ActivityEntry(id: name, at: ISO8601.string(Date().addingTimeInterval(-minutes * 60)), name: name, room: room, what: what, category: "doors", tone: "info", by: by)
+    }
+
+    private static let entries = [
+        entry("Front door", "unlocked", room: "Entry", by: "Sam", minutes: 4),
+        entry("Back door", "unlocked and locked", room: "Kitchen", by: "Alex", minutes: 38),
+    ]
+
     var body: some View {
         HStack(spacing: gap) {
             VStack(spacing: gap) {
@@ -275,7 +230,7 @@ private struct TourWallDashboard: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Activity").font(.subheadline.weight(.medium))
-                    ForEach(TourActivity.entries.prefix(2)) { ActivityRow(entry: $0, device: nil, style: .tile) }
+                    ForEach(Self.entries) { ActivityRow(entry: $0, device: nil, style: .tile) }
                     Spacer(minLength: 0)
                 }
                 .padding(18)
