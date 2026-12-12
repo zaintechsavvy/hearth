@@ -104,6 +104,46 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         .sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) }
     }
 
+    // MARK: Commands
+
+    func send(_ device: Device, _ command: DeviceCommand) async throws {
+        guard let service = service(device.id) else { throw APIError(status: 404, message: "\(device.name) is no longer in Apple Home.") }
+        let planned = Self.writes(command, to: service) ?? []
+        let writes = planned.compactMap { type, value in service.characteristic(type).map { ($0, value) } }
+        guard !planned.isEmpty, writes.count == planned.count else { throw APIError(status: 400, message: "\(device.name) cannot do that through Apple Home.") }
+        for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }
+        rebuild()
+    }
+
+    private func service(_ id: String) -> HMService? {
+        let parts = id.split(separator: ":").map(String.init)
+        guard parts.count == 3, parts[0] == Device.homeKitIntegration, let accessory = UUID(uuidString: parts[1]), let service = UUID(uuidString: parts[2]) else { return nil }
+        return manager?.homes.lazy.flatMap(\.accessories).first { $0.uniqueIdentifier == accessory }?.services.first { $0.uniqueIdentifier == service }
+    }
+
+    /// The characteristics a command sets, in order, with values in HomeKit's units; nil when the service cannot do it.
+    private static func writes(_ command: DeviceCommand, to service: HMService) -> [(String, Double)]? {
+        let power = { (on: Bool) in service.has(HMCharacteristicTypePowerState) ? (HMCharacteristicTypePowerState, on ? 1.0 : 0) : (HMCharacteristicTypeActive, on ? 1 : 0) }
+        switch (service.serviceType, command) {
+        case (HMServiceTypeThermostat, .power(let on)): return [(HMCharacteristicTypeTargetHeatingCooling, on ? 1 : 0)]
+        case (HMServiceTypeThermostat, .targetTemperature(let value)): return [(HMCharacteristicTypeTargetTemperature, value)]
+        case (HMServiceTypeThermostat, .thermostatMode(let mode)): return modes.firstIndex(of: mode).map { [(HMCharacteristicTypeTargetHeatingCooling, Double($0))] }
+        case (HMServiceTypeLockMechanism, .lock(let locked)): return [(HMCharacteristicTypeTargetLockMechanismState, locked ? 1 : 0)]
+        case (HMServiceTypeGarageDoorOpener, .cover(let action)) where action != "stop": return [(HMCharacteristicTypeTargetDoorState, action == "open" ? 0 : 1)]
+        case (HMServiceTypeWindowCovering, .cover("stop")): return [(HMCharacteristicTypeHoldPosition, 1)]
+        case (HMServiceTypeWindowCovering, .cover(let action)): return [(HMCharacteristicTypeTargetPosition, action == "open" ? 100 : 0)]
+        case (HMServiceTypeWindowCovering, .coverPosition(let value)): return [(HMCharacteristicTypeTargetPosition, value)]
+        case (HMServiceTypeLightbulb, .brightness(let value)), (HMServiceTypeFan, .fanSpeed(let value)), (fanV2, .fanSpeed(let value)):
+            let level = service.serviceType == HMServiceTypeLightbulb ? HMCharacteristicTypeBrightness : HMCharacteristicTypeRotationSpeed
+            return value > 0 ? [power(true), (level, value)] : [power(false)]
+        case (HMServiceTypeLightbulb, .color(let hue, let saturation)): return [power(true), (HMCharacteristicTypeHue, hue), (HMCharacteristicTypeSaturation, saturation)]
+        case (HMServiceTypeLightbulb, .temperature(let kelvin)): return [power(true), (HMCharacteristicTypeColorTemperature, 1_000_000 / max(1, kelvin))]
+        case (HMServiceTypeLightbulb, .power(let on)), (HMServiceTypeSwitch, .power(let on)), (HMServiceTypeOutlet, .power(let on)), (HMServiceTypeFan, .power(let on)), (fanV2, .power(let on)):
+            return [power(on)]
+        default: return nil
+        }
+    }
+
     // MARK: Mapping
 
     private static let kinds: Set<String> = [
@@ -224,6 +264,18 @@ private extension HMService {
 }
 
 private extension HMCharacteristic {
+    /// A value in the characteristic's own format and range; speeds arrive as a percentage of its maximum.
+    func formatted(_ value: Double) -> NSNumber {
+        let low = metadata?.minimumValue?.doubleValue ?? -.infinity, top = metadata?.maximumValue?.doubleValue ?? .infinity
+        let scaled = characteristicType == HMCharacteristicTypeRotationSpeed && top.isFinite ? value / 100 * top : value
+        let clamped = min(top, max(low, scaled))
+        switch metadata?.format {
+        case HMCharacteristicMetadataFormatBool: return NSNumber(value: clamped != 0)
+        case HMCharacteristicMetadataFormatFloat: return NSNumber(value: clamped)
+        default: return NSNumber(value: Int(clamped.rounded()))
+        }
+    }
+
     var percent: Double {
         let top = metadata?.maximumValue?.doubleValue ?? 100
         return ((value as? NSNumber)?.doubleValue ?? 0) / (top > 0 ? top : 100) * 100
