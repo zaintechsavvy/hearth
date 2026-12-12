@@ -97,7 +97,7 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
     }
 
-    func testConnectStepOpensConnections() {
+    func testGettingStartedGuideOpensEachStep() {
         let app = launch("-demo", "YES", "-welcome", "YES")
         XCTAssertTrue(app.staticTexts["Connect your home"].waitForExistence(timeout: 10))
         attach(app, "Connect your home")
@@ -105,6 +105,16 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add Connection"].waitForExistence(timeout: 5))
         attach(app, "Connections")
         app.navigationBars.buttons["Done"].tap()
+        app.buttons["setupAppleHome"].tap()
+        XCTAssertTrue(app.switches["homeKitDevicesToggle"].waitForExistence(timeout: 5))
+        attach(app, "Apple Home")
+        app.navigationBars.buttons["Done"].tap()
+        app.buttons["setupTemplate"].tap()
+        XCTAssertTrue(app.staticTexts["Start from a template"].waitForExistence(timeout: 5))
+        app.buttons["Start with an empty page"].tap()
+        let done = app.buttons["setupSkip"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Connect your home"].exists)
     }
