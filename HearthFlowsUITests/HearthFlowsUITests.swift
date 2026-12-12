@@ -23,12 +23,24 @@ final class HearthFlowsUITests: XCTestCase {
         let app = launch("-demo", "NO")
         let next = app.buttons["tourContinue"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
-        for title in ["Your home at a glance", "Hold to unlock", "Made for the wall"] {
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3))
-            sleep(2)
-            attach(app, title)
-            next.tap()
-        }
+        XCTAssertTrue(app.staticTexts["Your home at a glance"].waitForExistence(timeout: 3))
+        let porch = device(app, "Porch light")
+        XCTAssertTrue(porch.waitForExistence(timeout: 5))
+        porch.tap()
+        XCTAssertTrue(device(app, "Porch light, On").waitForExistence(timeout: 3))
+        attach(app, "Your home at a glance")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Hold to unlock"].waitForExistence(timeout: 3))
+        let door = device(app, "Front door, Locked")
+        XCTAssertTrue(door.waitForExistence(timeout: 5))
+        door.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.88)).press(forDuration: 2)
+        XCTAssertTrue(device(app, "Front door, Unlocked").waitForExistence(timeout: 5))
+        attach(app, "Hold to unlock")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Made for the wall"].waitForExistence(timeout: 3))
+        sleep(4)
+        attach(app, "Made for the wall")
+        next.tap()
         let background = app.buttons["backgroundContinue"]
         XCTAssertTrue(background.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Choose a background"].exists)
@@ -299,6 +311,10 @@ final class HearthFlowsUITests: XCTestCase {
 
     private func text(_ app: XCUIApplication, _ words: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func device(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
