@@ -65,7 +65,9 @@ extension OnDeviceAssistant {
             guard thermostat.mode != "off", let target = thermostat.target else { return "The thermostat is off." }
             return "The thermostat is set to \(Temperature.format(target))°, on \(thermostat.mode.capitalized)."
         }
-        let readings: [(room: String?, value: Double)] = thermostats.compactMap { e in e.current.map { (e.base.room, $0) } }
+        let named = words.contains { word in sources.contains { Search.terms($0.room ?? "").contains(word) } }
+        let thermostatReadings: [(room: String?, value: Double)] = thermostats.compactMap { e in e.current.map { (e.base.room, $0) } }
+        let readings = !named && !thermostatReadings.isEmpty ? thermostatReadings : thermostatReadings
             + sources.compactMap { if case .sensor(let e) = $0, e.sensorClass == "temperature", let value = e.value { (e.base.room, value) } else { nil } }
         var seen = Set<String>()
         let rooms = readings.filter { seen.insert($0.room ?? "").inserted }.prefix(3)
