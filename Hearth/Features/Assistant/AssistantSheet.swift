@@ -31,7 +31,7 @@ struct AssistantSheet: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
-                Color.black.opacity(shown ? 0.42 : 0)
+                Color.clear
                     .ignoresSafeArea()
                     .contentShape(.rect)
                     .onTapGesture(perform: close)
