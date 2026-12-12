@@ -18,11 +18,11 @@ struct CamerasSettings: View {
                         Label { TwoLine(title: camera.name, detail: camera.host) } icon: { Image(systemName: "video") }
                     }
                 }
-                AddRow(title: "Add Camera") { adding = true }
+                if !model.demo { AddRow(title: "Add Camera") { adding = true } }
             } footer: {
-                if settings?.cameras.isEmpty == true { GlassFooter("Add an RTSP camera with its address and sign-in.") }
+                if model.demo { GlassFooter(SettingsModel.demoNote) } else if settings?.cameras.isEmpty == true { GlassFooter("Add an RTSP camera with its address and sign-in.") }
             }
-            if settings != nil { RelaySection() }
+            if settings != nil, !model.demo { RelaySection() }
             ErrorSection()
             HomeKitSettings()
         }

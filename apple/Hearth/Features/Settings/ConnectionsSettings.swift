@@ -12,36 +12,39 @@ struct ConnectionsSettings: View {
                 ForEach(model.settings?.integrations ?? []) { integration in
                     let status = store.snapshot?.integrations.first { $0.id == integration.id }
                     let health = ConnectionHealth.of(status, in: store)
-                    NavigationLink {
-                        ItemPage(title: integration.name, facts: facts(integration, status), remove: "Remove Connection",
-                                 message: "Its devices disappear from Hearth.") {
-                            await model.send("integrations", "DELETE", ["id": .string(integration.id)]) { $0.integrations.removeAll { $0.id == integration.id } } != nil
+                    let row = LabeledContent {
+                        HStack(spacing: Space.xs) {
+                            StatusDot(health: health)
+                            Text(status.map(Self.status) ?? health.label).foregroundStyle(health == .down ? Color.red : .secondary).contentTransition(.numericText())
                         }
                     } label: {
-                        LabeledContent {
-                            HStack(spacing: Space.xs) {
-                                StatusDot(health: health)
-                                Text(status.map(Self.status) ?? health.label).foregroundStyle(health == .down ? Color.red : .secondary).contentTransition(.numericText())
-                            }
-                        } label: {
-                            Label {
-                                TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
-                            } icon: {
-                                Image(systemName: Connection.symbol(integration.kind))
-                            }
+                        Label {
+                            TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
+                        } icon: {
+                            Image(systemName: Connection.symbol(integration.kind))
                         }
                     }
+                    if model.demo {
+                        row
+                    } else {
+                        NavigationLink {
+                            ItemPage(title: integration.name, facts: facts(integration, status), remove: "Remove Connection",
+                                     message: "Its devices disappear from Hearth.") {
+                                await model.send("integrations", "DELETE", ["id": .string(integration.id)]) { $0.integrations.removeAll { $0.id == integration.id } } != nil
+                            }
+                        } label: { row }
+                    }
                 }
-                AddRow(title: "Add Connection") { adding = true }
+                if !model.demo { AddRow(title: "Add Connection") { adding = true } }
             } footer: {
-                if model.settings?.integrations.isEmpty == true { GlassFooter("Connect Home Assistant, a Matter server, or Jellyfin.") }
+                if model.demo { GlassFooter(SettingsModel.demoNote) } else if model.settings?.integrations.isEmpty == true { GlassFooter("Connect Home Assistant, a Matter server, or Jellyfin.") }
             }
             ErrorSection()
         }
         .calmChange(model.settings)
         .calmChange(store.snapshot?.integrations)
         .calmChange(store.live)
-        .sheet(isPresented: $adding) { AddConnectionSheet().environment(model) }
+        .sheet(isPresented: Binding { adding && !model.demo } set: { adding = $0 }) { AddConnectionSheet().environment(model) }
     }
 
     private static func status(_ status: IntegrationStatus) -> String {
@@ -171,7 +174,6 @@ struct AddConnectionSheet: View {
         let jellyfinKey = kind == "jellyfin" && !withPassword ? token : "", signsIn = kind == "frigate" || kind == "jellyfin" && withPassword
         let username = signsIn ? username.trimmingCharacters(in: .whitespaces) : "", password = signsIn ? password : ""
         if let problem = Connection.problem(kind: kind, url: url, token: kind == "jellyfin" ? jellyfinKey : token, username: username, password: password) { error = problem; Haptics.error(); return }
-        if model.demo && kind != "demo" { error = "The demo home cannot reach your devices. Sign in to your own Hearth to connect them."; return }
         busy = true
         var body: [String: JSONValue] = ["kind": .string(kind), "name": .string(name.trimmingCharacters(in: .whitespaces))]
         if kind != "demo" { body["url"] = .string(url) }
