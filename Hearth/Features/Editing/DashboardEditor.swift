@@ -79,8 +79,10 @@ final class DashboardEditor {
         }
     }
 
-    func resize(_ id: String, to option: SizeOption) {
+    /// On a phone the pick is the tile's phone template; elsewhere it is the size every other screen shares.
+    func resize(_ id: String, to option: SizeOption, phone: Bool) {
         update(id) {
+            if phone { return $0.phone = PhoneTemplate(size: option.size, variant: option.variant) }
             $0.size = option.size
             $0.options["variant"] = option.variant.map(JSONValue.string)
         }
