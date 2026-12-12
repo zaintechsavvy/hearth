@@ -137,11 +137,7 @@ struct AssistantSheet: View {
                 .submitLabel(.send)
                 .focused($focused)
                 .onSubmit(send)
-                .onChange(of: text) { _, value in
-                    guard value.hasSuffix("\n") else { return }
-                    text = String(value.dropLast())
-                    send()
-                }
+                .onChange(of: text) { _, value in if value.contains("\n") { send() } }
                 .padding(.vertical, 7)
             sendButton
         }
@@ -206,10 +202,16 @@ struct AssistantSheet: View {
         .padding(.top, 4)
     }
 
+    /// The keyboard can commit a prediction or an autocorrection into the field after this update, so it is emptied again on the next.
+    private func clear() {
+        text = ""
+        Task { text = "" }
+    }
+
     private func send() {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !thinking else { return }
-        text = ""
+        clear()
         error = nil
         Haptics.tap()
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
