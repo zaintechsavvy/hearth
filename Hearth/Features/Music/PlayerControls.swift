@@ -236,10 +236,24 @@ struct Transport: View {
 struct VolumeSlider: View {
     let player: Player
     @Environment(MusicStore.self) private var music
+
+    var body: some View {
+        LevelSlider(value: player.muted == true ? 0 : player.volume ?? 0) { level in
+            if player.muted == true, level > 0 { music.act(player, .mute(false)) }
+            try? await music.send(player, .volume(level))
+        }
+    }
+}
+
+/// A level from 0 to 100, dragged directly; `onCommit` hears it once the finger lifts.
+struct LevelSlider: View {
+    let value: Double
+    var label = "Volume"
+    let onCommit: (Double) async -> Void
     @State private var draft: Double?
 
     var body: some View {
-        let value = draft ?? (player.muted == true ? 0 : player.volume ?? 0)
+        let value = draft ?? value
         HStack(spacing: 12) {
             Image(systemName: value == 0 ? "speaker.slash.fill" : "speaker.fill").frame(width: 22)
             GeometryReader { proxy in
@@ -257,9 +271,8 @@ struct VolumeSlider: View {
                     }
                     .onEnded { _ in
                         guard let level = draft else { return }
-                        if player.muted == true, level > 0 { music.act(player, .mute(false)) }
                         Task {
-                            try? await music.send(player, .volume(level))
+                            await onCommit(level)
                             try? await Task.sleep(for: .seconds(1.2))
                             draft = nil
                         }
@@ -273,9 +286,12 @@ struct VolumeSlider: View {
         .font(.footnote)
         .foregroundStyle(.secondary)
         .accessibilityElement()
-        .accessibilityLabel("Volume")
+        .accessibilityLabel(label)
         .accessibilityValue("\(Int(value))%")
-        .accessibilityAdjustableAction { direction in music.act(player, .volume(min(100, max(0, value + (direction == .increment ? 10 : -10))))) }
+        .accessibilityAdjustableAction { direction in
+            let level = min(100, max(0, value + (direction == .increment ? 10 : -10)))
+            Task { await onCommit(level) }
+        }
     }
 }
 

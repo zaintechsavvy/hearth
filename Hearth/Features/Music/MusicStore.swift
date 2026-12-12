@@ -42,6 +42,7 @@ final class MusicStore {
     private var served: SpeakerWake?
     var wake: SpeakerWake? { home.isDemo ? demoWake : served }
     private(set) var start: SpotifyStart?
+    private(set) var sourceId = UserDefaults.standard.string(forKey: "librarySource")
     private var starting: Task<Void, Never>?
     /// Full players open now, which read Spotify faster.
     var watching = 0
@@ -138,17 +139,32 @@ final class MusicStore {
         }
     }
 
+    // MARK: Library sources
+
+    var sources: [LibrarySource] { LibrarySource.all(home.snapshot?.devices ?? [], integrations: home.snapshot?.integrations ?? []) }
+
+    /// The library chosen on this device, or Spotify, or with Spotify not connected, the next library the home has.
+    var source: LibrarySource {
+        let sources = sources
+        return sources.first { $0.id == sourceId } ?? (linked ? .spotify : sources.dropFirst().first ?? .spotify)
+    }
+
+    func choose(_ source: LibrarySource) {
+        sourceId = source.id
+        UserDefaults.standard.set(source.id, forKey: "librarySource")
+    }
+
     func browse(_ media: MediaRef?) async throws -> BrowsePage {
         switch home.backend {
         case .demo: DemoMusic.browse(media)
-        case .server(let client): try await client.browse(media)
+        case .server(let client): try await source.kind == .spotify ? client.browse(media) : client.browse(media, in: source)
         }
     }
 
     func search(_ query: String) async throws -> SearchResult {
         switch home.backend {
         case .demo: DemoMusic.search(query)
-        case .server(let client): try await client.search(query)
+        case .server(let client): try await source.kind == .spotify ? client.search(query) : client.search(query, in: source)
         }
     }
 
@@ -277,6 +293,30 @@ final class MusicStore {
         let target = Speakers.wakeTarget(player)
         let via = target == nil ? .spotify : Speakers.spotifyVia(player, wake)
         begin(key, on: player, name: Speakers.playingOn(live(player)), title: item.title, body: SpotifyPlay(media: item.media, speakers: Speakers.spotifyTargets(player), device: target, shuffle: shuffle), via: via)
+    }
+
+    /// Plays a pick from Music Assistant or Jellyfin on `speaker`. Music Assistant's player takes the pick as it is;
+    /// Jellyfin's songs go through Hearth, which says when a speaker that cannot queue plays only the first.
+    func play(_ item: MediaItem, from source: LibrarySource, on speaker: Player, shuffle: Bool, key: String) {
+        starting?.cancel()
+        starting = Task {
+            start = SpotifyStart(key: key, name: speaker.name, title: item.title, phase: .starting)
+            do {
+                if source.kind == .jellyfin, let client {
+                    let reply = try await client.playJellyfin(SourcePlay(media: item.media, device: speaker.id, shuffle: shuffle), in: source)
+                    guard !Task.isCancelled else { return }
+                    if reply.playing < reply.total { return await failed(key, name: speaker.name, title: item.title, "\(speaker.name) cannot queue songs, so only the first one plays.") }
+                } else {
+                    if speaker.can.shuffle, (speaker.shuffle == true) != shuffle { try await home.send(.mediaPlayer(speaker), .media(.shuffle(shuffle))) }
+                    try await home.send(.mediaPlayer(speaker), .media(.playMedia(id: item.media.id, type: item.media.type, output: nil)))
+                }
+                guard !Task.isCancelled else { return }
+                await played(key, name: speaker.name, title: item.title)
+            } catch {
+                guard !Task.isCancelled else { return }
+                await failed(key, name: speaker.name, title: item.title, error.localizedDescription.isEmpty ? "\(speaker.name) did not start that. Try again in a moment." : error.localizedDescription)
+            }
+        }
     }
 
     /// Moves what Spotify plays now to `speaker`.
