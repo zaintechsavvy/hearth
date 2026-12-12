@@ -9,7 +9,7 @@ enum ThemePreference: String, CaseIterable, Identifiable {
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
-    case account, connections, rooms, cameras, household, automations, security, bedtime, alerts, appearance, wall, spotify, calendars, extras
+    case account, connections, rooms, cameras, household, automations, security, bedtime, alerts, appearance, wall, spotify, calendars
 
     var id: String { rawValue }
 
@@ -25,7 +25,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         [.connections, .rooms, .cameras, .household],
         [.automations, .security, .bedtime, .alerts],
         [.appearance, .wall],
-        [.spotify, .calendars, .extras],
+        [.spotify, .calendars],
     ]
 
     var title: String {
@@ -43,7 +43,6 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .wall: "Wall Tablet"
         case .spotify: "Spotify"
         case .calendars: "Calendars"
-        case .extras: "Try the Extras"
         }
     }
 
@@ -63,7 +62,6 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .wall: "ipad.landscape"
         case .spotify: "music.note"
         case .calendars: "calendar"
-        case .extras: "sparkles"
         }
     }
 
@@ -113,16 +111,7 @@ private struct SettingsRoot: View {
         SettingsSection.groups.map { $0.filter(shows) }.filter { !$0.isEmpty }
     }
 
-    private func shows(_ item: SettingsSection) -> Bool {
-        if item == .extras {
-            #if DEBUG
-            return true
-            #else
-            return store.isDemo
-            #endif
-        }
-        return !item.ownerOnly || model.settings?.owner != false
-    }
+    private func shows(_ item: SettingsSection) -> Bool { !item.ownerOnly || model.settings?.owner != false }
 
     var body: some View {
         let facts = SettingsFacts(settings: model.settings, snapshot: store.snapshot, background: app.background, wallOn: wall.settings.enabled, account: app.account)
@@ -221,7 +210,7 @@ struct SettingsFacts {
         case .wall: return wallOn ? "On" : "Off"
         case .spotify: return settings.map { $0.spotify.linked ? $0.spotify.account ?? "On" : "Off" }
         case .calendars: return settings.map { count($0.calendars.count) }
-        case .account, .automations, .extras: return nil
+        case .account, .automations: return nil
         }
     }
 }
@@ -251,7 +240,6 @@ struct SettingsDetail: View {
         case .wall: ScrollView { WallSettingsView().padding(.vertical, Space.m) }.glassBackdrop()
         case .spotify: SpotifySettings()
         case .calendars: CalendarsSettings()
-        case .extras: ExtrasSettings()
         }
     }
 }

@@ -168,25 +168,20 @@ final class HearthFlowsUITests: XCTestCase {
         attach(app, "Appearance")
     }
 
-    /// A freshly booted simulator's notification service can leave the first authorization request unanswered, so a
-    /// ring that never gets past asking is tried again in a new launch, and a notification delivered quietly, with no
-    /// banner, is looked for in Notification Center.
+    /// Notifications are turned on in Settings first, then the demo doorbell rings shortly after launch, once the app is in
+    /// the background. A freshly booted simulator can still deliver it quietly, with no banner, so it is then looked for in
+    /// Notification Center.
     func testRingingTheDemoDoorbellPostsANotification() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        var ringing = false
-        for _ in 0..<5 where !ringing {
-            let app = launch("-demo", "YES", "-tab", "settings", "-settings", "extras")
-            openSection(app, "Try the Extras", showing: app.staticTexts["Live Activities"])
-            let ring = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ring the Doorbell'")).firstMatch
-            for _ in 0..<4 where !(ring.exists && ring.isHittable) { app.swipeUp() }
-            sleep(1)
-            ring.tap()
+        let settings = launch("-demo", "YES", "-tab", "settings", "-settings", "alerts")
+        let turnOn = settings.buttons["Turn On Notifications"]
+        if turnOn.waitForExistence(timeout: 10) {
+            turnOn.tap()
             let allow = springboard.buttons["Allow"]
             if allow.waitForExistence(timeout: 5) { allow.tap() }
-            ringing = text(app, "rings in five seconds").waitForExistence(timeout: 10)
-            if !ringing { sleep(10) }
+            XCTAssertTrue(turnOn.waitForNonExistence(timeout: 5))
         }
-        XCTAssertTrue(ringing)
+        _ = launch("-demo", "YES", "-ring", "YES")
         XCUIDevice.shared.press(.home)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Someone is at the door'")).firstMatch
         let bannered = banner.waitForExistence(timeout: 20)
