@@ -2,8 +2,8 @@ import Foundation
 import FoundationModels
 
 /// Ask Hearth's plain commands, and Apple's on-device model for the rest whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
-/// so the server's PIN and guest rules still apply, and they never send an unlock or open: those come back as
-/// `confirmations` for the sheet to hold or take the PIN for.
+/// so the server's PIN and guest rules still apply, and an unlock or open comes back as a `confirmation` for the sheet
+/// to hold or take the PIN for, unless the person turned that off and no PIN is needed.
 @MainActor @Observable
 final class OnDeviceAssistant {
     struct Confirmation: Hashable {
@@ -18,6 +18,9 @@ final class OnDeviceAssistant {
     }
 
     static var available: Bool { SystemLanguageModel.default.isAvailable }
+
+    /// Whether unlocking, opening and disarming wait for a hold below the reply; the household's PIN is still asked for when it uses one.
+    static let confirmKey = "assistant.confirmSensitive"
 
     static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
 
@@ -389,7 +392,8 @@ final class OnDeviceAssistant {
     }
 
     private func send(_ device: Device, _ command: DeviceCommand) async -> String {
-        if device.isSensitive(command) {
+        let confirm = UserDefaults.standard.object(forKey: Self.confirmKey) as? Bool ?? true
+        if device.isSensitive(command), confirm || !device.isHomeKit && store.snapshot?.openMethod == "pin" {
             confirmations.append(Confirmation(device: device, command: command))
             return "Not done: \(command.actionWord.lowercased()) \(device.name) needs the person to confirm with the button below."
         }

@@ -5,6 +5,7 @@ struct SecuritySettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(HomeStore.self) private var store
     @State private var settingPin = false
+    @AppStorage(OnDeviceAssistant.confirmKey) private var assistantConfirms = true
 
     private var owner: Bool { model.settings?.owner == true }
     private var hasPin: Bool { model.settings?.security.hasPin == true }
@@ -27,6 +28,11 @@ struct SecuritySettings: View {
             }
             if owner, method == "pin" {
                 Section { Button { settingPin = true } label: { Label("Change PIN", systemImage: "key") } }
+            }
+            Section {
+                Toggle("Hold to Confirm in Ask Hearth", isOn: $assistantConfirms)
+            } footer: {
+                GlassFooter("Ask Hearth asks you to hold before unlocking or opening. Turn off to act straight away.")
             }
             ErrorSection()
         }
