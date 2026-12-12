@@ -104,7 +104,7 @@ private struct TourPage: View {
             Group {
                 switch index {
                 case 0: TourTiles()
-                case 1: TourHold(shown: shown)
+                case 1: TourHold()
                 default: TourWall(shown: shown)
                 }
             }
