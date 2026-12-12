@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A camera on the dashboard: live or the latest still, with only its name and state on it. It streams only while on
-/// screen, and a camera kept on stills plays live for two minutes each time it comes on screen. A tap opens it full
+/// A camera on the dashboard: live or the latest still, with only its name and state on it. It starts streaming the first
+/// time it comes on screen and stays live while Home is showing in the foreground, and a camera kept on stills plays
+/// live for two minutes each time it comes on screen. A tap opens it full
 /// screen, or plays a camera on stills live again; its sheet, with saving a snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
@@ -34,7 +35,8 @@ private struct CameraTileContent: View {
     let tile: Tile
     @State var feed: CameraFeed
     @State private var fullScreen = false
-    @State private var onScreen = true
+    @State private var started = false
+    @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
     @Environment(\.openTile) private var open
 
@@ -54,10 +56,13 @@ private struct CameraTileContent: View {
             .matchedTransitionSource(id: CameraFullScreen.zoomID, in: zoom)
             .tileSurface(.rest)
             .tileGesture(onTap: tap, onHold: { open(tile.id) })
-            .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
-            .onChange(of: onScreen, initial: true) { _, shown in if shown { feed.watch() } }
-            .task(id: "\(feed.attempt)|\(onScreen || fullScreen || feed.pictureInPicture)") {
-                if onScreen || fullScreen || feed.pictureInPicture { await feed.run() }
+            .onScrollVisibilityChange(threshold: 0.2) { shown in
+                guard shown else { return }
+                started = true
+                feed.watch()
+            }
+            .task(id: "\(feed.attempt)|\(running)") {
+                if running { await feed.run() }
             }
             .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed).navigationTransition(.zoom(sourceID: CameraFullScreen.zoomID, in: zoom)) }
             .onChange(of: feed.restore) { _, restore in
@@ -69,6 +74,8 @@ private struct CameraTileContent: View {
             .accessibilityLabel(feed.source.name)
             .accessibilityAction(named: "Show full screen") { fullScreen = true }
     }
+
+    private var running: Bool { (started && phase != .background) || fullScreen || feed.pictureInPicture }
 
     private func tap() {
         Haptics.tap()
