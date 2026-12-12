@@ -222,52 +222,16 @@ private struct TourWallDashboard: View {
     }
 }
 
-/// The front door's tile and its Unlock button filling under a held finger, then opening.
+/// The demo home's front door as its large tile, opened with the dashboard's own press and hold.
 struct TourHold: View {
-    let shown: Bool
-    @State private var progress = 0.0
-    @State private var open = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(HomeStore.self) private var store
+
+    private static let lock = demoTile("front-lock", "lock", TileSize(2, 2))
 
     var body: some View {
-        VStack(spacing: Space.l) {
-            VStack(spacing: Space.s) {
-                TileBadge(symbol: open ? "lock.open" : "lock", tone: open ? .on : .rest, tint: .tile("blue"), size: 64)
-                VStack(spacing: 2) {
-                    Text("Front door").font(.headline)
-                    Text(open ? "Unlocked" : "Locked").font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
-                }
-            }
-            Text(open ? "Unlocked" : "Hold to Unlock")
-                .font(.headline.weight(.medium))
-                .foregroundStyle(Color(uiColor: .systemBackground))
-                .frame(width: 220, height: 50)
-                .background {
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color(uiColor: .label))
-                        GeometryReader { proxy in
-                            Rectangle().fill(Color(uiColor: .systemBackground).opacity(0.25)).frame(width: proxy.size.width * progress)
-                        }
-                    }
-                    .clipShape(.capsule)
-                }
-                .contentTransition(.opacity)
-        }
-        .padding(Space.l)
-        .frame(maxWidth: .infinity)
-        .tourCard(Radius.large)
-        .task(id: shown) {
-            progress = 0
-            open = false
-            guard shown, !reduceMotion else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                withAnimation(.linear(duration: 1.1)) { progress = 1 }
-                try? await Task.sleep(for: .seconds(1.1))
-                withAnimation(Motion.spring) { open = true }
-                try? await Task.sleep(for: .seconds(2))
-                withAnimation(Motion.gentle) { open = false; progress = 0 }
-            }
+        let size = PhoneCells(width: 390).size(Self.lock.size)
+        if let snapshot = store.snapshot {
+            TileView(tile: Self.lock, snapshot: snapshot).frame(width: size.width, height: size.height)
         }
     }
 }
