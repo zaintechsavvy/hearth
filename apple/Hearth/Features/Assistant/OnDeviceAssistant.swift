@@ -1,10 +1,10 @@
 import Foundation
 import FoundationModels
 
-/// Ask Hearth on Apple's on-device model, used whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
+/// Ask Hearth's plain commands, and Apple's on-device model for the rest whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
 /// so the server's PIN and guest rules still apply, and they never send an unlock or open: those come back as
 /// `confirmations` for the sheet to hold or take the PIN for.
-@MainActor
+@MainActor @Observable
 final class OnDeviceAssistant {
     struct Confirmation: Hashable {
         let device: Device
@@ -19,31 +19,37 @@ final class OnDeviceAssistant {
 
     static var available: Bool { SystemLanguageModel.default.isAvailable }
 
-    private static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
+    static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
 
-    private let store: HomeStore
-    private var actions: [AssistantReply.Action] = []
-    private var confirmations: [Confirmation] = []
-    private lazy var session = makeSession()
+    /// What it is doing for the question in flight, such as "Turning off the fan…", once it knows.
+    private(set) var doing: String?
+
+    @ObservationIgnored let store: HomeStore
+    @ObservationIgnored private var actions: [AssistantReply.Action] = []
+    @ObservationIgnored private var confirmations: [Confirmation] = []
+    @ObservationIgnored private var session: LanguageModelSession?
 
     init(store: HomeStore) { self.store = store }
 
-    /// Loads the model and its instructions while the person is still typing.
-    func prewarm() { session.prewarm() }
+    /// Loads the model and its instructions for the next question while the person is still typing or speaking.
+    func prewarm() {
+        let next = makeSession()
+        next.prewarm()
+        session = next
+    }
 
-    /// Answers a plain command at once, otherwise streams the model's reply into `partial`; a conversation that outgrows
-    /// the context window starts over once.
-    func ask(_ question: String, partial: (String) -> Void) async throws -> Answer {
+    /// Answers a plain command or small talk at once, otherwise streams the model's reply into `partial`, or returns nil
+    /// without the model. Each question gets a fresh session, so no earlier reply leaks into the next answer.
+    func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
         actions = []
         confirmations = []
+        doing = nil
         if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
+        guard Self.available else { return nil }
+        let session = session ?? makeSession()
+        defer { prewarm() }
         var text = ""
-        do {
-            for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
-        } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
-            session = makeSession()
-            for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
-        }
+        for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
         return Answer(text: text, actions: actions, confirmations: confirmations)
     }
 
@@ -57,8 +63,9 @@ final class OnDeviceAssistant {
             tools: [ControlTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)],
             instructions: """
             You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
-            run scenes with runScene, and call getHomeState before saying what anything is doing. Reply in one short sentence \
-            from what the tools return; if one says to confirm, say it is ready to confirm below.
+            run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
+            anything is doing. Answer only what was asked, in one short sentence from what the tools return, and never \
+            mention other devices. If a tool says to confirm, say it is ready to confirm below.
             Devices by room:
             \(rooms.joined(separator: "\n"))
             Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
@@ -69,18 +76,24 @@ final class OnDeviceAssistant {
     // MARK: Commands without the model
 
     /// "Turn off the kitchen lights", "lock the front door", "dim the lamp to 30%", "set the bedroom to 21", "run good
-    /// night": when the words name something in the home, it acts without a round trip to the model.
+    /// night", "is the front door locked": when the words name something in the home, it acts or answers without a
+    /// round trip to the model.
     private func command(_ question: String) async -> String? {
         let words = Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
             .filter { !$0.isEmpty }
         let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
-        let line = words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+        var line = words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+        if let reply = Self.smallTalk(line) { return reply }
+        if let answer = answer(Array(words.drop { filler.contains($0) })) { return answer }
+        let seconds = Self.duration(in: &line)
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
-            lines = await run(String(match.2), String(match.1), value: nil)
+            lines = await run(String(match.2), String(match.1), value: nil, for: seconds)
         } else if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) {
-            lines = await run(String(match.1), String(match.2), value: nil)
+            lines = await run(String(match.1), String(match.2), value: nil, for: seconds)
+        } else if seconds != nil, let match = line.wholeMatch(of: /(?:run|start|keep) (.+?)(?: on| running)?/) {
+            lines = await run(String(match.1), "on", value: nil, for: seconds)
         } else if let match = line.wholeMatch(of: /(lock|unlock|open|close) (.+)/) {
             lines = await run(String(match.2), String(match.1), value: nil)
         } else if let match = line.wholeMatch(of: /(set|dim|brighten) (.+) to (\d+(?:\.\d+)?)( ?%| percent| degrees)?/), let value = Double(match.3) {
@@ -93,14 +106,64 @@ final class OnDeviceAssistant {
         }
         guard let lines else { return nil }
         if !confirmations.isEmpty { return "Ready to confirm below." }
-        return actions.count == lines.count && actions.allSatisfy(\.ok) ? "Done." : lines.joined(separator: " ")
+        guard actions.count == lines.count, actions.allSatisfy(\.ok) else { return lines.joined(separator: " ") }
+        return seconds.map { "Done, for \(Self.words($0))." } ?? "Done."
     }
 
-    private func run(_ target: String, _ action: String, value: Double?) async -> [String]? {
-        let name = target.hasPrefix("the ") ? String(target.dropFirst(4)) : target
-        let devices = resolve(name, kinds: Self.kinds(action))
+    /// Takes "for 10 minutes", "for an hour" or "for half an hour" off the end of `line`, as seconds.
+    private static func duration(in line: inout String) -> Int? {
+        guard let match = line.wholeMatch(of: /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/) else { return nil }
+        let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty five": 45]
+        let unit = match.3.hasPrefix("h") ? 3600.0 : match.3.hasPrefix("m") ? 60 : 1
+        let count = match.2.hasPrefix("half") ? 0.5 : Double(Int(match.2) ?? numbers[String(match.2)] ?? 0)
+        let seconds = Int(count * unit)
+        guard seconds > 0, seconds <= 12 * 3600 else { return nil }
+        line = String(match.1)
+        return seconds
+    }
+
+    private static func words(_ seconds: Int) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    }
+
+    private static func smallTalk(_ line: String) -> String? {
+        if line.isEmpty || line.wholeMatch(of: /(?:hi|hello|hey|yo|good (?:morning|afternoon|evening))(?: there)?/) != nil { return "Hi. What can I do?" }
+        if line.wholeMatch(of: /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*/) != nil { return "You're welcome." }
+        if line.wholeMatch(of: /(?:ok|okay|k|great|perfect|nice|cool|awesome|good|got it|sounds good|never ?mind|that s all|that s it)(?: thanks| thank you)?/) != nil { return "Okay." }
+        return nil
+    }
+
+    private func run(_ target: String, _ action: String, value: Double?, for seconds: Int? = nil) async -> [String]? {
+        let name = Self.bare(target)
+        var devices = resolve(name, kinds: Self.kinds(action))
+        if devices.isEmpty, seconds != nil { devices = thermostatFans(name, action) }
         guard !devices.isEmpty else { return nil }
-        return await apply(devices, action, value: value)
+        doing = Self.doing(action, name, value: value)
+        return await apply(devices, action, value: value, for: seconds)
+    }
+
+    /// "Run the fan for 20 minutes" in a home whose only fan is the thermostat's.
+    private func thermostatFans(_ name: String, _ action: String) -> [Device] {
+        guard action == "on", Search.terms(name).contains(where: { $0.hasPrefix("fan") }) else { return [] }
+        let thermostats = (store.snapshot?.devices ?? []).filter { if case .thermostat(let e) = $0 { !e.fanModes.isEmpty } else { false } }
+        let room = Search.terms(name).filter { !$0.hasPrefix("fan") }
+        let inRoom = thermostats.filter { device in room.allSatisfy { (Search.terms(device.room ?? "") + Search.terms(device.name)).contains($0) } }
+        return inRoom.isEmpty ? Array(thermostats.prefix(1)) : inRoom
+    }
+
+    private static func bare(_ target: String) -> String {
+        target.replacing(/^(?:all |every )?(?:the |my |our )/, with: "")
+    }
+
+    private static func doing(_ action: String, _ target: String, value: Double?) -> String {
+        let target = "the \(bare(target.lowercased()))"
+        return switch (action, value) {
+        case ("brightness", let value?): "Setting \(target) to \(Int(value.rounded()))%…"
+        case ("temperature", let value?): "Setting \(target) to \(Temperature.format(value))°…"
+        case ("on", _), ("off", _): "Turning \(action) \(target)…"
+        case ("lock", _), ("unlock", _), ("open", _), ("close", _): "\(action == "close" ? "Closing" : action == "open" ? "Opening" : action.capitalized + "ing") \(target)…"
+        default: "Changing \(target)…"
+        }
     }
 
     // MARK: Tools
@@ -115,18 +178,21 @@ final class OnDeviceAssistant {
         }
     }
 
-    fileprivate func control(_ names: [String], _ action: String, value: Double?) async -> String {
+    fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?) async -> String {
+        doing = Self.doing(action, ListFormatter.localizedString(byJoining: names), value: value)
         let kinds = Self.kinds(action)
         var devices = names.flatMap { resolve($0, kinds: kinds) }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
+        if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
         guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
-        return await apply(devices, action, value: value).joined(separator: " ")
+        return await apply(devices, action, value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }).joined(separator: " ")
     }
 
-    private func apply(_ devices: [Device], _ action: String, value: Double?) async -> [String] {
+    private func apply(_ devices: [Device], _ action: String, value: Double?, for seconds: Int? = nil) async -> [String] {
         var lines: [String] = []
         for device in Set(devices).sorted(by: { $0.name < $1.name }) {
             let command: DeviceCommand? = switch (action, device) {
+            case ("on", .thermostat) where seconds != nil: .thermostatFanTimer(min(720, max(1, Int((Double(seconds ?? 0) / 60).rounded(.up)))))
             case ("on", _), ("off", _): .power(action == "on")
             case ("brightness", .light(let light)) where light.base.available && light.fields.dimmable: value.map { .brightness(min(100, max(0, $0))) }
             case ("temperature", _): value.map { .targetTemperature($0) }
@@ -135,9 +201,31 @@ final class OnDeviceAssistant {
             default: nil
             }
             guard let command else { lines.append("\(device.name) cannot do that."); continue }
-            lines.append(await send(device, command))
+            let line = await send(device, command)
+            guard let seconds, case .power(let on) = command, actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
+            lines.append(line + " " + (await switchLater(device, on: !on, after: seconds)))
         }
         return lines
+    }
+
+    /// Switches a device back once `seconds` pass, on the server so it happens with the app closed, or here in the demo.
+    /// Turning something off later shows the countdown as a Live Activity.
+    private func switchLater(_ device: Device, on: Bool, after seconds: Int) async -> String {
+        if store.isDemo {
+            Task { [store] in
+                try? await Task.sleep(for: .seconds(seconds))
+                if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
+            }
+        } else {
+            do {
+                try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
+            } catch {
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+                return "It will not turn \(on ? "on" : "off") by itself: \(error.localizedDescription)"
+            }
+        }
+        if !on { LiveActivityCenter.deviceTimer(device, until: Date().addingTimeInterval(Double(seconds))) }
+        return "It turns \(on ? "on" : "off") in \(Self.words(seconds))."
     }
 
     private func scene(named name: String) -> HearthScene? {
@@ -148,6 +236,7 @@ final class OnDeviceAssistant {
 
     fileprivate func scene(_ name: String) async -> String {
         guard let scene = scene(named: name) else { return "There is no scene called \(name)." }
+        doing = "Running \(scene.name)…"
         do {
             let run = try await store.run(scene)
             let ok = run.failed.isEmpty
@@ -160,9 +249,10 @@ final class OnDeviceAssistant {
     }
 
     fileprivate func state(_ filter: String?) -> String {
-        let devices = (store.snapshot?.devices ?? []).filter { Self.listed.contains($0.kind) }
-        let matched = filter.map { resolve($0, kinds: nil) } ?? []
-        return (matched.isEmpty ? devices : matched).map { "\($0.name)\($0.room.map { " (\($0))" } ?? ""): \($0.state.text)" }.joined(separator: "\n")
+        doing = filter.map { "Checking the \(Self.bare($0.lowercased()))…" } ?? "Checking the home…"
+        let devices = relevant(filter)
+        guard !devices.isEmpty else { return "Nothing in the home matches \(filter ?? "that")." }
+        return devices.map(Self.reading).joined(separator: "\n")
     }
 
     private func send(_ device: Device, _ command: DeviceCommand) async -> String {
@@ -182,7 +272,7 @@ final class OnDeviceAssistant {
     }
 
     /// A device by its name, every device in a named room, or every device of a kind ("lights"), narrowed to `kinds`.
-    private func resolve(_ name: String, kinds: Set<String>?) -> [Device] {
+    func resolve(_ name: String, kinds: Set<String>?) -> [Device] {
         let devices = (store.snapshot?.devices ?? []).filter { kinds?.contains($0.kind) ?? true }
         let terms = Search.terms(name)
         guard !terms.isEmpty else { return [] }
@@ -198,7 +288,7 @@ final class OnDeviceAssistant {
 
 private struct ControlTool: Tool {
     let name = "controlDevice"
-    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat."
+    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat; switches back after a duration if one is asked for."
     let assistant: OnDeviceAssistant
 
     @Generable
@@ -209,10 +299,12 @@ private struct ControlTool: Tool {
         var action: String
         @Guide(description: "Brightness 0 to 100, or the target temperature")
         var value: Double?
+        @Guide(description: "For on or off with a duration, such as for 5 minutes, the seconds until it switches back (300)")
+        var forSeconds: Int?
     }
 
     @concurrent func call(arguments: Arguments) async throws -> String {
-        await assistant.control(arguments.devices, arguments.action, value: arguments.value)
+        await assistant.control(arguments.devices, arguments.action, value: arguments.value, for: arguments.forSeconds)
     }
 }
 
@@ -234,12 +326,12 @@ private struct SceneTool: Tool {
 
 private struct StateTool: Tool {
     let name = "getHomeState"
-    let description = "Says what devices are doing now."
+    let description = "Says what the devices a question is about are doing now."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "A device, room or kind, or nothing for the whole home")
+        @Guide(description: "What the question is about: a device, a room, or a kind such as temperature, lights, locks or doors")
         var filter: String?
     }
 

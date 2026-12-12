@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed. Apple's
-/// on-device model answers where Apple Intelligence is ready, otherwise the server's assistant, or the demo's.
+/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers, aloud too when asked aloud, and says
+/// what it changed. Plain
+/// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
+/// server's assistant, or the demo's.
 struct AssistantSheet: View {
-    var first: String?
+    let onClose: () -> Void
     @Environment(HomeStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
     @State private var turns: [Turn] = []
@@ -13,6 +14,8 @@ struct AssistantSheet: View {
     @State private var thinking = false
     @State private var error: String?
     @State private var local: OnDeviceAssistant?
+    @State private var voice = VoiceInput()
+    @State private var speaker = VoiceReply()
     @State private var shown = false
     @State private var pull: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -30,7 +33,7 @@ struct AssistantSheet: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
-                Color.black.opacity(shown ? 0.16 : 0)
+                Color.black.opacity(shown ? 0.42 : 0)
                     .ignoresSafeArea()
                     .contentShape(.rect)
                     .onTapGesture(perform: close)
@@ -45,18 +48,16 @@ struct AssistantSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
-        .background { Settled { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } } }
-        .presentationBackground(.clear)
+        .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
+            let assistant = OnDeviceAssistant(store: store)
+            local = assistant
             if OnDeviceAssistant.available {
-                let assistant = OnDeviceAssistant(store: store)
                 assistant.prewarm()
-                local = assistant
                 status = AssistantStatus(configured: true, label: "On device")
             } else {
                 do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
             }
-            if let first, status?.configured == true { text = first; send() }
         }
     }
 
@@ -80,8 +81,7 @@ struct AssistantSheet: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Ask Hearth").font(.headline)
-            if let label = status?.label { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+            Text(Self.greeting).font(.headline)
             Spacer()
             Button("Close", systemImage: "xmark", action: close)
                 .labelStyle(.iconOnly)
@@ -96,6 +96,11 @@ struct AssistantSheet: View {
         .padding(.top, 12)
     }
 
+    private static var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return "How can I help \(hour < 5 ? "tonight" : hour < 12 ? "this morning" : hour < 18 ? "this afternoon" : "this evening")?"
+    }
+
     private var messages: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -107,7 +112,10 @@ struct AssistantSheet: View {
                     if thinking, turns.last?.role == "user" {
                         HStack(spacing: 8) {
                             ThinkingOrb(size: 32)
-                            Text("Thinking").foregroundStyle(.secondary)
+                            Text(local?.doing ?? "One moment…")
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.opacity)
+                                .animation(Motion.fade, value: local?.doing)
                         }
                         .id("thinking")
                         .transition(.opacity)
@@ -130,18 +138,31 @@ struct AssistantSheet: View {
     private var composer: some View {
         // A vertical field's Return inserts a newline rather than submitting, so a typed newline sends instead.
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask Hearth", text: $text, axis: .vertical)
-                .lineLimit(1...4)
-                .submitLabel(.send)
-                .focused($focused)
-                .onSubmit(send)
-                .onChange(of: text) { _, value in
-                    guard value.hasSuffix("\n") else { return }
-                    text = String(value.dropLast())
-                    send()
+            ZStack(alignment: .topLeading) {
+                TextField("Ask about your home", text: $text, axis: .vertical)
+                    .accessibilityIdentifier("Ask Hearth")
+                    .lineLimit(1...4)
+                    .submitLabel(.send)
+                    .focused($focused)
+                    .onSubmit { send() }
+                    .onChange(of: text) { _, value in if value.contains("\n") { send() } }
+                    .opacity(voice.listening ? 0 : 1)
+                if voice.listening {
+                    Text(voice.transcript.isEmpty ? "Listening…" : voice.transcript)
+                        .foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
+                        .lineLimit(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                        .onTapGesture {
+                            voice.cancel()
+                            focused = true
+                        }
+                        .transition(.opacity)
                 }
-                .padding(.vertical, 7)
-            sendButton
+            }
+            .animation(Motion.fade, value: voice.listening)
+            .padding(.vertical, 7)
+            trailingButton
         }
         .padding(.leading, 20)
         .padding(.trailing, 10)
@@ -149,28 +170,51 @@ struct AssistantSheet: View {
         .disabled(status?.configured == false)
     }
 
-    /// Fades out in place, then leaves without the presentation's own slide.
     private func close() {
         focused = false
-        withAnimation(Motion.fade) { shown = false } completion: {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { dismiss() }
-        }
+        voice.cancel()
+        speaker.stop()
+        withAnimation(Motion.fade) { shown = false } completion: { onClose() }
     }
 
-    private var sendButton: some View {
-        let ready = !thinking && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return Button("Send", systemImage: "arrow.up") { send() }
+    /// The microphone while the field is empty, send once there is text, and stop while it listens or speaks.
+    @ViewBuilder private var trailingButton: some View {
+        let typed = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        Group {
+            if voice.listening {
+                round("Stop listening", "waveform", prominent: true) { voice.transcript.isEmpty ? voice.cancel() : voice.send() }
+                    .symbolEffect(.variableColor.iterative, isActive: !voice.transcript.isEmpty)
+            } else if speaker.speaking, !typed {
+                round("Stop speaking", "stop.fill", prominent: false) { speaker.stop() }
+            } else if typed {
+                round("Send", "arrow.up", prominent: !thinking) { send() }.disabled(thinking)
+            } else {
+                round("Speak", "mic.fill", prominent: !thinking, action: listen).disabled(thinking)
+            }
+        }
+        .contentTransition(.symbolEffect(.replace))
+        .animation(Motion.fade, value: typed)
+    }
+
+    private func round(_ title: String, _ symbol: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
             .labelStyle(.iconOnly)
             .font(.body.weight(.semibold))
-            .foregroundStyle(ready ? accent.color == nil ? Color(.systemBackground) : .white : Color.secondary)
+            .foregroundStyle(prominent ? accent.color == nil ? Color(.systemBackground) : .white : Color.secondary)
             .frame(width: 34, height: 34)
-            .background(Circle().fill(ready ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
+            .background(Circle().fill(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
             .contentShape(.circle)
             .buttonStyle(.plain)
-            .disabled(!ready)
-            .animation(Motion.fade, value: ready)
+    }
+
+    private func listen() {
+        speaker.stop()
+        focused = false
+        error = nil
+        Haptics.press()
+        Task {
+            do { try await voice.listen { send($0) } } catch { Haptics.error(); self.error = error.localizedDescription }
+        }
     }
 
     private func bubble(_ turn: Turn) -> some View {
@@ -209,10 +253,17 @@ struct AssistantSheet: View {
         .padding(.top, 4)
     }
 
-    private func send() {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !thinking else { return }
+    /// The keyboard can commit a prediction or an autocorrection into the field after this update, so it is emptied again on the next.
+    private func clear() {
         text = ""
+        Task { text = "" }
+    }
+
+    /// Sends what was typed, or `spoken`, whose answer is then said aloud.
+    private func send(_ spoken: String? = nil) {
+        let question = (spoken ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, !thinking else { return }
+        clear()
         error = nil
         Haptics.tap()
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
@@ -221,10 +272,9 @@ struct AssistantSheet: View {
         Task {
             defer { thinking = false }
             do {
-                if let local {
-                    let answer = try await local.ask(question) { partial in
+                if let local, let answer = try await local.ask(question, partial: { partial in
                         if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
-                    }
+                    }) {
                     if turns.last?.role != "assistant" { turns.append(Turn(role: "assistant", text: answer.text)) }
                     turns[turns.count - 1].actions = answer.actions
                     turns[turns.count - 1].confirmations = answer.confirmations
@@ -232,35 +282,12 @@ struct AssistantSheet: View {
                     let reply = try await store.ask(history)
                     turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
                 }
+                if spoken != nil, let reply = turns.last?.text { speaker.say(reply) }
                 Haptics.success()
             } catch {
                 Haptics.error()
                 self.error = error.localizedDescription
             }
-        }
-    }
-}
-
-/// Calls `action` once the presentation's own transition has finished, so the panel fades in where it rests.
-private struct Settled: UIViewControllerRepresentable {
-    let action: () -> Void
-
-    func makeUIViewController(context: Context) -> Controller { Controller(action: action) }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
-
-    final class Controller: UIViewController {
-        let action: () -> Void
-
-        init(action: @escaping () -> Void) {
-            self.action = action
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            action()
         }
     }
 }
