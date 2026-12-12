@@ -58,12 +58,13 @@ final class AppModel {
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
         if UserDefaults.standard.data(forKey: Self.backgroundKey) != nil { UserDefaults.standard.set(try? JSONEncoder().encode(JSONValue.null), forKey: Self.unsavedKey) }
-        HomeStore.clearCache()
+        leaveHome()
         begin(account)
     }
 
     func startDemo() {
         UserDefaults.standard.set(true, forKey: Self.demoKey)
+        leaveHome()
         let store = HomeStore(backend: .demo(DemoHome()))
         self.store = store
         background = .lake
@@ -74,23 +75,31 @@ final class AppModel {
     }
 
     func signOut() async {
-        store?.stop()
         if let client {
             await Push.unregister(client)
             await client.signOut()
         }
         Keychain.clear()
-        HomeStore.clearCache()
+        leaveHome()
         UserDefaults.standard.removeObject(forKey: Self.backgroundKey)
         UserDefaults.standard.removeObject(forKey: Self.unsavedKey)
         try? FileManager.default.removeItem(at: Self.photoURL)
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
-        store = nil
         background = .lake
         photo = nil
         phase = .signedOut
         AppGroup.publish(.signedOut)
+    }
+
+    /// Drops the home on screen and everything it left on the device, so the next home, demo or real, starts from nothing of it.
+    private func leaveHome() {
+        store?.stop()
+        store = nil
+        HomeStore.clearCache()
+        _ = AppGroup.takeDemoCommands()
+        UserDefaults.standard.removeObject(forKey: "librarySource")
+        DemoSettings.reset()
     }
 
     private func begin(_ account: Account) {

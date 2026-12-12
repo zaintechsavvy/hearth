@@ -31,6 +31,7 @@ struct RootView: View {
                     .environment(store)
                     .task(id: ObjectIdentifier(store)) { store.start() }
                     .extensionBridge(store)
+                    .id(ObjectIdentifier(store))
             } else {
                 OnboardingView()
             }

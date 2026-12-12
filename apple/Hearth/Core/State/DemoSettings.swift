@@ -1,9 +1,11 @@
 import Foundation
 
-/// The demo home's settings, kept on the device for as long as the app runs.
+/// The demo home's settings, kept on the device until the demo home is left.
 @MainActor
 final class DemoSettings {
-    static let shared = DemoSettings()
+    private(set) static var shared = DemoSettings()
+
+    static func reset() { shared = DemoSettings() }
 
     var settings = HomeSettings(
         role: "owner", ownerName: "Alex",
