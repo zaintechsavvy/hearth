@@ -82,7 +82,6 @@ struct MainTabs: View {
     @State private var editing = false
     @State private var safeTop: CGFloat = 0
     @State private var asking = false
-    @Environment(\.horizontalSizeClass) private var size
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
 
@@ -102,13 +101,11 @@ struct MainTabs: View {
         .onChange(of: tab) { old, new in
             guard new == .ask else { return }
             tab = old
-            asking = true
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { asking = true }
         }
-        .sheet(isPresented: $asking) { AssistantSheet().environment(store) }
-        .overlay {
-            if asking, size == .regular { Color.black.opacity(0.2).ignoresSafeArea().allowsHitTesting(false).transition(.opacity) }
-        }
-        .animation(.easeOut(duration: 0.2), value: asking)
+        .fullScreenCover(isPresented: $asking) { AssistantSheet().environment(store) }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.homeRoom, $room)
