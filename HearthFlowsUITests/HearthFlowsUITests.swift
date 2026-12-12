@@ -29,6 +29,11 @@ final class HearthFlowsUITests: XCTestCase {
             attach(app, title)
             next.tap()
         }
+        let background = app.buttons["backgroundContinue"]
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Choose a background"].exists)
+        attach(app, "Background")
+        background.tap()
         XCTAssertTrue(app.buttons["welcomeSignIn"].waitForExistence(timeout: 5))
         attach(app, "Welcome")
     }
@@ -38,6 +43,9 @@ final class HearthFlowsUITests: XCTestCase {
         let skip = app.buttons["tourSkip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
         skip.tap()
+        let background = app.buttons["backgroundContinue"]
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        background.tap()
         let signIn = app.buttons["welcomeSignIn"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tryDemo"].exists)
