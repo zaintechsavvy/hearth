@@ -390,6 +390,26 @@ button.chip:hover:not(:disabled) {
   -webkit-box-orient: vertical;
 }
 
+/* Device health: each row is a button that opens its device. */
+.healthRow {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.healthRow:disabled {
+  cursor: default;
+}
+
+.healthRow .activityIcon {
+  color: var(--warning);
+}
+
 /* A tile that opens a page when tapped anywhere on it. */
 .opens {
   cursor: pointer;

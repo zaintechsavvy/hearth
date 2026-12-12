@@ -26,6 +26,8 @@ interface DeviceBase {
   quiet?: boolean;
   /** The integration's kind, when Hearth shows the device as another on/off kind. */
   sourceKind?: SwitchableKind;
+  /** Its battery in percent, when the integration reports one on the device itself. */
+  battery?: number | null;
 }
 
 export interface LightDevice extends DeviceBase {
