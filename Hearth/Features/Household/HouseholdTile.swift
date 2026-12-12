@@ -77,11 +77,7 @@ struct SetupTile: View {
         let wide = tile.size.rows == 1
         let layout = wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
         layout {
-            Image(systemName: symbol)
-                .font(.system(size: 18))
-                .foregroundStyle(Color(hex: tone))
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(Color(hex: tone).opacity(0.16)))
+            TileBadge(symbol: symbol, tone: .on, tint: Color(hex: tone))
             VStack(alignment: wide ? .leading : .center, spacing: 2) {
                 Text(title).font(.subheadline.weight(.medium))
                 Text(hint).font(.caption).foregroundStyle(.secondary)

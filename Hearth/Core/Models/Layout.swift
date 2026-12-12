@@ -288,6 +288,18 @@ enum Placement {
         return next
     }
 
+    /// The first row of each page `rows` rows tall, breaking only between rows no tile spans, so a page never cuts a tile.
+    static func pages(_ cells: [String: Cell], spans: [String: TileSize], rows: Int) -> [Int] {
+        let height = { (id: String) in spans[id]?.rows ?? 1 }
+        let end = cells.map { $0.value.row + height($0.key) }.max() ?? 0
+        func clean(_ row: Int) -> Bool { !cells.contains { $0.value.row < row && row < $0.value.row + height($0.key) } }
+        var starts = [0]
+        while let start = starts.last, start + rows < end {
+            starts.append((start + 1...start + rows).reversed().first(where: clean) ?? (start + rows...end).first(where: clean) ?? end)
+        }
+        return starts
+    }
+
     /// Reading order, top row first.
     static func order(_ a: Cell, _ b: Cell) -> Bool { a.row != b.row ? a.row < b.row : a.column < b.column }
 
@@ -339,6 +351,13 @@ enum PhoneLayout {
         if let replaced = instead[tile.kind]?[tile.size.description] { return replaced }
         let allowed = DashboardLayout.sizeOptions[tile.kind]?.map(\.size) ?? []
         return wider[tile.size.description]?.first { allowed.contains($0) } ?? tile.size
+    }
+
+    /// The template a tile draws on a phone and the cells it covers there.
+    static func drawn(_ tile: Tile) -> (size: TileSize, span: TileSize) {
+        var tile = tile
+        tile.size = size(tile)
+        return (tile.size, span(tile))
     }
 
     static func tiles(_ tiles: [Tile]) -> [Tile] {

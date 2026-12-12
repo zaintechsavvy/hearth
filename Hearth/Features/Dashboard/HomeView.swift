@@ -34,6 +34,10 @@ struct HomeView: View {
     @State private var editor: DashboardEditor?
     @State private var position = ScrollPosition(idType: String.self)
     @State private var scrollY: CGFloat = 0
+    @State private var gridTop: CGFloat = 0
+    @State private var pageCount = 1
+    @State private var shownPage = 0
+    @State private var snaps = 0
     /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
     /// shows it over any home, for screenshots and UI tests.
     @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
@@ -80,11 +84,16 @@ struct HomeView: View {
                             if tiles.isEmpty {
                                 empty(snapshot)
                             } else if gridWidth > 0 {
-                                DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone)
+                                let grid = DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone,
+                                                         paging: phone || editor != nil ? nil : paging, pages: $pageCount)
+                                if phone { grid } else { pager(grid) }
                             }
                         }
                         .transition(Motion.arrive)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in hold(by: new - old) }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in
+                            gridTop = new
+                            hold(by: new - old)
+                        }
                     } else if let error = store.loadError {
                         ContentUnavailableView {
                             Label("Could not load your home", systemImage: "wifi.exclamationmark")
@@ -114,6 +123,9 @@ struct HomeView: View {
                 }
             }
             .scrollDisabled(lock.locked)
+            .scrollTargetBehavior(RowSnap(top: phone && editor == nil ? gridTop : nil, step: rowStep))
+            .onScrollPhaseChange { old, new in if phone, new == .idle, [.decelerating, .animating].contains(old) { snaps += 1 } }
+            .haptic(.impact(weight: .light), trigger: snaps)
             .scrollPosition($position)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrollY = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
@@ -191,6 +203,38 @@ struct HomeView: View {
         .environment(\.tileNamespace, zoom)
         .environment(\.scrollLock, lock)
         .environment(\.startEditing, editAction { _ in startEditing() })
+    }
+
+    private var rowStep: CGFloat {
+        let metrics = GridMetrics(width: gridWidth)
+        return (gridWidth - CGFloat(metrics.columns - 1) * metrics.gap) / CGFloat(metrics.columns) * metrics.rowScale + metrics.gap
+    }
+
+    /// A tablet's pages: as many rows as fit under the header, the full width apart so each swipe lands on the next.
+    private var paging: GridPaging {
+        let room = height - gridTop - (wall.settings.enabled ? WallCorner.inset : 40) - PageDots.height
+        return GridPaging(rows: max(1, Int((room + GridMetrics(width: gridWidth).gap) / rowStep)), width: gridWidth, stride: width)
+    }
+
+    /// Swipes a tablet's grid a page at a time, from edge to edge of the screen. Editing lays every page out down the
+    /// screen instead, so a tile can be dragged anywhere on the dashboard.
+    private func pager(_ grid: DashboardGrid) -> some View {
+        let side = (width - gridWidth) / 2
+        return VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                grid
+                    .frame(width: editor == nil ? nil : gridWidth)
+                    .padding(.horizontal, side)
+                    .background { if editor != nil { Color.clear.contentShape(.rect).onTapGesture { finishEditing() }.accessibilityHidden(true) } }
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollDisabled(lock.locked || editor != nil)
+            .scrollClipDisabled()
+            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max(1, $0.containerSize.width)).rounded()) } action: { _, new in shownPage = new }
+            .haptic(.impact(weight: .light), trigger: shownPage)
+            .padding(.horizontal, -side)
+            if editor == nil, pageCount > 1 { PageDots(count: pageCount, current: shownPage) }
+        }
     }
 
     /// The thermostat's full screen fades itself in and out in place, so the cover comes and goes without the system's slide.
@@ -449,5 +493,39 @@ struct UndoBar: View {
         .padding(.vertical, 12)
         .glassEffect(.regular, in: .capsule)
         .padding(.bottom, 12)
+    }
+}
+
+/// Which of a tablet dashboard's pages is showing.
+struct PageDots: View {
+    static let height: CGFloat = 28
+    let count: Int
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<count, id: \.self) { index in
+                Circle().fill(Color.white.opacity(index == current ? 0.95 : 0.4)).frame(width: 7, height: 7)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height, alignment: .bottom)
+        .animation(Motion.fade, value: current)
+        .accessibilityElement()
+        .accessibilityLabel("Page \(current + 1) of \(count)")
+    }
+}
+
+/// Lets a fling on a phone come to rest with a row of tiles at the top, from the first row down; above it, and at the
+/// end of the page, the scroll stops where it would.
+struct RowSnap: ScrollTargetBehavior {
+    var top: CGFloat?
+    var step: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard let top, step > 0 else { return }
+        let y = target.rect.minY
+        guard y > top - step / 2, y < context.contentSize.height - context.containerSize.height else { return }
+        target.rect.origin.y = top + ((y - top) / step).rounded() * step
     }
 }

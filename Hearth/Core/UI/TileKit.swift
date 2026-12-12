@@ -152,7 +152,7 @@ struct TileGesture: ViewModifier {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = max(1, $0) }
             .onTapGesture { if !editing { onTap?() } }
-            .gesture(dim, including: onLevel != nil && !editing ? .all : .subviews)
+            .gesture(HoldThenDrag(duration: 0.25, enabled: onLevel != nil && !editing, changed: { dim($0.translation) }, ended: dimmed))
             .onChange(of: editing) { reset() }
             .haptic(.selection, trigger: draft.map { Int($0 / 25) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
@@ -160,29 +160,24 @@ struct TileGesture: ViewModifier {
             .accessibilityAction(named: "Show controls") { onHold?() }
     }
 
-    private var dim: some Gesture {
-        LongPressGesture(minimumDuration: 0.25)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .onChanged { value in
-                guard !editing, case .second(true, let drag) = value else { return }
-                let start = from ?? level
-                if from == nil {
-                    from = start
-                    lock?.locked = true
-                }
-                guard let drag else { return }
-                if !moved {
-                    guard abs(drag.translation.height) > 6 else { return }
-                    moved = true
-                    lock?.dimming = true
-                }
-                let next = min(100, max(0, (start - drag.translation.height / height * 100).rounded()))
-                draft = next
-            }
-            .onEnded { _ in
-                if moved, !editing, let value = draft, let onLevel { onLevel(value) }
-                reset()
-            }
+    private func dim(_ translation: CGSize) {
+        guard !editing else { return }
+        let start = from ?? level
+        if from == nil {
+            from = start
+            lock?.locked = true
+        }
+        if !moved {
+            guard abs(translation.height) > 6 else { return }
+            moved = true
+            lock?.dimming = true
+        }
+        draft = min(100, max(0, (start - translation.height / height * 100).rounded()))
+    }
+
+    private func dimmed() {
+        if moved, !editing, let value = draft, let onLevel { onLevel(value) }
+        reset()
     }
 
     private func reset() {
@@ -229,9 +224,12 @@ struct TileBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.46))
+            .resizable()
+            .symbolRenderingMode(.monochrome)
+            .scaledToFit()
             .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
             .contentTransition(.symbolEffect(.replace))
+            .frame(width: size * 0.48, height: size * 0.48)
             .frame(width: size, height: size)
             .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
     }

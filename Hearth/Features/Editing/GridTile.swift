@@ -65,7 +65,7 @@ struct GridTile<Content: View>: View {
             }
             .contentShape(Tiles.shape)
             .gesture(TapGesture().onEnded(tap), including: editor != nil ? .all : .subviews)
-            .simultaneousGesture(hold, including: picked == nil ? .all : .subviews)
+            .gesture(HoldThenDrag(duration: 0.5, enabled: picked == nil, changed: { held($0.translation) }, ended: released))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(tile.id)
             .accessibilityAddTraits(picked == true ? .isSelected : [])
@@ -84,27 +84,23 @@ struct GridTile<Content: View>: View {
 
     /// Holding still starts editing, and the same touch then moves the tile. A level already being dragged, or a hold to
     /// open the home, keeps the touch until it lifts.
-    private var hold: some Gesture {
-        LongPressGesture(minimumDuration: 0.5)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return yielded = lock?.holding == true }
-                if lock?.holding == true { yielded = true }
-                guard !yielded, lock?.dimming != true else { return }
-                guard let editor else {
-                    lock?.locked = true
-                    return startEditing(tile.id)
-                }
-                if editor.dragging == nil { lock?.locked = true }
-                editor.drag(tile.id, offset: drag?.translation ?? .zero, step: step, cells: cells, spans: spans, columns: columns)
-            }
-            .onEnded { _ in
-                guard !yielded else { return yielded = false }
-                guard lock?.dimming != true else { return }
-                heldUntil = Date().addingTimeInterval(0.3)
-                lock?.locked = false
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { editor?.drop(columns: columns, phone: phone) }
-            }
+    private func held(_ translation: CGSize) {
+        if lock?.holding == true { yielded = true }
+        guard !yielded, lock?.dimming != true else { return }
+        guard let editor else {
+            lock?.locked = true
+            return startEditing(tile.id)
+        }
+        if editor.dragging == nil { lock?.locked = true }
+        editor.drag(tile.id, offset: translation, step: step, cells: cells, spans: spans, columns: columns)
+    }
+
+    private func released() {
+        guard !yielded else { return yielded = false }
+        guard lock?.dimming != true else { return }
+        heldUntil = Date().addingTimeInterval(0.3)
+        lock?.locked = false
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { editor?.drop(columns: columns, phone: phone) }
     }
 }
 

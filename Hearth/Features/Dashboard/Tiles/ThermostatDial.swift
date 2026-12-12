@@ -22,9 +22,6 @@ struct ThermostatDial<Label: View>: View {
     @Environment(\.scrollLock) private var lock
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.colorScheme) private var scheme
-    /// Set once a touch on the arc has rested for `armDelay`, which holds the page still under it and keeps the
-    /// dashboard's hold to edit away.
-    @GestureState private var armed = false
     @State private var held: Double?
     @State private var last: Double?
     /// The colour the arc had before its tone changed, drawn under the new one as that sweeps along the arc, since easing
@@ -85,7 +82,7 @@ struct ThermostatDial<Label: View>: View {
                     .frame(width: size, height: size, alignment: .bottom)
                 Color.clear
                     .contentShape(DialBand(radius: radius, width: 44 * unit, start: start, sweep: sweep))
-                    .simultaneousGesture(turn(size: size))
+                    .gesture(turn(size: size))
             }
             .frame(width: size, height: size)
             .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.28), value: tone)
@@ -96,7 +93,6 @@ struct ThermostatDial<Label: View>: View {
                 withAnimation(.timingCurve(0.2, 0, 0, 1, duration: 0.5)) { swept = 1 } completion: { previous = nil }
             }
             .animation(reduce ? nil : .timingCurve(0.2, 0, 0, 1, duration: 0.16), value: active)
-            .onChange(of: armed) { _, armed in claim(armed) }
             .animation(held == nil && !reduce ? spring : nil, value: shown)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -155,8 +151,7 @@ struct ThermostatDial<Label: View>: View {
         .accessibilityLabel(direction > 0 ? "Raise to \(Temperature.format(next))°" : "Lower to \(Temperature.format(next))°")
     }
 
-    /// Holds the page still and keeps the dashboard's hold to edit away. The gesture claims the touch itself, as it arms,
-    /// because `onChange` runs only after the next update, which a busy moment can push past the hold to edit.
+    /// Holds the page still and keeps the dashboard's hold to edit away once a touch on the arc has rested for `armDelay`.
     private func claim(_ held: Bool) {
         lock?.locked = held
         lock?.dimming = held
@@ -169,32 +164,25 @@ struct ThermostatDial<Label: View>: View {
     }
 
     /// Only the band round the arc takes a touch, so the gap's chevrons and the reading underneath keep theirs.
-    private func turn(size: CGFloat) -> some Gesture {
+    private func turn(size: CGFloat) -> HoldThenDrag {
         let center = CGPoint(x: size / 2, y: size / 2)
-        return LongPressGesture(minimumDuration: armDelay, maximumDistance: 8)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .updating($armed) { gesture, armed, _ in
-                if case .second(true, _) = gesture, !disabled { armed = true }
-            }
-            .onChanged { gesture in
-                guard !disabled, case .second(true, let drag) = gesture else { return }
-                claim(true)
-                guard let drag else { return }
-                let at = angle(drag.location, center)
-                let share = at <= sweep ? at / sweep : (held ?? fraction(value)) < 0.5 ? 0 : 1
-                held = share
-                let next = snap(min + (max - min) * share)
-                let previous = last ?? value
-                guard next != previous else { return }
-                if next.rounded(.down) != previous.rounded(.down) || step >= 1 { Haptics.tick() }
-                last = next
-                onChange(next)
-            }
-            .onEnded { _ in
-                if let last { onCommit(last) }
-                last = nil
-                held = nil
-            }
+        return HoldThenDrag(duration: armDelay, enabled: !disabled) { drag in
+            claim(true)
+            let at = angle(drag.location, center)
+            let share = at <= sweep ? at / sweep : (held ?? fraction(value)) < 0.5 ? 0 : 1
+            held = share
+            let next = snap(min + (max - min) * share)
+            let previous = last ?? value
+            guard next != previous else { return }
+            if next.rounded(.down) != previous.rounded(.down) || step >= 1 { Haptics.tick() }
+            last = next
+            onChange(next)
+        } ended: {
+            claim(false)
+            if let last { onCommit(last) }
+            last = nil
+            held = nil
+        }
     }
 }
 

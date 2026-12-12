@@ -41,16 +41,15 @@ struct HoldToAct: ViewModifier {
     @State private var build: Task<Void, Never>?
     @State private var settle: Task<Void, Never>?
     @State private var step = 0
+    /// Set once this touch has acted or slid off, so the rest of it does nothing.
+    @State private var spent = false
 
     func body(content: Content) -> some View {
         content
-            .onLongPressGesture(minimumDuration: Self.duration, maximumDistance: 12) {
-                guard state.pressedAt != nil else { return }
-                stop()
-                succeed()
-            } onPressingChanged: { pressing in
-                pressing ? begin() : end()
-            }
+            .gesture(HoldThenDrag(duration: 0, enabled: enabled, changed: press, ended: {
+                spent = false
+                end()
+            }))
             .task(id: state.hint) {
                 guard state.hint else { return }
                 try? await Task.sleep(for: .seconds(Self.hintDuration))
@@ -62,6 +61,17 @@ struct HoldToAct: ViewModifier {
                 Button(verb) { succeed() }
                 Button("Cancel", role: .cancel) {}
             }
+    }
+
+    /// A press on UIKit's long press, which a touch reaches at once, so a quick tap still shows the hint: SwiftUI's
+    /// press beside the dashboard's hold to edit sees a tap only after it has ended.
+    private func press(_ value: HoldThenDrag.Value) {
+        guard !spent else { return }
+        guard hypot(value.translation.width, value.translation.height) <= 12 else {
+            spent = true
+            return end()
+        }
+        begin()
     }
 
     private func begin() {
@@ -78,6 +88,9 @@ struct HoldToAct: ViewModifier {
                 try? await Task.sleep(for: .seconds(Self.duration / 4))
                 if Task.isCancelled { return }
             }
+            spent = true
+            stop()
+            succeed()
         }
     }
 
