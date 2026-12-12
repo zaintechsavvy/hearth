@@ -95,26 +95,28 @@ struct DashboardGrid: View {
         let settling = editor?.settling ?? [:]
         let starts = paging.map { Placement.pages(origin, spans: spans, rows: $0.rows) } ?? [0]
         let page = { (id: String) in starts.lastIndex { $0 <= cells[id]?.row ?? 0 } ?? 0 }
-        GridLayout(metrics: metrics, paging: paging) {
-            if let id = editor?.dragging, let tile = shown.first(where: { $0.id == id }), let landing = cells[id] {
-                Tiles.shape
-                    .strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
-                    .layoutValue(key: GridCell.self, value: landing)
-                    .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
-                    .transition(.opacity)
+        GlassEffectContainer(spacing: 0) {
+            GridLayout(metrics: metrics, paging: paging) {
+                if let id = editor?.dragging, let tile = shown.first(where: { $0.id == id }), let landing = cells[id] {
+                    Tiles.shape
+                        .strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
+                        .layoutValue(key: GridCell.self, value: landing)
+                        .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                        .transition(.opacity)
+                }
+                ForEach(shown) { tile in
+                    GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone, content: TileView(tile: tile, snapshot: snapshot))
+                        .equatable()
+                        .layoutValue(key: GridCell.self, value: paging == nil ? (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0)
+                            : Cell(column: cells[tile.id]?.column ?? 0, row: (cells[tile.id]?.row ?? 0) - starts[page(tile.id)]))
+                        .layoutValue(key: GridPage.self, value: page(tile.id))
+                        .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                        .zIndex(editor?.dragging == tile.id ? 1000 : settling[tile.id] ?? 0)
+                        .transition(.opacity)
+                }
             }
-            ForEach(shown) { tile in
-                GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone, content: TileView(tile: tile, snapshot: snapshot))
-                    .equatable()
-                    .layoutValue(key: GridCell.self, value: paging == nil ? (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0)
-                        : Cell(column: cells[tile.id]?.column ?? 0, row: (cells[tile.id]?.row ?? 0) - starts[page(tile.id)]))
-                    .layoutValue(key: GridPage.self, value: page(tile.id))
-                    .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
-                    .zIndex(editor?.dragging == tile.id ? 1000 : settling[tile.id] ?? 0)
-                    .transition(.opacity)
-            }
+            .scrollTargetLayout()
         }
-        .scrollTargetLayout()
         .environment(\.tilesEditing, editor != nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(Tiles.spring, value: tiles)
