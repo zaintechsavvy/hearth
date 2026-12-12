@@ -35,6 +35,9 @@ struct HomeView: View {
     @State private var gridTop: CGFloat = 0
     @State private var pageCount = 1
     @State private var shownPage = 0
+    @State private var pagePosition = ScrollPosition()
+    /// Where the grid starts outside editing, so a tablet's pages split the same while the edit actions show above it.
+    @State private var restingTop: CGFloat = 0
     /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
     /// shows it over any home, for screenshots and UI tests.
     @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
@@ -82,13 +85,14 @@ struct HomeView: View {
                                 empty(snapshot)
                             } else if gridWidth > 0 {
                                 let grid = DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone,
-                                                         paging: phone || editor != nil ? nil : paging, pages: $pageCount)
+                                                         paging: phone ? nil : paging, pages: $pageCount)
                                 if phone { grid } else { pager(grid) }
                             }
                         }
                         .transition(Motion.arrive)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in
                             gridTop = new
+                            if editor == nil { restingTop = new }
                             hold(by: new - old)
                         }
                     } else if let error = store.loadError {
@@ -201,29 +205,40 @@ struct HomeView: View {
 
     /// A tablet's pages: as many rows as fit under the header, the full width apart so each swipe lands on the next.
     private var paging: GridPaging {
-        let room = height - gridTop - (wall.settings.enabled ? WallCorner.inset : 40) - PageDots.height
+        let room = height - (restingTop > 0 ? restingTop : gridTop) - (wall.settings.enabled ? WallCorner.inset : 40) - PageDots.height
         return GridPaging(rows: max(1, Int((room + GridMetrics(width: gridWidth).gap) / rowStep)), width: gridWidth, stride: width)
     }
 
-    /// Swipes a tablet's grid a page at a time, from edge to edge of the screen. Editing lays every page out down the
-    /// screen instead, so a tile can be dragged anywhere on the dashboard.
+    /// Swipes a tablet's grid a page at a time, from edge to edge of the screen, editing too, where a tile held at the
+    /// screen's edge turns the page under it.
     private func pager(_ grid: DashboardGrid) -> some View {
         let side = (width - gridWidth) / 2
         return VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 grid
-                    .frame(width: editor == nil ? nil : gridWidth)
                     .padding(.horizontal, side)
                     .background { if editor != nil { Color.clear.contentShape(.rect).onTapGesture { finishEditing() }.accessibilityHidden(true) } }
             }
             .scrollTargetBehavior(.paging)
-            .scrollDisabled(lock.locked || editor != nil)
+            .scrollPosition($pagePosition)
+            .scrollDisabled(lock.locked)
             .scrollClipDisabled()
-            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max(1, $0.containerSize.width)).rounded()) } action: { _, new in shownPage = new }
+            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max(1, $0.containerSize.width)).rounded()) } action: { _, new in
+                shownPage = new
+                if editor?.dragging == nil { editor?.page = new }
+            }
+            .onChange(of: editor?.page) { followEditor() }
+            .onChange(of: pageCount) { followEditor() }
             .haptic(.impact(weight: .light), trigger: shownPage)
             .padding(.horizontal, -side)
-            if editor == nil, pageCount > 1 { PageDots(count: pageCount, current: shownPage) }
+            if pageCount > 1 { PageDots(count: pageCount, current: shownPage) }
         }
+    }
+
+    /// Turns to the page a drag held at the screen's edge asked for, once the grid has that many pages.
+    private func followEditor() {
+        guard let page = editor?.page, page != shownPage, page < pageCount else { return }
+        Task { withAnimation(Tiles.spring) { pagePosition.scrollTo(x: CGFloat(page) * width) } }
     }
 
     /// The thermostat's full screen fades itself in and out in place, so the cover comes and goes without the system's slide.
@@ -244,6 +259,7 @@ struct HomeView: View {
         withAnimation(Tiles.spring) {
             chosenRoom.wrappedValue = nil
             editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices))
+            editor?.page = shownPage
         }
     }
 
@@ -288,6 +304,7 @@ struct HomeView: View {
             pageId = id
             guard let snapshot = store.snapshot, let page = snapshot.pages.first(where: { $0.id == id }) else { return }
             withAnimation(Tiles.spring) { self.editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
+            pagePosition.scrollTo(x: 0)
         }
     }
 

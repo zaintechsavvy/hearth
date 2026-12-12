@@ -24,6 +24,12 @@ struct TileSize: Codable, Hashable, Sendable, CustomStringConvertible {
     var description: String { "\(columns)x\(rows)" }
 }
 
+/// The template picked for a tile on a phone, which leaves its size on a tablet and the web alone.
+struct PhoneTemplate: Codable, Hashable, Sendable {
+    var size: TileSize
+    var variant: String?
+}
+
 struct Cell: Codable, Hashable, Sendable {
     var column: Int
     var row: Int
@@ -40,9 +46,10 @@ struct SavedTile: Codable, Hashable, Sendable {
     var label: String?
     var hidden: Bool?
     var options: TileOptions?
+    var phone: PhoneTemplate?
     var at: [String: Cell]?
 
-    private enum Key: String, CodingKey { case id, kind, link, size, icon, color, label, hidden, options, at }
+    private enum Key: String, CodingKey { case id, kind, link, size, icon, color, label, hidden, options, phone, at }
 
     /// `link` is written even when null: the server's schema requires it on every tile.
     func encode(to encoder: any Encoder) throws {
@@ -56,6 +63,7 @@ struct SavedTile: Codable, Hashable, Sendable {
         try c.encodeIfPresent(label, forKey: .label)
         try c.encodeIfPresent(hidden, forKey: .hidden)
         if let options, !options.isEmpty { try c.encode(options, forKey: .options) }
+        try c.encodeIfPresent(phone, forKey: .phone)
         if let at, !at.isEmpty { try c.encode(at, forKey: .at) }
     }
 }
@@ -70,10 +78,11 @@ struct Tile: Hashable, Sendable, Identifiable {
     var color: String?
     var label: String?
     var options: TileOptions
+    var phone: PhoneTemplate?
     var at: [String: Cell]
 
     var saved: SavedTile {
-        SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, at: at)
+        SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, phone: phone, at: at)
     }
 
     static func new(kind: String, link: String?, size: TileSize) -> Tile {
@@ -196,7 +205,8 @@ enum DashboardLayout {
             if let device, device.kind != resolved, shownAs.contains(device.kind), shownAs.contains(resolved) { resolved = device.kind }
             var size = entry.size
             if let allowed = sizeOptions[resolved], !allowed.contains(where: { $0.size == size }) { size = defaultSize(resolved, adjustable: device?.hasLevel ?? false) }
-            return Tile(id: entry.id, kind: resolved, link: link, size: size, icon: entry.icon, color: entry.color, label: entry.label, options: entry.options ?? [:], at: entry.at ?? [:])
+            let phone = entry.phone.flatMap { phone in sizeOptions[resolved]?.contains { $0.size == phone.size } == true ? phone : nil }
+            return Tile(id: entry.id, kind: resolved, link: link, size: size, icon: entry.icon, color: entry.color, label: entry.label, options: entry.options ?? [:], phone: phone, at: entry.at ?? [:])
         }
     }
 }
@@ -300,6 +310,11 @@ enum Placement {
         return starts
     }
 
+    /// The first row of `page`: past the last of `starts`, a page of `rows` rows after the one before.
+    static func start(_ page: Int, of starts: [Int], rows: Int) -> Int {
+        page < starts.count ? starts[page] : (starts.last ?? 0) + (page - starts.count + 1) * rows
+    }
+
     /// Reading order, top row first.
     static func order(_ a: Cell, _ b: Cell) -> Bool { a.row != b.row ? a.row < b.row : a.column < b.column }
 
@@ -323,7 +338,8 @@ enum Placement {
 }
 
 /// A phone's arrangement, worked out when drawn and never saved. Tiles keep the order they read on the four-column grid
-/// and the size chosen for them; lists, cramped sizes and three-column tiles take the full width.
+/// and the template picked for them on a phone, or else one worked out from their shared size; lists, cramped sizes and
+/// three-column tiles take the full width.
 enum PhoneLayout {
     private static let wider: [String: [TileSize]] = [
         "2x3": [TileSize(4, 3)], "3x3": [TileSize(4, 3), TileSize(4, 2)],
@@ -346,6 +362,7 @@ enum PhoneLayout {
     }
 
     static func size(_ tile: Tile) -> TileSize {
+        if let phone = tile.phone { return phone.size }
         if tile.kind == "camera" { return TileSize(4, 2) }
         if tile.kind == "thermostat" { return TileSize(4, tile.size.rows >= 3 ? 3 : 2) }
         if let replaced = instead[tile.kind]?[tile.size.description] { return replaced }
@@ -353,22 +370,24 @@ enum PhoneLayout {
         return wider[tile.size.description]?.first { allowed.contains($0) } ?? tile.size
     }
 
-    /// The template a tile draws on a phone and the cells it covers there.
-    static func drawn(_ tile: Tile) -> (size: TileSize, span: TileSize) {
-        var tile = tile
-        tile.size = size(tile)
-        return (tile.size, span(tile))
+    /// The tile as a phone draws it: at its phone template, with that template's variant.
+    static func drawn(_ tile: Tile) -> Tile {
+        var drawn = tile
+        drawn.size = size(tile)
+        if let phone = tile.phone { drawn.options["variant"] = phone.variant.map(JSONValue.string) }
+        drawn.at = [:]
+        return drawn
+    }
+
+    /// The template a phone draws for a tile with no phone template of its own.
+    static func template(_ tile: Tile) -> PhoneTemplate {
+        tile.phone ?? PhoneTemplate(size: size(tile), variant: tile.options.text("variant"))
     }
 
     static func tiles(_ tiles: [Tile]) -> [Tile] {
         let cells = Placement.arrange(tiles, columns: 4, placed: true)
         return tiles
             .sorted { Placement.order(cells[$0.id] ?? Cell(column: 0, row: 0), cells[$1.id] ?? Cell(column: 0, row: 0)) }
-            .map { tile in
-                var tile = tile
-                tile.size = size(tile)
-                tile.at = [:]
-                return tile
-            }
+            .map(drawn)
     }
 }
