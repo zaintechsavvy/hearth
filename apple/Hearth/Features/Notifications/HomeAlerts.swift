@@ -86,7 +86,8 @@ final class HomeAlerts {
 
     private func post(_ key: String, _ alert: HomeAlert, _ snapshot: HomeSnapshot) async {
         guard sent.insert(key).inserted else { return }
-        let content = alert.content
+        let critical = await UNUserNotificationCenter.current().notificationSettings().criticalAlertSetting == .enabled
+        let content = alert.content(critical: critical)
         if let camera = alert.camera, let data = await HomeAlert.still(camera, snapshot, store.backend), let attachment = UNNotificationAttachment.snapshot(data) {
             content.attachments = [attachment]
         }
@@ -102,13 +103,15 @@ struct HomeAlert {
     var deviceId: String
     var camera: String?
     var urgent = false
+    /// A leak or smoke, which rings through silent mode and Focus as a critical alert once the person allows them.
+    var safety = false
 
     static func doorbell(_ bell: Entity<Event>) -> HomeAlert {
         HomeAlert(title: "Someone is at the door", body: [bell.name, bell.room].compactMap(\.self).joined(separator: " · "), category: Push.doorbell, deviceId: bell.id, camera: bell.camera == nil ? nil : bell.id, urgent: true)
     }
 
     static func safety(_ sensor: Entity<BinarySensor>) -> HomeAlert {
-        HomeAlert(title: sensor.sensorClass == "leak" ? "Leak detected" : "Smoke detected", body: sensor.name + (sensor.room.map { " in the \($0.lowercased())" } ?? ""), deviceId: sensor.id, urgent: true)
+        HomeAlert(title: sensor.sensorClass == "leak" ? "Leak detected" : "Smoke detected", body: sensor.name + (sensor.room.map { " in the \($0.lowercased())" } ?? ""), deviceId: sensor.id, urgent: true, safety: true)
     }
 
     static func jammed(_ lock: Device) -> HomeAlert {
@@ -120,14 +123,15 @@ struct HomeAlert {
         return HomeAlert(title: "\(device.name) is still open", body: "It has been open for \(minutes) minutes.", category: closes ? Push.leftOpen : nil, deviceId: device.id)
     }
 
-    var content: UNMutableNotificationContent {
+    /// `critical` says whether critical alerts are allowed; without them a leak or smoke stays time sensitive.
+    func content(critical: Bool = false) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = safety && critical ? .defaultCritical : .default
         content.threadIdentifier = deviceId
         if let category { content.categoryIdentifier = category }
-        if urgent { content.interruptionLevel = .timeSensitive }
+        if urgent { content.interruptionLevel = safety && critical ? .critical : .timeSensitive }
         content.userInfo = ["deviceId": deviceId, "cameraId": camera].compactMapValues(\.self)
         return content
     }
