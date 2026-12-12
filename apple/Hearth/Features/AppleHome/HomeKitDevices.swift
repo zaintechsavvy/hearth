@@ -10,6 +10,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     static let shared = HomeKitDevices()
     private static let enabledKey = "homeKitDevices"
     private static let fanV2 = "000000B7-0000-1000-8000-0026BB765291"
+    private static let timerPrefix = "Hearth timer "
 
     var enabled: Bool {
         didSet {
@@ -81,6 +82,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         }
         rebuild()
         loaded = true
+        sweep()
     }
 
     /// Rebuilds once for a burst of reads and changes.
@@ -142,6 +144,50 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
             return [power(on)]
         default: return nil
         }
+    }
+
+    // MARK: Timers
+
+    /// Has the home hub switch a device on or off later, so it happens with the app closed, replacing the timer Hearth set
+    /// for it before. HomeKit fires timers only on the minute, so this returns the minute it fires.
+    func switchLater(_ device: Device, on: Bool, after seconds: Int) async throws -> Date {
+        guard let service = service(device.id), let home = manager?.homes.first(where: { $0.accessories.contains { $0 === service.accessory } }),
+              let (type, value) = Self.writes(.power(on), to: service)?.first, let characteristic = service.characteristic(type)
+        else { throw APIError(status: 404, message: "\(device.name) is no longer in Apple Home.") }
+        let name = Self.timerPrefix + service.uniqueIdentifier.uuidString
+        await remove([name], from: home)
+        let at = Date().addingTimeInterval(Double(seconds))
+        var fire = Date(timeIntervalSinceReferenceDate: (at.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+        if fire.timeIntervalSinceNow < 30 { fire += 60 }
+        do {
+            let actions = try await home.addActionSet(named: name)
+            try await actions.addAction(HMCharacteristicWriteAction(characteristic: characteristic, targetValue: characteristic.formatted(value)))
+            let trigger = HMTimerTrigger(name: name, fireDate: fire, recurrence: nil)
+            try await home.addTrigger(trigger)
+            try await trigger.addActionSet(actions)
+            try await trigger.enable(true)
+        } catch {
+            await remove([name], from: home)
+            throw error
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(fire.timeIntervalSinceNow + 90))
+            self?.sweep()
+        }
+        return fire
+    }
+
+    /// Removes the timers Hearth set that have fired, with their action sets.
+    private func sweep() {
+        for home in manager?.homes ?? [] {
+            let fired = home.triggers.compactMap { $0 as? HMTimerTrigger }.filter { $0.name.hasPrefix(Self.timerPrefix) && $0.fireDate.timeIntervalSinceNow < -60 }
+            if !fired.isEmpty { Task { await remove(Set(fired.map(\.name)), from: home) } }
+        }
+    }
+
+    private func remove(_ names: Set<String>, from home: HMHome) async {
+        for trigger in home.triggers where names.contains(trigger.name) { try? await home.removeTrigger(trigger) }
+        for actions in home.actionSets where names.contains(actions.name) { try? await home.removeActionSet(actions) }
     }
 
     // MARK: Mapping
