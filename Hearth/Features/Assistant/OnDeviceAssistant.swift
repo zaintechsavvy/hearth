@@ -43,7 +43,7 @@ final class OnDeviceAssistant {
     func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
         actions = []
         confirmations = []
-        doing = nil
+        doing = guess(question)
         if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
         guard Self.available else { return nil }
         let session = session ?? makeSession()
@@ -79,13 +79,10 @@ final class OnDeviceAssistant {
     /// night", "is the front door locked": when the words name something in the home, it acts or answers without a
     /// round trip to the model.
     private func command(_ question: String) async -> String? {
-        let words = Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
-            .filter { !$0.isEmpty }
-        let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
-        var line = words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+        let words = Self.words(question)
+        var line = Self.line(words)
         if let reply = Self.smallTalk(line) { return reply }
-        if let answer = answer(Array(words.drop { filler.contains($0) })) { return answer }
+        if let answer = answer(Array(words.drop { Self.filler.contains($0) })) { return answer }
         let seconds = Self.duration(in: &line)
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
@@ -108,6 +105,43 @@ final class OnDeviceAssistant {
         if !confirmations.isEmpty { return "Ready to confirm below." }
         guard actions.count == lines.count, actions.allSatisfy(\.ok) else { return lines.joined(separator: " ") }
         return seconds.map { "Done, for \(Self.words($0))." } ?? "Done."
+    }
+
+    private static let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
+
+    private static func words(_ question: String) -> [String] {
+        Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func line(_ words: [String]) -> String {
+        words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+    }
+
+    /// What it is about to do for `question`, from the words alone, until a command or tool names the devices: the
+    /// status the server's and the demo's assistants show throughout.
+    private func guess(_ question: String) -> String? {
+        let words = Self.words(question)
+        var line = Self.line(words)
+        let seconds = Self.duration(in: &line)
+        if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) { return Self.doing(String(match.1), String(match.2), value: nil, for: seconds) }
+        if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) { return Self.doing(String(match.2), String(match.1), value: nil, for: seconds) }
+        if seconds != nil, let match = line.wholeMatch(of: /(?:run|start|keep) (.+?)(?: on| running)?/) { return Self.doing("on", String(match.1), value: nil, for: seconds) }
+        if let match = line.wholeMatch(of: /(lock|unlock|open|close) (.+)/) { return Self.doing(String(match.1), String(match.2), value: nil) }
+        if let match = line.wholeMatch(of: /(set|dim|brighten) (.+) to (\d+(?:\.\d+)?)( ?%| percent| degrees)?/), let value = Double(match.3) {
+            let unit = match.4.map { $0.contains("degrees") ? "°" : "%" } ?? ""
+            return "\(match.1 == "dim" ? "Dimming" : match.1 == "brighten" ? "Brightening" : "Setting") the \(Self.bare(String(match.2))) to \(Temperature.format(value))\(unit)…"
+        }
+        if let match = line.wholeMatch(of: /(dim|brighten) (.+)/) { return "\(match.1 == "dim" ? "Dimming" : "Brightening") the \(Self.bare(String(match.2)))…" }
+        if let match = line.wholeMatch(of: /(?:run|start|activate) (.+?)(?: scene)?/), let scene = scene(named: String(match.1)) { return "Running \(scene.name)…" }
+        if let scene = scene(named: line), Search.terms(scene.name) == words { return "Running \(scene.name)…" }
+        if words.contains(where: Set(["warmer", "cooler", "colder", "hotter", "heat", "ac", "thermostat", "temperature", "temp", "degrees"]).contains) {
+            return line.firstMatch(of: /^(?:what|whats|how|hows|is|are)\b/) == nil ? "Changing the temperature…" : "Checking the temperature…"
+        }
+        if let match = line.wholeMatch(of: /(?:are )?(?:any|which) (.+?) (?:are )?(?:on|open|unlocked)/) { return "Checking the \(Self.bare(String(match.1)))…" }
+        if let match = line.wholeMatch(of: /(?:is|are) (.+?) (?:locked|unlocked|open|closed|on|off)/) { return "Checking the \(Self.bare(String(match.1)))…" }
+        return nil
     }
 
     /// Takes "for 10 minutes", "for an hour" or "for half an hour" off the end of `line`, as seconds.
@@ -138,7 +172,7 @@ final class OnDeviceAssistant {
         var devices = resolve(name, kinds: Self.kinds(action))
         if devices.isEmpty, seconds != nil { devices = thermostatFans(name, action) }
         guard !devices.isEmpty else { return nil }
-        doing = Self.doing(action, name, value: value)
+        doing = Self.doing(action, name, value: value, for: seconds, from: devices)
         return await apply(devices, action, value: value, for: seconds)
     }
 
@@ -155,13 +189,21 @@ final class OnDeviceAssistant {
         target.replacing(/^(?:all |every )?(?:the |my |our )/, with: "")
     }
 
-    private static func doing(_ action: String, _ target: String, value: Double?) -> String {
+    private static func doing(_ action: String, _ target: String, value: Double?, for seconds: Int? = nil, from devices: [Device] = []) -> String {
         let target = "the \(bare(target.lowercased()))"
+        let span = seconds.map { " for \(words($0))" } ?? ""
+        let dimming = value.map { value in devices.isEmpty || devices.contains { $0.level > value } } ?? true
         return switch (action, value) {
-        case ("brightness", let value?): "Setting \(target) to \(Int(value.rounded()))%…"
+        case ("brightness", let value?): "\(dimming ? "Dimming" : "Brightening") \(target) to \(Int(value.rounded()))%…"
+        case ("brightness", nil): "Dimming \(target)…"
         case ("temperature", let value?): "Setting \(target) to \(Temperature.format(value))°…"
-        case ("on", _), ("off", _): "Turning \(action) \(target)…"
-        case ("lock", _), ("unlock", _), ("open", _), ("close", _): "\(action == "close" ? "Closing" : action == "open" ? "Opening" : action.capitalized + "ing") \(target)…"
+        case ("temperature", nil): "Changing the temperature…"
+        case ("on", _) where seconds != nil: "Running \(target)\(span)…"
+        case ("on", _), ("off", _): "Turning \(action) \(target)\(span)…"
+        case ("lock", _): "Locking \(target)…"
+        case ("unlock", _): "Unlocking \(target)…"
+        case ("open", _): "Opening \(target)…"
+        case ("close", _): "Closing \(target)…"
         default: "Changing \(target)…"
         }
     }
@@ -179,11 +221,12 @@ final class OnDeviceAssistant {
     }
 
     fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?) async -> String {
-        doing = Self.doing(action, ListFormatter.localizedString(byJoining: names), value: value)
         let kinds = Self.kinds(action)
         var devices = names.flatMap { resolve($0, kinds: kinds) }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
+        let named = names.isEmpty ? devices.map(\.name) : names
+        doing = Self.doing(action, ListFormatter.localizedString(byJoining: named), value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }, from: devices)
         guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
         return await apply(devices, action, value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }).joined(separator: " ")
     }

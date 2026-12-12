@@ -73,8 +73,6 @@ struct ThinkingOrb: View {
             }
         }
         .frame(width: size, height: size)
-        .accessibilityElement()
-        .accessibilityLabel("Thinking")
-        .accessibilityAddTraits(.isImage)
+        .accessibilityHidden(true)
     }
 }
