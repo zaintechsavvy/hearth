@@ -278,7 +278,11 @@ struct BackgroundPage: View {
             Section {
                 Button(uploading ? "Uploading…" : current.wallpaper == "photo" ? "Choose Another Photo…" : "Choose Photo…") { choosingPhoto = true }.disabled(uploading)
                 if current.wallpaper == "photo" {
-                    slider("Blur", "\(Int(blur)) pt", $blur, 0...24, 1)
+                    Toggle("Soft Like Settings", isOn: Binding(get: { blur == Backdrop.settingsBlur }, set: { soft in
+                        withAnimation(.smooth) { blur = soft ? Backdrop.settingsBlur : 8 }
+                        tunePhoto()
+                    }))
+                    if blur != Backdrop.settingsBlur { slider("Blur", "\(Int(blur)) pt", $blur, 0...24, 1) }
                     slider("Dim", "\(Int((dim * 100).rounded()))%", $dim, 0...0.7, 0.05)
                 }
             } header: {
