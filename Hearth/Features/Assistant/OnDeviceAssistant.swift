@@ -317,7 +317,7 @@ final class OnDeviceAssistant {
             }
             let line = await send(device, command)
             guard actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
-            if on { LiveActivityCenter.deviceTimer(device, until: until) }
+            if on, !store.isDemo { LiveActivityCenter.deviceTimer(device, until: until) }
             lines.append(line + " It turns \(on ? "off" : "on") in \(Self.words(seconds)).")
         }
         return lines
@@ -341,7 +341,7 @@ final class OnDeviceAssistant {
             doing = "Setting a timer for \(device.name)…"
             do {
                 let until = try await timer(device, on: on, after: seconds)
-                if !on, device.isOn { LiveActivityCenter.deviceTimer(device, until: until) }
+                if !on, device.isOn, !store.isDemo { LiveActivityCenter.deviceTimer(device, until: until) }
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "\(on ? "On" : "Off") in \(Self.words(seconds))", ok: true))
                 scheduled.append(device.name)
             } catch {

@@ -67,6 +67,10 @@ final class LiveActivityCenter {
     }
 
     /// A light, switch or fan on a timer from Ask Hearth, counting down like a thermostat's fan timer until it turns off.
+    static func endAll() {
+        Task { for activity in Activity<HearthActivity>.activities { await activity.end(nil, dismissalPolicy: .immediate) } }
+    }
+
     static func deviceTimer(_ device: Device, until: Date) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let content = ActivityContent(state: HearthActivity.ContentState(state: "Running", since: Date(), endsAt: until), staleDate: until)

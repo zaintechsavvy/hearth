@@ -26,7 +26,7 @@ struct ExtensionBridge: ViewModifier {
             .task(id: ObjectIdentifier(store)) { await HomeAlerts(store: store).watch() }
             .onChange(of: phase) { _, phase in if phase == .active { collect() } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
-            .onChange(of: store.snapshot, initial: true) { _, snapshot in if let snapshot { activities.update(snapshot) } }
+            .onChange(of: store.snapshot, initial: true) { _, snapshot in if store.isDemo { LiveActivityCenter.endAll() } else if let snapshot { activities.update(snapshot) } }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))
