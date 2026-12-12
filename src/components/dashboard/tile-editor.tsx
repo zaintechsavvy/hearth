@@ -17,7 +17,7 @@ import { Switch } from "@/components/arc/switch/switch";
 import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { glassSheetClass } from "@/components/glass/glass";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
-import { isWidget, SIZE_OPTIONS, spanOf, templateKey, templateOf, TILE_COLORS, TILE_ICONS, type SizeOption, type TileColor, type TileConfig, type TileHold, type TileIcon, type TileKind, type TileOptions, type TileSize, type TimerPreset } from "@/lib/dashboard/layout";
+import { isWidget, SIZE_OPTIONS, spanOf, templateKey, templateOf, TILE_COLORS, TILE_ICONS, type DeviceState, type ScreenKind, type SizeOption, type TileColor, type TileConfig, type TileHold, type TileIcon, type TileKind, type TileOptions, type TileSize, type TileWhen, type TimerPreset } from "@/lib/dashboard/layout";
 import type { SwitchableKind } from "@/lib/devices/types";
 import type { Agenda } from "@/lib/widgets/calendar";
 import { RoomPicker } from "./room-picker";
@@ -81,6 +81,8 @@ interface TileEditorProps {
   onRelink: () => void;
   /** Extra actions for this kind of tile, such as editing a scene. */
   extra?: ReactNode;
+  /** The devices a "Show when" can follow, with the states each can be in. */
+  whenDevices: { value: string; name: string; states: DeviceState[] }[];
 }
 
 interface Preview {
@@ -134,7 +136,7 @@ const MANAGE_LABELS: Partial<Record<TileKind, string>> = {
 
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 
-export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, rooms, onIdentity, renderPreview, extra }: TileEditorProps) {
+export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, rooms, onIdentity, renderPreview, extra, whenDevices }: TileEditorProps) {
   const [preview, setPreview] = useState<Preview>({});
   const styled = tile && tile.icon !== null;
   const options = tile ? SIZE_OPTIONS[tile.kind] : [];
@@ -246,6 +248,7 @@ export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, r
             )}
             {tile.kind === "timers" && <PresetsSection presets={tile.config.options?.presets ?? []} onChange={presets => onChange({ options: { ...tile.config.options, presets: presets.length ? presets : undefined } })} />}
             {tile.tuning && <TuningSection tile={tile} tuning={tile.tuning} onChange={onChange} />}
+            <WhenSection key={tile.config.id} when={tile.config.when} devices={whenDevices} onChange={when => onChange({ when })} />
             <div className={styles.actions}>
               <div className={styles.extra}>
                 <ConfirmMorph label="Remove tile" prompt="Remove this tile?" confirmLabel="Remove" pendingLabel="Removing" doneLabel="Removed" onConfirm={() => { onRemove(); close(false); }} />
@@ -392,6 +395,41 @@ function TuningSection({ tile, tuning, onChange }: { tile: EditableTile; tuning:
           )}
         </>
       )}
+    </section>
+  );
+}
+
+const ALWAYS = "always";
+const STATE_WORDS: Record<DeviceState, string> = { on: "On", off: "Off", open: "Open", closed: "Closed", locked: "Locked", unlocked: "Unlocked", above: "Above", below: "Below" };
+const SCREEN_CHOICES: { value: ScreenKind | typeof ALWAYS; label: string }[] = [
+  { value: ALWAYS, label: "Every screen" }, { value: "phone", label: "Phones" }, { value: "tablet", label: "Tablets and computers" }, { value: "wall", label: "Wall tablets" },
+];
+
+/** Shows the tile only while a device is in a state, only on one kind of screen, or both. */
+function WhenSection({ when, devices, onChange }: { when: TileWhen | undefined; devices: TileEditorProps["whenDevices"]; onChange: (when: TileWhen | undefined) => void }) {
+  const rule = when?.device;
+  const chosen = rule && devices.find(device => device.value === rule.id);
+  const set = (next: TileWhen) => onChange(next.device || next.screen ? next : undefined);
+  const pick = (id: string) => {
+    const device = devices.find(item => item.value === id);
+    set({ ...when, device: device ? { id, is: device.states[0], ...(device.states[0] === "above" ? { value: 20 } : {}) } : undefined });
+  };
+  return (
+    <section aria-labelledby="tile-when" className={styles.section}>
+      <h3 id="tile-when" className={styles.heading}>Show when</h3>
+      <Select label="Device" value={rule?.id ?? ALWAYS} onValueChange={pick}
+        options={[{ value: ALWAYS, label: "Any time" }, ...(rule && !chosen ? [{ value: rule.id, label: "A device that is gone" }] : []), ...devices.map(device => ({ value: device.value, label: device.name }))]} />
+      {rule && chosen && (
+        <SegmentedControl label="Is" value={rule.is} options={chosen.states.map(state => ({ value: state, label: STATE_WORDS[state] }))}
+          onValueChange={is => set({ ...when, device: { id: rule.id, is: is as DeviceState, ...(is === "above" || is === "below" ? { value: rule.value ?? 20 } : {}) } })} />
+      )}
+      {rule && (rule.is === "above" || rule.is === "below") && (
+        <Input key={`${rule.id}:${rule.is}`} label="Value" type="number" step="any" defaultValue={rule.value ?? ""}
+          onBlur={event => { const value = Number(event.target.value); if (event.target.value.trim() && Number.isFinite(value)) set({ ...when, device: { ...rule, value } }); }} />
+      )}
+      <Select label="Screen" value={when?.screen ?? ALWAYS} onValueChange={screen => set({ ...when, screen: screen === ALWAYS ? undefined : screen as ScreenKind })}
+        options={SCREEN_CHOICES} />
+      <p className={styles.note}>{when ? "Hidden while this does not hold, and the tiles around it close up. You still see it while editing." : "Always on the dashboard."}</p>
     </section>
   );
 }

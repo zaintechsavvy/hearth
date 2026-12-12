@@ -4,12 +4,12 @@ import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useSensor, useSensors,
   type DragMoveEvent, type DragStartEvent, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
-import { Check, SlidersHorizontal } from "lucide-react";
+import { Check, EyeOff, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { glassClass } from "@/components/glass/glass";
 import { haptic } from "@/lib/haptics";
 import { spanOf, type TileConfig } from "@/lib/dashboard/layout";
-import { arrange, byPosition, GRID_COLUMNS, moveTo, type Cell, type GridColumns, type Span } from "@/lib/dashboard/placement";
+import { arrange, byPosition, collapse, GRID_COLUMNS, moveTo, type Cell, type GridColumns, type Span } from "@/lib/dashboard/placement";
 import styles from "./home-grid.module.css";
 
 interface HomeGridProps {
@@ -28,7 +28,11 @@ interface HomeGridProps {
   /** Select mode: a tap picks a tile instead of customizing it, and nothing can be dragged. */
   selected?: ReadonlySet<string> | null;
   onToggle?: (id: string) => void;
+  /** Tiles whose "Show when" does not hold: left out and closed up, or dimmed and marked while editing. */
+  hidden?: ReadonlySet<string>;
 }
+
+const NONE_HIDDEN: ReadonlySet<string> = new Set();
 
 interface Metrics {
   columns: GridColumns;
@@ -71,7 +75,7 @@ function useFitHeight() {
   return frame;
 }
 
-export function HomeGrid({ tiles, editing, placed = true, movable = true, spanFor = spanOfTile, renderTile, nameOf, onTilesChange, onCustomize, selected = null, onToggle }: HomeGridProps) {
+export function HomeGrid({ tiles, editing, placed = true, movable = true, spanFor = spanOfTile, renderTile, nameOf, onTilesChange, onCustomize, selected = null, onToggle, hidden = NONE_HIDDEN }: HomeGridProps) {
   const frame = useFitHeight();
   const grid = useRef<HTMLDivElement>(null);
   const metrics = useRef<Metrics | null>(null);
@@ -93,11 +97,14 @@ export function HomeGrid({ tiles, editing, placed = true, movable = true, spanFo
   const target = useRef<string>("");
   const byId = new Map(tiles.map(tile => [tile.id, tile]));
   const dragged = active ? byId.get(active) : undefined;
+  const gone = editing ? NONE_HIDDEN : hidden;
+  const shown = gone.size ? tiles.filter(tile => !gone.has(tile.id)) : tiles;
   const layouts = useMemo(() => {
-    const ids = tiles.map(tile => tile.id), sizes = new Map(tiles.map(tile => [tile.id, spanFor(tile)]));
+    const sizes = new Map(tiles.map(tile => [tile.id, spanFor(tile)])), size = (id: string) => sizes.get(id)!;
     const places = new Map(tiles.map(tile => [tile.id, tile.at]));
-    return new Map(GRID_COLUMNS.map(columns => [columns, arrange(ids, id => sizes.get(id)!, columns, placed ? id => places.get(id)?.[columns] : undefined)]));
-  }, [tiles, placed, spanFor]);
+    const ids = (placed ? tiles : tiles.filter(tile => !gone.has(tile.id))).map(tile => tile.id);
+    return new Map(GRID_COLUMNS.map(columns => [columns, collapse(arrange(ids, size, columns, placed ? id => places.get(id)?.[columns] : undefined), size, columns, gone)]));
+  }, [tiles, placed, spanFor, gone]);
   const sizeOf = (id: string) => spanFor(byId.get(id)!);
 
   const start = ({ active: from }: DragStartEvent) => {
@@ -138,9 +145,9 @@ export function HomeGrid({ tiles, editing, placed = true, movable = true, spanFo
     <div ref={frame} className={styles.frame}>
       <DndContext sensors={sensors} onDragStart={start} onDragMove={move} onDragEnd={end} onDragCancel={cancel}>
         <div ref={grid} className={styles.grid} data-editing={editing || undefined}>
-          {tiles.map((tile, index) => (
+          {shown.map((tile, index) => (
             <GridTile key={tile.id} tile={tile} span={spanFor(tile)} index={index} cells={GRID_COLUMNS.map(columns => [columns, cellsAt(columns).get(tile.id)!])}
-              editing={editing} movable={movable} name={nameOf(tile)} held={tile.id === active} onCustomize={() => onCustomize(tile.id)}
+              editing={editing} movable={movable} name={nameOf(tile)} held={tile.id === active} onCustomize={() => onCustomize(tile.id)} hiddenNow={hidden.has(tile.id)}
               picked={selected ? selected.has(tile.id) : null} onToggle={() => onToggle?.(tile.id)}>
               {renderTile(tile)}
             </GridTile>
@@ -169,10 +176,12 @@ interface GridTileProps {
   /** In select mode, whether this tile is picked; null outside it. */
   picked: boolean | null;
   onToggle: () => void;
+  /** Its "Show when" does not hold, so outside editing it is left out. */
+  hiddenNow: boolean;
   children: ReactNode;
 }
 
-function GridTile({ tile, span, index, cells, editing, movable, name, held, onCustomize, picked, onToggle, children }: GridTileProps) {
+function GridTile({ tile, span, index, cells, editing, movable, name, held, onCustomize, picked, onToggle, hiddenNow, children }: GridTileProps) {
   const selecting = picked !== null;
   const { attributes, listeners, setNodeRef } = useDraggable({ id: tile.id, disabled: !editing || selecting || !movable });
   const { columns, rows } = span;
@@ -192,10 +201,12 @@ function GridTile({ tile, span, index, cells, editing, movable, name, held, onCu
       data-held={held || undefined}
       data-wobble={editing && !held && !selecting ? (index % 2 ? "b" : "a") : undefined}
       data-picked={picked || undefined}
+      data-hidden-now={hiddenNow || undefined}
       {...(selecting ? { role: "checkbox", "aria-checked": picked, "aria-label": name, tabIndex: 0, onClick: onToggle, onKeyDown: (event: KeyboardEvent) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); onToggle(); } } }
         : editing && movable ? { ...attributes, ...listeners, "aria-roledescription": "Movable tile", "aria-label": `${name}. Press space to move, then the arrow keys.` } : {})}
     >
       <div className={styles.content} inert={editing || undefined}>{children}</div>
+      {hiddenNow && <span className={`${glassClass("pill")} ${styles.hiddenNow}`}><EyeOff size={12} strokeWidth={1.75} aria-hidden="true" />Hidden now</span>}
       {selecting && (
         <span className={`${glassClass("pill")} ${styles.check}`} aria-hidden="true">{picked && <Check size={16} strokeWidth={2.25} />}</span>
       )}
