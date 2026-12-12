@@ -51,7 +51,9 @@ struct AssistantSheet: View {
         .task {
             focused = true
             if OnDeviceAssistant.available {
-                local = OnDeviceAssistant(store: store)
+                let assistant = OnDeviceAssistant(store: store)
+                assistant.prewarm()
+                local = assistant
                 status = AssistantStatus(configured: true, label: "On device")
             } else {
                 do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
