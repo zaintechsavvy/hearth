@@ -27,14 +27,14 @@ struct ConnectionsSettings: View {
                             Label {
                                 TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
                             } icon: {
-                                Image(systemName: integration.kind == "matter" ? "point.3.filled.connected.trianglepath.dotted" : integration.kind == "demo" ? "sparkles" : "house")
+                                Image(systemName: integration.kind == "matter" ? "point.3.filled.connected.trianglepath.dotted" : integration.kind == "demo" ? "sparkles" : integration.kind == "jellyfin" ? "music.note.house" : "house")
                             }
                         }
                     }
                 }
                 AddRow(title: "Add Connection") { adding = true }
             } footer: {
-                if model.settings?.integrations.isEmpty == true { GlassFooter("Connect Home Assistant or a Matter server.") }
+                if model.settings?.integrations.isEmpty == true { GlassFooter("Connect Home Assistant, a Matter server, or Jellyfin.") }
             }
             ErrorSection()
         }
@@ -45,7 +45,7 @@ struct ConnectionsSettings: View {
     }
 
     private static func status(_ status: IntegrationStatus) -> String {
-        !status.ok ? "Not Responding" : status.deviceCount.map { "\($0) \($0 == 1 ? "device" : "devices")" } ?? "Connected"
+        !status.ok ? "Not Responding" : status.kind == "jellyfin" ? "Music Library" : status.deviceCount.map { "\($0) \($0 == 1 ? "device" : "devices")" } ?? "Connected"
     }
 
     private func facts(_ integration: HomeSettings.Integration, _ status: IntegrationStatus?) -> [(String, String)] {
@@ -56,11 +56,11 @@ struct ConnectionsSettings: View {
 
 enum Connection {
     static func label(_ kind: String) -> String {
-        ["home-assistant": "Home Assistant", "matter": "Matter server", "demo": "Demo home"][kind] ?? kind
+        ["home-assistant": "Home Assistant", "matter": "Matter server", "demo": "Demo home", "jellyfin": "Jellyfin"][kind] ?? kind
     }
 
     /// The server's checks, so a mistyped address or a short token is caught before Hearth tries to connect.
-    static func problem(kind: String, url: String, token: String) -> String? {
+    static func problem(kind: String, url: String, token: String, username: String = "") -> String? {
         let scheme = URL(string: url)?.scheme?.lowercased(), host = URL(string: url)?.host
         switch kind {
         case "home-assistant":
@@ -68,6 +68,9 @@ enum Connection {
             if token.count < 20 { return "Paste a long-lived access token from your Home Assistant profile." }
         case "matter":
             if !["ws", "wss"].contains(scheme ?? "") || host == nil { return "Enter a WebSocket address, like ws://homeassistant.local:5580/ws" }
+        case "jellyfin":
+            if !["http", "https"].contains(scheme ?? "") || host == nil { return "Enter a full address, like http://jellyfin.local:8096" }
+            if token.isEmpty, username.isEmpty { return "Paste an API key, or enter your Jellyfin username and password." }
         default: break
         }
         return nil
@@ -83,10 +86,13 @@ struct AddConnectionSheet: View {
     @State private var name = ""
     @State private var url = ""
     @State private var token = ""
+    @State private var withPassword = false
+    @State private var username = ""
+    @State private var password = ""
     @State private var busy = false
     @State private var error: String?
 
-    private static let kinds = ["home-assistant", "matter", "demo"]
+    private static let kinds = ["home-assistant", "matter", "jellyfin", "demo"]
 
     var body: some View {
         NavigationStack {
@@ -100,6 +106,7 @@ struct AddConnectionSheet: View {
                     switch kind {
                     case "home-assistant": Text("Lights, switches, fans and climate, through its REST API.")
                     case "matter": Text("Matter devices directly. Connect this or Home Assistant, not both, or devices show twice.")
+                    case "jellyfin": Text("Your music library in the music player, played on your speakers.")
                     default: Text("Simulated devices, to look around without hardware.")
                     }
                 }
@@ -110,9 +117,23 @@ struct AddConnectionSheet: View {
                         SecureField("Access Token", text: $token).textInputAutocapitalization(.never)
                     } else if kind == "matter" {
                         TextField("Address", text: $url, prompt: Text("ws://homeassistant.local:5580/ws")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    } else if kind == "jellyfin" {
+                        TextField("Address", text: $url, prompt: Text("http://jellyfin.local:8096")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Picker("Sign In With", selection: $withPassword) {
+                            Text("API Key").tag(false)
+                            Text("Password").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        if withPassword {
+                            TextField("Username", text: $username).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            SecureField("Password", text: $password).textContentType(.password)
+                        } else {
+                            SecureField("API Key", text: $token).textInputAutocapitalization(.never)
+                        }
                     }
                 } footer: {
                     if kind == "home-assistant" { Text("Make a long-lived token in Home Assistant under your profile, then Security.") }
+                    if kind == "jellyfin" { Text(withPassword ? "Hearth keeps only the sign in Jellyfin gives back, never the password." : "In Jellyfin, open the Dashboard, then API Keys, then add one for Hearth.") }
                 }
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
@@ -133,12 +154,16 @@ struct AddConnectionSheet: View {
 
     private func connect() {
         let url = url.trimmingCharacters(in: .whitespaces), token = token.trimmingCharacters(in: .whitespaces)
-        if let problem = Connection.problem(kind: kind, url: url, token: token) { error = problem; Haptics.error(); return }
+        let jellyfinKey = kind == "jellyfin" && !withPassword ? token : "", username = kind == "jellyfin" && withPassword ? username.trimmingCharacters(in: .whitespaces) : ""
+        if let problem = Connection.problem(kind: kind, url: url, token: kind == "jellyfin" ? jellyfinKey : token, username: username) { error = problem; Haptics.error(); return }
         if model.demo && kind != "demo" { error = "The demo home cannot reach your devices. Sign in to your own Hearth to connect them."; return }
         busy = true
         var body: [String: JSONValue] = ["kind": .string(kind), "name": .string(name.trimmingCharacters(in: .whitespaces))]
         if kind != "demo" { body["url"] = .string(url) }
         if kind == "home-assistant" { body["token"] = .string(token) }
+        if kind == "jellyfin" {
+            if withPassword { body["username"] = .string(username); body["password"] = .string(password) } else { body["apiKey"] = .string(jellyfinKey) }
+        }
         Task {
             let added = await model.send("integrations", "POST", body)
             busy = false
