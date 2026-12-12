@@ -9,7 +9,7 @@ enum KindInfo {
         "camera": ("Camera", "camera", "graphite"), "event": ("Doorbell", "bell-ring", "rose"), "scene": ("Scene", "clapperboard", "violet"),
         "person": ("Person", "user", "blue"), "vacuum": ("Robot vacuum", "circle-dot", "teal"), "alarm": ("Alarm", "siren", "rose"),
         "todo": ("Shopping list", "shopping-cart", "green"), "energy": ("Energy", "zap", "amber"), "people": ("Who's home", "users", "blue"),
-        "activity": ("Activity", "activity", "graphite"), "appliances": ("Laundry and dishes", "washing-machine", "blue"), "announce": ("Announce", "megaphone", "violet"),
+        "activity": ("Activity", "activity", "graphite"), "health": ("Device health", "battery", "green"), "appliances": ("Laundry and dishes", "washing-machine", "blue"), "announce": ("Announce", "megaphone", "violet"),
         "departures": ("Departures", "bus", "green"), "media_player": ("Music", "music", "rose"), "weather": ("Weather", "sun", "blue"),
         "calendar": ("Calendar", "calendar", "rose"), "reminders": ("Reminders", "list-checks", "amber"), "clock": ("Clock", "clock", "graphite"),
         "bins": ("Bin day", "recycle", "green"), "medications": ("Medications", "pill", "rose"), "countdown": ("Countdown", "hourglass", "violet"),
@@ -26,7 +26,7 @@ enum KindInfo {
         "scene": "Set several things at once", "person": "Whether someone is home", "vacuum": "Start, pause, and send it home",
         "alarm": "Arm and disarm, with a keypad", "todo": "A Home Assistant list everyone can add to",
         "energy": "Power now, today's use and cost, and what is drawing it", "people": "Everyone, home or away",
-        "activity": "The latest changes at home, and who made them", "appliances": "Washer, dryer, or dishwasher running, and when it is done",
+        "activity": "The latest changes at home, and who made them", "health": "Devices offline and batteries running low", "appliances": "Washer, dryer, or dishwasher running, and when it is done",
         "announce": "Type a message and your speakers say it", "departures": "The next buses and trains from stops near home",
         "media_player": "What is playing, and where", "weather": "Now and the days ahead for any city",
         "calendar": "What is coming up, from Google Calendar or any iCal feed", "reminders": "A short list to check off",
@@ -39,7 +39,7 @@ enum KindInfo {
     /// Ports `GALLERY_SECTIONS`: the add gallery's groups, devices first.
     static let gallery: [(title: String, kinds: [String])] = [
         ("Devices", ["light", "switch", "fan", "thermostat", "lock", "cover", "camera", "media_player", "alarm", "vacuum", "todo", "person", "event", "binary_sensor", "leak", "sensor", "scene"]),
-        ("At a glance", ["energy", "people", "activity"]),
+        ("At a glance", ["energy", "people", "activity", "health"]),
         ("Everyday", ["weather", "calendar", "clock", "departures", "countdown", "timers"]),
         ("Household", ["appliances", "announce", "bins", "packages", "medications", "reminders", "notes", "plants", "wifi"]),
     ]

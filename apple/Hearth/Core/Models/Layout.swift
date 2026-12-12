@@ -164,6 +164,7 @@ enum DashboardLayout {
         "energy": options([("2x2", "Today"), ("4x2", "With chart")]),
         "people": options([("2x1", "Card"), ("2x2", "Large"), ("4x1", "Wide")]),
         "activity": options([("2x2", "Card"), ("2x3", "Tall"), ("4x2", "Wide")]),
+        "health": options([("2x2", "Card"), ("2x3", "Tall"), ("4x2", "Wide")]),
         "appliances": options([("2x1", "Card"), ("2x2", "Large"), ("4x1", "Wide")]),
         "announce": options([("2x2", "Card"), ("4x2", "Wide")]),
         "departures": options([("2x2", "Next few"), ("2x3", "List"), ("4x2", "Board")]),
@@ -175,7 +176,7 @@ enum DashboardLayout {
         "lock": ("lock", "blue"), "cover": ("garage", "graphite"), "binary_sensor": ("door-closed", "orange"), "leak": ("droplets", "blue"),
         "sensor": ("gauge", "teal"), "camera": ("camera", "graphite"), "event": ("bell-ring", "rose"), "scene": ("clapperboard", "violet"),
         "person": ("user", "blue"), "vacuum": ("circle-dot", "teal"), "alarm": ("siren", "rose"), "todo": ("shopping-cart", "green"),
-        "media_player": ("music", "rose"), "energy": ("zap", "amber"), "people": ("users", "blue"), "activity": ("activity", "graphite"),
+        "media_player": ("music", "rose"), "energy": ("zap", "amber"), "people": ("users", "blue"), "activity": ("activity", "graphite"), "health": ("battery", "green"),
         "appliances": ("washing-machine", "blue"), "announce": ("megaphone", "violet"), "departures": ("bus", "green"), "weather": ("sun", "blue"),
         "calendar": ("calendar", "rose"), "reminders": ("list-checks", "amber"), "clock": ("clock", "graphite"), "bins": ("recycle", "green"),
         "medications": ("pill", "rose"), "countdown": ("hourglass", "violet"), "notes": ("sticky-note", "amber"), "wifi": ("wifi", "blue"),
@@ -185,7 +186,7 @@ enum DashboardLayout {
     /// Ports `KIND_INFO`'s names for the widgets, which link to nothing.
     static let widgets: [(kind: String, label: String, icon: String)] = [
         ("weather", "Weather", "sun"), ("calendar", "Calendar", "calendar"), ("reminders", "Reminders", "list-checks"), ("clock", "Clock", "clock"),
-        ("activity", "Activity", "activity"), ("people", "Who's home", "users"), ("energy", "Energy", "zap"), ("bins", "Bins", "trash"),
+        ("activity", "Activity", "activity"), ("health", "Device health", "battery"), ("people", "Who's home", "users"), ("energy", "Energy", "zap"), ("bins", "Bins", "trash"),
         ("medications", "Medications", "pill"), ("countdown", "Countdown", "hourglass"), ("notes", "Notes", "sticky-note"), ("wifi", "Wi-Fi", "wifi"),
         ("timers", "Timers", "timer"), ("plants", "Plants", "sprout"), ("packages", "Packages", "package"), ("appliances", "Appliances", "washing-machine"),
         ("announce", "Announce", "megaphone"), ("departures", "Departures", "bus"),
@@ -198,7 +199,7 @@ enum DashboardLayout {
         case "lock", "event", "scene", "weather", "clock", "vacuum", "alarm", "people", "appliances", "countdown", "timers", "wifi", "leak": TileSize(2, 1)
         case "calendar", "reminders", "todo": TileSize(2, 3)
         case "bins", "media_player": TileSize(4, 1)
-        case "energy", "announce", "departures", "activity", "medications", "notes", "plants", "packages": TileSize(2, 2)
+        case "energy", "announce", "departures", "activity", "health", "medications", "notes", "plants", "packages": TileSize(2, 2)
         case "cover": adjustable ? TileSize(1, 2) : TileSize(2, 1)
         case "switch", "sensor", "binary_sensor": TileSize(1, 1)
         default: adjustable ? TileSize(1, 2) : TileSize(1, 1)
@@ -403,7 +404,7 @@ enum PhoneLayout {
     ]
     private static let lists: Set<String> = [
         "activity", "calendar", "reminders", "todo", "timers", "medications", "plants", "packages", "departures", "bins", "appliances", "notes",
-        "people", "announce", "energy", "wifi",
+        "people", "announce", "energy", "wifi", "health",
     ]
     private static let cramped: [String: Set<String>] = [
         "leak": ["2x1"], "clock": ["2x2"], "countdown": ["2x2"], "vacuum": ["2x2"], "media_player": ["2x2"],
