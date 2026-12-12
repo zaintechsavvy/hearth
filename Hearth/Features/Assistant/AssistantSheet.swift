@@ -13,7 +13,11 @@ struct AssistantSheet: View {
     @State private var thinking = false
     @State private var error: String?
     @State private var local: OnDeviceAssistant?
-    @State private var detent = PresentationDetent.medium
+    @State private var shown = false
+    @State private var pull: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Turn: Identifiable {
         let id = UUID()
@@ -24,36 +28,28 @@ struct AssistantSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        if status?.configured == false {
-                            ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
-                        }
-                        ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
-                        if thinking, turns.last?.role == "user" { ThinkingOrb().padding(.leading, 4).id("thinking").transition(.scale(0.6).combined(with: .opacity)) }
-                        if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-                    }
-                    .padding(20)
-                    .animation(Tiles.spring, value: turns.count)
-                    .animation(Motion.fade, value: thinking)
-                }
-                .onChange(of: turns.count) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
-                .onChange(of: turns.last?.text) { proxy.scrollTo(turns.last?.id, anchor: .bottom) }
-                .onChange(of: thinking) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(shown ? 0.16 : 0)
+                    .ignoresSafeArea()
+                    .contentShape(.rect)
+                    .onTapGesture(perform: close)
+                    .accessibilityHidden(true)
+                panel(messagesHeight: max(0, proxy.size.height - 190))
+                    .frame(maxWidth: 560)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+                    .offset(y: pull)
+                    .opacity(shown ? 1 : 0)
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.94, anchor: .bottom)
             }
-            .safeAreaInset(edge: .bottom) { composer }
-            .navigationTitle("Ask Hearth")
-            .navigationSubtitle(status?.label ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(idealHeight: 460)
-        .presentationDetents([.medium, .fraction(0.9)], selection: $detent)
-        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
-        .presentationDragIndicator(.visible)
+        .background { Settled { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } } }
+        .presentationCompactAdaptation(.fullScreenCover)
+        .presentationBackground(.clear)
         .task {
+            focused = true
             if OnDeviceAssistant.available {
                 local = OnDeviceAssistant(store: store)
                 status = AssistantStatus(configured: true, label: "On device")
@@ -64,27 +60,96 @@ struct AssistantSheet: View {
         }
     }
 
+    private func panel(messagesHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            header
+            if status?.configured == false || !turns.isEmpty || error != nil {
+                messages.frame(height: min(contentHeight, messagesHeight))
+            }
+            composer
+        }
+        .glassEffect(.regular, in: .rect(cornerRadius: 30))
+        .gesture(
+            DragGesture(minimumDistance: 12)
+                .onChanged { pull = max(0, $0.translation.height) }
+                .onEnded { value in
+                    if value.translation.height > 90 || value.predictedEndTranslation.height > 240 { close() } else { withAnimation(Motion.gentle) { pull = 0 } }
+                }
+        )
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Ask Hearth").font(.headline)
+            if let label = status?.label { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+            Spacer()
+            Button("Close", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 30)
+                .contentShape(.circle)
+                .buttonStyle(.plain)
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
+        .padding(.top, 12)
+    }
+
+    private var messages: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if status?.configured == false {
+                        ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
+                    }
+                    ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
+                    if thinking, turns.last?.role == "user" { ThinkingOrb().padding(.leading, 4).id("thinking").transition(.scale(0.6).combined(with: .opacity)) }
+                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .animation(Tiles.spring, value: turns.count)
+                .animation(Motion.fade, value: thinking)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onChange(of: turns.count) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
+            .onChange(of: turns.last?.text) { proxy.scrollTo(turns.last?.id, anchor: .bottom) }
+            .onChange(of: thinking) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
+        }
+    }
+
     private var composer: some View {
         // A vertical field's Return inserts a newline rather than submitting, so a typed newline sends instead.
         HStack(alignment: .bottom, spacing: 8) {
             TextField("Ask Hearth", text: $text, axis: .vertical)
                 .lineLimit(1...4)
                 .submitLabel(.send)
+                .focused($focused)
                 .onSubmit(send)
                 .onChange(of: text) { _, value in
                     guard value.hasSuffix("\n") else { return }
                     text = String(value.dropLast())
                     send()
                 }
-                .padding(.leading, 12)
                 .padding(.vertical, 7)
             sendButton
         }
-        .padding(5)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+        .padding(.leading, 20)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
         .disabled(status?.configured == false)
+    }
+
+    /// Fades out in place, then leaves without the presentation's own slide.
+    private func close() {
+        focused = false
+        withAnimation(Motion.fade) { shown = false } completion: {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { dismiss() }
+        }
     }
 
     private var sendButton: some View {
@@ -164,6 +229,30 @@ struct AssistantSheet: View {
                 Haptics.error()
                 self.error = error.localizedDescription
             }
+        }
+    }
+}
+
+/// Calls `action` once the presentation's own transition has finished, so the panel fades in where it rests.
+private struct Settled: UIViewControllerRepresentable {
+    let action: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller { Controller(action: action) }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        let action: () -> Void
+
+        init(action: @escaping () -> Void) {
+            self.action = action
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            action()
         }
     }
 }
