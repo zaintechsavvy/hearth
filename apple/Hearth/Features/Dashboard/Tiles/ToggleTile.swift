@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Lights, switches, and fans: tap to switch, drag sideways to dim, and a light with colour opens its
-/// controls from the swatch in its corner, as on the web.
+/// Lights, switches, and fans: tap to switch, drag a slider along it or any tile sideways to dim, and a light with colour
+/// opens its controls from the swatch in its corner, as on the web.
 struct ToggleTile: View {
     let tile: Tile
     let device: Device
@@ -48,6 +48,17 @@ struct ToggleTile: View {
     /// A tall slider keeps its swatch's row clear of the fill.
     private var reserve: CGFloat { tile.size == TileSize(1, 2) && colored ? 52 : 0 }
 
+    /// The slider a drag moves at once: the whole of a tall slider or a lit small light, or a large tile's level pill.
+    private var track: LevelTrack? {
+        guard adjustable else { return nil }
+        switch (tile.size.columns, tile.size.rows) {
+        case (1, 2): return .whole(top: reserve)
+        case (2, 2): return .trailing(width: 80, inset: 4)
+        case (1, 1) where fill != nil && on && level > 0: return .whole(top: 0)
+        default: return nil
+        }
+    }
+
     private var levelAction: ((Double) -> Void)? {
         guard adjustable else { return nil }
         return { commit($0) }
@@ -59,7 +70,7 @@ struct ToggleTile: View {
             .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill, reserve: reserve)
             .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { if tile.size != TileSize(2, 2) || !adjustable { swatch.padding(12) } }
             .opacity(device.available ? 1 : 0.55)
-            .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction)
+            .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction, track: track)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(device.name), \(device.state.text)")
             .accessibilityAdjustableAction { direction in
