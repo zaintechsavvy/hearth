@@ -19,12 +19,12 @@ final class OnDeviceAssistant {
 
     static var available: Bool { SystemLanguageModel.default.isAvailable }
 
-    private static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
+    static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
 
     /// What it is doing for the question in flight, such as "Turning off the fan…", once it knows.
     private(set) var doing: String?
 
-    @ObservationIgnored private let store: HomeStore
+    @ObservationIgnored let store: HomeStore
     @ObservationIgnored private var actions: [AssistantReply.Action] = []
     @ObservationIgnored private var confirmations: [Confirmation] = []
     @ObservationIgnored private lazy var session = makeSession()
@@ -62,8 +62,9 @@ final class OnDeviceAssistant {
             tools: [ControlTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)],
             instructions: """
             You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
-            run scenes with runScene, and call getHomeState before saying what anything is doing. Reply in one short sentence \
-            from what the tools return; if one says to confirm, say it is ready to confirm below.
+            run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
+            anything is doing. Answer only what was asked, in one short sentence from what the tools return, and never \
+            mention other devices. If a tool says to confirm, say it is ready to confirm below.
             Devices by room:
             \(rooms.joined(separator: "\n"))
             Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
@@ -74,13 +75,15 @@ final class OnDeviceAssistant {
     // MARK: Commands without the model
 
     /// "Turn off the kitchen lights", "lock the front door", "dim the lamp to 30%", "set the bedroom to 21", "run good
-    /// night": when the words name something in the home, it acts without a round trip to the model.
+    /// night", "is the front door locked": when the words name something in the home, it acts or answers without a
+    /// round trip to the model.
     private func command(_ question: String) async -> String? {
         let words = Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
             .filter { !$0.isEmpty }
         let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
         let line = words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+        if let answer = answer(Array(words.drop { filler.contains($0) })) { return answer }
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
             lines = await run(String(match.2), String(match.1), value: nil)
@@ -184,9 +187,9 @@ final class OnDeviceAssistant {
 
     fileprivate func state(_ filter: String?) -> String {
         doing = filter.map { "Checking the \(Self.bare($0.lowercased()))…" } ?? "Checking the home…"
-        let devices = (store.snapshot?.devices ?? []).filter { Self.listed.contains($0.kind) }
-        let matched = filter.map { resolve($0, kinds: nil) } ?? []
-        return (matched.isEmpty ? devices : matched).map { "\($0.name)\($0.room.map { " (\($0))" } ?? ""): \($0.state.text)" }.joined(separator: "\n")
+        let devices = relevant(filter)
+        guard !devices.isEmpty else { return "Nothing in the home matches \(filter ?? "that")." }
+        return devices.map(Self.reading).joined(separator: "\n")
     }
 
     private func send(_ device: Device, _ command: DeviceCommand) async -> String {
@@ -206,7 +209,7 @@ final class OnDeviceAssistant {
     }
 
     /// A device by its name, every device in a named room, or every device of a kind ("lights"), narrowed to `kinds`.
-    private func resolve(_ name: String, kinds: Set<String>?) -> [Device] {
+    func resolve(_ name: String, kinds: Set<String>?) -> [Device] {
         let devices = (store.snapshot?.devices ?? []).filter { kinds?.contains($0.kind) ?? true }
         let terms = Search.terms(name)
         guard !terms.isEmpty else { return [] }
@@ -258,12 +261,12 @@ private struct SceneTool: Tool {
 
 private struct StateTool: Tool {
     let name = "getHomeState"
-    let description = "Says what devices are doing now."
+    let description = "Says what the devices a question is about are doing now."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "A device, room or kind, or nothing for the whole home")
+        @Guide(description: "What the question is about: a device, a room, or a kind such as temperature, lights, locks or doors")
         var filter: String?
     }
 
