@@ -218,6 +218,13 @@ export const fanTimer = pgTable("fan_timer", {
   endsAt: timestamp("ends_at").notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.deviceId] })]);
 
+/** The latest hosted timer for each device, so a callback for a timer that was replaced is ignored. */
+export const deviceTimer = pgTable("device_timer", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  deviceId: text("device_id").notNull(),
+  timerId: text("timer_id").notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.deviceId] })]);
+
 /** Readings Hearth recorded itself, for sensors whose integration keeps no history. Kept for 30 days. */
 export const reading = pgTable("reading", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
