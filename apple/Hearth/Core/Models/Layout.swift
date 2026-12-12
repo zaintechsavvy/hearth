@@ -310,6 +310,11 @@ enum Placement {
         return starts
     }
 
+    /// The first row of `page`: past the last of `starts`, a page of `rows` rows after the one before.
+    static func start(_ page: Int, of starts: [Int], rows: Int) -> Int {
+        page < starts.count ? starts[page] : (starts.last ?? 0) + (page - starts.count + 1) * rows
+    }
+
     /// Reading order, top row first.
     static func order(_ a: Cell, _ b: Cell) -> Bool { a.row != b.row ? a.row < b.row : a.column < b.column }
 

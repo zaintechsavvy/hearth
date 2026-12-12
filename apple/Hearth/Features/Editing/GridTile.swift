@@ -10,6 +10,8 @@ struct GridTile<Content: View>: View {
     let cells: [String: Cell]
     let spans: [String: TileSize]
     var phone = false
+    /// A tablet's pages while editing, which a drag can carry the tile across.
+    var paging: PageFrame?
     let content: Content
     @Environment(\.scrollLock) private var lock
     @Environment(\.startEditing) private var startEditing
@@ -65,7 +67,7 @@ struct GridTile<Content: View>: View {
             }
             .contentShape(Tiles.shape)
             .gesture(TapGesture().onEnded(tap), including: editor != nil ? .all : .subviews)
-            .gesture(HoldThenDrag(duration: 0.5, enabled: picked == nil, changed: { held($0.translation) }, ended: released))
+            .gesture(HoldThenDrag(duration: 0.5, enabled: picked == nil, changed: held, ended: released))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(tile.id)
             .accessibilityAddTraits(picked == true ? .isSelected : [])
@@ -84,7 +86,7 @@ struct GridTile<Content: View>: View {
 
     /// Holding still starts editing, and the same touch then moves the tile. A level already being dragged, or a hold to
     /// open the home, keeps the touch until it lifts.
-    private func held(_ translation: CGSize) {
+    private func held(_ value: HoldThenDrag.Value) {
         if lock?.holding == true { yielded = true }
         guard !yielded, lock?.dimming != true else { return }
         guard let editor else {
@@ -92,7 +94,7 @@ struct GridTile<Content: View>: View {
             return startEditing(tile.id)
         }
         if editor.dragging == nil { lock?.locked = true }
-        editor.drag(tile.id, offset: translation, step: step, cells: cells, spans: spans, columns: columns)
+        editor.drag(tile.id, offset: value.translation, at: value.global.x, step: step, cells: cells, spans: spans, columns: columns, paging: paging)
     }
 
     private func released() {
@@ -120,7 +122,7 @@ private struct LiftShadow: View {
 /// Compared by what it draws, so the grid redrawing for one tile's change leaves the others alone.
 extension GridTile: Equatable where Content: Equatable {
     static func == (a: GridTile, b: GridTile) -> Bool {
-        a.tile == b.tile && a.editor === b.editor && a.step == b.step && a.columns == b.columns && a.cells == b.cells && a.spans == b.spans && a.phone == b.phone && a.content == b.content
+        a.tile == b.tile && a.editor === b.editor && a.step == b.step && a.columns == b.columns && a.cells == b.cells && a.spans == b.spans && a.phone == b.phone && a.paging == b.paging && a.content == b.content
     }
 }
 
