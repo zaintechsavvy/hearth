@@ -40,14 +40,21 @@ final class OnDeviceAssistant {
         session = next
     }
 
-    /// Answers a plain command or small talk at once, otherwise streams the model's reply into `partial`, or returns nil
-    /// without the model. Each question gets a fresh session, so no earlier reply leaks into the next answer.
-    func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
+    /// Answers a plain command, a question about the home's state or small talk at once, and says it did not catch a
+    /// fragment with nothing to act on; nil for anything that needs a model.
+    func quick(_ question: String) async -> Answer? {
         actions = []
         confirmations = []
         doing = guess(question)
-        if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
-        guard Self.available else { return nil }
+        guard let text = await command(question) ?? (Self.unclear(question) ? "Sorry, I didn't catch that." : nil) else { return nil }
+        return Answer(text: text, actions: actions, confirmations: confirmations)
+    }
+
+    /// Streams Apple's on-device model's reply into `partial`. Each question gets a fresh session, so no earlier reply
+    /// leaks into the next answer.
+    func think(_ question: String, partial: (String) -> Void) async throws -> Answer {
+        actions = []
+        confirmations = []
         let session = session ?? makeSession()
         defer {
             self.session = nil
@@ -115,6 +122,27 @@ final class OnDeviceAssistant {
     }
 
     private static let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
+
+    private static let intents: Set<String> = [
+        "turn", "switch", "set", "dim", "brighten", "lock", "unlock", "open", "close", "run", "start", "stop", "activate", "keep", "make",
+        "on", "off", "up", "down", "warmer", "cooler", "what", "whats", "how", "hows", "is", "are", "which", "any", "who", "why", "when",
+        "where", "tell", "show", "do", "does", "did", "should", "will", "help",
+    ]
+
+    /// A few words with nothing to do or ask, such as speech cut off at "in exactly" or "the bedroom".
+    private static func unclear(_ question: String) -> Bool {
+        let words = words(question).filter { !filler.contains($0) }
+        return words.count <= 3 && words.allSatisfy { !intents.contains($0) }
+    }
+
+    /// Whether the question names an Apple Home device, which only this device can see and control.
+    func namesAppleHome(_ question: String) -> Bool {
+        let words = Set(Self.words(question))
+        return (store.snapshot?.devices ?? []).contains { device in
+            let name = Self.words(device.name)
+            return device.isHomeKit && !name.isEmpty && name.allSatisfy(words.contains)
+        }
+    }
 
     private static func words(_ question: String) -> [String] {
         Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))

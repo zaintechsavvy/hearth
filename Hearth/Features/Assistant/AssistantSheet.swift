@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers and says what it changed. Plain
-/// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
-/// server's assistant, or the demo's.
+/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers and says what it changed.
 struct AssistantSheet: View {
     let local: OnDeviceAssistant
     let onClose: () -> Void
     @Environment(HomeStore.self) private var store
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
+    @State private var serverFirst = false
     @State private var turns: [Turn] = []
     @State private var text = ""
     @State private var thinking = false
@@ -51,11 +50,14 @@ struct AssistantSheet: View {
         }
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
-            if OnDeviceAssistant.available {
-                local.prewarm()
-                status = AssistantStatus(configured: true, label: "On device")
-            } else {
-                do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
+            local.prewarm()
+            if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
+            do {
+                let server = try await store.assistantStatus()
+                serverFirst = server.configured && !store.isDemo
+                if !OnDeviceAssistant.available { status = server }
+            } catch {
+                if !OnDeviceAssistant.available { self.error = error.localizedDescription }
             }
         }
     }
@@ -257,7 +259,9 @@ struct AssistantSheet: View {
         Task { text = "" }
     }
 
-    /// Sends what was typed, or `spoken`.
+    /// Sends what was typed, or `spoken`. Plain commands and questions about the home's state are answered on this
+    /// device; anything open-ended goes to the server's assistant when it has one, since it runs a larger model, unless
+    /// it names an Apple Home device the server cannot see. Apple's on-device model answers otherwise, or when the server cannot.
     private func send(_ spoken: String? = nil) {
         let question = (spoken ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !thinking else { return }
@@ -270,15 +274,17 @@ struct AssistantSheet: View {
         Task {
             defer { thinking = false }
             do {
-                if let answer = try await local.ask(question, partial: { partial in
-                        if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
-                    }) {
-                    if turns.last?.role != "assistant" { turns.append(Turn(role: "assistant", text: answer.text)) }
-                    turns[turns.count - 1].actions = answer.actions
-                    turns[turns.count - 1].confirmations = answer.confirmations
+                if let answer = await local.quick(question) {
+                    show(answer)
+                } else if serverFirst && !local.namesAppleHome(question) || !OnDeviceAssistant.available {
+                    do {
+                        let reply = try await store.ask(history)
+                        turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                    } catch where OnDeviceAssistant.available {
+                        try await think(question)
+                    }
                 } else {
-                    let reply = try await store.ask(history)
-                    turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                    try await think(question)
                 }
                 Haptics.success()
             } catch {
@@ -286,6 +292,18 @@ struct AssistantSheet: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private func think(_ question: String) async throws {
+        show(try await local.think(question) { partial in
+            if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
+        })
+    }
+
+    private func show(_ answer: OnDeviceAssistant.Answer) {
+        if turns.last?.role == "assistant" { turns[turns.count - 1].text = answer.text } else { turns.append(Turn(role: "assistant", text: answer.text)) }
+        turns[turns.count - 1].actions = answer.actions
+        turns[turns.count - 1].confirmations = answer.confirmations
     }
 }
 
