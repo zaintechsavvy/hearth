@@ -38,6 +38,27 @@ final class HearthFlowsUITests: XCTestCase {
         attach(app, "Welcome")
     }
 
+    func testChosenBackgroundStaysWithTheDemo() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        leaveDemo(app)
+        app.buttons["tourSkip"].tap()
+        let studio = app.buttons["Studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 5))
+        studio.tap()
+        sleep(1)
+        attach(app, "Background chosen")
+        XCTAssertTrue(studio.isSelected)
+        app.buttons["backgroundContinue"].tap()
+        let demo = app.buttons["tryDemo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 5))
+        demo.tap()
+        XCTAssertTrue(tab(app, "Settings").waitForExistence(timeout: 10))
+        let again = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
+        openSection(again, "Appearance", showing: again.buttons["Photo or Gradient"])
+        XCTAssertTrue(again.buttons["Studio"].isSelected)
+        again.buttons["Lake"].tap()
+    }
+
     func testWelcomeSignInAndTheDemo() {
         let app = launch("-demo", "NO")
         let skip = app.buttons["tourSkip"]
@@ -153,7 +174,10 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testLeavingTheDemoFromAccountReturnsToTheTour() {
-        let app = launch("-demo", "YES", "-tab", "settings")
+        leaveDemo(launch("-demo", "YES", "-tab", "settings"))
+    }
+
+    private func leaveDemo(_ app: XCUIApplication) {
         openSettings(app)
         XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 15))
         let account = app.buttons["accountRow"]
