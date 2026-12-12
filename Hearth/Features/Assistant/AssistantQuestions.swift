@@ -20,7 +20,7 @@ extension OnDeviceAssistant {
     func answer(_ words: [String]) -> String? {
         guard let first = words.first, Self.questionWords.contains(first) else { return nil }
         let line = words.joined(separator: " ")
-        if let match = line.wholeMatch(of: /(?:are )?(?:any|which) (.+?) (?:are )?(on|open|unlocked)/) { return any(String(match.1), String(match.2)) }
+        if let match = line.wholeMatch(of: /(?:are )?(?:any|which) (.+?) (?:are )?(on|open|unlocked)/) { return whether(String(match.1), String(match.2)) }
         if let match = line.wholeMatch(of: /(?:is|are) (.+?) (locked|unlocked|open|closed|on|off)/) { return whether(String(match.1), String(match.2)) }
         guard words.contains(where: Self.topics[0].words.contains) else { return nil }
         return temperature(words)
@@ -79,19 +79,14 @@ extension OnDeviceAssistant {
     private func whether(_ target: String, _ word: String) -> String? {
         let devices = devices(target, word)
         guard !devices.isEmpty else { return nil }
-        if devices.count == 1, let device = devices.first {
-            guard device.available else { return "\(Self.the(device).capitalizedFirst) is not responding." }
-            let yes = Self.holds(device, word) == ["locked", "open", "on"].contains(word)
-            let state = !["on", "off"].contains(word) ? device.state.text.lowercased() : !device.isOn ? "off" : device.hasLevel ? "on at \(Int(device.level.rounded()))%" : "on"
-            return "\(yes ? "Yes" : "No"), \(Self.the(device)) is \(state)."
-        }
-        let positive = word == "locked" ? "locked" : word == "unlocked" ? "unlocked" : ["open", "closed"].contains(word) ? "open" : "on"
-        return any(devices, positive)
+        return devices.count == 1 ? devices.first.map { single($0, word) } : any(devices, word)
     }
 
-    private func any(_ target: String, _ word: String) -> String? {
-        let devices = devices(target, word)
-        return devices.isEmpty ? nil : any(devices, word)
+    /// "Yes, the garage door is closed." or "No, the garage door is open.": yes when the device is in the state asked about.
+    private func single(_ device: Device, _ word: String) -> String {
+        guard device.available else { return "\(Self.the(device).capitalizedFirst) is not responding." }
+        let state = !["on", "off"].contains(word) ? device.state.text.lowercased() : !device.isOn ? "off" : device.hasLevel ? "on at \(Int(device.level.rounded()))%" : "on"
+        return "\(Self.holds(device, word) ? "Yes" : "No"), \(Self.the(device)) is \(state)."
     }
 
     private func any(_ devices: [Device], _ word: String) -> String {
@@ -127,5 +122,8 @@ extension OnDeviceAssistant {
         }
     }
 
-    private static func the(_ device: Device) -> String { "the \(device.name.lowercased())" }
+    /// "the garage door", but "Zain's standing fan" as it is named.
+    private static func the(_ device: Device) -> String {
+        device.name.contains(/['’]s\b/) ? device.name : "the \(device.name.lowercased())"
+    }
 }
