@@ -98,6 +98,8 @@ export interface TileConfig {
   /** The tile's own name: for a tile not linked yet, or to call a linked device something else on this tile only. */
   label?: string;
   options?: TileOptions;
+  /** The template a phone draws, when one was picked there; without it a phone works one out from `size`. */
+  phone?: { size: TileSize; variant?: TileVariant };
   /** The cell it was put in at each grid width; a tile with none for a width fills the first gap that fits it. */
   at?: Partial<Record<GridColumns, Cell>>;
 }

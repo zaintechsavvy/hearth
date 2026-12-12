@@ -238,6 +238,7 @@ const tileSchema = z.object({
     cameraOpens: z.custom<"view" | `page:${string}`>(value => typeof value === "string" && /^(view|page:[\w-]{1,100})$/.test(value)).optional(),
     hold: z.custom<TileHold>(value => typeof value === "string" && /^(controls|history|none|scene:[\w-]{1,100}|device:[\w.:-]{1,300})$/.test(value)).optional(),
   }).optional(),
+  phone: z.object({ size: z.enum(TILE_SIZES), variant: z.enum(TILE_VARIANTS).optional() }).optional(),
   at: z.object({ 4: cellSchema.optional(), 6: cellSchema.optional(), 8: cellSchema.optional() }).optional(),
 });
 
