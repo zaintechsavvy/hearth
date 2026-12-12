@@ -6,7 +6,8 @@ struct TourView: View {
     let skip: () -> Void
     let done: () -> Void
     @State private var page = 0
-    @State private var home = HomeStore(backend: .demo(DemoHome()))
+    @State private var home: HomeStore
+    @State private var music: MusicStore
     @State private var lock = ScrollLock()
     @State private var sheet: HomeSheet?
     @State private var expanded: HomeSheet?
@@ -18,6 +19,14 @@ struct TourView: View {
         ("Hold to unlock", "Doors and the garage open only with a press and hold, so nothing opens by accident."),
         ("Made for the wall", "On a tablet by the door, Hearth rests as a clock and wakes at a touch."),
     ]
+
+    init(skip: @escaping () -> Void, done: @escaping () -> Void) {
+        self.skip = skip
+        self.done = done
+        let home = HomeStore(backend: .demo(DemoHome()))
+        _home = State(initialValue: home)
+        _music = State(initialValue: MusicStore(home: home))
+    }
 
     private var last: Bool { page == Self.pages.count - 1 }
 
@@ -64,6 +73,7 @@ struct TourView: View {
         }
         .haptic(.impact(weight: .light), trigger: page)
         .environment(home)
+        .environment(music)
         .environment(\.scrollLock, lock)
         .environment(\.openTile, EnvironmentAction(open))
         .sheet(item: $sheet) { sheet in
