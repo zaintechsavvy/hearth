@@ -107,7 +107,7 @@ struct ToggleTile: View {
                         .contentTransition(.numericText(value: level))
                     Spacer()
                     symbol(22, ink: ink)
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                 }
                 .foregroundStyle(ink.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
