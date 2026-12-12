@@ -147,14 +147,14 @@ enum LevelTrack: Equatable {
     }
 }
 
-/// Tap to act. With a level, a drag that starts on its `track` moves it along the track, and a drag sideways anywhere sets
-/// it, right to brighten; other drags and flicks scroll the page. Holding still is left to the dashboard, which starts
+/// Tap to act. With a level, a drag sideways anywhere sets it, right to brighten, and one that rests a moment on its
+/// `track` first moves it along the track; other drags and flicks scroll the page. Holding still is left to the dashboard, which starts
 /// editing, so `onHold` (the tile's controls) is reached by VoiceOver and by whatever button the tile draws.
 struct TileGesture: ViewModifier {
     var onTap: (() -> Void)?
     var onHold: (() -> Void)?
     var level: Double = 0
-    @Binding var draft: Double?
+    var draft: Binding<Double?>?
     var onLevel: ((Double) -> Void)?
     var track: LevelTrack?
 
@@ -169,7 +169,7 @@ struct TileGesture: ViewModifier {
             .onTapGesture { if !editing { onTap?() } }
             .gesture(LevelPan(enabled: onLevel != nil && !editing, track: track?.frame(in: size), changed: dim, ended: dimmed))
             .onChange(of: editing) { reset() }
-            .haptic(.selection, trigger: draft.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
+            .haptic(.selection, trigger: draft?.wrappedValue.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             .accessibilityAction { onTap?() }
             .accessibilityAction(named: "Show controls") { onHold?() }
@@ -184,11 +184,11 @@ struct TileGesture: ViewModifier {
             lock?.dimming = true
         }
         let change = axis == .vertical ? -translation.height / (track?.frame(in: size).height ?? size.height) : translation.width / max(1, size.width)
-        draft = min(100, max(0, (start + change * 100).rounded()))
+        draft?.wrappedValue = min(100, max(0, (start + change * 100).rounded()))
     }
 
     private func dimmed() {
-        if from != nil, !editing, let value = draft, let onLevel { onLevel(value) }
+        if from != nil, !editing, let value = draft?.wrappedValue, let onLevel { onLevel(value) }
         reset()
     }
 
@@ -207,7 +207,7 @@ extension View {
 }
 
 extension View {
-    func tileGesture(onTap: (() -> Void)?, onHold: (() -> Void)?, level: Double = 0, draft: Binding<Double?> = .constant(nil), onLevel: ((Double) -> Void)? = nil, track: LevelTrack? = nil) -> some View {
+    func tileGesture(onTap: (() -> Void)?, onHold: (() -> Void)?, level: Double = 0, draft: Binding<Double?>? = nil, onLevel: ((Double) -> Void)? = nil, track: LevelTrack? = nil) -> some View {
         modifier(TileGesture(onTap: onTap, onHold: onHold, level: level, draft: draft, onLevel: onLevel, track: track))
     }
 
