@@ -1,36 +1,83 @@
 import SwiftUI
 
-/// Signed out: a short tour of how Hearth works, the welcome with its two ways in, then signing in or creating an
-/// account. The demo home needs neither. `-welcome signin` opens on signing in.
+/// Signed out: a short tour of how Hearth works, a background, the welcome with its two ways in, then signing in or
+/// creating an account. The demo home needs neither. `-welcome signin` opens on signing in.
 struct OnboardingView: View {
-    enum Step { case tour, welcome, signIn }
+    enum Step { case tour, background, welcome, signIn }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var app
     @State private var step: Step = UserDefaults.standard.string(forKey: "welcome") == "signin" ? .signIn : .tour
 
     var body: some View {
         ZStack {
             switch step {
             case .tour:
-                TourView { go(.welcome) }
-                    .transition(move(edge: .leading))
+                TourView { go(.background) }
+            case .background:
+                BackgroundStep { go(.welcome) }
             case .welcome:
                 WelcomeStep { go(.signIn) }
-                    .transition(move(edge: .leading))
             case .signIn:
                 SignInView { go(.welcome) }
-                    .transition(move(edge: .trailing))
             }
         }
-        .background { OnboardingBackdrop() }
-    }
-
-    private func move(edge: Edge) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: edge == .leading ? -32 : 32)), removal: .opacity.combined(with: .offset(x: edge == .leading ? -32 : 32)))
+        .background {
+            ZStack {
+                OnboardingBackdrop()
+                if step != .tour {
+                    Wallpaper(background: app.background, photo: app.photo).transition(.opacity)
+                }
+            }
+            .animation(Motion.gentle, value: app.background)
+        }
     }
 
     private func go(_ next: Step) {
         withAnimation(.smooth(duration: 0.45)) { step = next }
+    }
+}
+
+/// The Appearance presets on glass over the background they choose, which stays on this device until signing in saves it.
+private struct BackgroundStep: View {
+    let done: () -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let options = BackgroundOption.choices(dark: scheme == .dark).filter { $0.gradient == nil }
+        VStack(spacing: Space.l) {
+            Spacer(minLength: 0)
+            VStack(spacing: Space.xs) {
+                Text("Choose a background").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text("You can change it later in Settings.").font(.body).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .onBackground()
+            let row = options.count == 4 ? 2 : 3
+            VStack(spacing: Space.m) {
+                ForEach(Array(stride(from: 0, to: options.count, by: row)), id: \.self) { start in
+                    HStack(spacing: Space.s) {
+                        ForEach(options[start..<min(start + row, options.count)]) { option in
+                            Button { app.pick(option) } label: {
+                                Thumbnail(name: option.name, selected: option.matches(app.background)) { BackgroundPreview(background: option.background) }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(option.matches(app.background) ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            .padding(Space.l)
+            .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
+            Spacer(minLength: 0)
+            Button { Haptics.tap(); done() } label: { Text("Continue").onboardingButton() }
+                .buttonStyle(.plain)
+                .frame(maxWidth: 400)
+                .accessibilityIdentifier("backgroundContinue")
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.bottom, Space.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -84,6 +131,7 @@ private struct WelcomeStep: View {
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onBackground()
         .onAppear { withAnimation(.smooth(duration: 0.7)) { shown = true } }
     }
 
