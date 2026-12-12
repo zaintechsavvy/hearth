@@ -172,7 +172,7 @@ final class HomeStore {
         inFlight += 1
         defer { settled() }
         for action in scene.actions {
-            if let command = action.command, let device = snapshot?.device(action.deviceId) { replace(predict(device, command)) }
+            if let command = action.command, let device = snapshot?.device(action.deviceId) { show(device, command) }
         }
         switch backend {
         case .demo(let demo):
@@ -184,6 +184,7 @@ final class HomeStore {
             do {
                 return try await client.runScene(scene.id)
             } catch {
+                for action in scene.actions where recent[action.deviceId]?.command == action.command { recent[action.deviceId] = nil }
                 await refresh()
                 throw error
             }
