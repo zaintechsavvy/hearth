@@ -103,8 +103,8 @@ final class OnDeviceAssistant {
             instructions: """
             You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
             run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
-            anything is doing. Answer only what was asked, in one short sentence from what the tools return, and never \
-            mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
+            anything is doing. Answer only what was asked, in one short sentence of a few words from what the tools return; \
+            never explain errors, give instructions or mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
             If a tool says to confirm, reply only: Confirm below to proceed.
             Devices by room:
             \(rooms.joined(separator: "\n"))
@@ -144,7 +144,8 @@ final class OnDeviceAssistant {
         }
         guard let lines else { return whichOne() }
         if !confirmations.isEmpty { return "Confirm below to proceed." }
-        guard actions.count == lines.count, actions.allSatisfy(\.ok) else { return lines.joined(separator: " ") }
+        let failed = actions.filter { !$0.ok }.map(\.name)
+        guard actions.count == lines.count, failed.isEmpty else { return lines.count == 1 || failed.isEmpty ? lines[0] : "\(ListFormatter.localizedString(byJoining: failed)) didn't change." }
         return seconds.map { "Done, for \(Self.words($0))." } ?? "Done."
     }
 
@@ -306,8 +307,8 @@ final class OnDeviceAssistant {
         let kinds = Self.kinds(action)
         var devices = names.flatMap { resolve($0, kinds: kinds) }
         if let delay {
-            guard ["on", "off"].contains(action) else { return "Nothing changed: only switching on or off can wait." }
-            guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", ")). Nothing changed." }
+            guard ["on", "off"].contains(action) else { return "Only on or off can wait." }
+            guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
             return await schedule(devices, on: action == "on", after: min(12 * 3600, max(1, delay)))
         }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
@@ -337,8 +338,7 @@ final class OnDeviceAssistant {
                 until = try await timer(device, on: !on, after: seconds)
             } catch {
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
-                if Self.outdated(error) { return [Self.updateServer] }
-                lines.append("Nothing changed: \(device.name) could not get a timer to turn \(on ? "off" : "on") again. \(error.localizedDescription)")
+                lines.append(Self.noTimer(device, error))
                 continue
             }
             let line = await send(device, command)
@@ -353,7 +353,7 @@ final class OnDeviceAssistant {
     private func later(_ line: String, after seconds: Int) async -> String {
         let parsed = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/).map { (String($0.1), String($0.2)) }
             ?? line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
-        guard let (action, target) = parsed else { return "I can only turn lights, switches and fans on or off later." }
+        guard let (action, target) = parsed else { return "I can only switch things on or off later." }
         let devices = resolve(Self.bare(target), kinds: Self.kinds(action))
         guard !devices.isEmpty else { return whichOne() ?? "I couldn't find \(Self.bare(target)) to turn \(action) later." }
         return await schedule(devices, on: action == "on", after: seconds)
@@ -362,7 +362,7 @@ final class OnDeviceAssistant {
     fileprivate func schedule(_ devices: [Device], on: Bool, after seconds: Int) async -> String {
         let verb = on ? "on" : "off"
         var scheduled: [String] = []
-        var failures: [String] = []
+        var failure: String?
         for device in Set(devices).sorted(by: { $0.name < $1.name }) {
             doing = "Setting a timer for \(device.name)…"
             do {
@@ -372,18 +372,18 @@ final class OnDeviceAssistant {
                 scheduled.append(device.name)
             } catch {
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
-                let failure = Self.outdated(error) ? Self.updateServer : "I couldn't set a timer for \(device.name). \(error.localizedDescription)"
-                if !failures.contains(failure) { failures.append(failure) }
+                failure = failure ?? Self.noTimer(device, error)
             }
         }
-        let done = scheduled.isEmpty ? [] : ["I'll turn \(verb) \(ListFormatter.localizedString(byJoining: scheduled)) in \(Self.words(seconds))."]
-        return (done + failures).joined(separator: " ")
+        guard !scheduled.isEmpty else { return failure ?? "" }
+        let missed = actions.filter { !$0.ok }.map(\.name)
+        return "I'll turn \(verb) \(ListFormatter.localizedString(byJoining: scheduled)) in \(Self.words(seconds))\(missed.isEmpty ? "" : ", but not \(ListFormatter.localizedString(byJoining: missed))")."
     }
 
-    private static let updateServer = "Your Hearth server needs updating before timers work."
-
-    /// A server from before `switchLater`, which answers that the action is not known.
-    private static func outdated(_ error: Error) -> Bool { (error as? APIError)?.status == 404 }
+    private static func noTimer(_ device: Device, _ error: Error) -> String {
+        if device.isHomeKit { return (error as? APIError)?.status == 503 ? "Timers need an Apple home hub." : "I couldn't set a timer for \(device.name)." }
+        return error is APIError ? "Timers aren't set up on your Hearth server yet." : "I couldn't set a timer for \(device.name)."
+    }
 
     /// Switches a device once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
     /// here in the demo, returning when it will.
@@ -416,7 +416,7 @@ final class OnDeviceAssistant {
             return ok ? "Ran \(scene.name)." : "Ran \(scene.name), but \(run.failed.map(\.name).joined(separator: ", ")) failed."
         } catch {
             actions.append(.init(deviceId: scene.id, name: scene.name, summary: "Failed", ok: false))
-            return "\(scene.name) failed: \(error.localizedDescription)"
+            return "\(scene.name) didn't run."
         }
     }
 
@@ -431,7 +431,7 @@ final class OnDeviceAssistant {
         let confirm = UserDefaults.standard.object(forKey: Self.confirmKey) as? Bool ?? true
         if device.isSensitive(command), confirm || !device.isHomeKit && store.snapshot?.openMethod == "pin" {
             confirmations.append(Confirmation(device: device, command: command))
-            return "Not done: \(command.actionWord.lowercased()) \(device.name) needs the person to confirm with the button below."
+            return "Not done yet: the person must confirm below."
         }
         do {
             try await store.send(device, command)
@@ -440,7 +440,7 @@ final class OnDeviceAssistant {
             return "\(device.name) is now \(done.state.text)."
         } catch {
             actions.append(.init(deviceId: device.id, name: device.name, summary: "Failed", ok: false))
-            return "\(device.name) failed: \(error.localizedDescription)"
+            return "\(device.name) didn't respond."
         }
     }
 
