@@ -31,7 +31,7 @@ struct HomeView: View {
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     @State private var position = ScrollPosition(idType: String.self)
-    @State private var scrollY: CGFloat = 0
+    @State private var scrolled = ScrollOffset()
     @State private var gridTop: CGFloat = 0
     @State private var pageCount = 1
     @State private var shownPage = 0
@@ -121,7 +121,7 @@ struct HomeView: View {
             }
             .scrollDisabled(lock.locked)
             .scrollPosition($position)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrollY = y }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled.y = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
@@ -251,8 +251,8 @@ struct HomeView: View {
     /// actions, unless the page is at its top. A geometry change runs outside any animation, so the scroll waits for
     /// the next turn of the run loop to ride the same spring as the rows.
     private func hold(by change: CGFloat) {
-        guard scrollY > 1, abs(change) > 0.5 else { return }
-        let target = scrollY + change
+        guard scrolled.y > 1, abs(change) > 0.5 else { return }
+        let target = scrolled.y + change
         Task { withAnimation(Tiles.spring) { position.scrollTo(y: target) } }
     }
 
@@ -382,6 +382,11 @@ struct HomeView: View {
         }
         .padding(.top, 60)
     }
+}
+
+/// How far the dashboard is scrolled, kept outside SwiftUI's state: it changes every frame of a scroll, and nothing draws from it.
+private final class ScrollOffset {
+    var y: CGFloat = 0
 }
 
 /// Rooms as a scrolling row of glass tabs, one tap away, as on the web dashboard.
