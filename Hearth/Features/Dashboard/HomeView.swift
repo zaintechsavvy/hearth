@@ -51,6 +51,7 @@ struct HomeView: View {
     private var shownRoom: String? { chosenRoom.wrappedValue }
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
     private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
+    private var screen: String { wall.settings.enabled ? "wall" : phone ? "phone" : "tablet" }
     private var padding: CGFloat { wall.settings.enabled ? WallCorner.inset : Space.margin(width) }
     private var gridWidth: CGFloat { wall.settings.enabled ? width - padding * 2 : min(1240, width - padding * 2) }
 
@@ -85,7 +86,7 @@ struct HomeView: View {
                                 empty(snapshot)
                             } else if gridWidth > 0 {
                                 let grid = DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone,
-                                                         paging: phone ? nil : paging, pages: $pageCount)
+                                                         paging: phone ? nil : paging, pages: $pageCount, hidden: TileConditions.hidden(tiles, in: snapshot, screen: screen))
                                 if phone { grid } else { pager(grid) }
                             }
                         }
