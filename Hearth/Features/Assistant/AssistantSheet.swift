@@ -4,6 +4,7 @@ import SwiftUI
 /// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
 /// server's assistant, or the demo's.
 struct AssistantSheet: View {
+    let local: OnDeviceAssistant
     let onClose: () -> Void
     @Environment(HomeStore.self) private var store
     @AppStorage(Accent.key) private var accent = Accent.neutral
@@ -12,7 +13,6 @@ struct AssistantSheet: View {
     @State private var text = ""
     @State private var thinking = false
     @State private var error: String?
-    @State private var local: OnDeviceAssistant?
     @State private var voice = VoiceInput()
     @State private var shown = false
     @State private var pull: CGFloat = 0
@@ -51,10 +51,8 @@ struct AssistantSheet: View {
         }
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
-            let assistant = OnDeviceAssistant(store: store)
-            local = assistant
             if OnDeviceAssistant.available {
-                assistant.prewarm()
+                local.prewarm()
                 status = AssistantStatus(configured: true, label: "On device")
             } else {
                 do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
@@ -113,10 +111,10 @@ struct AssistantSheet: View {
                     if thinking, turns.last?.role == "user" {
                         HStack(spacing: 8) {
                             ThinkingOrb(size: 32)
-                            Text(local?.doing ?? "One moment…")
+                            Text(local.doing ?? "One moment…")
                                 .foregroundStyle(.secondary)
                                 .contentTransition(.opacity)
-                                .animation(Motion.fade, value: local?.doing)
+                                .animation(Motion.fade, value: local.doing)
                         }
                         .id("thinking")
                         .transition(.asymmetric(insertion: .opacity, removal: .identity))
@@ -272,7 +270,7 @@ struct AssistantSheet: View {
         Task {
             defer { thinking = false }
             do {
-                if let local, let answer = try await local.ask(question, partial: { partial in
+                if let answer = try await local.ask(question, partial: { partial in
                         if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
                     }) {
                     if turns.last?.role != "assistant" { turns.append(Turn(role: "assistant", text: answer.text)) }
