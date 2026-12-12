@@ -139,10 +139,12 @@ enum AutomationOptions {
             let offset = trigger.offset ?? 0
             return (offset == 0 ? "At " : "\(abs(offset)) min \(offset < 0 ? "before" : "after") ").capitalizedFirst + "\(trigger.event ?? "sunset") \(dayWords(trigger.days ?? []))"
         default:
-            let name = trigger.deviceId.flatMap { id in devices.first { $0.id == id }?.name } ?? "a device that is gone"
+            let device = trigger.deviceId.flatMap { id in devices.first { $0.id == id } }
+            let name = device?.name ?? "a device that is gone"
+            let words = device.flatMap { matches($0).first { $0.key == trigger.match?.is }?.label } ?? matchWords[trigger.match?.is ?? ""] ?? "changes"
             let value = trigger.match?.value.map { " \(number($0))" } ?? ""
             let held = (trigger.forMinutes ?? 0) > 0 ? " and stays that way for \(trigger.forMinutes ?? 0) min" : ""
-            return "When \(name) \(matchWords[trigger.match?.is ?? ""] ?? "changes")\(value)\(held)"
+            return "When \(name) \(words)\(value)\(held)"
         }
     }
 
