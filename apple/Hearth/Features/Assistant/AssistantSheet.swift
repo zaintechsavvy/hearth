@@ -109,7 +109,10 @@ struct AssistantSheet: View {
                     if thinking, turns.last?.role == "user" {
                         HStack(spacing: 8) {
                             ThinkingOrb(size: 32)
-                            Text("Thinking").foregroundStyle(.secondary)
+                            Text(local?.doing ?? "One moment…")
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.opacity)
+                                .animation(Motion.fade, value: local?.doing)
                         }
                         .id("thinking")
                         .transition(.opacity)

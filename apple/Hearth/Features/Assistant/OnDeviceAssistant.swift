@@ -4,7 +4,7 @@ import FoundationModels
 /// Ask Hearth's plain commands, and Apple's on-device model for the rest whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
 /// so the server's PIN and guest rules still apply, and they never send an unlock or open: those come back as
 /// `confirmations` for the sheet to hold or take the PIN for.
-@MainActor
+@MainActor @Observable
 final class OnDeviceAssistant {
     struct Confirmation: Hashable {
         let device: Device
@@ -21,10 +21,13 @@ final class OnDeviceAssistant {
 
     private static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
 
-    private let store: HomeStore
-    private var actions: [AssistantReply.Action] = []
-    private var confirmations: [Confirmation] = []
-    private lazy var session = makeSession()
+    /// What it is doing for the question in flight, such as "Turning off the fan…", once it knows.
+    private(set) var doing: String?
+
+    @ObservationIgnored private let store: HomeStore
+    @ObservationIgnored private var actions: [AssistantReply.Action] = []
+    @ObservationIgnored private var confirmations: [Confirmation] = []
+    @ObservationIgnored private lazy var session = makeSession()
 
     init(store: HomeStore) { self.store = store }
 
@@ -36,6 +39,7 @@ final class OnDeviceAssistant {
     func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
         actions = []
         confirmations = []
+        doing = nil
         if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
         guard Self.available else { return nil }
         var text = ""
@@ -98,10 +102,26 @@ final class OnDeviceAssistant {
     }
 
     private func run(_ target: String, _ action: String, value: Double?) async -> [String]? {
-        let name = target.hasPrefix("the ") ? String(target.dropFirst(4)) : target
+        let name = Self.bare(target)
         let devices = resolve(name, kinds: Self.kinds(action))
         guard !devices.isEmpty else { return nil }
+        doing = Self.doing(action, name, value: value)
         return await apply(devices, action, value: value)
+    }
+
+    private static func bare(_ target: String) -> String {
+        target.replacing(/^(?:all |every )?(?:the |my |our )/, with: "")
+    }
+
+    private static func doing(_ action: String, _ target: String, value: Double?) -> String {
+        let target = "the \(bare(target.lowercased()))"
+        return switch (action, value) {
+        case ("brightness", let value?): "Setting \(target) to \(Int(value.rounded()))%…"
+        case ("temperature", let value?): "Setting \(target) to \(Temperature.format(value))°…"
+        case ("on", _), ("off", _): "Turning \(action) \(target)…"
+        case ("lock", _), ("unlock", _), ("open", _), ("close", _): "\(action == "close" ? "Closing" : action == "open" ? "Opening" : action.capitalized + "ing") \(target)…"
+        default: "Changing \(target)…"
+        }
     }
 
     // MARK: Tools
@@ -117,6 +137,7 @@ final class OnDeviceAssistant {
     }
 
     fileprivate func control(_ names: [String], _ action: String, value: Double?) async -> String {
+        doing = Self.doing(action, ListFormatter.localizedString(byJoining: names), value: value)
         let kinds = Self.kinds(action)
         var devices = names.flatMap { resolve($0, kinds: kinds) }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
@@ -149,6 +170,7 @@ final class OnDeviceAssistant {
 
     fileprivate func scene(_ name: String) async -> String {
         guard let scene = scene(named: name) else { return "There is no scene called \(name)." }
+        doing = "Running \(scene.name)…"
         do {
             let run = try await store.run(scene)
             let ok = run.failed.isEmpty
@@ -161,6 +183,7 @@ final class OnDeviceAssistant {
     }
 
     fileprivate func state(_ filter: String?) -> String {
+        doing = filter.map { "Checking the \(Self.bare($0.lowercased()))…" } ?? "Checking the home…"
         let devices = (store.snapshot?.devices ?? []).filter { Self.listed.contains($0.kind) }
         let matched = filter.map { resolve($0, kinds: nil) } ?? []
         return (matched.isEmpty ? devices : matched).map { "\($0.name)\($0.room.map { " (\($0))" } ?? ""): \($0.state.text)" }.joined(separator: "\n")
