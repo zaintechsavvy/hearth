@@ -30,6 +30,20 @@ struct PhoneTemplate: Codable, Hashable, Sendable {
     var variant: String?
 }
 
+/// When a tile shows: while a device is in a state, or past a number for `above` and `below`, and only on one kind of screen.
+struct TileWhen: Codable, Hashable, Sendable {
+    struct Rule: Codable, Hashable, Sendable {
+        var id: String
+        var state: String
+        var value: Double?
+
+        private enum CodingKeys: String, CodingKey { case id, state = "is", value }
+    }
+
+    var device: Rule?
+    var screen: String?
+}
+
 struct Cell: Codable, Hashable, Sendable {
     var column: Int
     var row: Int
@@ -47,9 +61,10 @@ struct SavedTile: Codable, Hashable, Sendable {
     var hidden: Bool?
     var options: TileOptions?
     var phone: PhoneTemplate?
+    var when: TileWhen?
     var at: [String: Cell]?
 
-    private enum Key: String, CodingKey { case id, kind, link, size, icon, color, label, hidden, options, phone, at }
+    private enum Key: String, CodingKey { case id, kind, link, size, icon, color, label, hidden, options, phone, when, at }
 
     /// `link` is written even when null: the server's schema requires it on every tile.
     func encode(to encoder: any Encoder) throws {
@@ -64,6 +79,7 @@ struct SavedTile: Codable, Hashable, Sendable {
         try c.encodeIfPresent(hidden, forKey: .hidden)
         if let options, !options.isEmpty { try c.encode(options, forKey: .options) }
         try c.encodeIfPresent(phone, forKey: .phone)
+        try c.encodeIfPresent(when, forKey: .when)
         if let at, !at.isEmpty { try c.encode(at, forKey: .at) }
     }
 }
@@ -79,10 +95,11 @@ struct Tile: Hashable, Sendable, Identifiable {
     var label: String?
     var options: TileOptions
     var phone: PhoneTemplate?
+    var when: TileWhen?
     var at: [String: Cell]
 
     var saved: SavedTile {
-        SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, phone: phone, at: at)
+        SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, phone: phone, when: when, at: at)
     }
 
     static func new(kind: String, link: String?, size: TileSize) -> Tile {
@@ -206,7 +223,7 @@ enum DashboardLayout {
             var size = entry.size
             if let allowed = sizeOptions[resolved], !allowed.contains(where: { $0.size == size }) { size = defaultSize(resolved, adjustable: device?.hasLevel ?? false) }
             let phone = entry.phone.flatMap { phone in sizeOptions[resolved]?.contains { $0.size == phone.size } == true ? phone : nil }
-            return Tile(id: entry.id, kind: resolved, link: link, size: size, icon: entry.icon, color: entry.color, label: entry.label, options: entry.options ?? [:], phone: phone, at: entry.at ?? [:])
+            return Tile(id: entry.id, kind: resolved, link: link, size: size, icon: entry.icon, color: entry.color, label: entry.label, options: entry.options ?? [:], phone: phone, when: entry.when, at: entry.at ?? [:])
         }
     }
 }
@@ -221,6 +238,14 @@ enum Placement {
             guard cell.column >= 0, cell.row >= 0, cell.column + span.columns <= columns else { return false }
             for row in cell.row..<(cell.row + span.rows) where row < taken.count {
                 for column in cell.column..<(cell.column + span.columns) where taken[row][column] { return false }
+            }
+            return true
+        }
+
+        func covers(_ cell: Cell, _ span: TileSize) -> Bool {
+            guard cell.row + span.rows <= taken.count else { return false }
+            for row in cell.row..<(cell.row + span.rows) {
+                for column in cell.column..<(cell.column + span.columns) where column >= columns || !taken[row][column] { return false }
             }
             return true
         }
@@ -313,6 +338,35 @@ enum Placement {
     /// The first row of `page`: past the last of `starts`, a page of `rows` rows after the one before.
     static func start(_ page: Int, of starts: [Int], rows: Int) -> Int {
         page < starts.count ? starts[page] : (starts.last ?? 0) + (page - starts.count + 1) * rows
+    }
+
+    /// Ports `collapse`: the cells without the `hidden` tiles. In reading order, each tile left moves up its column, then
+    /// left along its row, into cells a hidden or moved tile gave up, and a row left empty closes. A gap left on purpose stays.
+    static func collapse(_ cells: [String: Cell], spans: [String: TileSize], columns: Int, hidden: Set<String>) -> [String: Cell] {
+        guard cells.keys.contains(where: hidden.contains) else { return cells }
+        let span = { (id: String) in within(spans[id] ?? TileSize(1, 1), columns) }
+        var used = Board(columns: columns)
+        for (id, cell) in cells { used.take(cell, span(id)) }
+        var next = cells.filter { !hidden.contains($0.key) }
+        func overlaps(_ a: Cell, _ one: TileSize, _ b: Cell, _ two: TileSize) -> Bool {
+            a.column < b.column + two.columns && b.column < a.column + one.columns && a.row < b.row + two.rows && b.row < a.row + one.rows
+        }
+        for id in next.keys.sorted(by: { order(next[$0]!, next[$1]!) }) {
+            let size = span(id)
+            func free(_ cell: Cell) -> Bool {
+                used.covers(cell, size) && next.allSatisfy { $0.key == id || !overlaps(cell, size, $0.value, span($0.key)) }
+            }
+            guard var at = next[id] else { continue }
+            while at.row > 0, free(Cell(column: at.column, row: at.row - 1)) { at.row -= 1 }
+            while at.column > 0, free(Cell(column: at.column - 1, row: at.row)) { at.column -= 1 }
+            next[id] = at
+        }
+        func rows(_ map: [String: Cell]) -> Set<Int> { Set(map.flatMap { id, cell in cell.row..<(cell.row + span(id).rows) }) }
+        let after = rows(next)
+        for row in rows(cells).subtracting(after).sorted(by: >) {
+            for (id, cell) in next where cell.row > row { next[id] = Cell(column: cell.column, row: cell.row - 1) }
+        }
+        return next
     }
 
     /// Reading order, top row first.
