@@ -115,6 +115,9 @@ function dayWords(days: number[]) {
   return `on ${sorted.map(day => DAY_NAMES[day]).join(", ")}`;
 }
 
+/** A wait as "30 sec", "5 min", or "1 hr". */
+export const waitWords = (seconds: number) => seconds < 60 ? `${seconds} sec` : seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.round(seconds / 3600)} hr`;
+
 const clockWords = (time: string) => at(new Date(2026, 0, 1), minutesOf(time)).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** The rule as one sentence, such as "At sunset every day, turn on Porch light." */
@@ -132,6 +135,7 @@ export function summarize(trigger: Trigger, actions: Action[], devices: Map<stri
   const does = actions.map(action => {
     if (action.type === "scene") return `run ${scenes.get(action.sceneId)?.name ?? "a scene"}`;
     if (action.type === "notify") return `send "${action.title}"`;
+    if (action.type === "wait") return `wait ${waitWords(action.seconds)}`;
     const device = devices.get(action.deviceId);
     return device ? actionWords(device, action.command) : "control a device that is gone";
   });

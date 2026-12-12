@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { conditionHolds, fireTime, isPress, matches, pressed } from "@/lib/automations/logic";
-import type { Automation, HomeLocation } from "@/lib/automations/types";
+import type { Action, Automation, HomeLocation } from "@/lib/automations/types";
 import { db } from "@/lib/db";
 import { automation, preference } from "@/lib/db/schema";
 import { isSensitive, type Device } from "@/lib/devices/types";
@@ -26,13 +26,25 @@ async function locationFor(userId: string): Promise<HomeLocation | null> {
   return row?.location ?? null;
 }
 
-/** Runs a rule's steps in order if its conditions hold. A step that fails does not stop the rest; both are logged. */
+/** Runs a rule's steps in order if its conditions hold. */
 async function run(row: Row, devices: Map<string, Device>, now: Date, location: HomeLocation | null) {
   if (!row.conditions.every(condition => conditionHolds(condition, devices, now, location))) return;
+  await db.update(automation).set({ lastRun: now }).where(eq(automation.id, row.id));
+  await perform(row, row.actions, devices, []);
+}
+
+/**
+ * Runs steps until a wait, which hands the rest to a timer so no other rule waits with it; a server restart drops
+ * what is left. A step that fails does not stop the rest, and the run is logged once its last step is done.
+ */
+async function perform(row: Row, actions: Action[], devices: Map<string, Device>, problems: string[]) {
   const by = `the ${row.name} automation`;
-  const problems: string[] = [];
-  for (const action of row.actions) {
+  for (const [index, action] of actions.entries()) {
     try {
+      if (action.type === "wait") {
+        setTimeout(() => void perform(row, actions.slice(index + 1), latestDevices(row.userId) ?? devices, problems), action.seconds * 1000);
+        return;
+      }
       if (action.type === "device") {
         const device = devices.get(action.deviceId);
         if (!device) throw new Error("that device is gone");
@@ -47,8 +59,12 @@ async function run(row: Row, devices: Map<string, Device>, now: Date, location: 
       problems.push(error instanceof Error ? error.message : readableError(error));
     }
   }
-  await db.update(automation).set({ lastRun: now }).where(eq(automation.id, row.id));
   await logEntry(row.userId, { name: row.name, what: problems.length ? `ran, but ${problems.join("; ")}` : "ran", category: "automations", tone: problems.length ? "warning" : "info" });
+}
+
+function latestDevices(userId: string) {
+  const home = [...latestHomes()].find(([owner]) => owner === userId)?.[1];
+  return home && new Map(home.devices.map(device => [device.id, device]));
 }
 
 /** Device rules: fire on the change into the matching state, or once it has held for the chosen minutes. */
@@ -111,9 +127,8 @@ export const toAutomation = (row: Row): Automation => ({ id: row.id, name: row.n
 export async function runAutomationNow(userId: string, id: string) {
   const row = await db.query.automation.findFirst({ where: and(eq(automation.id, id), eq(automation.userId, userId)) });
   if (!row) return false;
-  const home = [...latestHomes()].find(([owner]) => owner === userId)?.[1];
-  const devices = new Map((home?.devices ?? []).map(device => [device.id, device]));
-  await run({ ...row, conditions: [] }, devices.size ? devices : await freshDevices(userId), new Date(), await locationFor(userId));
+  const devices = latestDevices(userId);
+  await run({ ...row, conditions: [] }, devices?.size ? devices : await freshDevices(userId), new Date(), await locationFor(userId));
   return true;
 }
 
