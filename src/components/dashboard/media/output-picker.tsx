@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useHome } from "@/components/dashboard/use-home";
 import { isCast, isFavourite, speakersFor, spotifyTargets, type Speaker } from "@/lib/devices/speakers";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
+import { GroupVolume } from "./group-volume";
 import { useSourceDevice, type Send } from "./media-hooks";
 import { OutputIcon } from "./output-icon";
 import { useFavouriteSpeakers } from "./use-favourite-speakers";
@@ -18,7 +19,7 @@ import styles from "./media-tile.module.css";
  * Every speaker in the home: the player's own outputs, such as Spotify Connect devices, speakers it groups with, and
  * the rest, which take the music over; Spotify moves to an idle speaker through the home's Spotify, which wakes it,
  * or for a Google speaker Home Assistant cannot start, asks for it by voice and moves there once it answers. A speaker
- * it cannot reach stays listed and says why. A speaker's Spotify input opens Spotify's library, since
+ * it cannot reach stays listed and says why. A group shows its volume above, all at once and per speaker. A speaker's Spotify input opens Spotify's library, since
  * switching the speaker to it plays nothing. A star marks the speakers someone listens on, which music tiles then
  * keep to.
  */
@@ -60,6 +61,7 @@ export function OutputPicker({ device, send, disabled, onDone, onLibrary }: { de
   return (
     <div className={styles.list}>
       <ViewHead title={grouped ? `Playing on ${device.group.length} speakers` : "Play on"} onBack={onDone} />
+      {grouped && <GroupVolume device={device} send={send} disabled={disabled} onError={failure => setError(failure.message || "That speaker did not answer.")} />}
       {speakers.length === 0 && <p className={styles.note}>No other speakers in this home yet.</p>}
       <div className={styles.rows} role="list">
         {speakers.map(speaker => {
