@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Lights, switches, and fans: tap to switch, press and drag up or down to dim, and a light with colour opens its
+/// Lights, switches, and fans: tap to switch, drag sideways to dim, and a light with colour opens its
 /// controls from the swatch in its corner, as on the web.
 struct ToggleTile: View {
     let tile: Tile
