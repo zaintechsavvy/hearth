@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed. Plain
+/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers, aloud too when asked aloud, and says
+/// what it changed. Plain
 /// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
 /// server's assistant, or the demo's.
 struct AssistantSheet: View {
@@ -13,6 +14,8 @@ struct AssistantSheet: View {
     @State private var thinking = false
     @State private var error: String?
     @State private var local: OnDeviceAssistant?
+    @State private var voice = VoiceInput()
+    @State private var speaker = VoiceReply()
     @State private var shown = false
     @State private var pull: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -135,15 +138,31 @@ struct AssistantSheet: View {
     private var composer: some View {
         // A vertical field's Return inserts a newline rather than submitting, so a typed newline sends instead.
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask about your home", text: $text, axis: .vertical)
-                .accessibilityIdentifier("Ask Hearth")
-                .lineLimit(1...4)
-                .submitLabel(.send)
-                .focused($focused)
-                .onSubmit(send)
-                .onChange(of: text) { _, value in if value.contains("\n") { send() } }
-                .padding(.vertical, 7)
-            sendButton
+            ZStack(alignment: .topLeading) {
+                TextField("Ask about your home", text: $text, axis: .vertical)
+                    .accessibilityIdentifier("Ask Hearth")
+                    .lineLimit(1...4)
+                    .submitLabel(.send)
+                    .focused($focused)
+                    .onSubmit { send() }
+                    .onChange(of: text) { _, value in if value.contains("\n") { send() } }
+                    .opacity(voice.listening ? 0 : 1)
+                if voice.listening {
+                    Text(voice.transcript.isEmpty ? "Listening…" : voice.transcript)
+                        .foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
+                        .lineLimit(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                        .onTapGesture {
+                            voice.cancel()
+                            focused = true
+                        }
+                        .transition(.opacity)
+                }
+            }
+            .animation(Motion.fade, value: voice.listening)
+            .padding(.vertical, 7)
+            trailingButton
         }
         .padding(.leading, 20)
         .padding(.trailing, 10)
@@ -153,21 +172,49 @@ struct AssistantSheet: View {
 
     private func close() {
         focused = false
+        voice.cancel()
+        speaker.stop()
         withAnimation(Motion.fade) { shown = false } completion: { onClose() }
     }
 
-    private var sendButton: some View {
-        let ready = !thinking && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return Button("Send", systemImage: "arrow.up") { send() }
+    /// The microphone while the field is empty, send once there is text, and stop while it listens or speaks.
+    @ViewBuilder private var trailingButton: some View {
+        let typed = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        Group {
+            if voice.listening {
+                round("Stop listening", "waveform", prominent: true) { voice.transcript.isEmpty ? voice.cancel() : voice.send() }
+                    .symbolEffect(.variableColor.iterative, isActive: !voice.transcript.isEmpty)
+            } else if speaker.speaking, !typed {
+                round("Stop speaking", "stop.fill", prominent: false) { speaker.stop() }
+            } else if typed {
+                round("Send", "arrow.up", prominent: !thinking) { send() }.disabled(thinking)
+            } else {
+                round("Speak", "mic.fill", prominent: !thinking, action: listen).disabled(thinking)
+            }
+        }
+        .contentTransition(.symbolEffect(.replace))
+        .animation(Motion.fade, value: typed)
+    }
+
+    private func round(_ title: String, _ symbol: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
             .labelStyle(.iconOnly)
             .font(.body.weight(.semibold))
-            .foregroundStyle(ready ? accent.color == nil ? Color(.systemBackground) : .white : Color.secondary)
+            .foregroundStyle(prominent ? accent.color == nil ? Color(.systemBackground) : .white : Color.secondary)
             .frame(width: 34, height: 34)
-            .background(Circle().fill(ready ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
+            .background(Circle().fill(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
             .contentShape(.circle)
             .buttonStyle(.plain)
-            .disabled(!ready)
-            .animation(Motion.fade, value: ready)
+    }
+
+    private func listen() {
+        speaker.stop()
+        focused = false
+        error = nil
+        Haptics.press()
+        Task {
+            do { try await voice.listen { send($0) } } catch { Haptics.error(); self.error = error.localizedDescription }
+        }
     }
 
     private func bubble(_ turn: Turn) -> some View {
@@ -212,8 +259,9 @@ struct AssistantSheet: View {
         Task { text = "" }
     }
 
-    private func send() {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Sends what was typed, or `spoken`, whose answer is then said aloud.
+    private func send(_ spoken: String? = nil) {
+        let question = (spoken ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !thinking else { return }
         clear()
         error = nil
@@ -234,6 +282,7 @@ struct AssistantSheet: View {
                     let reply = try await store.ask(history)
                     turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
                 }
+                if spoken != nil, let reply = turns.last?.text { speaker.say(reply) }
                 Haptics.success()
             } catch {
                 Haptics.error()
