@@ -23,6 +23,7 @@ import { isServerless } from "@/lib/setup-check";
 import { hashPin } from "@/lib/security";
 import { PIN_PATTERN } from "@/lib/security-types";
 import { MatterProvider } from "@/lib/integrations/matter/provider";
+import { connectJellyfin } from "@/lib/integrations/jellyfin";
 import { createProvider } from "@/lib/integrations/registry";
 import { INTEGRATION_LABELS, IntegrationError, type IntegrationConfig } from "@/lib/integrations/types";
 import { feedUrl, fetchFeed, forgetCalendar } from "@/lib/widgets/calendar";
@@ -39,6 +40,10 @@ const integrationInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("home-assistant"), name: z.string().trim().max(60), url: httpUrl, token: z.string().trim().min(20, "Paste a long-lived access token from your Home Assistant profile.") }),
   z.object({ kind: z.literal("matter"), name: z.string().trim().max(60), url: wsUrl }),
   z.object({ kind: z.literal("demo"), name: z.string().trim().max(60) }),
+  z.object({
+    kind: z.literal("jellyfin"), name: z.string().trim().max(60), url: z.url({ protocol: /^https?$/, error: "Enter a full address, like http://jellyfin.local:8096" }),
+    apiKey: z.string().trim().max(200).optional(), username: z.string().trim().max(120).optional(), password: z.string().max(200).optional(),
+  }).refine(input => input.apiKey || input.username, "Paste an API key, or enter your Jellyfin username and password."),
 ]);
 
 const cameraInput = z.object({
@@ -62,8 +67,9 @@ export async function addIntegration(input: unknown): Promise<CreatedResult> {
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const id = crypto.randomUUID();
   const result = await authed(async userId => {
-    const { name, ...config } = parsed.data;
-    const row = { id, userId, kind: config.kind, name: name || INTEGRATION_LABELS[config.kind], config: seal(config satisfies IntegrationConfig), createdAt: new Date() };
+    const { name, ...input } = parsed.data;
+    const config: IntegrationConfig = input.kind === "jellyfin" ? { kind: "jellyfin", ...await connectJellyfin(input) } : input;
+    const row = { id, userId, kind: config.kind, name: name || INTEGRATION_LABELS[config.kind], config: seal(config), createdAt: new Date() };
     await createProvider(row).check();
     await db.insert(integration).values(row);
     if (config.kind === "demo") await placeDemoTiles(userId, id);
