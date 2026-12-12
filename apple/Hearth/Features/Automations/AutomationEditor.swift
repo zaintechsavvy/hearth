@@ -150,7 +150,7 @@ struct AutomationEditor: View {
                 rule.trigger.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first?.match }
             }
             MatchRows(title: "Changes", device: device, match: Binding(get: { rule.trigger.match ?? .init(is: "offline") }, set: { rule.trigger.match = $0 }))
-            if rule.trigger.match?.is != "rang" {
+            if !AutomationOptions.presses.contains(rule.trigger.match?.is ?? "") {
                 let held = rule.trigger.forMinutes ?? 0
                 Picker("For", selection: Binding(get: { held }, set: { rule.trigger.forMinutes = $0 })) {
                     ForEach(Array(Set([0, 1, 5, 10, 15, 30, 60, held])).sorted(), id: \.self) { Text($0 == 0 ? "Right away" : "\($0) min").tag($0) }
@@ -202,7 +202,7 @@ struct AutomationEditor: View {
             let device = devices.first { $0.id == condition.wrappedValue.deviceId }
             DevicePicker(devices: watchable, selection: condition.wrappedValue.deviceId) { id in
                 condition.wrappedValue.deviceId = id
-                condition.wrappedValue.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first { $0.key != "rang" }?.match }
+                condition.wrappedValue.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first { !AutomationOptions.presses.contains($0.key) }?.match }
             }
             MatchRows(title: "Is", device: device, match: Binding(get: { condition.wrappedValue.match ?? .init(is: "offline") }, set: { condition.wrappedValue.match = $0 }), conditional: true)
         }
@@ -212,7 +212,7 @@ struct AutomationEditor: View {
         AddMenu(title: "Add Condition") {
             Button("After dark", systemImage: "moon") { rule.conditions.append(Automation.Condition(type: "sun", when: "night")) }
             Button("Between two times", systemImage: "clock") { rule.conditions.append(Automation.Condition(type: "time", after: "22:00", before: "06:00")) }
-            if let device = watchable.first, let match = AutomationOptions.matches(device).first(where: { $0.key != "rang" }) {
+            if let device = watchable.first, let match = AutomationOptions.matches(device).first(where: { !AutomationOptions.presses.contains($0.key) }) {
                 Button("A device is in a state", systemImage: "sensor") { rule.conditions.append(Automation.Condition(type: "device", deviceId: device.id, match: match.match)) }
             }
         }
@@ -401,7 +401,7 @@ private struct MatchRows: View {
     var conditional = false
 
     var body: some View {
-        let options = device.map(AutomationOptions.matches)?.filter { !conditional || $0.key != "rang" } ?? []
+        let options = device.map(AutomationOptions.matches)?.filter { !conditional || !AutomationOptions.presses.contains($0.key) } ?? []
         Picker(title, selection: Binding(get: { match.is }, set: { key in if let option = options.first(where: { $0.key == key }) { match = option.match } })) {
             ForEach(options, id: \.key) { Text(words($0.label).capitalizedFirst).tag($0.key) }
         }

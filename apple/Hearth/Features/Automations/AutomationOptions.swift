@@ -23,6 +23,8 @@ enum AutomationOptions {
     }
 
     private static let entry: Set<String> = ["door", "window", "garage", "opening"]
+    /// Matches that start on a press rather than a state, so they cannot be a condition or be held for minutes.
+    static let presses: Set<String> = ["rang", "double", "long"]
 
     static func matches(_ device: Device) -> [MatchOption] {
         func plain(_ key: String, _ label: String) -> MatchOption { MatchOption(key: key, label: label, match: .init(is: key)) }
@@ -34,7 +36,10 @@ enum AutomationOptions {
         case .binarySensor(let e):
             if entry.contains(e.sensorClass) { return [plain("open", "opens"), plain("closed", "closes"), offline] }
             return [plain("active", e.sensorClass == "leak" ? "detects a leak" : e.sensorClass == "smoke" ? "detects smoke" : "is triggered"), plain("clear", "clears"), offline]
-        case .event(let e): return [plain("rang", e.eventClass == "doorbell" ? "rings" : "is pressed")]
+        case .event(let e):
+            if e.eventClass == "doorbell" { return [plain("rang", "rings")] }
+            let presses = e.presses ?? []
+            return [plain("rang", "is pressed")] + (presses.contains("double") ? [plain("double", "is double pressed")] : []) + (presses.contains("long") ? [plain("long", "is held")] : [])
         case .sensor, .thermostat:
             return [MatchOption(key: "above", label: "goes above", match: .init(is: "above", value: 25)), MatchOption(key: "below", label: "goes below", match: .init(is: "below", value: 18)), offline]
         default: return [offline]
@@ -83,7 +88,7 @@ enum AutomationOptions {
 
     private static let matchWords = [
         "on": "turns on", "off": "turns off", "open": "opens", "closed": "closes", "locked": "locks", "unlocked": "unlocks", "active": "is triggered", "clear": "clears",
-        "rang": "rings", "offline": "goes offline", "above": "goes above", "below": "goes below",
+        "rang": "rings", "double": "is double pressed", "long": "is held", "offline": "goes offline", "above": "goes above", "below": "goes below",
     ]
     private static let dayNames = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
 
