@@ -165,7 +165,7 @@ final class HomeStore {
         do {
             switch backend {
             case _ where device.isHomeKit:
-                try await sendToHomeKit(device, command, pin: pin)
+                try await sendToHomeKit(device, command)
             case .demo(let demo):
                 try? await Task.sleep(for: .milliseconds(180))
                 demo.send(device.id, command)
@@ -183,12 +183,9 @@ final class HomeStore {
         }
     }
 
-    /// The server checks the PIN, and it cannot reach Apple Home, so with the PIN method nothing here opens through Apple Home.
-    private func sendToHomeKit(_ device: Device, _ command: DeviceCommand, pin: String?) async throws {
+    /// Apple Home devices open with the hold even when the household uses the PIN, which only the server checks.
+    private func sendToHomeKit(_ device: Device, _ command: DeviceCommand) async throws {
         guard let homeKit else { throw APIError(status: 503, message: "Turn on Apple Home devices in Settings, Cameras.") }
-        if device.isSensitive(command), pin != nil || snapshot?.openMethod == "pin" {
-            throw APIError(status: 403, message: "\(command.actionWord) \(device.name) in the Home app: Hearth checks the PIN on your server, which can't reach Apple Home.")
-        }
         try await homeKit.send(device, command)
     }
 

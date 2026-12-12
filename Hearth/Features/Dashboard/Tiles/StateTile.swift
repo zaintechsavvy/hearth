@@ -20,9 +20,9 @@ struct StateTile: View {
         return tile.options.flag("glow") ? .lit(tint) : .on
     }
     private var text: String { error.map { _ in "Try again" } ?? (ran ? "Done" : device.state.text) }
-    /// The command, when it opens the home and the household opens with a hold rather than the PIN.
+    /// The command, when it opens the home with a hold: the household's method, or always for an Apple Home device.
     private var held: DeviceCommand? {
-        guard device.available, let command = device.tapCommand, device.isSensitive(command), !pinOpens else { return nil }
+        guard device.available, let command = device.tapCommand, device.isSensitive(command), !pinOpens || device.isHomeKit else { return nil }
         return command
     }
     private var tall: Bool { tile.size.rows >= 2 && ["lock", "cover"].contains(device.kind) }
