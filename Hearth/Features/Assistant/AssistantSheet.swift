@@ -146,16 +146,19 @@ struct AssistantSheet: View {
                     .onChange(of: text) { _, value in if value.contains("\n") { send() } }
                     .opacity(voice.listening ? 0 : 1)
                 if voice.listening {
-                    Text(voice.transcript.isEmpty ? "Listening…" : voice.transcript)
-                        .foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
-                        .lineLimit(4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                        .onTapGesture {
-                            voice.cancel()
-                            focused = true
-                        }
-                        .transition(.opacity)
+                    ZStack(alignment: .topLeading) {
+                        Text("Listening…").foregroundStyle(.secondary).opacity(voice.transcript.isEmpty ? 1 : 0)
+                        RevealText(text: voice.transcript)
+                    }
+                    .animation(Motion.fade, value: voice.transcript.isEmpty)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        voice.cancel()
+                        focused = true
+                    }
+                    .transition(.opacity)
                 }
             }
             .animation(Motion.fade, value: voice.listening)
@@ -285,7 +288,7 @@ struct AssistantSheet: View {
     }
 }
 
-/// A reply that fades in word by word, each with a short blur, as it streams or arrives whole.
+/// A reply or a live transcript that fades in word by word, each with a short blur, as it streams or arrives whole.
 private struct RevealText: View {
     let text: String
     @State private var arrivals: [Date] = []
@@ -308,6 +311,7 @@ private struct RevealText: View {
             }
         }
         .onChange(of: words.count, initial: true) { _, count in
+            if count < arrivals.count { arrivals.removeLast(arrivals.count - count) }
             guard count > arrivals.count else { return }
             if reduceMotion { arrivals += Array(repeating: .distantPast, count: count - arrivals.count); return }
             var next = max(Date(), (arrivals.last ?? .distantPast).addingTimeInterval(Self.stagger))
