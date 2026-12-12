@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The first run once signed in, one step at a time: connecting Home Assistant when the home has no connection, then a
-/// template when the dashboard is empty. `-welcome YES` starts it over any home, `-welcome template` on the template step.
+/// The first run once signed in, one step at a time: pointing to Connections when the home has none, then a template once
+/// a connection leaves the dashboard empty. `-welcome YES` starts it over any home, `-welcome template` on the template step.
 struct SetupView: View {
     enum Step { case connect, template }
 
@@ -38,7 +38,7 @@ struct SetupView: View {
             model = model ?? SettingsModel(store: store)
             let launch = UserDefaults.standard.string(forKey: "welcome")
             let connect = launch != "template" && (launch == "YES" || store.snapshot?.integrations.isEmpty != false)
-            steps = (connect ? [.connect] : []) + (launch == "template" || layoutEmpty ? [.template] : [])
+            steps = connect ? [.connect] : launch == "template" || layoutEmpty ? [.template] : []
             step = steps.first ?? .connect
         }
     }
@@ -46,7 +46,7 @@ struct SetupView: View {
     private var layoutEmpty: Bool { store.snapshot?.pages.first?.layout.isEmpty != false }
 
     private func finish(_ done: Step) {
-        if done == .connect, layoutEmpty {
+        if done == .connect, store.snapshot?.integrations.isEmpty == false, layoutEmpty {
             if !steps.contains(.template) { steps.append(.template) }
             step = .template
         } else {
@@ -77,104 +77,38 @@ private struct SetupCard<Content: View>: View {
     }
 }
 
-/// Home Assistant's address and a long-lived token, checked as Add Connection checks them, or the demo home instead.
+/// Where connections live in Settings, with that page a tap away. Adding one there finishes the step.
 private struct ConnectStep: View {
     let model: SettingsModel?
     let done: () -> Void
-    @State private var url = ""
-    @State private var token = ""
-    @State private var busy: String?
-    @State private var error: String?
-    @State private var others = false
+    @Environment(HomeStore.self) private var store
+    @State private var open = false
+
+    private var connected: Bool { store.snapshot?.integrations.isEmpty == false }
 
     var body: some View {
-        SetupCard(title: "Connect Home Assistant", detail: "Hearth shows and controls the devices Home Assistant already knows.") {
-            VStack(alignment: .leading, spacing: 14) {
-                field("Address") {
-                    TextField("", text: $url, prompt: Text("http://homeassistant.local:8123"))
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                }
-                field("Access token") {
-                    SecureField("", text: $token)
-                        .submitLabel(.go)
-                        .onSubmit(connect)
-                }
-                Text("Make a long-lived token in Home Assistant under your profile, then Security.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let error {
-                Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red).transition(.opacity)
-            }
+        SetupCard(title: "Connect your home", detail: "Hearth shows the devices Home Assistant or a Matter server already knows. Add yours in Settings, under Connections.") {
             VStack(spacing: 10) {
-                Button(action: connect) {
-                    Text(busy == "connect" ? "Connecting" : "Connect")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Color(uiColor: .systemBackground))
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Capsule().fill(Color(uiColor: .label)))
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .opacity(url.isEmpty || token.isEmpty ? 0.4 : 1)
-                .disabled(busy != nil || url.isEmpty || token.isEmpty)
-                Button(action: demo) {
-                    Text(busy == "demo" ? "Opening the demo" : "Explore the demo")
-                        .font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: 50)
+                Button { Haptics.tap(); open = true } label: { Text("Open Connections").onboardingButton() }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("setupConnections")
+                Button { Haptics.tap(); done() } label: {
+                    Text(connected ? "Done" : "Skip for now").font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.capsule)
-                .disabled(busy != nil)
-                .accessibilityIdentifier("setupDemo")
-                Button("Matter or another connection") { others = true }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                .accessibilityIdentifier("setupSkip")
             }
         }
-        .animation(Motion.fade, value: error)
-        .sheet(isPresented: $others) {
-            if let model { AddConnectionSheet { done() }.environment(model) }
-        }
-    }
-
-    private func field(_ title: String, @ViewBuilder input: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline.weight(.medium))
-            input()
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityLabel(title)
-                .fieldBox()
-        }
-    }
-
-    private func connect() {
-        guard let model, busy == nil else { return }
-        let url = url.trimmingCharacters(in: .whitespaces), token = token.trimmingCharacters(in: .whitespaces)
-        if let problem = Connection.problem(kind: "home-assistant", url: url, token: token) { error = problem; Haptics.error(); return }
-        if model.demo { error = "The demo home cannot reach your devices. Sign in to your own Hearth to connect them."; return }
-        send(["kind": .string("home-assistant"), "name": .string("Home Assistant"), "url": .string(url), "token": .string(token)], busy: "connect")
-    }
-
-    /// Adds the server's demo home, which fills an empty dashboard itself; the demo home on the device is one already.
-    private func demo() {
-        guard let model else { return }
-        if model.demo { return done() }
-        send(["kind": .string("demo"), "name": .string("Demo home")], busy: "demo")
-    }
-
-    private func send(_ body: [String: JSONValue], busy kind: String) {
-        guard let model else { return }
-        busy = kind
-        error = nil
-        Task {
-            let added = await model.send("integrations", "POST", body)
-            busy = nil
-            if added != nil { done() } else { error = model.error; model.error = nil }
+        .sheet(isPresented: $open, onDismiss: { if connected { done() } }) {
+            if let model {
+                NavigationStack {
+                    SettingsDetail(section: .connections)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { open = false } } }
+                }
+                .environment(model)
+                .task { await model.load() }
+            }
         }
     }
 }
