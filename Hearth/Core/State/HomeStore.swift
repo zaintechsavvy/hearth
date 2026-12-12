@@ -231,12 +231,17 @@ final class HomeStore {
         return device.applying(command) == device
     }
 
+    /// A light switching on can report itself on before its brightness, which would drop its level to 0 in between.
     private func reconcile(_ next: HomeSnapshot) -> HomeSnapshot {
         remember(next.devices)
-        guard !recent.isEmpty else { return next }
         let now = Date()
         var result = next
-        for (index, device) in next.devices.enumerated() {
+        for (index, reported) in next.devices.enumerated() {
+            var device = reported
+            if case .light(let light) = reported, light.on {
+                device = predict(reported, .power(true))
+                result.devices[index] = device
+            }
             guard var sent = recent[device.id] else { continue }
             let outranks: Bool
             if now.timeIntervalSince(sent.at) > Self.settle {
