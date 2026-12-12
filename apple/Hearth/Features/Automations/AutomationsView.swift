@@ -11,7 +11,7 @@ struct AutomationsView: View {
     @State private var picked: Automation?
     @State private var failure: String?
 
-    private var devices: [Device] { store.snapshot?.devices ?? [] }
+    private var devices: [Device] { (store.snapshot?.devices ?? []).filter { !$0.isHomeKit } }
     private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
     private var ideas: [AutomationOptions.Idea] {
         let names = Set(listing?.automations.map(\.name) ?? [])

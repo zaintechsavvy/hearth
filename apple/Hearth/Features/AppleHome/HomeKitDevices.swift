@@ -1,0 +1,238 @@
+import HomeKit
+import Observation
+
+/// The lights, switches, fans, locks, doors, coverings, thermostats and sensors in every Apple Home this device's Apple
+/// Account can see, as Hearth devices with ids `homekit:<accessory>:<service>`. Like `HomeKitCameras` it is per device
+/// and makes its home manager, which asks for permission, only once switched on. The server never sees these devices.
+@MainActor
+@Observable
+final class HomeKitDevices: NSObject, HomeKitDeviceSource {
+    static let shared = HomeKitDevices()
+    private static let enabledKey = "homeKitDevices"
+    private static let fanV2 = "000000B7-0000-1000-8000-0026BB765291"
+
+    var enabled: Bool {
+        didSet {
+            guard enabled != oldValue else { return }
+            UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
+            enabled ? start() : stop()
+        }
+    }
+
+    private(set) var access: HomeKitCameras.Access = .off
+    private(set) var loaded = false
+    private(set) var devices: [Device] = [] {
+        didSet { if devices != oldValue { store?.homeKitChanged() } }
+    }
+
+    @ObservationIgnored private weak var store: HomeStore?
+    @ObservationIgnored private var manager: HMHomeManager?
+    @ObservationIgnored private var rebuilding = false
+
+    override private init() {
+        enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        super.init()
+        if enabled { start() }
+    }
+
+    func attach(_ store: HomeStore) {
+        self.store = store
+        store.homeKit = self
+    }
+
+    private func start() {
+        guard manager == nil else { return }
+        let manager = HMHomeManager()
+        manager.delegate = self
+        self.manager = manager
+        updateAccess(manager.authorizationStatus)
+    }
+
+    private func stop() {
+        manager?.delegate = nil
+        manager = nil
+        devices = []
+        loaded = false
+        access = .off
+    }
+
+    private func updateAccess(_ status: HMHomeManagerAuthorizationStatus) {
+        access = status.contains(.authorized) ? .allowed : status.contains(.restricted) ? .restricted : status.contains(.determined) ? .denied : .asking
+    }
+
+    /// Listens to every characteristic a device is drawn from, then reads them all once, as HomeKit's cached values can be stale.
+    private func reload() {
+        guard let manager else { return }
+        for home in manager.homes {
+            home.delegate = self
+            for accessory in home.accessories {
+                accessory.delegate = self
+                for service in accessory.services where Self.kinds.contains(service.serviceType) {
+                    for characteristic in service.characteristics {
+                        if characteristic.properties.contains(HMCharacteristicPropertySupportsEventNotification), !characteristic.isNotificationEnabled {
+                            characteristic.enableNotification(true) { _ in }
+                        }
+                        if characteristic.properties.contains(HMCharacteristicPropertyReadable) {
+                            characteristic.readValue { [weak self] _ in Task { @MainActor in self?.soon() } }
+                        }
+                    }
+                }
+            }
+        }
+        rebuild()
+        loaded = true
+    }
+
+    /// Rebuilds once for a burst of reads and changes.
+    private func soon() {
+        guard !rebuilding else { return }
+        rebuilding = true
+        Task {
+            rebuilding = false
+            rebuild()
+        }
+    }
+
+    private func rebuild() {
+        guard let manager else { return }
+        devices = manager.homes.flatMap { home in
+            home.accessories.flatMap { accessory in
+                let room = accessory.room.flatMap { $0 == home.roomForEntireHome() ? nil : $0.name }
+                return accessory.services.compactMap { Self.device($0, of: accessory, room: room) }
+            }
+        }
+        .sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) }
+    }
+
+    // MARK: Mapping
+
+    private static let kinds: Set<String> = [
+        HMServiceTypeLightbulb, HMServiceTypeSwitch, HMServiceTypeOutlet, HMServiceTypeFan, fanV2, HMServiceTypeLockMechanism,
+        HMServiceTypeGarageDoorOpener, HMServiceTypeWindowCovering, HMServiceTypeThermostat, HMServiceTypeTemperatureSensor,
+        HMServiceTypeHumiditySensor, HMServiceTypeContactSensor, HMServiceTypeMotionSensor, HMServiceTypeLeakSensor, HMServiceTypeSmokeSensor,
+    ]
+
+    private static let modes = ["off", "heat", "cool", "auto"]
+
+    static func id(_ accessory: HMAccessory, _ service: HMService) -> String {
+        "\(Device.homeKitIntegration):\(accessory.uniqueIdentifier.uuidString):\(service.uniqueIdentifier.uuidString)"
+    }
+
+    private static func device(_ service: HMService, of accessory: HMAccessory, room: String?) -> Device? {
+        let base = DeviceBase(id: id(accessory, service), integrationId: Device.homeKitIntegration, name: service.name.isEmpty ? accessory.name : service.name,
+                              room: room, available: accessory.isReachable)
+        let value = { (type: String) in service.number(type) }
+        switch service.serviceType {
+        case HMServiceTypeLightbulb:
+            let supportsColor = service.has(HMCharacteristicTypeHue) && service.has(HMCharacteristicTypeSaturation)
+            let mireds = service.characteristic(HMCharacteristicTypeColorTemperature)
+            let range = mireds?.metadata.flatMap { meta in
+                meta.minimumValue.flatMap { low in meta.maximumValue.map { KelvinRange(min: 1_000_000 / $0.doubleValue, max: 1_000_000 / low.doubleValue) } }
+            }
+            let temperature = mireds.flatMap { ($0.value as? NSNumber).map { 1_000_000 / max(1, $0.doubleValue) } }
+            let color = supportsColor ? HueSaturation(hue: value(HMCharacteristicTypeHue) ?? 0, saturation: value(HMCharacteristicTypeSaturation) ?? 0) : nil
+            let colorMode = supportsColor && (temperature == nil || (color?.saturation ?? 0) > 0) ? "color" : temperature != nil ? "white" : nil
+            return .light(Entity(base: base, state: Light(on: service.flag(HMCharacteristicTypePowerState), dimmable: service.has(HMCharacteristicTypeBrightness),
+                                                          brightness: value(HMCharacteristicTypeBrightness) ?? 0, supportsColor: supportsColor, color: color,
+                                                          colorMode: colorMode, temperatureRange: range, temperature: temperature)))
+        case HMServiceTypeSwitch, HMServiceTypeOutlet:
+            return .switch(Entity(base: base, state: Switch(on: service.flag(HMCharacteristicTypePowerState))))
+        case HMServiceTypeFan, fanV2:
+            let speed = service.characteristic(HMCharacteristicTypeRotationSpeed)
+            return .fan(Entity(base: base, state: Fan(on: service.flag(HMCharacteristicTypePowerState) || service.flag(HMCharacteristicTypeActive),
+                                                      adjustable: speed != nil, speed: speed.map(\.percent) ?? 0)))
+        case HMServiceTypeLockMechanism:
+            let current = value(HMCharacteristicTypeCurrentLockMechanismState).map(Int.init), target = value(HMCharacteristicTypeTargetLockMechanismState).map(Int.init)
+            let state = switch (current, target) {
+            case (0, 1): "locking"
+            case (1, 0): "unlocking"
+            case (0, _): "unlocked"
+            case (1, _): "locked"
+            case (2, _): "jammed"
+            default: "unknown"
+            }
+            return .lock(Entity(base: base, state: Lock(state: state)))
+        case HMServiceTypeGarageDoorOpener:
+            let state = ["open", "closed", "opening", "closing", "stopped"][safe: value(HMCharacteristicTypeCurrentDoorState).map(Int.init)] ?? "unknown"
+            return .cover(Entity(base: base, state: Cover(coverClass: "garage", state: state, position: nil, canStop: false, canSetPosition: false)))
+        case HMServiceTypeWindowCovering:
+            let current = value(HMCharacteristicTypeCurrentPosition) ?? 0, target = value(HMCharacteristicTypeTargetPosition) ?? current
+            let state = target > current ? "opening" : target < current ? "closing" : current == 0 ? "closed" : "open"
+            return .cover(Entity(base: base, state: Cover(coverClass: "blind", state: state, position: current, canStop: service.has(HMCharacteristicTypeHoldPosition),
+                                                          canSetPosition: true)))
+        case HMServiceTypeThermostat:
+            let target = service.characteristic(HMCharacteristicTypeTargetTemperature)
+            let action = ["idle", "heating", "cooling"][safe: value(HMCharacteristicTypeCurrentHeatingCooling).map(Int.init)]
+            return .thermostat(Entity(base: base, state: Thermostat(
+                unit: "C", current: value(HMCharacteristicTypeCurrentTemperature), target: value(HMCharacteristicTypeTargetTemperature),
+                min: target?.metadata?.minimumValue?.doubleValue ?? 10, max: target?.metadata?.maximumValue?.doubleValue ?? 38,
+                step: target?.metadata?.stepValue?.doubleValue ?? 0.5, mode: modes[safe: value(HMCharacteristicTypeTargetHeatingCooling).map(Int.init)] ?? "off",
+                modes: modes, action: action, humidity: value(HMCharacteristicTypeCurrentRelativeHumidity), preset: nil, presets: [], fanMode: nil, fanModes: [])))
+        case HMServiceTypeTemperatureSensor:
+            return .sensor(Entity(base: base, state: Sensor(sensorClass: "temperature", value: value(HMCharacteristicTypeCurrentTemperature), unit: "°C")))
+        case HMServiceTypeHumiditySensor:
+            return .sensor(Entity(base: base, state: Sensor(sensorClass: "humidity", value: value(HMCharacteristicTypeCurrentRelativeHumidity), unit: "%")))
+        case HMServiceTypeContactSensor:
+            return .binarySensor(Entity(base: base, state: BinarySensor(sensorClass: "door", active: value(HMCharacteristicTypeContactState) == 1)))
+        case HMServiceTypeMotionSensor:
+            return .binarySensor(Entity(base: base, state: BinarySensor(sensorClass: "motion", active: service.flag(HMCharacteristicTypeMotionDetected))))
+        case HMServiceTypeLeakSensor:
+            return .binarySensor(Entity(base: base, state: BinarySensor(sensorClass: "leak", active: value(HMCharacteristicTypeLeakDetected) == 1)))
+        case HMServiceTypeSmokeSensor:
+            return .binarySensor(Entity(base: base, state: BinarySensor(sensorClass: "smoke", active: value(HMCharacteristicTypeSmokeDetected) == 1)))
+        default:
+            return nil
+        }
+    }
+}
+
+extension HomeKitDevices: HMHomeManagerDelegate, HMHomeDelegate, HMAccessoryDelegate {
+    nonisolated func homeManager(_ manager: HMHomeManager, didUpdate status: HMHomeManagerAuthorizationStatus) {
+        Task { @MainActor in
+            guard manager === self.manager else { return }
+            updateAccess(status)
+            reload()
+        }
+    }
+
+    nonisolated func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
+        Task { @MainActor in
+            guard manager === self.manager else { return }
+            updateAccess(manager.authorizationStatus)
+            reload()
+        }
+    }
+
+    nonisolated func homeManager(_ manager: HMHomeManager, didAdd home: HMHome) { Task { @MainActor in reload() } }
+    nonisolated func homeManager(_ manager: HMHomeManager, didRemove home: HMHome) { Task { @MainActor in reload() } }
+    nonisolated func home(_ home: HMHome, didAdd accessory: HMAccessory) { Task { @MainActor in reload() } }
+    nonisolated func home(_ home: HMHome, didRemove accessory: HMAccessory) { Task { @MainActor in reload() } }
+    nonisolated func home(_ home: HMHome, didUpdate room: HMRoom, for accessory: HMAccessory) { Task { @MainActor in rebuild() } }
+    nonisolated func home(_ home: HMHome, didUpdateNameFor room: HMRoom) { Task { @MainActor in rebuild() } }
+    nonisolated func accessoryDidUpdateName(_ accessory: HMAccessory) { Task { @MainActor in rebuild() } }
+    nonisolated func accessory(_ accessory: HMAccessory, didUpdateNameFor service: HMService) { Task { @MainActor in rebuild() } }
+    nonisolated func accessoryDidUpdateReachability(_ accessory: HMAccessory) { Task { @MainActor in reload() } }
+    nonisolated func accessoryDidUpdateServices(_ accessory: HMAccessory) { Task { @MainActor in reload() } }
+    nonisolated func accessory(_ accessory: HMAccessory, service: HMService, didUpdateValueFor characteristic: HMCharacteristic) { Task { @MainActor in soon() } }
+}
+
+private extension HMService {
+    func characteristic(_ type: String) -> HMCharacteristic? { characteristics.first { $0.characteristicType == type } }
+    func has(_ type: String) -> Bool { characteristic(type) != nil }
+    func number(_ type: String) -> Double? { (characteristic(type)?.value as? NSNumber)?.doubleValue }
+    func flag(_ type: String) -> Bool { (characteristic(type)?.value as? NSNumber)?.boolValue ?? false }
+}
+
+private extension HMCharacteristic {
+    var percent: Double {
+        let top = metadata?.maximumValue?.doubleValue ?? 100
+        return ((value as? NSNumber)?.doubleValue ?? 0) / (top > 0 ? top : 100) * 100
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int?) -> Element? {
+        guard let index, indices.contains(index) else { return nil }
+        return self[index]
+    }
+}

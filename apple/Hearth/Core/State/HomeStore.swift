@@ -33,11 +33,15 @@ final class HomeStore {
     /// Bumped whenever something changes at home, so readers such as the Activity tile reload.
     private(set) var changes = 0
     var onUnauthorized: (() -> Void)?
+    @ObservationIgnored var homeKit: (any HomeKitDeviceSource)? {
+        didSet { homeKitChanged() }
+    }
 
     @ObservationIgnored private var recent: [String: Sent] = [:]
     @ObservationIgnored private var levels: [String: Double] = [:]
     @ObservationIgnored private var inFlight = 0
     @ObservationIgnored private var held: HomeSnapshot?
+    @ObservationIgnored private var reported: HomeSnapshot?
     @ObservationIgnored private var stream: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var heardAt = Date.distantPast
@@ -47,6 +51,7 @@ final class HomeStore {
         self.backend = backend
         if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
         else if case .server(let client) = backend { snapshot = Self.cached(for: client.server) }
+        reported = snapshot
         loaded = snapshot != nil
     }
 
@@ -133,8 +138,16 @@ final class HomeStore {
         }
     }
 
+    /// Shows Apple Home's devices as they now are, beside the server's last report.
+    func homeKitChanged() {
+        if let reported { receive(reported) }
+    }
+
     private func receive(_ next: HomeSnapshot) {
-        let reconciled = reconcile(next)
+        reported = next
+        var merged = next
+        merged.devices = next.devices.filter { !$0.isHomeKit } + (homeKit?.devices ?? [])
+        let reconciled = reconcile(merged)
         if inFlight > 0 { held = reconciled; return }
         if reconciled != snapshot {
             snapshot = reconciled
@@ -476,7 +489,7 @@ final class HomeStore {
     }
 
     private static func cache(_ snapshot: HomeSnapshot, for server: URL) {
-        try? JSONEncoder().encode(snapshot).write(to: cacheURL, options: .atomic)
+        try? JSONEncoder().encode(snapshot.withoutHomeKit).write(to: cacheURL, options: .atomic)
         UserDefaults.standard.set(server.absoluteString, forKey: cacheServerKey)
     }
 
