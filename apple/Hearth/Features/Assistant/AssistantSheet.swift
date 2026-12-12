@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers, aloud too when asked aloud, and says
-/// what it changed. Plain
+/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers and says what it changed. Plain
 /// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
 /// server's assistant, or the demo's.
 struct AssistantSheet: View {
@@ -15,7 +14,6 @@ struct AssistantSheet: View {
     @State private var error: String?
     @State private var local: OnDeviceAssistant?
     @State private var voice = VoiceInput()
-    @State private var speaker = VoiceReply()
     @State private var shown = false
     @State private var pull: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -173,19 +171,16 @@ struct AssistantSheet: View {
     private func close() {
         focused = false
         voice.cancel()
-        speaker.stop()
         withAnimation(Motion.fade) { shown = false } completion: { onClose() }
     }
 
-    /// The microphone while the field is empty, send once there is text, and stop while it listens or speaks.
+    /// The microphone while the field is empty, send once there is text, and stop while it listens.
     @ViewBuilder private var trailingButton: some View {
         let typed = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         Group {
             if voice.listening {
                 round("Stop listening", "waveform", prominent: true) { voice.transcript.isEmpty ? voice.cancel() : voice.send() }
                     .symbolEffect(.variableColor.iterative, isActive: !voice.transcript.isEmpty)
-            } else if speaker.speaking, !typed {
-                round("Stop speaking", "stop.fill", prominent: false) { speaker.stop() }
             } else if typed {
                 round("Send", "arrow.up", prominent: !thinking) { send() }.disabled(thinking)
             } else {
@@ -208,7 +203,6 @@ struct AssistantSheet: View {
     }
 
     private func listen() {
-        speaker.stop()
         focused = false
         error = nil
         Haptics.press()
@@ -259,7 +253,7 @@ struct AssistantSheet: View {
         Task { text = "" }
     }
 
-    /// Sends what was typed, or `spoken`, whose answer is then said aloud.
+    /// Sends what was typed, or `spoken`.
     private func send(_ spoken: String? = nil) {
         let question = (spoken ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !thinking else { return }
@@ -282,7 +276,6 @@ struct AssistantSheet: View {
                     let reply = try await store.ask(history)
                     turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
                 }
-                if spoken != nil, let reply = turns.last?.text { speaker.say(reply) }
                 Haptics.success()
             } catch {
                 Haptics.error()
