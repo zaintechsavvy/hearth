@@ -47,7 +47,7 @@ struct AccessoryControl: ControlWidget {
         AppIntentControlConfiguration(kind: "com.zaintechsavvy.hearth.control.power", provider: Provider()) { value in
             let on = value.device?.isOn ?? false
             ControlWidgetToggle(value.item?.name ?? "Choose", isOn: on, action: SetPowerIntent(device: value.item ?? .placeholder, value: !on)) { on in
-                Label(on ? value.device?.state.text ?? "On" : "Off", systemImage: value.symbol)
+                Label(on ? value.device.map { $0.state.text == "Off" ? "On" : $0.state.text } ?? "On" : "Off", systemImage: value.symbol)
                     .contentTransition(.numericText())
             }
             .tint(.orange)
