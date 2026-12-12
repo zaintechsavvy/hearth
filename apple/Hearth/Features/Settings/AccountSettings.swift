@@ -6,6 +6,8 @@ struct AccountSettings: View {
     @Environment(HomeStore.self) private var store
     @State private var changing = false
     @State private var deleting = false
+    @State private var leaving = false
+    @State private var signingOut = false
     @ScaledMetric(relativeTo: .largeTitle) private var side = 76.0
 
     var body: some View {
@@ -26,22 +28,24 @@ struct AccountSettings: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            if !store.isDemo {
-                Section {
-                    Button { changing = true } label: { Label("Change Password", systemImage: "key") }
-                }
-            }
             Section {
-                DestructiveButton(title: store.isDemo ? "Leave Demo Home" : "Sign Out", question: store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?",
-                                  message: store.isDemo ? "Changes you made to it are not kept." : nil, confirm: store.isDemo ? "Leave" : "Sign Out") { await app.signOut() }
+                if !store.isDemo { Button("Change Password") { changing = true } }
+                Button(store.isDemo ? "Leave Demo Home" : "Sign Out") { Haptics.tap(); leaving = true }
+                    .disabled(signingOut)
+                    .confirmationDialog(store.isDemo ? "Leave the demo home?" : "Sign out of Hearth?", isPresented: $leaving, titleVisibility: .visible) {
+                        Button(store.isDemo ? "Leave" : "Sign Out", role: .destructive) {
+                            signingOut = true
+                            Task { await app.signOut(); signingOut = false }
+                        }
+                    } message: {
+                        if store.isDemo { Text("Changes you made to it are not kept.") }
+                    }
+                if !store.isDemo { Button("Delete Account") { deleting = true } }
             } footer: {
                 if store.isDemo { GlassFooter("Sign in to your own Hearth to manage an account.") }
             }
-            if !store.isDemo {
-                Section {
-                    Button("Delete Account", role: .destructive) { deleting = true }
-                }
-            }
+            .foregroundStyle(.primary)
+            .listRowInsets(.vertical, Space.xxs)
         }
         .calmChange(app.account)
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
