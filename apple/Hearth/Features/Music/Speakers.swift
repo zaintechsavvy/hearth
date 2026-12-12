@@ -117,4 +117,29 @@ enum Speakers {
         func rank(_ speaker: Speaker) -> Int { speaker.via == .current ? 0 : speaker.grouped ? 1 : speaker.via == .unreachable ? 3 : 2 }
         return list.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
+
+    /// The players in `player`'s group that the home lists, leader first; `player` alone when it plays by itself, as `groupMembers` does.
+    static func groupMembers(_ player: Player, devices: [Device]) -> [Player] {
+        guard player.group.count > 1 else { return [player] }
+        let all = players(devices)
+        let members = player.group.compactMap { id in id == player.id ? player : all.first { $0.id == id } }
+        return members.isEmpty ? [player] : members
+    }
+
+    /// The group's volume: the average of its members that have one, as `groupVolume` does.
+    static func groupVolume(_ members: [Player]) -> Double? {
+        let levels = members.compactMap(\.volume)
+        return levels.isEmpty ? nil : (levels.reduce(0, +) / Double(levels.count)).rounded()
+    }
+
+    /// Each member's volume for the group to sit at `target`, keeping their balance, as `groupVolumes` does.
+    static func groupVolumes(_ members: [Player], to target: Double) -> [(player: Player, value: Double)] {
+        let level = min(100, max(0, target.rounded()))
+        let now = groupVolume(members) ?? 0
+        return members.compactMap { member in
+            guard let current = member.volume, member.can.volume else { return nil }
+            let value = now > 0 ? min(100, max(0, (current * level / now).rounded())) : level
+            return value == current ? nil : (member, value)
+        }
+    }
 }
