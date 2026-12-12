@@ -248,7 +248,10 @@ struct SettingsFacts {
         switch section {
         case .connections: return settings.map { $0.integrations.count == 1 ? $0.integrations[0].name : count($0.integrations.count) }
         case .rooms: return snapshot.map { count($0.rooms.count) }
-        case .cameras: return settings.map { count($0.cameras.count) }
+        case .cameras:
+            let own = (snapshot?.cameras.count ?? settings?.cameras.count ?? 0) + (snapshot?.devices.filter { $0.kind == "camera" }.count ?? 0)
+            let apple = HomeKitCameras.shared.enabled ? HomeKitCameras.shared.cameras.count : 0
+            return own == 0 && apple > 0 ? "Apple Home" : count(own + apple)
         case .household: return settings.map { $0.owner ? (people.count > 1 ? "\(people.count) People" : "Just You") : $0.ownerName }
         case .security: return (settings?.security.method ?? snapshot?.openMethod) == "pin" ? "PIN" : "Hold"
         case .bedtime: return snapshot?.bedtime?.chosen == true ? "On" : "Off"
