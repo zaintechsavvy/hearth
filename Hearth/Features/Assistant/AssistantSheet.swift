@@ -14,8 +14,6 @@ struct AssistantSheet: View {
     @State private var local: OnDeviceAssistant?
     @State private var detent = PresentationDetent.medium
 
-    private static let suggestions = ["Turn off the downstairs lights", "Set the living room to 21", "Is the garage closed?", "Make a movie scene"]
-
     private struct Turn: Identifiable {
         let id = UUID()
         var role: String
@@ -31,22 +29,6 @@ struct AssistantSheet: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if status?.configured == false {
                             ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
-                        } else if turns.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Ask for what you want, or try one of these.").font(.subheadline).foregroundStyle(.secondary)
-                                FlowLayout(spacing: 8) {
-                                    ForEach(Self.suggestions, id: \.self) { suggestion in
-                                        Button(suggestion) { text = suggestion; send() }
-                                            .font(.subheadline)
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, Space.xs)
-                                            .background(.primary.opacity(0.06), in: .capsule)
-                                            .contentShape(.capsule)
-                                            .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                            .padding(.top, 4)
                         }
                         ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
                         if thinking, turns.last?.role == "user" { ThinkingOrb().padding(.leading, 4).id("thinking").transition(.scale(0.6).combined(with: .opacity)) }
