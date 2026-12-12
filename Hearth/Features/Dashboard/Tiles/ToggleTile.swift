@@ -146,7 +146,7 @@ struct ToggleTile: View {
                     .overlay(Circle().strokeBorder(Color.black.opacity(0.12)))
                     .frame(width: 16, height: 16)
                     .frame(width: 32, height: 32)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .background(Circle().fill(Color.primary.opacity(0.08)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Colour and brightness for \(device.name)")
