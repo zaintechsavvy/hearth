@@ -48,6 +48,7 @@ struct PlayerView: View {
                 }
                 .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { beside = $0 }
                 .background { backdrop }
+                .ignoresSafeArea(.keyboard)
                 .artwork(player.artwork, into: $art)
                 .sheet(item: Binding(get: { beside ? nil : panel }, set: { if !beside { panel = $0 } })) { panel in sheet(panel, player) }
             } else {
