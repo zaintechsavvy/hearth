@@ -39,7 +39,7 @@ struct StateTile: View {
             .tileSurface(tone)
             .opacity(device.available ? 1 : 0.55)
             .holdable(!tall, enabled: held != nil, verb: held?.actionWord ?? "", name: device.name, state: $hold, perform: act)
-            .tileGesture(onTap: held != nil ? { withAnimation(HoldToAct.calm) { hold.tapped() } } : device.tapCommand == nil ? { open(tile.id) } : tap, onHold: { open(tile.id) })
+            .tileGesture(onTap: tapAction, onHold: { open(tile.id) })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(device.name), \(device.state.text)")
             .accessibilityValue(hintText ?? "")
@@ -115,6 +115,12 @@ struct StateTile: View {
             .foregroundStyle(tone.primary)
             .padding(.horizontal, 14)
         }
+    }
+
+    private var tapAction: (() -> Void)? {
+        if held != nil { return { withAnimation(HoldToAct.calm) { hold.tapped() } } }
+        guard device.tapCommand != nil else { return nil }
+        return { tap() }
     }
 
     private var actionFill: Color {
