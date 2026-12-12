@@ -27,7 +27,12 @@ export function matchOptions(device: Device): MatchOption[] {
         ? [plain("open", "opens"), plain("closed", "closes"), offline]
         : [plain("active", device.sensorClass === "leak" ? "detects a leak" : device.sensorClass === "smoke" ? "detects smoke" : "is triggered"), plain("clear", "clears"), offline];
     case "event":
-      return [plain("rang", device.eventClass === "doorbell" ? "rings" : "is pressed")];
+      if (device.eventClass === "doorbell") return [plain("rang", "rings")];
+      return [
+        plain("rang", "is pressed"),
+        ...device.presses?.includes("double") ? [plain("double", "is double pressed")] : [],
+        ...device.presses?.includes("long") ? [plain("long", "is held")] : [],
+      ];
     case "sensor":
     case "thermostat":
       return [{ key: "above", label: "goes above", match: { is: "above", value: 25 } }, { key: "below", label: "goes below", match: { is: "below", value: 18 } }, offline];

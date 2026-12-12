@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
-import { conditionHolds, fireTime, matches, pressed } from "@/lib/automations/logic";
+import { conditionHolds, fireTime, isPress, matches, pressed } from "@/lib/automations/logic";
 import type { Automation, HomeLocation } from "@/lib/automations/types";
 import { db } from "@/lib/db";
 import { automation, preference } from "@/lib/db/schema";
@@ -60,8 +60,8 @@ export async function runDeviceAutomations({ userId, before, after, at }: HomeCh
   for (const row of rows) {
     if (row.trigger.type !== "device") continue;
     const { deviceId, match, forMinutes } = row.trigger;
-    if (match.is === "rang") {
-      if (pressed(before.get(deviceId), after.get(deviceId))) await run(row, after, at, location);
+    if (isPress(match)) {
+      if (pressed(before.get(deviceId), after.get(deviceId), match)) await run(row, after, at, location);
       continue;
     }
     const now = matches(after.get(deviceId), match);

@@ -1,5 +1,5 @@
 import { miredToKelvin, xyToHs } from "@/lib/devices/color";
-import { deviceId, type Device, type DeviceKind, type LockState, type ThermostatAction, type ThermostatMode } from "@/lib/devices/types";
+import { deviceId, type Device, type DeviceKind, type LockState, type Press, type ThermostatAction, type ThermostatMode } from "@/lib/devices/types";
 import type { MatterNode } from "./client";
 
 export const Cluster = {
@@ -112,9 +112,9 @@ export interface MappedNode {
 
 /**
  * Maps a node to devices: one per controllable endpoint, plus one per reading (contact, motion, temperature,
- * humidity, light level, battery) and per button. `events` holds the last press time per `node/endpoint`.
+ * humidity, light level, battery) and per button. `events` holds the last event per `node/endpoint`.
  */
-export function mapMatterNode(integrationId: string, node: MatterNode, events: ReadonlyMap<string, string> = new Map()): MappedNode {
+export function mapMatterNode(integrationId: string, node: MatterNode, events: ReadonlyMap<string, MatterEvent> = new Map()): MappedNode {
   const nodeId = String(node.node_id);
   const nodeName = str(attribute(node, 0, Cluster.BasicInformation, 5)) ?? str(attribute(node, 0, Cluster.BasicInformation, 3)) ?? `Matter device ${nodeId}`;
   const devices: Device[] = [];
@@ -216,7 +216,42 @@ function mapPrimary(kind: DeviceKind, base: Base, node: MatterNode, endpoint: nu
   }
 }
 
-function mapReadings(node: MatterNode, endpoint: number, events: ReadonlyMap<string, string>, nodeId: string, hasPrimary: boolean, base: (suffix?: string, label?: string) => Base): Device[] {
+/** When a `node/endpoint` last fired an event, and how it pressed a button when the event came from the Switch cluster. */
+export interface MatterEvent {
+  at: string;
+  press?: Press | null;
+}
+
+const SwitchFeature = { momentaryRelease: 0x04, longPress: 0x08, multiPress: 0x10 };
+const switchFeatures = (node: MatterNode, endpoint: number) => num(attribute(node, endpoint, Cluster.Switch, 0xfffc)) ?? 0;
+
+function switchPresses(node: MatterNode, endpoint: number): Press[] {
+  const features = switchFeatures(node, endpoint);
+  const multi = features & SwitchFeature.multiPress && (num(attribute(node, endpoint, Cluster.Switch, 2)) ?? 2) >= 2;
+  return ["single", ...features & SwitchFeature.longPress ? ["long" as const] : [], ...multi ? ["double" as const] : []];
+}
+
+/**
+ * How a Switch cluster event pressed the button: InitialPress (1), LongPress (2), ShortRelease (3), LongRelease (4),
+ * MultiPressOngoing (5), MultiPressComplete (6). A button that reports releases or counts presses fires several events
+ * per press, and only the one that settles it is a press.
+ */
+export function switchPress(node: MatterNode, endpoint: number, eventId: number, data: unknown): Press | null {
+  const features = switchFeatures(node, endpoint);
+  switch (eventId) {
+    case 0: return "single";
+    case 1: return features & (SwitchFeature.momentaryRelease | SwitchFeature.multiPress) ? null : "single";
+    case 2: return "long";
+    case 3: return features & SwitchFeature.multiPress ? null : "single";
+    case 6: {
+      const count = num((data as { totalNumberOfPressesCounted?: unknown } | null)?.totalNumberOfPressesCounted);
+      return count === 1 ? "single" : count === 2 ? "double" : null;
+    }
+    default: return null;
+  }
+}
+
+function mapReadings(node: MatterNode, endpoint: number, events: ReadonlyMap<string, MatterEvent>, nodeId: string, hasPrimary: boolean, base: (suffix?: string, label?: string) => Base): Device[] {
   const readings: Device[] = [];
   const types = deviceTypes(node, endpoint);
   const labelled = (suffix: string, label: string) => base(suffix, hasPrimary || readings.length > 0 ? label : undefined);
@@ -244,7 +279,11 @@ function mapReadings(node: MatterNode, endpoint: number, events: ReadonlyMap<str
     readings.push({ ...labelled("illuminance", "light level"), kind: "sensor", sensorClass: "illuminance", value: value === null || value === 0 ? null : Math.round(10 ** ((value - 1) / 10000)), unit: "lx" });
   }
   if (hasCluster(node, endpoint, Cluster.Switch)) {
-    readings.push({ ...labelled("button", "button"), kind: "event", eventClass: /doorbell/i.test(base().name) ? "doorbell" : "button", last: events.get(`${nodeId}/${endpoint}`) ?? null });
+    const event = events.get(`${nodeId}/${endpoint}`);
+    readings.push({
+      ...labelled("button", "button"), kind: "event", eventClass: /doorbell/i.test(base().name) ? "doorbell" : "button", last: event?.at ?? null,
+      ...event && "press" in event && { press: event.press }, presses: switchPresses(node, endpoint),
+    });
   }
   const battery = num(attribute(node, endpoint, Cluster.PowerSource, 12));
   if (battery !== null) {
