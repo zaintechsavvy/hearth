@@ -25,9 +25,9 @@ struct GridTile<Content: View>: View {
         content
             .allowsHitTesting(editor == nil)
             .modifier(Wobble(active: editor != nil && picked == nil && !dragging && !reduceMotion))
+            .background { if dragging { LiftShadow().transition(.opacity) } }
             .scaleEffect(dragging ? 1.03 : 1)
             .haptic(.impact(weight: .light), trigger: dragging)
-            .shadow(color: .black.opacity(dragging ? 0.28 : 0), radius: 20, y: 10)
             .offset(dragging ? editor?.dragOffset ?? .zero : .zero)
             .animation(Tiles.spring, value: dragging)
             .overlay {
@@ -101,6 +101,19 @@ struct GridTile<Content: View>: View {
         heldUntil = Date().addingTimeInterval(0.3)
         lock?.locked = false
         withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { editor?.drop(columns: columns, phone: phone) }
+    }
+}
+
+/// The shadow under a lifted tile, cut away inside the tile so its glass shows only what is behind it. It is drawn only
+/// while a tile is lifted, as a shadow on every tile costs an offscreen pass each frame the page scrolls.
+private struct LiftShadow: View {
+    var body: some View {
+        Tiles.shape.fill(.black)
+            .shadow(color: .black.opacity(0.28), radius: 20, y: 10)
+            .mask {
+                Rectangle().padding(-60).overlay(Tiles.shape.blendMode(.destinationOut)).compositingGroup()
+            }
+            .allowsHitTesting(false)
     }
 }
 

@@ -133,26 +133,41 @@ extension EnvironmentValues {
     @Entry var tilesEditing = false
 }
 
-/// Tap to act. With a level, a drag sideways sets it, right to brighten, while a drag up or down scrolls the page.
-/// Holding still is left to the dashboard, which starts editing, so `onHold` (the tile's controls) is reached by
-/// VoiceOver and by whatever button the tile draws.
+/// Where a tile draws its level as a vertical slider: the whole tile below `top`, or a strip `width` wide at its trailing
+/// edge, `inset` in from the tile's edges.
+enum LevelTrack: Equatable {
+    case whole(top: CGFloat)
+    case trailing(width: CGFloat, inset: CGFloat)
+
+    func frame(in size: CGSize) -> CGRect {
+        switch self {
+        case .whole(let top): CGRect(x: 0, y: top, width: size.width, height: max(1, size.height - top))
+        case .trailing(let width, let inset): CGRect(x: size.width - inset - width, y: inset, width: width, height: max(1, size.height - inset * 2))
+        }
+    }
+}
+
+/// Tap to act. With a level, a drag that starts on its `track` moves it along the track, and a drag sideways anywhere sets
+/// it, right to brighten; other drags and flicks scroll the page. Holding still is left to the dashboard, which starts
+/// editing, so `onHold` (the tile's controls) is reached by VoiceOver and by whatever button the tile draws.
 struct TileGesture: ViewModifier {
     var onTap: (() -> Void)?
     var onHold: (() -> Void)?
     var level: Double = 0
     @Binding var draft: Double?
     var onLevel: ((Double) -> Void)?
+    var track: LevelTrack?
 
     @State private var from: Double?
-    @State private var width: CGFloat = 1
+    @State private var size = CGSize(width: 1, height: 1)
     @Environment(\.scrollLock) private var lock
     @Environment(\.tilesEditing) private var editing
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .onTapGesture { if !editing { onTap?() } }
-            .gesture(HorizontalPan(enabled: onLevel != nil && !editing, changed: dim, ended: dimmed))
+            .gesture(LevelPan(enabled: onLevel != nil && !editing, track: track?.frame(in: size), changed: dim, ended: dimmed))
             .onChange(of: editing) { reset() }
             .haptic(.selection, trigger: draft.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
@@ -160,7 +175,7 @@ struct TileGesture: ViewModifier {
             .accessibilityAction(named: "Show controls") { onHold?() }
     }
 
-    private func dim(_ translation: CGFloat) {
+    private func dim(_ axis: LevelPan.Axis, _ translation: CGSize) {
         guard !editing else { return }
         let start = from ?? level
         if from == nil {
@@ -168,7 +183,8 @@ struct TileGesture: ViewModifier {
             lock?.locked = true
             lock?.dimming = true
         }
-        draft = min(100, max(0, (start + translation / width * 100).rounded()))
+        let change = axis == .vertical ? -translation.height / (track?.frame(in: size).height ?? size.height) : translation.width / max(1, size.width)
+        draft = min(100, max(0, (start + change * 100).rounded()))
     }
 
     private func dimmed() {
@@ -191,8 +207,8 @@ extension View {
 }
 
 extension View {
-    func tileGesture(onTap: (() -> Void)?, onHold: (() -> Void)?, level: Double = 0, draft: Binding<Double?> = .constant(nil), onLevel: ((Double) -> Void)? = nil) -> some View {
-        modifier(TileGesture(onTap: onTap, onHold: onHold, level: level, draft: draft, onLevel: onLevel))
+    func tileGesture(onTap: (() -> Void)?, onHold: (() -> Void)?, level: Double = 0, draft: Binding<Double?> = .constant(nil), onLevel: ((Double) -> Void)? = nil, track: LevelTrack? = nil) -> some View {
+        modifier(TileGesture(onTap: onTap, onHold: onHold, level: level, draft: draft, onLevel: onLevel, track: track))
     }
 
     @ViewBuilder func zoomSource(_ id: String, _ namespace: Namespace.ID?) -> some View {

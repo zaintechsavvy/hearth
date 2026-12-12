@@ -15,6 +15,8 @@ struct Wallpaper: View {
         "blush": ["#0c0809", "#33202a", "#6e4459", "#171013"],
     ]
 
+    private static let lake = UIImage(named: "Lake")
+
     private var still: (top: Color, bottom: Color) {
         let dark = scheme == .dark
         switch background.wallpaper {
@@ -27,16 +29,10 @@ struct Wallpaper: View {
     var body: some View {
         ZStack {
             if background.wallpaper == "lake" {
-                Color.clear.overlay {
-                    Image("Lake").resizable().scaledToFill().blur(radius: 7 + blur, opaque: true)
-                }
-                .clipped()
-                .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
+                BlurredImage(image: Self.lake, radius: 7 + blur)
+                    .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
             } else if background.wallpaper == "photo", let photo {
-                Image(uiImage: photo)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: (background.photo?.blur ?? 0) + blur)
+                BlurredImage(image: photo, radius: (background.photo?.blur ?? 0) + blur)
                     .overlay((scheme == .dark ? Color.black : Color.white).opacity(background.photo?.dim ?? 0))
             } else if let colors = meshColors {
                 MeshGradient(width: 3, height: 3, points: [
@@ -72,6 +68,53 @@ struct Wallpaper: View {
         let value = UInt64(top.dropFirst(), radix: 16) ?? 0
         let luminance = 0.2126 * Double((value >> 16) & 0xff) + 0.7152 * Double((value >> 8) & 0xff) + 0.0722 * Double(value & 0xff)
         return luminance < 140
+    }
+}
+
+/// A photo filling its space, blurred once into a bitmap the size of that space rather than by a live filter, which the
+/// glass over it would make the GPU redo every frame the page scrolls.
+private struct BlurredImage: View {
+    let image: UIImage?
+    let radius: Double
+    @State private var size = CGSize.zero
+    @State private var blurred: UIImage?
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if radius > 0, let blurred {
+                    Image(uiImage: blurred).resizable().scaledToFill()
+                } else if let image {
+                    Image(uiImage: image).resizable().scaledToFill().blur(radius: radius, opaque: true)
+                }
+            }
+            .clipped()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .task(id: [size.width, size.height, radius, Double(image.map { ObjectIdentifier($0).hashValue } ?? 0)]) {
+                guard radius > 0, let image, size.width > 0, size.height > 0 else { return }
+                blurred = Self.blur(image, radius: radius, filling: size)
+            }
+    }
+
+    private static let context = CIContext()
+    private static var cache: [String: UIImage] = [:]
+
+    /// Drawn at one pixel a point, which is plenty once blurred, so the radius in pixels is the radius in points.
+    private static func blur(_ image: UIImage, radius: Double, filling size: CGSize) -> UIImage? {
+        let key = "\(ObjectIdentifier(image).hashValue) \(radius) \(Int(size.width))x\(Int(size.height))"
+        if let cached = cache[key] { return cached }
+        let scale = max(size.width / image.size.width, size.height / image.size.height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let drawn = UIGraphicsImageRenderer(size: CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded()), format: format)
+            .image { _ in image.draw(in: CGRect(origin: .zero, size: CGSize(width: image.size.width * scale, height: image.size.height * scale))) }
+        guard let input = CIImage(image: drawn) else { return nil }
+        let output = input.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: input.extent)
+        guard let cgImage = context.createCGImage(output, from: input.extent) else { return nil }
+        let result = UIImage(cgImage: cgImage)
+        if cache.count > 8 { cache.removeAll() }
+        cache[key] = result
+        return result
     }
 }
 

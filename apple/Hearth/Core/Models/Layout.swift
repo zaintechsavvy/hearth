@@ -322,11 +322,11 @@ enum Placement {
     }
 }
 
-/// Ports `phone.ts`: a phone's arrangement, worked out when drawn and never saved. Tiles keep the order they read on
-/// the four-column grid; narrow ones grow to the next size their kind allows, and lists and cramped sizes take the full width.
+/// A phone's arrangement, worked out when drawn and never saved. Tiles keep the order they read on the four-column grid
+/// and the size chosen for them; lists, cramped sizes and three-column tiles take the full width.
 enum PhoneLayout {
     private static let wider: [String: [TileSize]] = [
-        "1x1": [TileSize(2, 1), TileSize(2, 2)], "1x2": [TileSize(2, 2)], "2x3": [TileSize(4, 3)], "3x3": [TileSize(4, 3), TileSize(4, 2)],
+        "2x3": [TileSize(4, 3)], "3x3": [TileSize(4, 3), TileSize(4, 2)],
     ]
     private static let instead: [String: [String: TileSize]] = [
         "sensor": ["2x2": TileSize(4, 2)], "activity": ["4x2": TileSize(2, 2)], "energy": ["4x2": TileSize(2, 2)],
@@ -336,7 +336,7 @@ enum PhoneLayout {
         "people", "announce", "energy", "wifi",
     ]
     private static let cramped: [String: Set<String>] = [
-        "light": ["2x1"], "leak": ["2x1"], "clock": ["2x2"], "countdown": ["2x2"], "vacuum": ["2x2"], "media_player": ["2x2"],
+        "leak": ["2x1"], "clock": ["2x2"], "countdown": ["2x2"], "vacuum": ["2x2"], "media_player": ["2x2"],
     ]
 
     /// The cells a tile covers on a phone, which can be wider than the template it draws.
