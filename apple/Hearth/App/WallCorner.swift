@@ -14,7 +14,7 @@ struct WallCorner: View {
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
 
-    private static let places: [(String, AppTab)] = [("Home", .home), ("Activity", .activity), ("Automations", .automations), ("Settings", .settings)]
+    private static let places: [(String, AppTab)] = [("Home", .home), ("Activity", .activity), ("Settings", .settings)]
 
     var body: some View {
         Menu {

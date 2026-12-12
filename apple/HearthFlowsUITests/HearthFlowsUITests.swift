@@ -87,13 +87,14 @@ final class HearthFlowsUITests: XCTestCase {
 
     func testSwitchingTabs() {
         let app = launch("-demo", "YES")
-        XCTAssertTrue(tab(app, "Automations").waitForExistence(timeout: 10))
-        tab(app, "Automations").tap()
+        XCTAssertTrue(tab(app, "Settings").waitForExistence(timeout: 10))
+        XCTAssertFalse(tab(app, "Automations").exists)
+        tab(app, "Settings").tap()
+        XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Automations'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["newAutomation"].waitForExistence(timeout: 5))
         tab(app, "Activity").tap()
         XCTAssertFalse(app.buttons["newAutomation"].isHittable)
-        tab(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 5))
         tab(app, "Home").tap()
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 5))
     }
@@ -212,8 +213,9 @@ final class HearthFlowsUITests: XCTestCase {
 
     func testAskHearthFromHome() {
         let app = launch("-demo", "YES")
-        let ask = app.buttons["askHearth"]
-        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
+        let ask = tab(app, "Ask Hearth")
+        XCTAssertTrue(ask.exists)
         XCTAssertFalse(tab(app, "Search").exists)
         ask.tap()
         XCTAssertTrue(app.textFields["Ask Hearth"].waitForExistence(timeout: 5))
@@ -222,11 +224,9 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testCreatingAnAutomation() {
-        let app = launch("-demo", "YES")
-        XCTAssertTrue(tab(app, "Automations").waitForExistence(timeout: 10))
-        tab(app, "Automations").tap()
+        let app = launch("-demo", "YES", "-tab", "automations")
         let new = app.buttons["newAutomation"]
-        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        XCTAssertTrue(new.waitForExistence(timeout: 15))
         new.tap()
         let name = app.textFields["automationName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))

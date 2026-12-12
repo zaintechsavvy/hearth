@@ -2,12 +2,10 @@ import SwiftUI
 
 enum HomeSheet: Identifiable {
     case tile(String)
-    case ask
 
     var id: String {
         switch self {
         case .tile(let id): "tile:\(id)"
-        case .ask: "ask"
         }
     }
 }
@@ -146,20 +144,15 @@ struct HomeView: View {
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
                 guard store.snapshot != nil else { return }
-                if UserDefaults.standard.bool(forKey: "ask") { sheet = .ask }
                 guard let id = launchTile else { return }
                 launchTile = nil
                 open(id)
             }
             .task(id: store.snapshot?.pages.map(\.id)) { await followSchedule() }
             .sheet(item: $sheet) { sheet in
-                Group {
-                    switch sheet {
-                    case .tile(let id): TileSheet(tileId: id, pageId: page?.id)
-                    case .ask: AssistantSheet()
-                    }
+                switch sheet {
+                case .tile(let id): TileSheet(tileId: id, pageId: page?.id).environment(store)
                 }
-                .environment(store)
             }
             .fullScreenCover(item: $expanded) { expanded in
                 if case .tile(let id) = expanded {
@@ -372,12 +365,6 @@ struct HomeView: View {
                         .padding(.horizontal, Space.xxs)
                     }
                     .accessibilityLabel("Page: \(page?.name ?? "")")
-                }
-            }
-            if editor == nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Ask Hearth", systemImage: "sparkles") { sheet = .ask }
-                        .accessibilityIdentifier("askHearth")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
