@@ -57,7 +57,11 @@ struct StateTile: View {
             let inset: CGFloat = large ? 10 : 8
             VStack(alignment: .leading, spacing: large ? 12 : 8) {
                 VStack(alignment: .leading, spacing: large ? 10 : 6) {
-                    TileBadge(symbol: icon, tone: tone, tint: tint, size: large ? 56 : 46)
+                    Image(systemName: icon)
+                        .font(.system(size: large ? 30 : 24, weight: .regular))
+                        .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
+                        .contentTransition(.symbolEffect(.replace))
+                        .padding(.top, 4)
                     Spacer(minLength: 0)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(text)
