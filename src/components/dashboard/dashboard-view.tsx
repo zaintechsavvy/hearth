@@ -52,6 +52,7 @@ import { AnnounceTile } from "./glance/announce-tile";
 import { AppliancesTile } from "./glance/appliances-tile";
 import { EnergyTile } from "./glance/energy-tile";
 import { ActivityTile } from "./glance/activity-tile";
+import { HealthTile } from "./glance/health-tile";
 import { PeopleTile } from "./glance/people-tile";
 import { ChartTile } from "./devices/chart-tile";
 import { LeakTile } from "./devices/leak-tile";
@@ -301,6 +302,12 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
     change([...tiles, ...clipboard.map(tile => ({ ...tile, id: newTileId(), at: undefined }))]);
   };
   /** A linked camera's button: the camera itself in a sheet, or the page chosen for it, scrolled to that camera. */
+  /** A light opens its controls and a reading its history; anything else is brought into view where it has a tile. */
+  const openDevice = (device: Device) => {
+    if (device.kind === "light" && hasControls(device)) setControlling(device.id);
+    else if (device.kind === "sensor" || device.kind === "thermostat") setCharting(device.id);
+    else setFocus(device.id);
+  };
   const openCamera = (cameraId: string, opens: string | undefined) => {
     const target = opens?.startsWith("page:") ? home.pages.find(item => item.id === opens.slice(5)) : undefined;
     if (!target) return setViewing(cameraId);
@@ -515,6 +522,8 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         return <PeopleTile tile={tile} devices={home.devices} now={minuteNow} />;
       case "activity":
         return <ActivityTile tile={tile} devices={home.devices} interactive={interactive} />;
+      case "health":
+        return <HealthTile tile={tile} devices={home.devices} now={minuteNow} interactive={interactive} onOpen={openDevice} />;
       case "announce":
         return <AnnounceTile tile={tile} devices={home.devices} interactive={interactive} onOptions={patch => change(updateTile(tiles, tile.id, { options: { ...tile.options, ...patch } }))} onCommand={send} />;
       case "appliances":

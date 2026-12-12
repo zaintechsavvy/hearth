@@ -19,7 +19,7 @@ const INSTEAD: Partial<Record<TileKind, Partial<Record<TileSize, TileSize>>>> = 
 /** Tiles that are mostly rows of text, which a phone gives the whole width at the height they were given. */
 const LISTS = new Set<TileKind>([
   "activity", "calendar", "reminders", "todo", "timers", "medications", "plants", "packages", "departures", "bins", "appliances", "notes",
-  "people", "announce", "energy", "wifi",
+  "people", "announce", "energy", "wifi", "health",
 ]);
 
 /** Sizes of other kinds that truncate at half a phone's width. */
