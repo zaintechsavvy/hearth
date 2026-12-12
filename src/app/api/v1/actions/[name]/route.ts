@@ -4,6 +4,7 @@ import {
   addReminder, createScene, deleteAutomation, deleteScene, removeReminder, runAutomation, saveAutomation, saveLayout, setAutomationEnabled, setReminderDone,
   snoozeAutomation, updateScene,
 } from "@/lib/actions";
+import { switchLater } from "@/lib/device-timers";
 import { clearNotes, controlTimer, deleteWidgetItem, saveWidgetItem, setDoseTaken, setPackageStatus, waterPlant } from "@/lib/widget-actions";
 import { getHome } from "@/lib/session";
 
@@ -12,7 +13,7 @@ const ACTIONS: Record<string, (...args: never[]) => Promise<{ ok: true; id?: str
   saveWidgetItem, deleteWidgetItem, setDoseTaken, waterPlant, setPackageStatus, controlTimer, clearNotes,
   addReminder, setReminderDone, removeReminder,
   saveAutomation, setAutomationEnabled, snoozeAutomation, deleteAutomation, runAutomation,
-  createScene, updateScene, deleteScene, saveLayout,
+  createScene, updateScene, deleteScene, saveLayout, switchLater,
 };
 
 const body = z.object({ args: z.array(z.unknown()).max(4) });
