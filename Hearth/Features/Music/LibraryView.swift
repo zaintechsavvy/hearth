@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// The home's Spotify: a search, what played lately, the playlists, and the albums, each opening to its songs. A pick
-/// plays on the chosen speaker. `onSpeakers` switches the player's panel to the speakers; without it they push here. `zooms`
+/// The home's music: Spotify, Music Assistant, and each Jellyfin server, one at a time behind a switcher. Each has a
+/// search, the playlists, and the albums, each opening to its songs; Spotify also has what played lately. A Spotify
+/// pick plays on the chosen speaker through Spotify Connect; the others play on the speaker chosen in the toolbar.
+/// `onSpeakers` switches the player's panel to the speakers; without it they push here. `zooms`
 /// opens a collection from its cover, which only the drawer beside the player can do: inside a sheet the zoom cuts.
 struct LibraryView: View {
     let player: Player
@@ -9,6 +11,8 @@ struct LibraryView: View {
     var zooms = false
     let onClose: () -> Void
     @Environment(MusicStore.self) private var music
+    @Environment(HomeStore.self) private var store
+    @State private var picked: String?
     @State private var query = UserDefaults.standard.string(forKey: "librarySearch") ?? ""
     @State private var path = NavigationPath(UserDefaults.standard.string(forKey: "libraryOpen").flatMap(DemoMusic.collection).map { [$0] } ?? [])
     @Namespace private var zoom
@@ -16,17 +20,25 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if music.linked {
+                if music.linked || music.source.kind != .spotify {
                     LibraryHome(player: player, query: $query, zoom: zoom, onPlay: play)
                 } else {
-                    ContentUnavailableView("Connect Spotify", systemImage: "music.note.list", description: Text("Connect Spotify in Hearth's settings on the web to play your library here."))
+                    ContentUnavailableView {
+                        Label("Connect Spotify", systemImage: "music.note.list")
+                    } description: {
+                        Text("Connect Spotify in Hearth's settings on the web to play your library here.")
+                    } actions: {
+                        ForEach(music.sources.dropFirst()) { source in
+                            Button("Open \(source.name)") { withAnimation(.calm) { music.choose(source) } }
+                        }
+                    }
                 }
             }
             .navigationTitle("Library")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(role: .close, action: onClose) }
-                ToolbarItem(placement: .topBarTrailing) { speakerButton }
+                ToolbarItem(placement: .topBarTrailing) { if music.source.kind == .spotify { speakerButton } else { targetMenu } }
             }
             .navigationDestination(for: MediaItem.self) { item in
                 CollectionView(item: item, player: player, zoom: zoom, onPlay: play)
@@ -75,9 +87,42 @@ struct LibraryView: View {
         .accessibilityLabel("Playing on \(place). Choose where it plays")
     }
 
+    private var target: Player? {
+        let devices = store.snapshot?.devices ?? []
+        let source = music.source
+        return source.speakers(devices).first { $0.id == picked } ?? source.target(for: player, devices: devices)
+    }
+
+    /// Where a Music Assistant or Jellyfin pick plays, chosen from the speakers the library can play on.
+    private var targetMenu: some View {
+        let speakers = music.source.speakers(store.snapshot?.devices ?? [])
+        let place = target?.name ?? "Choose a speaker"
+        return Menu {
+            Picker("Play on", selection: Binding(get: { target?.id }, set: { picked = $0 })) {
+                ForEach(speakers, id: \.id) { speaker in
+                    Label(speaker.name, systemImage: "hifispeaker").tag(Optional(speaker.id))
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "hifispeaker")
+                Text(place).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 6)
+            .frame(maxWidth: 220)
+        }
+        .disabled(speakers.isEmpty)
+        .accessibilityLabel("Playing on \(place). Choose where it plays")
+    }
+
     private func play(_ item: MediaItem, _ shuffle: Bool) {
         Haptics.tap()
-        music.play(item, on: player, shuffle: shuffle, key: "library")
+        let source = music.source
+        guard source.kind != .spotify else { return music.play(item, on: player, shuffle: shuffle, key: "library") }
+        guard let target else { return Haptics.error() }
+        music.play(item, from: source, on: target, shuffle: shuffle, key: "library")
     }
 }
 
@@ -87,18 +132,44 @@ private struct LibraryHome: View {
     @Binding var query: String
     let zoom: Namespace.ID
     let onPlay: PlayItem
+    @Environment(MusicStore.self) private var music
     @FocusState private var searching: Bool
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
+    private var sourceChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(music.sources) { source in
+                    let on = source.id == music.source.id
+                    Button { withAnimation(.calm) { music.choose(source) } } label: {
+                        Text(source.name)
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 14)
+                            .frame(height: 34)
+                            .foregroundStyle(on ? Color(uiColor: .systemBackground) : .primary)
+                            .background(on ? Color(uiColor: .label) : Color.primary.opacity(0.07), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -20)
+        .accessibilityLabel("Library")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
+                if music.sources.count > 1 { sourceChips }
                 if trimmed.isEmpty {
-                    RecentSection(player: player, zoom: zoom, onPlay: onPlay)
-                    BrowseSections(zoom: zoom, onPlay: onPlay)
+                    if music.source.kind == .spotify { RecentSection(player: player, zoom: zoom, onPlay: onPlay) }
+                    BrowseSections(zoom: zoom, onPlay: onPlay).id(music.source.id)
                 } else {
-                    SearchResults(query: trimmed, player: player, zoom: zoom, onPlay: onPlay)
+                    SearchResults(query: trimmed, player: player, zoom: zoom, onPlay: onPlay).id(music.source.id)
                 }
             }
             .padding(.horizontal, 20)
@@ -113,6 +184,7 @@ private struct LibraryHome: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.body.weight(.medium)).foregroundStyle(.secondary)
             TextField("What do you want to play?", text: $query)
+                .accessibilityLabel("Search \(music.source.name)")
                 .focused($searching)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -170,15 +242,17 @@ private struct BrowseSections: View {
     @Environment(MusicStore.self) private var music
     @State private var playlists: [MediaItem]?
     @State private var albums: [MediaItem]?
+    @State private var artists: [MediaItem]?
     @State private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
             if failed {
-                LibraryNote(title: "Your library did not open", text: "Spotify did not answer just now.", symbol: "exclamationmark.triangle") { failed = false }
+                LibraryNote(title: "Your library did not open", text: "\(music.source.name) did not answer just now.", symbol: "exclamationmark.triangle") { failed = false }
             } else {
                 section("Playlists", playlists, empty: "No playlists yet.")
                 section("Albums", albums, empty: "No saved albums yet.")
+                if let artists { section("Artists", artists, empty: "No artists yet.") }
             }
         }
         .task(id: failed) {
@@ -202,8 +276,10 @@ private struct BrowseSections: View {
         do {
             let top = try await music.browse(nil)
             let folder = top.items.first { $0.isFolder && $0.media.id == "hearth:albums" }
+            let artistFolder = top.items.first { $0.isFolder && $0.media.id == "hearth:artists" }
             playlists = top.items.filter { !$0.isFolder && $0.kind != "other" }
             albums = if let folder { try await music.browse(folder.media).items } else { [] }
+            artists = if let artistFolder { try await music.browse(artistFolder.media).items } else { nil }
         } catch is CancellationError {
         } catch {
             failed = true
