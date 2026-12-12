@@ -4,7 +4,8 @@ import SwiftUI
 struct Wallpaper: View {
     let background: SyncedBackground
     let photo: UIImage?
-    /// Softens a photo further, as Settings does to set its rows on a wash; presets and gradients are already soft.
+    /// Softens a photo further, as Settings does to set its rows on a wash; presets and gradients are already soft. Lake is
+    /// always blurred by `lakeBlur`, or by this where it is more, and has no blur of its own to change.
     var blur: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
 
@@ -16,6 +17,7 @@ struct Wallpaper: View {
     ]
 
     private static let lake = UIImage(named: "Lake")
+    private static let lakeBlur: CGFloat = 24
 
     private var still: (top: Color, bottom: Color) {
         let dark = scheme == .dark
@@ -29,7 +31,7 @@ struct Wallpaper: View {
     var body: some View {
         ZStack {
             if background.wallpaper == "lake" {
-                BlurredImage(image: Self.lake, radius: 7 + blur)
+                BlurredImage(image: Self.lake, radius: max(Self.lakeBlur, blur))
                     .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
             } else if background.wallpaper == "photo", let photo {
                 BlurredImage(image: photo, radius: (background.photo?.blur ?? 0) + blur)
