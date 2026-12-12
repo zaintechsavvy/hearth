@@ -19,7 +19,11 @@ final class ThermostatUITests: XCTestCase {
     }
 
     private var tile: XCUIElement { app.descendants(matching: .any).matching(identifier: "tile-thermostat").firstMatch }
-    private var dial: XCUIElement { app.descendants(matching: .any).matching(identifier: "thermostat-dial").firstMatch }
+    /// The first dial on screen: on an iPad the dashboard's later pages sit off to the right.
+    private var dial: XCUIElement {
+        let dials = app.descendants(matching: .any).matching(identifier: "thermostat-dial")
+        return dials.allElementsBoundByIndex.first { app.frame.contains($0.frame) } ?? dials.firstMatch
+    }
     private var close: XCUIElement { app.buttons["thermostat-close"] }
 
     private func snap(_ name: String) {

@@ -228,6 +228,7 @@ struct HomeView: View {
                 grid
                     .frame(width: editor == nil ? nil : gridWidth)
                     .padding(.horizontal, side)
+                    .background { if editor != nil { Color.clear.contentShape(.rect).onTapGesture { finishEditing() }.accessibilityHidden(true) } }
             }
             .scrollTargetBehavior(.paging)
             .scrollDisabled(lock.locked || editor != nil)
