@@ -46,7 +46,6 @@ struct AssistantSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .background { Settled { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } } }
-        .presentationCompactAdaptation(.fullScreenCover)
         .presentationBackground(.clear)
         .task {
             if OnDeviceAssistant.available {
