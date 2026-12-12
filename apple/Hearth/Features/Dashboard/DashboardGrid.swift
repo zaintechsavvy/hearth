@@ -122,6 +122,19 @@ struct DashboardGrid: View {
             }
             .scrollTargetLayout()
         }
+        .overlay {
+            if let editor {
+                GridLayout(metrics: metrics, paging: paging, pages: starts.count) {
+                    ForEach(shown) { tile in
+                        let at = cells[tile.id] ?? Cell(column: 0, row: 0)
+                        TileCorner(tile: tile, editor: editor)
+                            .layoutValue(key: GridCell.self, value: local(at))
+                            .layoutValue(key: GridPage.self, value: page(at))
+                            .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
+                    }
+                }
+            }
+        }
         .environment(\.tilesEditing, editor != nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(Tiles.spring, value: tiles)
