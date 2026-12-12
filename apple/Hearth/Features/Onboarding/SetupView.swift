@@ -1,34 +1,24 @@
 import SwiftUI
 
-/// The first run once signed in, one step at a time: pointing to Connections when the home has none, then a template once
-/// a connection leaves the dashboard empty. `-welcome YES` starts it over any home, `-welcome template` on the template step.
+/// The first run once signed in: a short guide to connecting the home when it has no connection, with a template a tap
+/// away, or the templates alone once a connection leaves the dashboard empty. `-welcome YES` starts the guide over any
+/// home, `-welcome template` the templates.
 struct SetupView: View {
-    enum Step { case connect, template }
+    enum Step { case guide, template }
 
     var onDone: () -> Void = {}
     @Environment(HomeStore.self) private var store
     @State private var step: Step?
-    @State private var steps: [Step] = []
+    @State private var guided = false
     @State private var model: SettingsModel?
 
     var body: some View {
-        VStack(spacing: Space.l) {
-            if steps.count > 1, let step {
-                HStack(spacing: 6) {
-                    ForEach(steps, id: \.self) { Capsule().fill(.primary.opacity($0 == step ? 0.7 : 0.2)).frame(width: $0 == step ? 18 : 6, height: 6) }
-                }
-                .onBackground()
-                .accessibilityElement()
-                .accessibilityLabel("Step \((steps.firstIndex(of: step) ?? 0) + 1) of \(steps.count)")
+        ZStack {
+            switch step {
+            case .guide?: GuideStep(model: model, template: { step = .template }) { finish() }.transition(.opacity)
+            case .template?: TemplateStep { if guided { step = .guide } else { finish() } }.transition(.opacity)
+            case nil: EmptyView()
             }
-            Group {
-                switch step {
-                case .connect?: ConnectStep(model: model) { finish(.connect) }
-                case .template?: TemplateStep { finish(.template) }
-                case nil: EmptyView()
-                }
-            }
-            .transition(.opacity)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Space.xl)
@@ -38,22 +28,14 @@ struct SetupView: View {
             guard step == nil else { return }
             model = model ?? SettingsModel(store: store)
             let launch = UserDefaults.standard.string(forKey: "welcome")
-            let connect = launch != "template" && (launch == "YES" || store.snapshot?.integrations.isEmpty != false)
-            steps = connect ? [.connect] : launch == "template" || layoutEmpty ? [.template] : []
-            step = steps.first ?? .connect
+            guided = launch == "YES" || launch != "template" && store.snapshot?.integrations.isEmpty != false
+            step = guided ? .guide : .template
         }
     }
 
-    private var layoutEmpty: Bool { store.snapshot?.pages.first?.layout.isEmpty != false }
-
-    private func finish(_ done: Step) {
-        if done == .connect, store.snapshot?.integrations.isEmpty == false, layoutEmpty {
-            if !steps.contains(.template) { steps.append(.template) }
-            step = .template
-        } else {
-            Haptics.success()
-            onDone()
-        }
+    private func finish() {
+        Haptics.success()
+        onDone()
     }
 }
 
@@ -78,39 +60,65 @@ private struct SetupCard<Content: View>: View {
     }
 }
 
-/// Where connections live in Settings, with that page a tap away. Adding one there finishes the step.
-private struct ConnectStep: View {
+/// The few things that set up a home, each a line with the button that does it, ticked once done. Any can be skipped.
+private struct GuideStep: View {
     let model: SettingsModel?
+    let template: () -> Void
     let done: () -> Void
     @Environment(HomeStore.self) private var store
-    @State private var open = false
+    @State private var open: SettingsSection?
 
     private var connected: Bool { store.snapshot?.integrations.isEmpty == false }
+    private var appleHome: Bool { HomeKitDevices.shared.enabled }
+    private var laidOut: Bool { store.snapshot?.pages.first?.layout.isEmpty == false }
 
     var body: some View {
-        SetupCard(title: "Connect your home", detail: "Hearth shows the devices your Home Assistant or Matter server already knows.") {
-            VStack(spacing: 10) {
-                Button { Haptics.tap(); open = true } label: { Text("Open Connections").onboardingButton() }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("setupConnections")
-                Button { Haptics.tap(); done() } label: {
-                    Text(connected ? "Done" : "Skip for now").font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 50)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier("setupSkip")
+        SetupCard(title: "Connect your home", detail: "Three steps to get started. Skip any you don't need.") {
+            VStack(spacing: Space.m) {
+                row(1, "Connect Home Assistant or a Matter server", button: "Connect", done: connected, id: "setupConnections") { open = .connections }
+                row(2, "Add Apple Home devices, if you have any", button: "Add", done: appleHome, id: "setupAppleHome") { open = .cameras }
+                row(3, "Pick a starting template", button: "Choose", done: laidOut, id: "setupTemplate", action: template)
             }
+            Button { Haptics.tap(); done() } label: {
+                Text(connected ? "Done" : "Skip for now").font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .accessibilityIdentifier("setupSkip")
         }
-        .sheet(isPresented: $open, onDismiss: { if connected { done() } }) {
+        .sheet(item: $open) { section in
             if let model {
                 NavigationStack {
-                    SettingsDetail(section: .connections)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { open = false } } }
+                    SettingsDetail(section: section)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { open = nil } } }
                 }
                 .environment(model)
                 .task { await model.load() }
             }
         }
+    }
+
+    private func row(_ number: Int, _ line: String, button: String, done: Bool, id: String, action: @escaping () -> Void) -> some View {
+        HStack(spacing: Space.s) {
+            ZStack {
+                Circle().fill(done ? Color(uiColor: .label) : Color.primary.opacity(0.08))
+                if done {
+                    Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color(uiColor: .systemBackground)).transition(.opacity)
+                } else {
+                    Text("\(number)").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).transition(.opacity)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .animation(.smooth(duration: 0.3), value: done)
+            Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Button(button) { Haptics.tap(); action() }
+                .font(.subheadline.weight(.medium))
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier(id)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityValue(done ? "Done" : "")
     }
 }
 

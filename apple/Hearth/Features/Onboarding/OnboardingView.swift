@@ -29,14 +29,14 @@ struct OnboardingView: View {
     }
 }
 
-/// The Appearance presets on glass over the background they choose, which stays on this device until signing in saves it.
+/// Three of the Appearance presets on glass over the background they choose, which stays on this device until signing in saves it.
 private struct BackgroundStep: View {
     let done: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let options = BackgroundOption.choices(dark: scheme == .dark).filter { $0.gradient == nil }
+        let options = BackgroundOption.choices(dark: scheme == .dark).filter { ["lake", "studio", "slate"].contains($0.id) }
         VStack(spacing: Space.l) {
             Spacer(minLength: 0)
             VStack(spacing: Space.xs) {
@@ -45,18 +45,13 @@ private struct BackgroundStep: View {
             }
             .multilineTextAlignment(.center)
             .onBackground()
-            let row = options.count == 4 ? 2 : 3
-            VStack(spacing: Space.m) {
-                ForEach(Array(stride(from: 0, to: options.count, by: row)), id: \.self) { start in
-                    HStack(spacing: Space.s) {
-                        ForEach(options[start..<min(start + row, options.count)]) { option in
-                            Button { app.pick(option) } label: {
-                                Thumbnail(name: option.name, selected: option.matches(app.background)) { BackgroundPreview(background: option.background) }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(option.matches(app.background) ? .isSelected : [])
-                        }
+            HStack(spacing: Space.s) {
+                ForEach(options) { option in
+                    Button { app.pick(option) } label: {
+                        Thumbnail(name: option.name, selected: option.matches(app.background)) { BackgroundPreview(background: option.background) }
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(option.matches(app.background) ? .isSelected : [])
                 }
             }
             .padding(Space.l)
