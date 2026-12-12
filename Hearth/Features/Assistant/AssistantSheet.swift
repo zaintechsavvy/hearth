@@ -79,7 +79,7 @@ struct AssistantSheet: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(Self.greeting).font(.headline)
+            Text(Self.greeting).font(.subheadline).foregroundStyle(.secondary)
             Spacer()
             Button("Close", systemImage: "xmark", action: close)
                 .labelStyle(.iconOnly)
