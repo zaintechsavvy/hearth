@@ -383,9 +383,7 @@ struct HomeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if editor != nil {
                     Button("Done") { finishEditing() }
-                        .buttonStyle(.glassProminent)
-                        .tint(.primary)
-                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .fontWeight(.semibold)
                 } else {
                     Button("Edit") { startEditing() }
                 }
@@ -451,7 +449,7 @@ struct EditActions: View {
                     Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
                 }
-                if let done { Button("Done", action: done).buttonStyle(.glassProminent).tint(.primary).foregroundStyle(Color(uiColor: .systemBackground)) }
+                if let done { Button("Done", action: done).fontWeight(.semibold).buttonStyle(.glass) }
             }
             .font(.subheadline.weight(.medium))
         }
