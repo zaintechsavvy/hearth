@@ -3,6 +3,7 @@
 import useSWRInfinite from "swr/infinite";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import type { MediaItem } from "@/lib/integrations/types";
+import { sourceBase, type LibrarySource } from "@/lib/music/sources";
 import type { SearchResult, SearchType } from "@/lib/spotify/items";
 import { fetchJson } from "./media-hooks";
 import { MediaItems } from "./media-items";
@@ -12,14 +13,14 @@ import tile from "./media-tile.module.css";
 
 const NOUNS: Record<SearchType, string> = { track: "songs", artist: "artists", album: "albums", playlist: "playlists" };
 
-/** One kind of result, a page of Spotify's at a time. */
-export function SearchList({ query, type, device, disabled, onOpen, onPlay }: {
-  query: string; type: SearchType; device: MediaPlayerDevice; disabled: boolean; onOpen: (item: MediaItem) => void; onPlay: (item: MediaItem) => void;
+/** One kind of result, a page at a time where the library pages its search. */
+export function SearchList({ source, query, type, device, disabled, onOpen, onPlay }: {
+  source: LibrarySource; query: string; type: SearchType; device: MediaPlayerDevice; disabled: boolean; onOpen: (item: MediaItem) => void; onPlay: (item: MediaItem) => void;
 }) {
   const key = (index: number, previous: SearchResult | null) => !query || (previous && previous.next[type] == null) ? null
-    : `/api/spotify/search?${new URLSearchParams({ q: query, type, offset: String(previous?.next[type] ?? 0) })}`;
+    : `${sourceBase(source)}/search?${new URLSearchParams({ q: query, type, offset: String(previous?.next[type] ?? 0) })}`;
   const { data, error, size, setSize, mutate, isValidating } = useSWRInfinite<SearchResult>(key, fetchJson, { revalidateOnFocus: false, revalidateFirstPage: false });
-  if (error && !data?.length) return <SearchMessage title="Search did not work" text={error.message || "Spotify did not answer just now."} onRetry={() => void mutate()} />;
+  if (error && !data?.length) return <SearchMessage title="Search did not work" text={error.message || `${source.name} did not answer just now.`} onRetry={() => void mutate()} />;
   if (!data) {
     return type === "track"
       ? <div className={tile.rows} role="status" aria-label="Searching">{[0, 1, 2, 3, 4].map(index => <span key={index} className={tile.skeletonRow} />)}</div>

@@ -3,6 +3,7 @@
 import useSWR from "swr";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import type { MediaItem } from "@/lib/integrations/types";
+import { sourceBase, type LibrarySource } from "@/lib/music/sources";
 import type { SearchResult, SearchType } from "@/lib/spotify/items";
 import { fetchJson } from "./media-hooks";
 import { MediaItems } from "./media-items";
@@ -16,11 +17,11 @@ import styles from "./library.module.css";
 const SHELVES = [["artist", "Artists"], ["album", "Albums"], ["playlist", "Playlists"]] as const;
 
 /** Every kind of result at once: the top result beside the first songs, then a row each of artists, albums, and playlists. */
-export function SearchOverview({ query, device, disabled, onType, onOpen, onPlay }: {
-  query: string; device: MediaPlayerDevice; disabled: boolean; onType: (type: SearchType) => void; onOpen: (item: MediaItem) => void; onPlay: (item: MediaItem) => void;
+export function SearchOverview({ source, query, device, disabled, onType, onOpen, onPlay }: {
+  source: LibrarySource; query: string; device: MediaPlayerDevice; disabled: boolean; onType: (type: SearchType) => void; onOpen: (item: MediaItem) => void; onPlay: (item: MediaItem) => void;
 }) {
-  const { data, error, mutate, isLoading } = useSWR<SearchResult>(query ? `/api/spotify/search?${new URLSearchParams({ q: query })}` : null, fetchJson, { revalidateOnFocus: false, keepPreviousData: true });
-  if (error && !data) return <SearchMessage title="Search did not work" text={error.message || "Spotify did not answer just now."} onRetry={() => void mutate()} />;
+  const { data, error, mutate, isLoading } = useSWR<SearchResult>(query ? `${sourceBase(source)}/search?${new URLSearchParams({ q: query })}` : null, fetchJson, { revalidateOnFocus: false, keepPreviousData: true });
+  if (error && !data) return <SearchMessage title="Search did not work" text={error.message || `${source.name} did not answer just now.`} onRetry={() => void mutate()} />;
   if (!data) return <SearchSkeleton />;
   const { top, sections, next } = data;
   const tracks = sections.track ?? [];

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Every speaker in the home as this player can reach it: its own outputs, speakers it groups with, and the rest, which
 /// take the music over or, for Spotify, have Spotify moved to them, waking an idle Google speaker or asking for it by
-/// voice. A star marks the speakers someone listens on, and music tiles then show only what plays on one of those.
+/// voice. A group's volume sits under its speakers, all at once and per speaker. A star marks the speakers someone listens on, and music tiles then show only what plays on one of those.
 struct SpeakerPicker: View {
     let player: Player
     @Environment(HomeStore.self) private var store
@@ -21,6 +21,7 @@ struct SpeakerPicker: View {
                 LibraryNote(title: "No other speakers yet", text: "Speakers added to this home show up here.", symbol: "hifispeaker")
             }
             group(current.group.count > 1 ? "Playing together" : "Playing on", playing, current: current, active: true)
+            if current.group.count > 1 { GroupVolume(player: current) }
             group("Other speakers", others, current: current)
             if !music.favourites.isEmpty {
                 Label("Music shows only what plays on starred speakers.", systemImage: "star.fill")
