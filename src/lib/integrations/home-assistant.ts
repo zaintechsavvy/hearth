@@ -117,6 +117,7 @@ export function mapHassState(integrationId: string, entity: HassState, unit: Tem
     room,
     available: entity.state !== "unavailable",
     ...(entity.last_changed ? { changedAt: entity.last_changed } : {}),
+    ...(num(attributes.battery_level) !== null ? { battery: num(attributes.battery_level) } : {}),
   };
   const on = entity.state === "on";
   const features = num(attributes.supported_features) ?? 0;
