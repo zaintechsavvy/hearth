@@ -61,14 +61,13 @@ struct ProgressRail: View {
     var tint: Color = .primary
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: player.playing ? 1 : 60)) { context in
+        TimelineView(.periodic(from: .now, by: player.playing ? 0.25 : 60)) { context in
             let fraction = player.duration.flatMap { duration in player.livePosition(at: context.date).map { duration > 0 ? $0 / duration : 0 } } ?? 0
             GeometryReader { proxy in
                 Capsule().fill(tint.opacity(0.15))
                     .overlay(alignment: .leading) { Capsule().fill(tint.opacity(0.75)).frame(width: proxy.size.width * min(1, max(0, fraction))) }
             }
             .frame(height: 3)
-            .animation(.linear(duration: 1), value: fraction)
         }
         .accessibilityHidden(true)
     }
