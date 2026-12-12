@@ -202,9 +202,8 @@ private struct BrowseSections: View {
         do {
             let top = try await music.browse(nil)
             let folder = top.items.first { $0.isFolder && $0.media.id == "hearth:albums" }
-            withAnimation(.calm) { playlists = top.items.filter { !$0.isFolder && $0.kind != "other" } }
-            let saved = if let folder { try await music.browse(folder.media).items } else { [MediaItem]() }
-            withAnimation(.calm) { albums = saved }
+            playlists = top.items.filter { !$0.isFolder && $0.kind != "other" }
+            albums = if let folder { try await music.browse(folder.media).items } else { [] }
         } catch is CancellationError {
         } catch {
             failed = true

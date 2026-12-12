@@ -140,7 +140,9 @@ struct CardGrid: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
+            withTransaction(Transaction(animation: nil)) { width = new }
+        }
     }
 
     private static func columns(_ count: Int, width: CGFloat) -> Int? {
@@ -277,8 +279,9 @@ private struct Breathing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .foregroundStyle(Color.primary.opacity(dim ? 0.05 : 0.1))
-            .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever()) { dim = true } }
+            .foregroundStyle(Color.primary.opacity(0.1))
+            .animation(.easeInOut(duration: 1.1).repeatForever()) { $0.opacity(dim ? 0.5 : 1) }
+            .onAppear { dim = true }
     }
 }
 
