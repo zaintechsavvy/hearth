@@ -245,7 +245,7 @@ struct LoadingCards: View {
                 .frame(width: width)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .breathing()
         .accessibilityLabel("Loading")
