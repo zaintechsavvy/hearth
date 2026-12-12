@@ -1,26 +1,26 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers, aloud too when asked aloud, and says
-/// what it changed. Plain
-/// commands act at once; Apple's on-device model answers the rest where Apple Intelligence is ready, otherwise the
-/// server's assistant, or the demo's.
+/// Ask Hearth in words, typed or spoken and transcribed on the device; it answers and says what it changed.
 struct AssistantSheet: View {
+    let local: OnDeviceAssistant
     let onClose: () -> Void
     @Environment(HomeStore.self) private var store
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
+    @State private var serverFirst = false
     @State private var turns: [Turn] = []
     @State private var text = ""
     @State private var thinking = false
     @State private var error: String?
-    @State private var local: OnDeviceAssistant?
     @State private var voice = VoiceInput()
-    @State private var speaker = VoiceReply()
     @State private var shown = false
     @State private var pull: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The floating tab bar's and its accessory's side inset on iPhone, so the panel shares their edges.
+    private static let barInset: CGFloat = 21
 
     private struct Turn: Identifiable {
         let id = UUID()
@@ -33,14 +33,14 @@ struct AssistantSheet: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
-                Color.black.opacity(shown ? 0.42 : 0)
+                Color.clear
                     .ignoresSafeArea()
                     .contentShape(.rect)
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)
                 panel(messagesHeight: max(0, proxy.size.height - 190))
                     .frame(maxWidth: 560)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, Self.barInset)
                     .padding(.bottom, 8)
                     .offset(y: pull)
                     .opacity(shown ? 1 : 0)
@@ -50,13 +50,14 @@ struct AssistantSheet: View {
         }
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
-            let assistant = OnDeviceAssistant(store: store)
-            local = assistant
-            if OnDeviceAssistant.available {
-                assistant.prewarm()
-                status = AssistantStatus(configured: true, label: "On device")
-            } else {
-                do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
+            local.prewarm()
+            if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
+            do {
+                let server = try await store.assistantStatus()
+                serverFirst = server.configured && !store.isDemo
+                if !OnDeviceAssistant.available { status = server }
+            } catch {
+                if !OnDeviceAssistant.available { self.error = error.localizedDescription }
             }
         }
     }
@@ -81,7 +82,7 @@ struct AssistantSheet: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(Self.greeting).font(.headline)
+            Text(Self.greeting).font(.subheadline).foregroundStyle(.secondary)
             Spacer()
             Button("Close", systemImage: "xmark", action: close)
                 .labelStyle(.iconOnly)
@@ -108,17 +109,17 @@ struct AssistantSheet: View {
                     if status?.configured == false {
                         ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
                     }
-                    ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
+                    ForEach(turns) { turn in bubble(turn).id(turn.id).transition(turn.role == "user" ? Motion.arrive : .opacity) }
                     if thinking, turns.last?.role == "user" {
                         HStack(spacing: 8) {
                             ThinkingOrb(size: 32)
-                            Text(local?.doing ?? "One moment…")
+                            Text(local.doing ?? "One moment…")
                                 .foregroundStyle(.secondary)
                                 .contentTransition(.opacity)
-                                .animation(Motion.fade, value: local?.doing)
+                                .animation(Motion.fade, value: local.doing)
                         }
                         .id("thinking")
-                        .transition(.opacity)
+                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
                     }
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
@@ -148,16 +149,19 @@ struct AssistantSheet: View {
                     .onChange(of: text) { _, value in if value.contains("\n") { send() } }
                     .opacity(voice.listening ? 0 : 1)
                 if voice.listening {
-                    Text(voice.transcript.isEmpty ? "Listening…" : voice.transcript)
-                        .foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
-                        .lineLimit(4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                        .onTapGesture {
-                            voice.cancel()
-                            focused = true
-                        }
-                        .transition(.opacity)
+                    ZStack(alignment: .topLeading) {
+                        Text("Listening…").foregroundStyle(.secondary).opacity(voice.transcript.isEmpty ? 1 : 0)
+                        RevealText(text: voice.transcript)
+                    }
+                    .animation(Motion.fade, value: voice.transcript.isEmpty)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        voice.cancel()
+                        focused = true
+                    }
+                    .transition(.opacity)
                 }
             }
             .animation(Motion.fade, value: voice.listening)
@@ -173,19 +177,16 @@ struct AssistantSheet: View {
     private func close() {
         focused = false
         voice.cancel()
-        speaker.stop()
         withAnimation(Motion.fade) { shown = false } completion: { onClose() }
     }
 
-    /// The microphone while the field is empty, send once there is text, and stop while it listens or speaks.
+    /// The microphone while the field is empty, send once there is text, and stop while it listens.
     @ViewBuilder private var trailingButton: some View {
         let typed = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         Group {
             if voice.listening {
                 round("Stop listening", "waveform", prominent: true) { voice.transcript.isEmpty ? voice.cancel() : voice.send() }
                     .symbolEffect(.variableColor.iterative, isActive: !voice.transcript.isEmpty)
-            } else if speaker.speaking, !typed {
-                round("Stop speaking", "stop.fill", prominent: false) { speaker.stop() }
             } else if typed {
                 round("Send", "arrow.up", prominent: !thinking) { send() }.disabled(thinking)
             } else {
@@ -208,7 +209,6 @@ struct AssistantSheet: View {
     }
 
     private func listen() {
-        speaker.stop()
         focused = false
         error = nil
         Haptics.press()
@@ -259,7 +259,9 @@ struct AssistantSheet: View {
         Task { text = "" }
     }
 
-    /// Sends what was typed, or `spoken`, whose answer is then said aloud.
+    /// Sends what was typed, or `spoken`. Plain commands and questions about the home's state are answered on this
+    /// device; anything open-ended goes to the server's assistant when it has one, since it runs a larger model, unless
+    /// it names an Apple Home device the server cannot see. Apple's on-device model answers otherwise, or when the server cannot.
     private func send(_ spoken: String? = nil) {
         let question = (spoken ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !thinking else { return }
@@ -272,17 +274,18 @@ struct AssistantSheet: View {
         Task {
             defer { thinking = false }
             do {
-                if let local, let answer = try await local.ask(question, partial: { partial in
-                        if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
-                    }) {
-                    if turns.last?.role != "assistant" { turns.append(Turn(role: "assistant", text: answer.text)) }
-                    turns[turns.count - 1].actions = answer.actions
-                    turns[turns.count - 1].confirmations = answer.confirmations
+                if let answer = await local.quick(question) {
+                    show(answer)
+                } else if serverFirst && !local.namesAppleHome(question) || !OnDeviceAssistant.available {
+                    do {
+                        let reply = try await store.ask(history)
+                        turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                    } catch where OnDeviceAssistant.available {
+                        try await think(question)
+                    }
                 } else {
-                    let reply = try await store.ask(history)
-                    turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                    try await think(question)
                 }
-                if spoken != nil, let reply = turns.last?.text { speaker.say(reply) }
                 Haptics.success()
             } catch {
                 Haptics.error()
@@ -290,9 +293,21 @@ struct AssistantSheet: View {
             }
         }
     }
+
+    private func think(_ question: String) async throws {
+        show(try await local.think(question) { partial in
+            if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
+        })
+    }
+
+    private func show(_ answer: OnDeviceAssistant.Answer) {
+        if turns.last?.role == "assistant" { turns[turns.count - 1].text = answer.text } else { turns.append(Turn(role: "assistant", text: answer.text)) }
+        turns[turns.count - 1].actions = answer.actions
+        turns[turns.count - 1].confirmations = answer.confirmations
+    }
 }
 
-/// A reply that fades in word by word, each with a short blur, as it streams or arrives whole.
+/// A reply or a live transcript that fades in word by word, each with a short blur, as it streams or arrives whole.
 private struct RevealText: View {
     let text: String
     @State private var arrivals: [Date] = []
@@ -315,6 +330,7 @@ private struct RevealText: View {
             }
         }
         .onChange(of: words.count, initial: true) { _, count in
+            if count < arrivals.count { arrivals.removeLast(arrivals.count - count) }
             guard count > arrivals.count else { return }
             if reduceMotion { arrivals += Array(repeating: .distantPast, count: count - arrivals.count); return }
             var next = max(Date(), (arrivals.last ?? .distantPast).addingTimeInterval(Self.stagger))

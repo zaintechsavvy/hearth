@@ -1,7 +1,8 @@
 import AVFoundation
 import Speech
 
-/// Ask Hearth's microphone: transcribes on this device as the person speaks, and hands the question over once they pause.
+/// Ask Hearth's microphone: transcribes on this device as the person speaks, and hands over the recognizer's final
+/// transcript once they have been quiet for two seconds after saying something.
 @MainActor @Observable
 final class VoiceInput {
     enum Failure: LocalizedError {
@@ -16,86 +17,157 @@ final class VoiceInput {
         }
     }
 
-    private static let pause: TimeInterval = 1.2
-    private static let patience: TimeInterval = 8
+    private static let pause: Duration = .seconds(2)
+    private static let patience: Duration = .seconds(8)
+    private static let settle: Duration = .milliseconds(1500)
 
     private(set) var transcript = ""
     private(set) var listening = false
     @ObservationIgnored private var recorder: Recorder?
-    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-    @ObservationIgnored private var heard = Date()
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var teardown: Task<Void, Never>?
+    @ObservationIgnored private var heard = ContinuousClock.now
     @ObservationIgnored private var done: ((String) -> Void)?
+    @ObservationIgnored private var ending = false
 
     func listen(_ done: @escaping (String) -> Void) async throws {
         guard !listening else { return }
+        await teardown?.value
+        guard !listening else { return }
         guard await AVAudioApplication.requestRecordPermission() else { throw Failure.microphone }
-        try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker])
-        try AVAudioSession.sharedInstance().setActive(true)
         let recorder = Recorder()
         self.recorder = recorder
         self.done = done
         transcript = ""
-        heard = Date()
+        ending = false
         listening = true
         let results: AsyncThrowingStream<String, any Error>
-        do { results = try await recorder.start() } catch { finish(sending: false); throw error }
-        guard listening, self.recorder === recorder else { return recorder.stop() }
-        let started = Date()
-        tasks = [
-            Task {
-                do {
-                    for try await text in results where text != transcript {
-                        transcript = text
-                        heard = Date()
-                    }
-                } catch {}
-                finish(sending: true)
-            },
-            Task {
-                while !Task.isCancelled, listening {
-                    try? await Task.sleep(for: .milliseconds(200))
-                    let quiet = Date().timeIntervalSince(heard)
-                    if transcript.isEmpty ? Date().timeIntervalSince(started) > Self.patience : quiet > Self.pause { finish(sending: true) }
+        do {
+            results = try await recorder.start()
+        } catch {
+            if self.recorder === recorder { release(recorder) }
+            throw error
+        }
+        guard listening, !ending, self.recorder === recorder else { return await recorder.stop() }
+        heard = .now
+        let started = ContinuousClock.now
+        reading = Task {
+            do {
+                for try await text in results where text != transcript {
+                    transcript = text
+                    heard = .now
                 }
-            },
-        ]
+            } catch {}
+            if self.recorder === recorder { end(sending: true) }
+        }
+        watching = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+                if Self.meaningful(transcript) {
+                    if ContinuousClock.now - heard > Self.pause { end(sending: true) }
+                } else if ContinuousClock.now - started > Self.patience {
+                    end(sending: false)
+                }
+            }
+        }
     }
 
-    /// Sends what was heard so far, if anything.
-    func send() { finish(sending: true) }
+    /// Sends what was heard, once the recognizer has settled its final words.
+    func send() { end(sending: true) }
 
-    func cancel() { finish(sending: false) }
+    func cancel() {
+        if ending, let recorder {
+            done = nil
+            reading?.cancel()
+            release(recorder)
+        } else {
+            end(sending: false)
+        }
+    }
 
-    private func finish(sending: Bool) {
-        guard listening else { return }
+    private static func meaningful(_ text: String) -> Bool { text.contains(where: \.isLetter) }
+
+    private func end(sending: Bool) {
+        guard listening, !ending, let recorder else { return }
+        ending = true
+        watching?.cancel()
+        guard sending else {
+            reading?.cancel()
+            return release(recorder)
+        }
+        let reading = reading
+        teardown = Task {
+            await recorder.finishInput()
+            let deadline = Task {
+                try? await Task.sleep(for: Self.settle)
+                reading?.cancel()
+            }
+            await reading?.value
+            deadline.cancel()
+            guard self.recorder === recorder else { return }
+            let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            let done = done
+            release(recorder)
+            if Self.meaningful(text) { done?(text) }
+        }
+    }
+
+    /// Ends listening at once and frees the microphone and the audio session off the main thread; the next `listen` waits for it.
+    private func release(_ recorder: Recorder) {
         listening = false
-        recorder?.stop()
-        recorder = nil
-        tasks.forEach { $0.cancel() }
-        tasks = []
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        if sending, !text.isEmpty { done?(text) }
+        ending = false
+        self.recorder = nil
+        reading = nil
+        watching?.cancel()
+        watching = nil
         done = nil
+        let previous = teardown
+        teardown = Task {
+            await previous?.value
+            await recorder.stop()
+        }
     }
 }
 
-/// The microphone and the recognizer, off the main actor: SpeechAnalyzer where this device has a SpeechTranscriber model
-/// for the language, otherwise SFSpeechRecognizer held to on-device recognition. Each result is the whole transcript so far.
+/// The microphone, the audio session and the recognizer, off the main actor: SpeechAnalyzer where this device has a
+/// SpeechTranscriber model for the language, otherwise SFSpeechRecognizer held to on-device recognition. Each result is
+/// the whole transcript so far.
 private final class Recorder: @unchecked Sendable {
     private let engine = AVAudioEngine()
-    private var end: (() -> Void)?
+    private var endInput: (() -> Void)?
+    private var abandon: (() -> Void)?
 
-    func start() async throws -> AsyncThrowingStream<String, any Error> {
-        if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) { return try await analyze(locale) }
-        return try await recognize()
+    @concurrent func start() async throws -> AsyncThrowingStream<String, any Error> {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker])
+            try AVAudioSession.sharedInstance().setActive(true)
+            if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) { return try await analyze(locale) }
+            return try await recognize()
+        } catch {
+            await stop()
+            throw error
+        }
     }
 
-    func stop() {
-        engine.stop()
+    /// Stops the microphone and asks the recognizer for its final words, after which the results end.
+    @concurrent func finishInput() async {
+        silence()
+        endInput?()
+        endInput = nil
+    }
+
+    @concurrent func stop() async {
+        silence()
+        endInput = nil
+        abandon?()
+        abandon = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func silence() {
+        if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
-        end?()
-        end = nil
     }
 
     private func analyze(_ locale: Locale) async throws -> AsyncThrowingStream<String, any Error> {
@@ -108,21 +180,25 @@ private final class Recorder: @unchecked Sendable {
         engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: natural) { buffer, _ in
             if let buffer = converter.map({ $0.convert(buffer) }) ?? buffer { input.yield(AnalyzerInput(buffer: buffer)) }
         }
-        engine.prepare()
-        try engine.start()
-        try await analyzer.start(inputSequence: audio)
-        end = {
+        endInput = {
+            input.finish()
+            Task { try? await analyzer.finalizeAndFinishThroughEndOfInput() }
+        }
+        abandon = {
             input.finish()
             Task { await analyzer.cancelAndFinishNow() }
         }
+        engine.prepare()
+        try engine.start()
+        try await analyzer.start(inputSequence: audio)
         return AsyncThrowingStream { continuation in
             let reading = Task {
                 do {
                     var settled = ""
                     for try await result in transcriber.results {
                         let text = String(result.text.characters)
-                        if result.isFinal { settled += text }
-                        continuation.yield(result.isFinal ? settled : settled + text)
+                        if result.isFinal { settled = Self.join(settled, text) }
+                        continuation.yield(result.isFinal ? settled : Self.join(settled, text))
                     }
                     continuation.finish()
                 } catch {
@@ -131,6 +207,11 @@ private final class Recorder: @unchecked Sendable {
             }
             continuation.onTermination = { _ in reading.cancel() }
         }
+    }
+
+    private static func join(_ settled: String, _ next: String) -> String {
+        guard let last = settled.last, let first = next.first, !last.isWhitespace, !first.isWhitespace else { return settled + next }
+        return settled + " " + next
     }
 
     private func recognize() async throws -> AsyncThrowingStream<String, any Error> {
@@ -152,9 +233,11 @@ private final class Recorder: @unchecked Sendable {
                     continuation.finish(throwing: error)
                 }
             }
-            end = {
+            endInput = { request.endAudio() }
+            abandon = {
                 request.endAudio()
                 task.cancel()
+                continuation.finish()
             }
         }
     }
