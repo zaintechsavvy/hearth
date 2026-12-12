@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, moveTo, type Span } from "./placement";
+import { arrange, collapse, moveTo, type Span } from "./placement";
 
 const sizes: Record<string, Span> = {
   lock: { columns: 2, rows: 2 },
@@ -53,5 +53,23 @@ describe("placement", () => {
   it("keeps a wide tile inside the grid", () => {
     const cells = moveTo(arrange(["wifi"], spanOf, 4), "wifi", { column: 3, row: 1 }, spanOf, 4);
     expect(cells.get("wifi")).toEqual({ column: 2, row: 1 });
+  });
+
+  it("closes up the cells a hidden tile leaves, up its column and then along its row", () => {
+    const cells = arrange(["lampA", "lampB", "wifi", "wide", "lock"], spanOf, 4);
+    const shown = collapse(cells, spanOf, 4, new Set(["lampA", "wide"]));
+    expect(shown.has("lampA")).toBe(false);
+    expect(shown.get("lampB")).toEqual({ column: 0, row: 0 });
+    expect(shown.get("wifi")).toEqual({ column: 1, row: 0 });
+    expect(shown.get("lock")).toEqual({ column: 0, row: 1 });
+  });
+
+  it("leaves a gap left on purpose, and the cells alone when nothing is hidden", () => {
+    const places: Record<string, { column: number; row: number }> = { lampA: { column: 0, row: 0 }, lampB: { column: 0, row: 2 }, wide: { column: 0, row: 3 } };
+    const cells = arrange(["lampA", "lampB", "wide"], spanOf, 4, id => places[id]);
+    expect(collapse(cells, spanOf, 4, new Set())).toBe(cells);
+    const shown = collapse(cells, spanOf, 4, new Set(["lampB"]));
+    expect(shown.get("lampA")).toEqual({ column: 0, row: 0 });
+    expect(shown.get("wide")).toEqual({ column: 0, row: 2 });
   });
 });

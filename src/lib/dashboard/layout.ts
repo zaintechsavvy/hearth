@@ -86,6 +86,17 @@ export interface TimerPreset {
 
 export type TileHold = "controls" | "history" | "none" | `scene:${string}` | `device:${string}`;
 
+export const DEVICE_STATES = ["on", "off", "open", "closed", "locked", "unlocked", "above", "below"] as const;
+export type DeviceState = (typeof DEVICE_STATES)[number];
+export const SCREEN_KINDS = ["phone", "tablet", "wall"] as const;
+export type ScreenKind = (typeof SCREEN_KINDS)[number];
+
+/** When a tile shows: while a device is in a state, or past a number for `above` and `below`, and only on one kind of screen. */
+export interface TileWhen {
+  device?: { id: string; is: DeviceState; value?: number };
+  screen?: ScreenKind;
+}
+
 /** One tile someone put on their dashboard. */
 export interface TileConfig {
   id: string;
@@ -100,6 +111,8 @@ export interface TileConfig {
   options?: TileOptions;
   /** The template a phone draws, when one was picked there; without it a phone works one out from `size`. */
   phone?: { size: TileSize; variant?: TileVariant };
+  /** Shown only while this holds; always shown while editing. */
+  when?: TileWhen;
   /** The cell it was put in at each grid width; a tile with none for a width fills the first gap that fits it. */
   at?: Partial<Record<GridColumns, Cell>>;
 }

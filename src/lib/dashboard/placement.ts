@@ -39,6 +39,11 @@ class Board {
     return best ?? { column: 0, row: this.taken.length };
   }
 
+  covers({ column, row }: Cell, span: Span) {
+    for (let r = row; r < row + span.rows; r++) for (let c = column; c < column + span.columns; c++) if (!this.taken[r]?.[c]) return false;
+    return true;
+  }
+
   first(span: Span) {
     for (let row = 0; ; row++) for (let column = 0; column + span.columns <= this.columns; column++) if (this.fits({ column, row }, span)) return { column, row };
   }
@@ -95,6 +100,33 @@ export function moveTo(cells: Map<string, Cell>, id: string, target: Cell, spanO
     const cell = origin && board.fits(origin, size) ? origin : board.nearest(size, cells.get(other));
     board.take(cell, size);
     next.set(other, cell);
+  }
+  return next;
+}
+
+/**
+ * The cells without the `hidden` tiles. In reading order, each tile left moves up its column, then left along its row,
+ * into cells a hidden or moved tile gave up, and a row left empty closes. A gap left on purpose stays a gap.
+ */
+export function collapse(cells: Map<string, Cell>, spanOf: (id: string) => Span, columns: number, hidden: ReadonlySet<string>) {
+  if (![...cells.keys()].some(id => hidden.has(id))) return cells;
+  const used = new Board(columns);
+  for (const [id, cell] of cells) used.take(cell, within(spanOf(id), columns));
+  const next = new Map([...cells].filter(([id]) => !hidden.has(id)));
+  const overlaps = (a: Cell, one: Span, b: Cell, two: Span) =>
+    a.column < b.column + two.columns && b.column < a.column + one.columns && a.row < b.row + two.rows && b.row < a.row + one.rows;
+  for (const id of [...next.keys()].sort(byPosition(next))) {
+    const span = within(spanOf(id), columns);
+    const free = (cell: Cell) => used.covers(cell, span) && [...next].every(([other, at]) => other === id || !overlaps(cell, span, at, within(spanOf(other), columns)));
+    let at = next.get(id)!;
+    while (at.row > 0 && free({ column: at.column, row: at.row - 1 })) at = { column: at.column, row: at.row - 1 };
+    while (at.column > 0 && free({ column: at.column - 1, row: at.row })) at = { column: at.column - 1, row: at.row };
+    next.set(id, at);
+  }
+  const rowsOf = (map: Map<string, Cell>) => new Set([...map].flatMap(([id, cell]) => Array.from({ length: spanOf(id).rows }, (_, row) => cell.row + row)));
+  const before = rowsOf(cells), after = rowsOf(next);
+  for (const row of [...before].filter(row => !after.has(row)).sort((a, b) => b - a)) {
+    for (const [id, cell] of next) if (cell.row > row) next.set(id, { column: cell.column, row: cell.row - 1 });
   }
   return next;
 }

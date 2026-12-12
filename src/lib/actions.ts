@@ -9,7 +9,7 @@ import { StreamRelay, relayStreamName } from "@/lib/cameras/stream-relay";
 import { ASSISTANT_PROVIDER_IDS, ASSISTANT_PROVIDERS, matchModel, providerOfKey, type AssistantProvider } from "@/lib/assistant/providers";
 import { checkAssistantKey } from "@/lib/assistant/run";
 import { seal, unseal } from "@/lib/crypto";
-import { createTile, HOME_PAGE_ID, newTileId, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
+import { createTile, DEVICE_STATES, HOME_PAGE_ID, newTileId, SCREEN_KINDS, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
 import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, scene } from "@/lib/db/schema";
@@ -239,6 +239,10 @@ const tileSchema = z.object({
     hold: z.custom<TileHold>(value => typeof value === "string" && /^(controls|history|none|scene:[\w-]{1,100}|device:[\w.:-]{1,300})$/.test(value)).optional(),
   }).optional(),
   phone: z.object({ size: z.enum(TILE_SIZES), variant: z.enum(TILE_VARIANTS).optional() }).optional(),
+  when: z.object({
+    device: z.object({ id: z.string().min(1).max(300), is: z.enum(DEVICE_STATES), value: z.number().optional() }).optional(),
+    screen: z.enum(SCREEN_KINDS).optional(),
+  }).optional(),
   at: z.object({ 4: cellSchema.optional(), 6: cellSchema.optional(), 8: cellSchema.optional() }).optional(),
 });
 
