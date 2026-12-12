@@ -208,23 +208,26 @@ final class OnDeviceAssistant {
         return lines
     }
 
-    /// Switches a device back once `seconds` pass, on the server so it happens with the app closed, or here in the demo.
-    /// Turning something off later shows the countdown as a Live Activity.
+    /// Switches a device back once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
+    /// here in the demo. Turning something off later shows the countdown as a Live Activity.
     private func switchLater(_ device: Device, on: Bool, after seconds: Int) async -> String {
-        if store.isDemo {
-            Task { [store] in
-                try? await Task.sleep(for: .seconds(seconds))
-                if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
-            }
-        } else {
-            do {
+        var until = Date().addingTimeInterval(Double(seconds))
+        do {
+            if device.isHomeKit {
+                until = try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds)
+            } else if store.isDemo {
+                Task { [store] in
+                    try? await Task.sleep(for: .seconds(seconds))
+                    if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
+                }
+            } else {
                 try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
-            } catch {
-                actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
-                return "It will not turn \(on ? "on" : "off") by itself: \(error.localizedDescription)"
             }
+        } catch {
+            actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+            return "It will not turn \(on ? "on" : "off") by itself: \(error.localizedDescription)"
         }
-        if !on { LiveActivityCenter.deviceTimer(device, until: Date().addingTimeInterval(Double(seconds))) }
+        if !on { LiveActivityCenter.deviceTimer(device, until: until) }
         return "It turns \(on ? "on" : "off") in \(Self.words(seconds))."
     }
 
