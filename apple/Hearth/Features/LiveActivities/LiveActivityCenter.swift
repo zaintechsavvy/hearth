@@ -82,10 +82,6 @@ final class LiveActivityCenter {
         _ = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: stale), pushType: nil)
     }
 
-    static func endAll() {
-        Task { for activity in Activity<HearthActivity>.activities { await activity.end(nil, dismissalPolicy: .immediate) } }
-    }
-
     private func activities(_ kind: HearthActivity.Kind) -> [Activity<HearthActivity>] {
         Activity<HearthActivity>.activities.filter { $0.attributes.kind == kind }
     }

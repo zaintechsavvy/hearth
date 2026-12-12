@@ -44,7 +44,7 @@ struct TwoLine: View {
     }
 }
 
-/// Settings on the wallpaper, like the other tabs: a native `Form` whose rows sit on frosted glass in one centred column.
+/// Settings on the heavily blurred wallpaper: a native `Form` whose rows sit straight on it in one centred column.
 struct GlassForm<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -54,10 +54,10 @@ struct GlassForm<Content: View>: View {
 }
 
 extension View {
-    /// Frosted glass under every row of a `Form` or `List`, unless a row sets its own.
-    func glassRows() -> some View { listRowBackground(Frost(shape: Rectangle())) }
+    /// Rows of a `Form` or `List` straight on the backdrop, set apart by hairlines, unless a row sets its own background.
+    func glassRows() -> some View { listRowBackground(Color.clear) }
 
-    /// A `Form`, `List` or `ScrollView` on the wallpaper, its content held to a readable column on a wide screen.
+    /// A `Form`, `List` or `ScrollView` on the blurred and veiled wallpaper, its content held to a readable column on a wide screen.
     func glassBackdrop() -> some View { modifier(GlassBackdrop()) }
 }
 
@@ -72,7 +72,20 @@ private struct GlassBackdrop: ViewModifier {
             .contentMargins(.bottom, Space.xl, for: .scrollContent)
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .background { Wallpaper(background: app.background, photo: app.photo).animation(Motion.gentle, value: app.background) }
+            .environment(\.veiled, true)
+            .background { SettingsBackdrop().animation(Motion.gentle, value: app.background) }
+    }
+}
+
+/// The wallpaper blurred to a wash and veiled in the scheme's own ink, so rows read in plain label colours on any background.
+struct SettingsBackdrop: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Wallpaper(background: app.background, photo: app.photo, blur: 50)
+            .overlay((scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.6)).ignoresSafeArea())
+            .allowsHitTesting(false)
     }
 }
 
@@ -93,36 +106,23 @@ private struct GlassTitle: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) { Text(title).font(.body.weight(.medium)).lineLimit(1).onBackground().accessibilityAddTraits(.isHeader) }
+                ToolbarItem(placement: .principal) { Text(title).font(.body.weight(.medium)).lineLimit(1).accessibilityAddTraits(.isHeader) }
             }
     }
 }
 
-/// The ink for words set straight on the wallpaper: white over a dark one, the page's own ink over a light one.
-private struct WallpaperInk: ViewModifier {
-    var secondary = false
-    @Environment(AppModel.self) private var app
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        let onDark = Wallpaper.isDark(app.background, scheme: scheme)
-        let ink = onDark ? Color.white : Color(uiColor: .label)
-        content.foregroundColor(secondary ? ink.opacity(onDark ? 0.78 : 0.6) : ink).shadow(color: .black.opacity(onDark ? 0.35 : 0), radius: 2, y: 1)
-    }
-}
-
-/// A group's name over its card, set on the wallpaper as the other tabs title their sections.
+/// A group's name over its rows.
 struct GlassHeader: View {
     let title: String
 
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title).font(.title3.weight(.medium)).textCase(nil).modifier(WallpaperInk()).accessibilityAddTraits(.isHeader)
+        Text(title).font(.title3.weight(.medium)).textCase(nil).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
     }
 }
 
-/// A short note under a card, on the wallpaper.
+/// A short note under a group of rows.
 struct GlassFooter: View {
     let text: String
     var color: Color?
@@ -133,7 +133,7 @@ struct GlassFooter: View {
     }
 
     var body: some View {
-        if let color { Text(text).font(.footnote).foregroundColor(color) } else { Text(text).font(.footnote).modifier(WallpaperInk(secondary: true)) }
+        if let color { Text(text).font(.footnote).foregroundColor(color) } else { Text(text).font(.footnote).foregroundStyle(.secondary) }
     }
 }
 
@@ -318,14 +318,13 @@ extension SettingsPage where Action == EmptyView {
     }
 }
 
-/// One pane of glass holding rows, each after the first set off by a hairline.
+/// A group of rows on the backdrop, each after the first set off by a hairline.
 struct SettingsPanel<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) { Rows { content } }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .panel()
     }
 }
 
