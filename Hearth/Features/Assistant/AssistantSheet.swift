@@ -49,7 +49,6 @@ struct AssistantSheet: View {
         .presentationCompactAdaptation(.fullScreenCover)
         .presentationBackground(.clear)
         .task {
-            focused = true
             if OnDeviceAssistant.available {
                 let assistant = OnDeviceAssistant(store: store)
                 assistant.prewarm()
