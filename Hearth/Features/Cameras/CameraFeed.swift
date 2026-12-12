@@ -68,6 +68,11 @@ final class CameraFeed {
         return false
     }
 
+    /// The server this feed's camera is on, or nil for the demo home and Apple Home.
+    var client: APIClient? {
+        if case .server(let client) = backend, !isDemo, homeKit == nil { client } else { nil }
+    }
+
     var canListen: Bool { homeKit.map(\.canListen) ?? !isDemo }
     var pictureInPicturePossible: Bool { player != nil && status == .live && AVPictureInPictureController.isPictureInPictureSupported() }
 
