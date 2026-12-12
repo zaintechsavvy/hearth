@@ -68,7 +68,7 @@ struct AppearanceSettings: View {
 }
 
 /// A background at the size of a small phone screen, over its name, ringed when it is the current one.
-private struct Thumbnail<Preview: View>: View {
+struct Thumbnail<Preview: View>: View {
     let name: String
     let selected: Bool
     @ViewBuilder var preview: Preview
