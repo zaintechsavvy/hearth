@@ -30,6 +30,8 @@ final class AppModel {
             startDemo()
         } else if Keychain.token() != nil, let data = defaults.data(forKey: Self.accountKey), let account = try? JSONDecoder().decode(Account.self, from: data) {
             begin(account)
+        } else {
+            restoreBackground()
         }
     }
 
@@ -55,7 +57,7 @@ final class AppModel {
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
-        UserDefaults.standard.removeObject(forKey: Self.backgroundKey)
+        if UserDefaults.standard.data(forKey: Self.backgroundKey) != nil { UserDefaults.standard.set(try? JSONEncoder().encode(JSONValue.null), forKey: Self.unsavedKey) }
         HomeStore.clearCache()
         begin(account)
     }

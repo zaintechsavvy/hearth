@@ -29,8 +29,34 @@ final class HearthFlowsUITests: XCTestCase {
             attach(app, title)
             next.tap()
         }
+        let background = app.buttons["backgroundContinue"]
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Choose a background"].exists)
+        attach(app, "Background")
+        background.tap()
         XCTAssertTrue(app.buttons["welcomeSignIn"].waitForExistence(timeout: 5))
         attach(app, "Welcome")
+    }
+
+    func testChosenBackgroundStaysWithTheDemo() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        leaveDemo(app)
+        app.buttons["tourSkip"].tap()
+        let studio = app.buttons["Studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 5))
+        studio.tap()
+        sleep(1)
+        attach(app, "Background chosen")
+        XCTAssertTrue(studio.isSelected)
+        app.buttons["backgroundContinue"].tap()
+        let demo = app.buttons["tryDemo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 5))
+        demo.tap()
+        XCTAssertTrue(tab(app, "Settings").waitForExistence(timeout: 10))
+        let again = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
+        openSection(again, "Appearance", showing: again.buttons["Photo or Gradient"])
+        XCTAssertTrue(again.buttons["Studio"].isSelected)
+        again.buttons["Lake"].tap()
     }
 
     func testWelcomeSignInAndTheDemo() {
@@ -38,6 +64,9 @@ final class HearthFlowsUITests: XCTestCase {
         let skip = app.buttons["tourSkip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
         skip.tap()
+        let background = app.buttons["backgroundContinue"]
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        background.tap()
         let signIn = app.buttons["welcomeSignIn"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tryDemo"].exists)
@@ -59,20 +88,16 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
     }
 
-    func testConnectStepChecksTheAddressThenOpensTheDemo() {
+    func testConnectStepOpensConnections() {
         let app = launch("-demo", "YES", "-welcome", "YES")
-        XCTAssertTrue(app.staticTexts["Connect Home Assistant"].waitForExistence(timeout: 10))
-        let address = app.textFields["Address"]
-        address.tap()
-        address.typeText("homeassistant")
-        let token = app.secureTextFields["Access token"]
-        token.tap()
-        token.typeText(String(repeating: "t", count: 24))
-        app.buttons["Connect"].tap()
-        XCTAssertTrue(text(app, "Enter a full address").waitForExistence(timeout: 3))
-        app.buttons["setupDemo"].tap()
+        XCTAssertTrue(app.staticTexts["Connect your home"].waitForExistence(timeout: 10))
+        attach(app, "Connect your home")
+        app.buttons["setupConnections"].tap()
+        XCTAssertTrue(app.buttons["Add Connection"].waitForExistence(timeout: 5))
+        attach(app, "Connections")
+        app.navigationBars.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Connect Home Assistant"].exists)
+        XCTAssertFalse(app.staticTexts["Connect your home"].exists)
     }
 
     func testTemplateStepFillsTheDashboard() {
@@ -145,7 +170,10 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testLeavingTheDemoFromAccountReturnsToTheTour() {
-        let app = launch("-demo", "YES", "-tab", "settings")
+        leaveDemo(launch("-demo", "YES", "-tab", "settings"))
+    }
+
+    private func leaveDemo(_ app: XCUIApplication) {
         openSettings(app)
         XCTAssertTrue(app.staticTexts["Connections"].firstMatch.waitForExistence(timeout: 15))
         let account = app.buttons["accountRow"]
