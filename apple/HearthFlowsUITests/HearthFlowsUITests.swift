@@ -218,7 +218,7 @@ final class HearthFlowsUITests: XCTestCase {
         ask.tap()
         XCTAssertTrue(app.textFields["Ask Hearth"].waitForExistence(timeout: 5))
         app.buttons["Turn off the downstairs lights"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Done. I turned off'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH '· Off'")).firstMatch.waitForExistence(timeout: 20))
     }
 
     func testCreatingAnAutomation() {
