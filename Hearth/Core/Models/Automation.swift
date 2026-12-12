@@ -38,16 +38,18 @@ struct Automation: Codable, Hashable, Sendable, Identifiable {
         var sceneId: String?
         var title: String?
         var body: String?
+        var seconds: Int?
 
-        private enum Key: String, CodingKey { case type, deviceId, command, sceneId, title, body }
+        private enum Key: String, CodingKey { case type, deviceId, command, sceneId, title, body, seconds }
 
-        init(type: String, deviceId: String? = nil, command: DeviceCommand? = nil, sceneId: String? = nil, title: String? = nil, body: String? = nil) {
+        init(type: String, deviceId: String? = nil, command: DeviceCommand? = nil, sceneId: String? = nil, title: String? = nil, body: String? = nil, seconds: Int? = nil) {
             self.type = type
             self.deviceId = deviceId
             self.command = command
             self.sceneId = sceneId
             self.title = title
             self.body = body
+            self.seconds = seconds
         }
 
         init(from decoder: any Decoder) throws {
@@ -58,6 +60,7 @@ struct Automation: Codable, Hashable, Sendable, Identifiable {
             sceneId = try c.decodeIfPresent(String.self, forKey: .sceneId)
             title = try c.decodeIfPresent(String.self, forKey: .title)
             body = try c.decodeIfPresent(String.self, forKey: .body)
+            seconds = try c.decodeIfPresent(Int.self, forKey: .seconds)
         }
     }
 
