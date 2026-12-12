@@ -279,6 +279,7 @@ struct AssistantSheet: View {
                 } else if serverFirst && !local.namesAppleHome(question) || !OnDeviceAssistant.available {
                     do {
                         let reply = try await store.ask(history)
+                        local.remember(reply.actions)
                         turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
                     } catch where OnDeviceAssistant.available {
                         try await think(question)
