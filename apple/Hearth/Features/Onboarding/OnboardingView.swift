@@ -5,7 +5,6 @@ import SwiftUI
 struct OnboardingView: View {
     enum Step { case tour, welcome, signIn }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step: Step = UserDefaults.standard.string(forKey: "welcome") == "signin" ? .signIn : .tour
 
     var body: some View {
@@ -13,20 +12,13 @@ struct OnboardingView: View {
             switch step {
             case .tour:
                 TourView { go(.welcome) }
-                    .transition(move(edge: .leading))
             case .welcome:
                 WelcomeStep { go(.signIn) }
-                    .transition(move(edge: .leading))
             case .signIn:
                 SignInView { go(.welcome) }
-                    .transition(move(edge: .trailing))
             }
         }
         .background { OnboardingBackdrop() }
-    }
-
-    private func move(edge: Edge) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: edge == .leading ? -32 : 32)), removal: .opacity.combined(with: .offset(x: edge == .leading ? -32 : 32)))
     }
 
     private func go(_ next: Step) {

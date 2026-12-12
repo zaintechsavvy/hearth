@@ -7,7 +7,6 @@ struct SetupView: View {
 
     var onDone: () -> Void = {}
     @Environment(HomeStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step: Step?
     @State private var steps: [Step] = []
     @State private var model: SettingsModel?
@@ -29,7 +28,7 @@ struct SetupView: View {
                 case nil: EmptyView()
                 }
             }
-            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 32)), removal: .opacity.combined(with: .offset(x: -32))))
+            .transition(.opacity)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Space.xl)
