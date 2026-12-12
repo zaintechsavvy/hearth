@@ -204,6 +204,29 @@ struct AvatarStack: View {
     }
 }
 
+/// A row that unfolds more of its page beneath it, so no setting sits a page deeper.
+struct MoreRow: View {
+    let title: String
+    let symbol: String
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button {
+            Haptics.tick()
+            withAnimation(.smooth) { isOpen.toggle() }
+        } label: {
+            HStack {
+                Label(title, systemImage: symbol)
+                Spacer(minLength: Space.xs)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .contentShape(.rect)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityValue(isOpen ? "Shown" : "Hidden")
+    }
+}
+
 /// A red button that asks first, with the confirm button named for what it does.
 struct DestructiveButton: View {
     let title: String

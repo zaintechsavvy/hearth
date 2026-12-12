@@ -1,40 +1,22 @@
 import SwiftUI
 
 /// Wall tablet mode for this device, as the web's Wall tablet section: the switch, the resting screen, and a row for each
-/// thing most people set once (the clock, photos, night, waking, and moments), each opening a page of its own.
+/// thing most people set once (the clock, photos, night, waking, and moments), each unfolding its settings beneath it.
 struct WallSettingsView: View {
-    enum Page: String, Identifiable {
-        case photos, night, waking, moments
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .photos: "Photos"
-            case .night: "At night"
-            case .waking: "Waking"
-            case .moments: "Full-screen moments"
-            }
-        }
+    enum Part: String {
+        case clock, photos, night, waking, moments
     }
 
     @Environment(WallController.self) private var wall
     @Environment(HomeStore.self) private var store
     @Environment(AppModel.self) private var app
-    @State private var page: Page?
-    @State private var clockOpen = false
+    @State private var open: Part?
 
     private static let wakeClasses = ["motion": "Motion sensor", "occupancy": "Presence sensor", "door": "Door sensor", "opening": "Opening sensor", "garage": "Garage door sensor"]
 
     var body: some View {
         @Bindable var wall = wall
-        ZStack(alignment: .topLeading) {
-            if let page, wall.settings.enabled {
-                subpage(page, $wall.settings).transition(.opacity)
-            } else {
-                main($wall.settings).transition(.opacity)
-            }
-        }
-        .animation(.smooth(duration: 0.3), value: page)
+        main($wall.settings)
     }
 
     // MARK: The section
@@ -61,20 +43,31 @@ struct WallSettingsView: View {
                 SettingsPanel { resting(settings) }
                 if value.restOn != .dark {
                     SettingsPanel {
-                        PageRow(title: "Clock", value: value.clockFace.rawValue.capitalized, open: clockOpen) {
-                            withAnimation(.smooth(duration: 0.3)) { clockOpen.toggle() }
-                        }
-                        if clockOpen { clock(settings) }
+                        row(.clock, "Clock", value.clockFace.rawValue.capitalized)
+                        if open == .clock { clock(settings) }
                     }
                 }
                 SettingsPanel {
-                    if value.restOn == .photos { PageRow(title: "Photos", value: "Every \(Int(value.frameSeconds)) s") { page = .photos } }
-                    PageRow(title: "At night", value: "\(Self.time(value.dimFrom)) to \(Self.time(value.dimTo))") { page = .night }
-                    PageRow(title: "Waking", value: value.keepAwake == .always ? "Always on" : value.keepAwake == .inUse ? "While in use" : "Auto-Lock") { page = .waking }
-                    PageRow(title: "Full-screen moments", value: value.moments == .all ? "Every device" : value.moments == .chosen ? "Chosen devices" : "Off") { page = .moments }
+                    if value.restOn == .photos {
+                        row(.photos, "Photos", "Every \(Int(value.frameSeconds)) s")
+                        if open == .photos { photos(settings) }
+                    }
+                    row(.night, "At night", "\(Self.time(value.dimFrom)) to \(Self.time(value.dimTo))")
+                    if open == .night { night(settings) }
+                    row(.waking, "Waking", value.keepAwake == .always ? "Always on" : value.keepAwake == .inUse ? "While in use" : "Auto-Lock")
+                    if open == .waking { waking(settings) }
+                    row(.moments, "Full-screen moments", value.moments == .all ? "Every device" : value.moments == .chosen ? "Chosen devices" : "Off")
+                    if open == .moments { moments(settings) }
                 }
                 if store.isDemo { tryIt }
             }
+        }
+    }
+
+    /// One part's row, which unfolds it and folds whichever was open.
+    private func row(_ part: Part, _ title: String, _ value: String) -> some View {
+        PageRow(title: title, value: value, open: open == part) {
+            withAnimation(.smooth(duration: 0.3)) { open = open == part ? nil : part }
         }
     }
 
@@ -91,28 +84,7 @@ struct WallSettingsView: View {
         }
     }
 
-    // MARK: Pages
-
-    private func subpage(_ page: Page, _ settings: Binding<WallSettings>) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button { self.page = nil } label: {
-                Label("Wall tablet", systemImage: "chevron.left").font(.subheadline.weight(.medium))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .frame(minHeight: 44)
-            .onBackground()
-            .accessibilityLabel("Back to Wall tablet")
-            SettingsPage(title: page.title) {
-                switch page {
-                case .photos: SettingsPanel { photos(settings) }
-                case .night: SettingsPanel { night(settings) }
-                case .waking: SettingsPanel { waking(settings) }
-                case .moments: SettingsPanel { moments(settings) }
-                }
-            }
-        }
-    }
+    // MARK: Parts
 
     @ViewBuilder private func clock(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
@@ -261,11 +233,11 @@ struct WallSettingsView: View {
     }
 }
 
-/// A row that opens one of the section's pages, or with `open` unfolds its settings beneath, with what it is set to beside its name.
+/// A row that unfolds one part's settings beneath it, with what it is set to beside its name.
 private struct PageRow: View {
     let title: String
     let value: String
-    var open: Bool?
+    let open: Bool
     let action: () -> Void
 
     var body: some View {
@@ -278,7 +250,7 @@ private struct PageRow: View {
                 Spacer(minLength: 8)
                 Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SettingsInk.muted)
-                    .rotationEffect(.degrees(open == true ? 90 : 0))
+                    .rotationEffect(.degrees(open ? 90 : 0))
             }
             .rowInsets()
             .contentShape(.rect)
@@ -286,7 +258,7 @@ private struct PageRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityValue(value)
-        .accessibilityHint(open == nil ? "" : open == true ? "Hides its settings" : "Shows its settings")
+        .accessibilityHint(open ? "Hides its settings" : "Shows its settings")
     }
 }
 
