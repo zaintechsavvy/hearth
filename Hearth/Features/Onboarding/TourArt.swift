@@ -1,55 +1,62 @@
 import SwiftUI
 
-/// Four tiles from a dashboard to try: the lights and fan toggle, and the thermostat opens a small card to set it.
+private func demoTile(_ device: String, _ kind: String, _ size: TileSize) -> Tile {
+    Tile(id: "tile-\(device)", kind: kind, link: "demo:\(device)", size: size, options: [:], at: [:])
+}
+
+/// The phone grid's cells across a width: four columns, with rows a little taller than wide.
+private struct PhoneCells {
+    let width: CGFloat
+    private let metrics = GridMetrics(width: 390)
+
+    var gap: CGFloat { metrics.gap }
+    var column: CGFloat { (width - 3 * gap) / 4 }
+    var row: CGFloat { column * metrics.rowScale }
+
+    func size(_ span: TileSize) -> CGSize {
+        CGSize(width: CGFloat(span.columns) * column + CGFloat(span.columns - 1) * gap, height: CGFloat(span.rows) * row + CGFloat(span.rows - 1) * gap)
+    }
+}
+
+/// The demo home's own tiles as a phone draws them: the thermostat's card, two lights and the ceiling fan, which spins
+/// while it is on.
 struct TourTiles: View {
-    let shown: Bool
-    @State private var light = false
-    @State private var porch = false
-    @State private var fan = false
-    @State private var target = 21.0
-    @State private var dialing = false
+    @Environment(HomeStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 360
+
+    private static let thermostat = demoTile("thermostat", "thermostat", TileSize(4, 2))
+    private static let lights = [demoTile("kitchen-pendants", "light", TileSize(1, 1)), demoTile("porch", "light", TileSize(1, 1))]
+    private static let fan = demoTile("bedroom-fan", "fan", TileSize(2, 1))
 
     var body: some View {
-        Grid(horizontalSpacing: Space.s, verticalSpacing: Space.s) {
-            GridRow {
-                TourTile(symbol: "lamp.ceiling", name: "Kitchen", state: light ? "On · 80%" : "Off", tone: light ? .lit(.tile("amber")) : .rest, tint: .tile("amber"))
-                    .tourToggle($light)
-                TourTile(symbol: "lightbulb", name: "Porch", state: porch ? "On" : "Off", tone: porch ? .lit(.tile("amber")) : .rest, tint: .tile("amber"))
-                    .tourToggle($porch)
-            }
-            GridRow {
-                TourThermostat(target: target, degrees: 34).tourToggle($dialing)
-                TourTile(symbol: "fan", name: "Ceiling fan", state: fan ? "On" : "Off", tone: fan ? .on : .rest, tint: .tile("teal"))
-                    .tourToggle($fan)
-            }
-        }
-        .frame(height: 112 * 2 + Space.s)
-        .overlay {
-            if dialing {
-                TourThermostatCard(target: $target)
-                    .tourToggle($dialing)
-                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+        let cells = PhoneCells(width: width)
+        Group {
+            if let snapshot = store.snapshot {
+                GlassEffectContainer(spacing: 0) {
+                    VStack(spacing: cells.gap) {
+                        cell(Self.thermostat, snapshot, cells)
+                        HStack(spacing: cells.gap) {
+                            ForEach(Self.lights) { cell($0, snapshot, cells) }
+                            cell(Self.fan, snapshot, cells)
+                                .symbolEffect(.rotate, options: .repeat(.continuous), isActive: !reduceMotion && snapshot.device(Self.fan.link)?.isOn == true)
+                        }
+                    }
+                }
             }
         }
-        .task(id: shown) {
-            guard shown else { dialing = false; return light = false }
-            if reduceMotion { return light = true }
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(Motion.spring) { light = true }
-        }
+        .frame(maxWidth: .infinity)
+        .frame(height: cells.size(TileSize(4, 3)).height)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private func cell(_ tile: Tile, _ snapshot: HomeSnapshot, _ cells: PhoneCells) -> some View {
+        let size = cells.size(tile.size)
+        return TileView(tile: tile, snapshot: snapshot).frame(width: size.width, height: size.height)
     }
 }
 
 private extension View {
-    /// A tap flips `value` with a light tap of haptics, as a tile on the dashboard does.
-    func tourToggle(_ value: Binding<Bool>) -> some View {
-        contentShape(.rect).onTapGesture {
-            Haptics.tap()
-            withAnimation(Tiles.spring) { value.wrappedValue.toggle() }
-        }
-    }
-
     /// The tour's cards on the backdrop: a whiter frost in light and a lifted one in dark, with a hairline edge and a soft shadow.
     func tourCard(_ radius: CGFloat = Radius.card) -> some View { modifier(TourCard(radius: radius)) }
 }
@@ -123,37 +130,6 @@ private struct TourThermostat: View {
         .background { ThermostatGlow(heating: heating, cooling: false) }
         .tileSurface(.rest)
         .tourCard()
-    }
-}
-
-/// The thermostat opened from its tile: the target between a minus and a plus.
-private struct TourThermostatCard: View {
-    @Binding var target: Double
-
-    var body: some View {
-        VStack(spacing: Space.s) {
-            Text("Living room").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-            HStack(spacing: Space.l) {
-                step(-0.5, "minus")
-                BigDegrees(value: target, size: 56).frame(minWidth: 96)
-                step(0.5, "plus")
-            }
-            Text(target > 20 ? "Heating · Indoor 20°" : "Holding · Indoor 20°").font(.caption).foregroundStyle(.secondary).contentTransition(.opacity)
-        }
-        .padding(.vertical, Space.l)
-        .padding(.horizontal, Space.m)
-        .tourCard(Radius.large)
-    }
-
-    private func step(_ by: Double, _ symbol: String) -> some View {
-        Button {
-            Haptics.tick()
-            withAnimation(Motion.snappy) { target = min(28, max(12, target + by)) }
-        } label: {
-            Image(systemName: symbol).font(.title3.weight(.medium)).frame(width: 44, height: 44)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
     }
 }
 
