@@ -147,8 +147,8 @@ enum LevelTrack: Equatable {
     }
 }
 
-/// Tap to act. With a level, a drag that starts on its `track` moves it along the track, and a drag sideways anywhere sets
-/// it, right to brighten; other drags and flicks scroll the page. Holding still is left to the dashboard, which starts
+/// Tap to act. With a level, a drag sideways anywhere sets it, right to brighten, and one that rests a moment on its
+/// `track` first moves it along the track; other drags and flicks scroll the page. Holding still is left to the dashboard, which starts
 /// editing, so `onHold` (the tile's controls) is reached by VoiceOver and by whatever button the tile draws.
 struct TileGesture: ViewModifier {
     var onTap: (() -> Void)?
