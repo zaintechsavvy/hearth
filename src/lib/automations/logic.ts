@@ -2,6 +2,7 @@ import type { Device } from "@/lib/devices/types";
 import { hsToHex } from "@/lib/devices/color";
 import type { DeviceCommand, Press } from "@/lib/devices/types";
 import { isNight } from "@/lib/wall";
+import { matchOptions } from "./options";
 import { sunTimes } from "./sun";
 import type { Action, Condition, HomeLocation, StateMatch, Trigger } from "./types";
 
@@ -130,7 +131,9 @@ export function summarize(trigger: Trigger, actions: Action[], devices: Map<stri
     when = `${offset ? offset[0].toUpperCase() + offset.slice(1) : "At "}${trigger.event} ${dayWords(trigger.days)}`;
   } else {
     const value = "value" in trigger.match ? ` ${trigger.match.value}` : "";
-    when = `When ${name(trigger.deviceId)} ${MATCH_WORDS[trigger.match.is]}${value}${trigger.forMinutes ? ` and stays that way for ${trigger.forMinutes} min` : ""}`;
+    const device = devices.get(trigger.deviceId);
+    const words = (device && matchOptions(device).find(option => option.key === trigger.match.is)?.label) ?? MATCH_WORDS[trigger.match.is];
+    when = `When ${name(trigger.deviceId)} ${words}${value}${trigger.forMinutes ? ` and stays that way for ${trigger.forMinutes} min` : ""}`;
   }
   const does = actions.map(action => {
     if (action.type === "scene") return `run ${scenes.get(action.sceneId)?.name ?? "a scene"}`;
