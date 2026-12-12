@@ -40,6 +40,7 @@ struct LibraryView: View {
             }
             .containerBackground(.clear, for: .navigation)
         }
+        .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
         .safeAreaInset(edge: .bottom) {
             if let start = music.start, start.key == "library" {
                 SpotifyStartStatus(start: start, onCancel: music.cancelStart)
