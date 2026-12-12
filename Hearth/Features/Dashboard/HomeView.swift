@@ -35,7 +35,6 @@ struct HomeView: View {
     @State private var gridTop: CGFloat = 0
     @State private var pageCount = 1
     @State private var shownPage = 0
-    @State private var snaps = 0
     /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
     /// shows it over any home, for screenshots and UI tests.
     @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
@@ -121,9 +120,6 @@ struct HomeView: View {
                 }
             }
             .scrollDisabled(lock.locked)
-            .scrollTargetBehavior(RowSnap(top: phone && editor == nil ? gridTop : nil, step: rowStep))
-            .onScrollPhaseChange { old, new in if phone, new == .idle, [.decelerating, .animating].contains(old) { snaps += 1 } }
-            .haptic(.impact(weight: .light), trigger: snaps)
             .scrollPosition($position)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrollY = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
@@ -498,19 +494,5 @@ struct PageDots: View {
         .animation(Motion.fade, value: current)
         .accessibilityElement()
         .accessibilityLabel("Page \(current + 1) of \(count)")
-    }
-}
-
-/// Lets a fling on a phone come to rest with a row of tiles at the top, from the first row down; above it, and at the
-/// end of the page, the scroll stops where it would.
-struct RowSnap: ScrollTargetBehavior {
-    var top: CGFloat?
-    var step: CGFloat
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard let top, step > 0 else { return }
-        let y = target.rect.minY
-        guard y > top - step / 2, y < context.contentSize.height - context.containerSize.height else { return }
-        target.rect.origin.y = top + ((y - top) / step).rounded() * step
     }
 }
