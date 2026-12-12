@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 protocol HomeKitDeviceSource: AnyObject {
     var devices: [Device] { get }
+    func send(_ device: Device, _ command: DeviceCommand) async throws
 }
 
 extension Device {
