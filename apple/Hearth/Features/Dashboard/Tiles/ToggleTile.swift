@@ -34,11 +34,9 @@ struct ToggleTile: View {
         return sliding || small ? level / 100 : nil
     }
 
-    private var meta: String {
-        if let error { return error }
-        let state = adjustable && on ? "\(Int(level))%" : device.state.text
-        return [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") ? nil : state].compactMap(\.self).joined(separator: " · ")
-    }
+    private var room: String? { tile.options.flag("hideRoom") ? nil : device.room }
+    private var status: String? { tile.options.flag("hideStatus") ? nil : adjustable && on ? "\(Int(level))%" : device.state.text }
+    private var meta: String { error ?? [room, status].compactMap(\.self).joined(separator: " · ") }
 
     private var colored: Bool {
         guard case .light(let light) = device else { return false }
@@ -137,7 +135,18 @@ struct ToggleTile: View {
                 TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85) }
+                    if let error {
+                        Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                    } else if room != nil || status != nil {
+                        HStack(spacing: 0) {
+                            if let room { Text(room) }
+                            if let status { Text(room == nil ? status : " · \(status)").layoutPriority(1) }
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(tone.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    }
                 }
                 Spacer(minLength: 0)
             }
