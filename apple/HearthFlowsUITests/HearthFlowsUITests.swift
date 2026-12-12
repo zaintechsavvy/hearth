@@ -88,20 +88,16 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
     }
 
-    func testConnectStepChecksTheAddressThenOpensTheDemo() {
+    func testConnectStepOpensConnections() {
         let app = launch("-demo", "YES", "-welcome", "YES")
-        XCTAssertTrue(app.staticTexts["Connect Home Assistant"].waitForExistence(timeout: 10))
-        let address = app.textFields["Address"]
-        address.tap()
-        address.typeText("homeassistant")
-        let token = app.secureTextFields["Access token"]
-        token.tap()
-        token.typeText(String(repeating: "t", count: 24))
-        app.buttons["Connect"].tap()
-        XCTAssertTrue(text(app, "Enter a full address").waitForExistence(timeout: 3))
-        app.buttons["setupDemo"].tap()
+        XCTAssertTrue(app.staticTexts["Connect your home"].waitForExistence(timeout: 10))
+        attach(app, "Connect your home")
+        app.buttons["setupConnections"].tap()
+        XCTAssertTrue(app.buttons["Add Connection"].waitForExistence(timeout: 5))
+        attach(app, "Connections")
+        app.navigationBars.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Connect Home Assistant"].exists)
+        XCTAssertFalse(app.staticTexts["Connect your home"].exists)
     }
 
     func testTemplateStepFillsTheDashboard() {
