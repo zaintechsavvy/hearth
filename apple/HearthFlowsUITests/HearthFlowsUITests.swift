@@ -216,8 +216,10 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(ask.waitForExistence(timeout: 10))
         XCTAssertFalse(tab(app, "Search").exists)
         ask.tap()
-        XCTAssertTrue(app.textFields["Ask Hearth"].waitForExistence(timeout: 5))
-        app.buttons["Turn off the downstairs lights"].tap()
+        let field = app.textFields["Ask Hearth"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Turn off the downstairs lights\n")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH '· Off'")).firstMatch.waitForExistence(timeout: 20))
     }
 
