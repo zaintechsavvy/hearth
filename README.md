@@ -39,17 +39,18 @@ Hearth sits on top of the Home Assistant you already run. It does not replace it
 
 ## Quick start
 
-With Docker Compose, on any machine that stays on (a mini PC, a NAS, a Raspberry Pi 5):
+With Docker Compose, on any 64-bit machine that stays on (a mini PC, a NAS, a Raspberry Pi 4 or 5):
 
 ```bash
-git clone https://github.com/zaintechsavvy/hearth
-cd hearth
-cp .env.example .env
-echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
-docker compose up -d --build
+mkdir hearth && cd hearth
+curl -fsSLO https://raw.githubusercontent.com/zaintechsavvy/hearth/main/compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/zaintechsavvy/hearth/main/.env.example
+mkdir go2rtc && curl -fsSL -o go2rtc/go2rtc.yaml https://raw.githubusercontent.com/zaintechsavvy/hearth/main/go2rtc/go2rtc.yaml
+sed -i.bak "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -base64 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
+docker compose pull && docker compose up -d
 ```
 
-Open `http://<that machine>:3000`, create an account, and either connect Home Assistant (a long-lived access token from your HA profile) or choose **Open the demo home** to look around first. Compose starts Hearth, a Postgres database and the go2rtc camera relay.
+Open `http://<that machine>:3000`, create an account, and either connect Home Assistant (a long-lived access token from your HA profile) or choose **Open the demo home** to look around first. Compose starts Hearth from the prebuilt image (`ghcr.io/zaintechsavvy/hearth`, for amd64 and arm64), a Postgres database and the go2rtc camera relay.
 
 If you open Hearth from other devices by IP (for example `http://192.168.1.10:3000`), set that as `BETTER_AUTH_URL` or add it to `TRUSTED_ORIGINS`. Once everyone in your household has an account, set `DISABLE_SIGNUP=true`.
 
@@ -68,6 +69,14 @@ npm run dev
 Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an embedded Postgres (PGlite) under `data/pglite`.
 </details>
 
+## Install
+
+[docs/install.md](docs/install.md) covers every way to run Hearth, every setting, upgrades, backups, and HTTPS behind Caddy, nginx, Traefik or Tailscale.
+
+- **Docker**: the quick start above. Pin a version such as `ghcr.io/zaintechsavvy/hearth:0.1.0` in `compose.yml` to upgrade when you choose.
+- **Home Assistant add-on**: add `https://github.com/zaintechsavvy/hearth` as a repository in the app (add-on) store and install **Hearth**. See [its documentation](homeassistant-addon/hearth/DOCS.md).
+- **Vercel**: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth&project-name=hearth&repository-name=hearth&env=BETTER_AUTH_SECRET,BETTER_AUTH_URL&envDescription=BETTER_AUTH_SECRET%20is%20a%20long%20random%20value%20%28openssl%20rand%20-base64%2032%29%20that%20you%20keep%20forever.%20BETTER_AUTH_URL%20is%20the%20address%20you%20will%20open%20Hearth%20at%2C%20such%20as%20https%3A%2F%2F%3Cproject%3E.vercel.app%3B%20you%20can%20correct%20it%20after%20the%20first%20deploy.&envLink=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth%2Fblob%2Fmain%2Fdocs%2Fvercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D) creates the project with a Neon database and asks for `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
+
 ## Configuration
 
 | Variable | What it does |
@@ -80,6 +89,8 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 | `DISABLE_SIGNUP` | `true` closes sign up. |
 | `SPOTIFY_CLIENT_ID` | Optional. Your Spotify app's Client ID, instead of pasting it in Settings, Spotify. |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Optional, for Vercel. Upstash QStash ends device timers there; see [docs/vercel.md](docs/vercel.md). |
+
+[docs/install.md](docs/install.md#environment-variables) lists every variable with an example value.
 
 ## Privacy
 
@@ -157,6 +168,8 @@ To use Supabase, open **Connect**, copy the **Transaction pooler** string (port 
 Phones need HTTPS to install Hearth and get alerts. Run `npm run dev:https`, trust the Hearth certificate once on each phone, and open the address it prints. [docs/https.md](docs/https.md) walks through iPhone and Android, and how to give an always-on Hearth a real address.
 
 ## Deploy to Vercel
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth&project-name=hearth&repository-name=hearth&env=BETTER_AUTH_SECRET,BETTER_AUTH_URL&envDescription=BETTER_AUTH_SECRET%20is%20a%20long%20random%20value%20%28openssl%20rand%20-base64%2032%29%20that%20you%20keep%20forever.%20BETTER_AUTH_URL%20is%20the%20address%20you%20will%20open%20Hearth%20at%2C%20such%20as%20https%3A%2F%2F%3Cproject%3E.vercel.app%3B%20you%20can%20correct%20it%20after%20the%20first%20deploy.&envLink=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth%2Fblob%2Fmain%2Fdocs%2Fvercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
 Vercel needs a Postgres database (Neon from the Vercel Marketplace works), `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`; until they are set, Hearth shows a setup screen listing what is missing. Alerts, automations, and sensor history need an always-on server, so they stay off there; Activity reads Home Assistant's logbook instead. [docs/vercel.md](docs/vercel.md) has the steps.
 
