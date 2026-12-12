@@ -1,7 +1,9 @@
 services:
   hearth:
-    build: .
-    image: hearth:latest
+    # Pin a release such as ghcr.io/zaintechsavvy/hearth:0.1.0 to upgrade only when you choose.
+    image: ghcr.io/zaintechsavvy/hearth:latest
+    # To build from this checkout instead, uncomment the next line and run docker compose up -d --build.
+    # build: .
     restart: unless-stopped
     ports:
       - "3000:3000"
