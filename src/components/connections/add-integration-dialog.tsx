@@ -15,6 +15,7 @@ import styles from "./connections.module.css";
 const KINDS = [
   { value: "home-assistant", label: "Home Assistant", description: "Lights, switches, fans, and climate through the REST API." },
   { value: "matter", label: "Matter server", description: "Talk to Matter devices directly. The Home Assistant Matter add-on runs one." },
+  { value: "frigate", label: "Frigate", description: "Cameras and what they detected, from a Frigate NVR." },
   { value: "demo", label: "Demo home", description: "Simulated devices to explore Hearth without hardware." },
 ] satisfies { value: IntegrationKind; label: string; description: string }[];
 
@@ -34,7 +35,7 @@ export function AddIntegrationDialog({ open, onOpenChange, onAdded }: AddIntegra
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
-    const result = await addIntegration({ kind, name: String(form.get("name") ?? ""), url: form.get("url") ?? undefined, token: form.get("token") ?? undefined });
+    const result = await addIntegration({ kind, name: String(form.get("name") ?? ""), url: form.get("url") ?? undefined, token: form.get("token") ?? undefined, username: form.get("username") ?? undefined, password: form.get("password") ?? undefined });
     setPending(false);
     if (!result.ok) return setError(result.error);
     onOpenChange(false);
@@ -55,6 +56,14 @@ export function AddIntegrationDialog({ open, onOpenChange, onAdded }: AddIntegra
           )}
           {kind === "matter" && (
             <Input key="matter-url" label="Matter server address" name="url" placeholder="ws://homeassistant.local:5580/ws" required autoComplete="off" description="Home Assistant users: in Settings, Apps, Matter Server, Configuration, show disabled ports and set 5580. Devices it controls already appear through Home Assistant, so connect one or the other to avoid seeing them twice." />
+          )}
+          {kind === "frigate" && (
+            <>
+              <Input key="frigate-url" label="Address" name="url" type="url" placeholder="http://frigate.local:5000" required autoComplete="off" description="Port 5000 needs no sign in. On the authenticated port, usually 8971, add a username and password or a token." />
+              <Input label="Username" name="username" autoComplete="off" />
+              <PasswordField label="Password" name="password" autoComplete="off" />
+              <PasswordField label="Token" name="token" autoComplete="off" description="Instead of a username and password: a token Frigate accepts as a bearer token." />
+            </>
           )}
           <Alert tone="danger" title="Could not connect" open={Boolean(error)}>{error ?? ""}</Alert>
           <div className={styles.formActions}>
