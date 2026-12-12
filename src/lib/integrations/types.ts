@@ -1,11 +1,12 @@
 import type { Device, DeviceCommand } from "@/lib/devices/types";
 
-export type IntegrationKind = "home-assistant" | "matter" | "demo";
+export type IntegrationKind = "home-assistant" | "matter" | "demo" | "jellyfin";
 
 export type IntegrationConfig =
   | { kind: "home-assistant"; url: string; token: string }
   | { kind: "matter"; url: string }
-  | { kind: "demo" };
+  | { kind: "demo" }
+  | { kind: "jellyfin"; url: string; token: string; userId: string };
 
 export interface DeviceList {
   devices: Device[];
@@ -38,6 +39,12 @@ export interface Provider {
   startSpotify?(nativeId: string, start: SpotifyStart): Promise<SpotifyWoken>;
   /** Music a media player can find by name: songs, albums, artists, and playlists. */
   searchMedia?(nativeId: string, query: string): Promise<MediaItem[]>;
+  /** One kind of Music Assistant's library, through one of its players. */
+  assistantLibrary?(nativeId: string, type: "track" | "artist" | "album" | "playlist"): Promise<MediaItem[]>;
+  /** Music Assistant's search, by kind, through one of its players. */
+  assistantSearch?(nativeId: string, query: string): Promise<Partial<Record<"track" | "artist" | "album" | "playlist", MediaItem[]>>>;
+  /** Plays addresses on a media player in order, queueing the rest after the first where the player can. Returns how many play. */
+  playUrls?(nativeId: string, urls: string[]): Promise<number>;
   /** What is inside an album, artist, or playlist; with no media, the top of the player's library. */
   browseMedia?(nativeId: string, media: { id: string; type: string } | null): Promise<{ title: string; items: MediaItem[] }>;
   /** The rooms a robot vacuum has mapped and can be sent to clean, by the integration's own area ids. */
@@ -159,4 +166,5 @@ export const INTEGRATION_LABELS: Record<IntegrationKind, string> = {
   "home-assistant": "Home Assistant",
   matter: "Matter server",
   demo: "Demo home",
+  jellyfin: "Jellyfin",
 };

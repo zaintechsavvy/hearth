@@ -1,6 +1,7 @@
 import {
   clamp, deviceId, fanRest, fanTimeable, type ThermostatDevice, type BinarySensorClass, type CoverClass, type CoverState, type Device, type DeviceCommand, type EventClass, type Press, type LockState, type SceneVariant, type SensorClass, type TemperatureUnit, type ThermostatAction, type ThermostatMode, type MediaPlayerDevice, type MediaState, type RepeatMode, parseDeviceId, type AlarmState, type ArmMode, type TodoItem, type VacuumState,
 } from "@/lib/devices/types";
+import { ASSISTANT_TYPES, assistantLibrary, assistantSearch } from "@/lib/music/assistant";
 import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
 import { unreachableMessage } from "./reach";
 import { spotcastCall, wakeMethodOf } from "./spotcast";
@@ -239,7 +240,7 @@ export function mapHassState(integrationId: string, entity: HassState, unit: Tem
 }
 
 /** Home Assistant's `MediaPlayerEntityFeature` bits that Hearth uses. */
-const MEDIA = { pause: 1, seek: 2, volume: 4, mute: 8, previous: 16, next: 32, play: 512, output: 2048, shuffle: 32_768, browse: 131_072, repeat: 262_144, group: 524_288, search: 4_194_304 } as const;
+const MEDIA = { pause: 1, seek: 2, volume: 4, mute: 8, previous: 16, next: 32, play: 512, output: 2048, shuffle: 32_768, browse: 131_072, repeat: 262_144, group: 524_288, enqueue: 2_097_152, search: 4_194_304 } as const;
 const REPEAT: Record<string, RepeatMode> = { off: "off", all: "all", one: "one" };
 const MEDIA_STATES: Record<string, MediaState> = { playing: "playing", buffering: "playing", paused: "paused", on: "idle", idle: "idle", standby: "idle", off: "off" };
 
@@ -768,6 +769,42 @@ export class HomeAssistantProvider implements Provider {
       method: "POST", body: JSON.stringify({ entity_id: entityId, search_query: query }),
     }).catch(() => { throw new IntegrationError("This player cannot search for music."); });
     return (result.service_response?.[entityId]?.result ?? []).flatMap(mediaItem);
+  }
+
+  /** The Music Assistant server behind one of its players, which its library and search actions are asked through. */
+  private async assistantEntry(entityId: string) {
+    if (!/^media_player\.\w+$/.test(entityId)) throw new IntegrationError("That device is not a media player.");
+    const entry = (await this.request<string>("api/template", { method: "POST", body: JSON.stringify({ template: `{{ config_entry_id('${entityId}') or '' }}` }) }, "text").catch(() => "")).trim();
+    if (!entry) throw new IntegrationError("Home Assistant did not say which Music Assistant server plays there.");
+    return entry;
+  }
+
+  private async assistantCall<T>(action: string, entityId: string, data: Record<string, unknown>) {
+    const config_entry_id = await this.assistantEntry(entityId);
+    const result = await this.request<{ service_response?: T }>(`api/services/music_assistant/${action}?return_response`, { method: "POST", body: JSON.stringify({ config_entry_id, ...data }) })
+      .catch((error: unknown) => { throw new IntegrationError(error instanceof IntegrationError ? `Music Assistant did not answer. ${error.message}` : "Music Assistant did not answer."); });
+    return result.service_response;
+  }
+
+  async assistantLibrary(entityId: string, type: "track" | "artist" | "album" | "playlist") {
+    return assistantLibrary(await this.assistantCall<{ items?: unknown }>("get_library", entityId, { media_type: type, limit: 200, order_by: "name" }));
+  }
+
+  async assistantSearch(entityId: string, query: string) {
+    return assistantSearch(await this.assistantCall<Record<string, unknown>>("search", entityId, { name: query, media_type: ASSISTANT_TYPES, limit: 12 }));
+  }
+
+  /** Plays the first address, then queues the rest where the player can; one that cannot queue plays only the first. */
+  async playUrls(entityId: string, urls: string[]) {
+    if (!/^media_player\.\w+$/.test(entityId)) throw new IntegrationError("That device is not a media player.");
+    const [first, ...rest] = urls;
+    if (!first) return 0;
+    const entity = await this.request<HassState>(`api/states/${entityId}`);
+    const queues = ((num(entity.attributes.supported_features) ?? 0) & MEDIA.enqueue) === MEDIA.enqueue;
+    await this.call("media_player", "play_media", { entity_id: entityId, media_content_id: first, media_content_type: "music" });
+    if (!queues) return 1;
+    for (const url of rest) await this.call("media_player", "play_media", { entity_id: entityId, media_content_id: url, media_content_type: "music", enqueue: "add" });
+    return urls.length;
   }
 
   /**
