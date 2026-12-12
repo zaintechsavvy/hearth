@@ -1,7 +1,8 @@
 import type { Device } from "@/lib/devices/types";
 import { hsToHex } from "@/lib/devices/color";
-import type { DeviceCommand } from "@/lib/devices/types";
+import type { DeviceCommand, Press } from "@/lib/devices/types";
 import { isNight } from "@/lib/wall";
+import { matchOptions } from "./options";
 import { sunTimes } from "./sun";
 import type { Action, Condition, HomeLocation, StateMatch, Trigger } from "./types";
 
@@ -28,6 +29,8 @@ export function matches(device: Device | undefined, match: StateMatch): boolean 
     case "clear":
       return device.kind === "binary_sensor" && device.active === (match.is === "active");
     case "rang":
+    case "double":
+    case "long":
       return false;
     case "above":
     case "below": {
@@ -37,8 +40,16 @@ export function matches(device: Device | undefined, match: StateMatch): boolean 
   }
 }
 
-/** A button or doorbell press is an event, not a state: it matches on the look where `last` moved. */
-export const pressed = (before: Device | undefined, after: Device | undefined) => after?.kind === "event" && before?.kind === "event" && Boolean(after.last) && after.last !== before.last;
+const PRESS_MATCHES = { rang: "single", double: "double", long: "long" } as const satisfies Partial<Record<StateMatch["is"], Press>>;
+
+/** Matches that start on a button or doorbell press rather than a state. */
+export const isPress = (match: StateMatch): match is { is: keyof typeof PRESS_MATCHES } => match.is in PRESS_MATCHES;
+
+/** A press is an event, not a state: it matches on the look where `last` moved, and on how it was pressed when the button says. */
+export function pressed(before: Device | undefined, after: Device | undefined, match: { is: keyof typeof PRESS_MATCHES }) {
+  if (after?.kind !== "event" || before?.kind !== "event" || !after.last || after.last === before.last) return false;
+  return (after.press === undefined ? "single" : after.press) === PRESS_MATCHES[match.is];
+}
 
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const at = (date: Date, minutes: number) => {
@@ -94,7 +105,7 @@ export function actionWords(device: Device, command: DeviceCommand) {
 const DAY_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 const MATCH_WORDS: Record<StateMatch["is"], string> = {
   on: "turns on", off: "turns off", open: "opens", closed: "closes", locked: "locks", unlocked: "unlocks", active: "is triggered", clear: "clears",
-  rang: "rings", offline: "goes offline", above: "goes above", below: "goes below",
+  rang: "rings", double: "is double pressed", long: "is held", offline: "goes offline", above: "goes above", below: "goes below",
 };
 
 function dayWords(days: number[]) {
@@ -104,6 +115,9 @@ function dayWords(days: number[]) {
   if (sorted.join() === "0,6") return "on weekends";
   return `on ${sorted.map(day => DAY_NAMES[day]).join(", ")}`;
 }
+
+/** A wait as "30 sec", "5 min", or "1 hr". */
+export const waitWords = (seconds: number) => seconds < 60 ? `${seconds} sec` : seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.round(seconds / 3600)} hr`;
 
 const clockWords = (time: string) => at(new Date(2026, 0, 1), minutesOf(time)).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -117,11 +131,14 @@ export function summarize(trigger: Trigger, actions: Action[], devices: Map<stri
     when = `${offset ? offset[0].toUpperCase() + offset.slice(1) : "At "}${trigger.event} ${dayWords(trigger.days)}`;
   } else {
     const value = "value" in trigger.match ? ` ${trigger.match.value}` : "";
-    when = `When ${name(trigger.deviceId)} ${MATCH_WORDS[trigger.match.is]}${value}${trigger.forMinutes ? ` and stays that way for ${trigger.forMinutes} min` : ""}`;
+    const device = devices.get(trigger.deviceId);
+    const words = (device && matchOptions(device).find(option => option.key === trigger.match.is)?.label) ?? MATCH_WORDS[trigger.match.is];
+    when = `When ${name(trigger.deviceId)} ${words}${value}${trigger.forMinutes ? ` and stays that way for ${trigger.forMinutes} min` : ""}`;
   }
   const does = actions.map(action => {
     if (action.type === "scene") return `run ${scenes.get(action.sceneId)?.name ?? "a scene"}`;
     if (action.type === "notify") return `send "${action.title}"`;
+    if (action.type === "wait") return `wait ${waitWords(action.seconds)}`;
     const device = devices.get(action.deviceId);
     return device ? actionWords(device, action.command) : "control a device that is gone";
   });

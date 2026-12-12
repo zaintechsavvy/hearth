@@ -13,7 +13,7 @@ import { Slider } from "@/components/arc/slider/slider";
 import { WeekdayChoice } from "@/components/dashboard/household/choices";
 import { glassSheetClass } from "@/components/glass/glass";
 import { saveAutomation } from "@/lib/actions";
-import { summarize } from "@/lib/automations/logic";
+import { isPress, summarize, waitWords } from "@/lib/automations/logic";
 import { commandKey, commandOptions, matchOptions } from "@/lib/automations/options";
 import type { Action, AutomationInput, Condition, StateMatch, Trigger } from "@/lib/automations/types";
 import type { Device } from "@/lib/devices/types";
@@ -111,6 +111,7 @@ function Body({ draft, devices, scenes, hasLocation, onSaved, onDelete }: Omit<E
           {controllable.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => set({ actions: [...rule.actions, { type: "device", deviceId: controllable[0].id, command: commandOptions(controllable[0])[0].command }] })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Control a device</Button>}
           {scenes.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => set({ actions: [...rule.actions, { type: "scene", sceneId: scenes[0].id }] })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Run a scene</Button>}
           <Button type="button" variant="ghost" size="sm" onClick={() => set({ actions: [...rule.actions, { type: "notify", title: rule.name, body: "" }] })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Send an alert</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => set({ actions: [...rule.actions, { type: "wait", seconds: 60 }] })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Wait</Button>
         </div>
       </Section>
 
@@ -166,7 +167,7 @@ function TriggerFields({ trigger, devices, byId, hasLocation, onChange }: { trig
         <>
           <DeviceSelect label="Device" devices={devices} value={trigger.deviceId} onChange={deviceId => { const device = byId.get(deviceId); if (device) onChange({ ...trigger, deviceId, match: matchOptions(device)[0].match }); }} />
           <MatchFields device={byId.get(trigger.deviceId)} match={trigger.match} onChange={match => onChange({ ...trigger, match })} />
-          {trigger.match.is !== "rang" && (
+          {!isPress(trigger.match) && (
             <Slider label="And stays that way for" value={trigger.forMinutes} min={0} max={60} step={1} format={value => value === 0 ? "Straight away" : `${value} min`} onValueChange={forMinutes => onChange({ ...trigger, forMinutes })} />
           )}
         </>
@@ -188,7 +189,7 @@ function ConditionFields({ condition, devices, byId, onChange }: { condition: Co
     );
   }
   const device = byId.get(condition.deviceId);
-  const options = device ? matchOptions(device).filter(option => option.match.is !== "rang") : [];
+  const options = device ? matchOptions(device).filter(option => !isPress(option.match)) : [];
   return (
     <div className={styles.inline}>
       <DeviceSelect label="Device" devices={devices} value={condition.deviceId} onChange={deviceId => { const next = byId.get(deviceId); if (next) onChange({ ...condition, deviceId, match: matchOptions(next)[0].match }); }} />
@@ -198,8 +199,14 @@ function ConditionFields({ condition, devices, byId, onChange }: { condition: Co
   );
 }
 
+const WAITS = [10, 30, 60, 300, 600, 900, 1800, 3600];
+
 function ActionFields({ action, devices, byId, scenes, onChange }: { action: Action; devices: Device[]; byId: Map<string, Device>; scenes: HearthScene[]; onChange: (action: Action) => void }) {
   if (action.type === "scene") return <Select label="Scene" value={action.sceneId} onValueChange={sceneId => onChange({ ...action, sceneId })} options={scenes.map(scene => ({ value: scene.id, label: scene.name }))} />;
+  if (action.type === "wait") {
+    const choices = [...new Set([...WAITS, action.seconds])].sort((a, b) => a - b);
+    return <Select label="Wait" value={String(action.seconds)} onValueChange={seconds => onChange({ ...action, seconds: Number(seconds) })} options={choices.map(seconds => ({ value: String(seconds), label: waitWords(seconds) }))} />;
+  }
   if (action.type === "notify") {
     return (
       <div className={styles.inline}>

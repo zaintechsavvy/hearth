@@ -23,6 +23,8 @@ enum AutomationOptions {
     }
 
     private static let entry: Set<String> = ["door", "window", "garage", "opening"]
+    /// Matches that start on a press rather than a state, so they cannot be a condition or be held for minutes.
+    static let presses: Set<String> = ["rang", "double", "long"]
 
     static func matches(_ device: Device) -> [MatchOption] {
         func plain(_ key: String, _ label: String) -> MatchOption { MatchOption(key: key, label: label, match: .init(is: key)) }
@@ -34,7 +36,10 @@ enum AutomationOptions {
         case .binarySensor(let e):
             if entry.contains(e.sensorClass) { return [plain("open", "opens"), plain("closed", "closes"), offline] }
             return [plain("active", e.sensorClass == "leak" ? "detects a leak" : e.sensorClass == "smoke" ? "detects smoke" : "is triggered"), plain("clear", "clears"), offline]
-        case .event(let e): return [plain("rang", e.eventClass == "doorbell" ? "rings" : "is pressed")]
+        case .event(let e):
+            if e.eventClass == "doorbell" { return [plain("rang", "rings")] }
+            let presses = e.presses ?? []
+            return [plain("rang", "is pressed")] + (presses.contains("double") ? [plain("double", "is double pressed")] : []) + (presses.contains("long") ? [plain("long", "is held")] : [])
         case .sensor, .thermostat:
             return [MatchOption(key: "above", label: "goes above", match: .init(is: "above", value: 25)), MatchOption(key: "below", label: "goes below", match: .init(is: "below", value: 18)), offline]
         default: return [offline]
@@ -83,7 +88,7 @@ enum AutomationOptions {
 
     private static let matchWords = [
         "on": "turns on", "off": "turns off", "open": "opens", "closed": "closes", "locked": "locks", "unlocked": "unlocks", "active": "is triggered", "clear": "clears",
-        "rang": "rings", "offline": "goes offline", "above": "goes above", "below": "goes below",
+        "rang": "rings", "double": "is double pressed", "long": "is held", "offline": "goes offline", "above": "goes above", "below": "goes below",
     ]
     private static let dayNames = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
 
@@ -99,6 +104,10 @@ enum AutomationOptions {
         let parts = text.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2, let date = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date()) else { return text }
         return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    static func waitWords(_ seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) sec" : seconds < 3600 ? "\(Int((Double(seconds) / 60).rounded())) min" : "\(Int((Double(seconds) / 3600).rounded())) hr"
     }
 
     static func number(_ value: Double) -> String { Temperature.format(value) }
@@ -130,10 +139,12 @@ enum AutomationOptions {
             let offset = trigger.offset ?? 0
             return (offset == 0 ? "At " : "\(abs(offset)) min \(offset < 0 ? "before" : "after") ").capitalizedFirst + "\(trigger.event ?? "sunset") \(dayWords(trigger.days ?? []))"
         default:
-            let name = trigger.deviceId.flatMap { id in devices.first { $0.id == id }?.name } ?? "a device that is gone"
+            let device = trigger.deviceId.flatMap { id in devices.first { $0.id == id } }
+            let name = device?.name ?? "a device that is gone"
+            let words = device.flatMap { matches($0).first { $0.key == trigger.match?.is }?.label } ?? matchWords[trigger.match?.is ?? ""] ?? "changes"
             let value = trigger.match?.value.map { " \(number($0))" } ?? ""
             let held = (trigger.forMinutes ?? 0) > 0 ? " and stays that way for \(trigger.forMinutes ?? 0) min" : ""
-            return "When \(name) \(matchWords[trigger.match?.is ?? ""] ?? "changes")\(value)\(held)"
+            return "When \(name) \(words)\(value)\(held)"
         }
     }
 
@@ -144,6 +155,7 @@ enum AutomationOptions {
             switch action.type {
             case "scene": return "run \(scenes.first { $0.id == action.sceneId }?.name ?? "a scene")"
             case "notify": return "send \u{201C}\(action.title ?? "")\u{201D}"
+            case "wait": return "wait \(waitWords(action.seconds ?? 60))"
             default:
                 guard let device = action.deviceId.flatMap({ byId[$0] }), let command = action.command else { return "control a device that is gone" }
                 return actionWords(device, command)

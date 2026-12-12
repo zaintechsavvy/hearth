@@ -11,6 +11,7 @@ struct AutomationEditor: View {
     @State private var error: String?
     @State private var saving = false
     @State private var deleting = false
+    @State private var path: [Int] = []
 
     private var devices: [Device] { (store.snapshot?.devices ?? []).sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) } }
     private var watchable: [Device] { devices.filter { !["camera", "scene"].contains($0.kind) && !AutomationOptions.matches($0).isEmpty } }
@@ -18,7 +19,7 @@ struct AutomationEditor: View {
     private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: Space.xs) {
@@ -57,15 +58,14 @@ struct AutomationEditor: View {
                         if rule.conditions.isEmpty { Text("Optional. Without a condition it runs every time.") }
                     }
                 }
-                ForEach(rule.actions.indices, id: \.self) { index in
-                    Section {
-                        step(index)
-                    } header: {
-                        PartHeader(index == 0 ? "Then" : "And then", remove: rule.actions.count > 1 ? { remove { rule.actions.remove(at: index) } } : nil)
-                    }
-                }
                 Section {
+                    ForEach(rule.actions.indices, id: \.self) { index in
+                        NavigationLink(value: index) { StepRow(action: rule.actions[index], devices: devices, scenes: scenes) }
+                    }
+                    .onDelete(perform: rule.actions.count > 1 ? { offsets in remove { rule.actions.remove(atOffsets: offsets) } } : nil)
                     if rule.actions.count < 12 { addStep }
+                } header: {
+                    PartHeader("Then")
                 } footer: {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         if let status { Text(status) }
@@ -85,18 +85,41 @@ struct AutomationEditor: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .animation(.smooth, value: rule)
+            .navigationDestination(for: Int.self) { index in
+                Form {
+                    step(index)
+                    if rule.actions.count > 1 {
+                        Section {
+                            Button("Remove Step", role: .destructive) {
+                                path.removeAll()
+                                remove { if rule.actions.indices.contains(index) { rule.actions.remove(at: index) } }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .animation(.smooth, value: rule)
+                .navigationTitle(StepRow.title(rule.actions.indices.contains(index) ? rule.actions[index].type : ""))
+                .navigationBarTitleDisplayMode(.inline)
+            }
             .navigationTitle(rule.isNew ? "New Automation" : "Edit Automation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { Task { await save() } } label: { Text(rule.isNew ? "Create" : "Save") }
-                        .disabled(saving || rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(saving || incomplete)
                         .accessibilityIdentifier("saveAutomation")
                 }
             }
         }
         .presentationSizing(.form)
+    }
+
+    private var incomplete: Bool {
+        rule.name.trimmingCharacters(in: .whitespaces).isEmpty || rule.actions.contains {
+            ($0.type == "device" && $0.command == nil) || ($0.type == "notify" && ($0.title ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+        }
     }
 
     private func remove(_ change: () -> Void) {
@@ -150,7 +173,7 @@ struct AutomationEditor: View {
                 rule.trigger.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first?.match }
             }
             MatchRows(title: "Changes", device: device, match: Binding(get: { rule.trigger.match ?? .init(is: "offline") }, set: { rule.trigger.match = $0 }))
-            if rule.trigger.match?.is != "rang" {
+            if !AutomationOptions.presses.contains(rule.trigger.match?.is ?? "") {
                 let held = rule.trigger.forMinutes ?? 0
                 Picker("For", selection: Binding(get: { held }, set: { rule.trigger.forMinutes = $0 })) {
                     ForEach(Array(Set([0, 1, 5, 10, 15, 30, 60, held])).sorted(), id: \.self) { Text($0 == 0 ? "Right away" : "\($0) min").tag($0) }
@@ -202,7 +225,7 @@ struct AutomationEditor: View {
             let device = devices.first { $0.id == condition.wrappedValue.deviceId }
             DevicePicker(devices: watchable, selection: condition.wrappedValue.deviceId) { id in
                 condition.wrappedValue.deviceId = id
-                condition.wrappedValue.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first { $0.key != "rang" }?.match }
+                condition.wrappedValue.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first { !AutomationOptions.presses.contains($0.key) }?.match }
             }
             MatchRows(title: "Is", device: device, match: Binding(get: { condition.wrappedValue.match ?? .init(is: "offline") }, set: { condition.wrappedValue.match = $0 }), conditional: true)
         }
@@ -212,7 +235,7 @@ struct AutomationEditor: View {
         AddMenu(title: "Add Condition") {
             Button("After dark", systemImage: "moon") { rule.conditions.append(Automation.Condition(type: "sun", when: "night")) }
             Button("Between two times", systemImage: "clock") { rule.conditions.append(Automation.Condition(type: "time", after: "22:00", before: "06:00")) }
-            if let device = watchable.first, let match = AutomationOptions.matches(device).first(where: { $0.key != "rang" }) {
+            if let device = watchable.first, let match = AutomationOptions.matches(device).first(where: { !AutomationOptions.presses.contains($0.key) }) {
                 Button("A device is in a state", systemImage: "sensor") { rule.conditions.append(Automation.Condition(type: "device", deviceId: device.id, match: match.match)) }
             }
         }
@@ -233,15 +256,29 @@ struct AutomationEditor: View {
         let action = actionBinding(index)
         switch action.wrappedValue.type {
         case "scene":
-            Picker("Run Scene", selection: Binding(get: { action.wrappedValue.sceneId ?? "" }, set: { action.wrappedValue.sceneId = $0 })) {
+            Picker("Scene", selection: Binding(get: { action.wrappedValue.sceneId ?? "" }, set: { Haptics.tick(); action.wrappedValue.sceneId = $0 })) {
                 ForEach(scenes) { Text($0.name).tag($0.id) }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         case "notify":
-            LabeledContent("Alert") {
+            Section {
                 TextField("Title", text: Binding(get: { action.wrappedValue.title ?? "" }, set: { action.wrappedValue.title = String($0.prefix(80)) }))
-                    .multilineTextAlignment(.trailing)
+                TextField("Message (optional)", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
+            } footer: {
+                Text("Sent as a notification to this home's phones.")
             }
-            TextField("Details (optional)", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
+        case "wait":
+            let seconds = action.wrappedValue.seconds ?? 60
+            Section {
+                Picker("Wait", selection: Binding(get: { seconds }, set: { Haptics.tick(); action.wrappedValue.seconds = $0 })) {
+                    ForEach(Array(Set([10, 30, 60, 300, 600, 900, 1800, 3600, seconds])).sorted(), id: \.self) { Text(AutomationOptions.waitWords($0)).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } footer: {
+                Text("The steps after this one run once it is up.")
+            }
         default:
             let device = devices.first { $0.id == action.wrappedValue.deviceId }
             let options = device.map(AutomationOptions.commands) ?? []
@@ -267,15 +304,21 @@ struct AutomationEditor: View {
 
     private var addStep: some View {
         AddMenu(title: "Add Step") {
-            if let device = controllable.first, let option = AutomationOptions.commands(device).first {
-                Button("Control a device", systemImage: "lightswitch.on") { rule.actions.append(Automation.Action(type: "device", deviceId: device.id, command: option.command)) }
+            if !controllable.isEmpty {
+                Button(StepRow.title("device"), systemImage: StepRow.symbol("device")) { addStep(Automation.Action(type: "device")) }
             }
             if let scene = scenes.first {
-                Button("Run a scene", systemImage: "theatermasks") { rule.actions.append(Automation.Action(type: "scene", sceneId: scene.id)) }
+                Button(StepRow.title("scene"), systemImage: StepRow.symbol("scene")) { addStep(Automation.Action(type: "scene", sceneId: scene.id)) }
             }
-            Button("Send an alert", systemImage: "bell") { rule.actions.append(Automation.Action(type: "notify", title: rule.name, body: "")) }
+            Button(StepRow.title("notify"), systemImage: StepRow.symbol("notify")) { addStep(Automation.Action(type: "notify", title: rule.name, body: "")) }
+            Button(StepRow.title("wait"), systemImage: StepRow.symbol("wait")) { addStep(Automation.Action(type: "wait", seconds: 60)) }
         }
         .accessibilityIdentifier("addStep")
+    }
+
+    private func addStep(_ action: Automation.Action) {
+        rule.actions.append(action)
+        path = [rule.actions.count - 1]
     }
 
     private func save() async {
@@ -297,6 +340,46 @@ struct AutomationEditor: View {
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// One step in the list under Then, as a sentence with its kind's symbol.
+private struct StepRow: View {
+    let action: Automation.Action
+    let devices: [Device]
+    let scenes: [HearthScene]
+
+    static func title(_ type: String) -> String {
+        ["device": "Control a Device", "scene": "Run a Scene", "notify": "Send an Alert", "wait": "Wait"][type] ?? "Step"
+    }
+
+    static func symbol(_ type: String) -> String {
+        ["device": "lightswitch.on", "scene": "theatermasks", "notify": "bell", "wait": "timer"][type] ?? "circle"
+    }
+
+    var body: some View {
+        let words = self.words
+        Label {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(words.title).foregroundStyle(words.ready ? .primary : .secondary)
+                if let detail = words.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+            }
+        } icon: {
+            Image(systemName: Self.symbol(action.type)).foregroundStyle(.tint)
+        }
+    }
+
+    private var words: (title: String, detail: String?, ready: Bool) {
+        switch action.type {
+        case "scene": return ("Run \(scenes.first { $0.id == action.sceneId }?.name ?? "a scene")", nil, true)
+        case "notify":
+            let title = action.title ?? ""
+            return (title.isEmpty ? "Send an alert" : "Send \u{201C}\(title)\u{201D}", action.body.flatMap { $0.isEmpty ? nil : $0 }, !title.isEmpty)
+        case "wait": return ("Wait \(AutomationOptions.waitWords(action.seconds ?? 60))", nil, true)
+        default:
+            guard let device = devices.first(where: { $0.id == action.deviceId }), let command = action.command else { return ("Choose a device", nil, false) }
+            return (AutomationOptions.actionWords(device, command).capitalizedFirst, device.room, true)
         }
     }
 }
@@ -374,22 +457,95 @@ private struct DaysRow: View {
     }
 }
 
-/// A device, picked from a menu grouped by room.
+/// A device row that opens the device list.
 private struct DevicePicker: View {
     let devices: [Device]
     let selection: String?
     let pick: (String) -> Void
 
     var body: some View {
-        let rooms = Dictionary(grouping: devices) { $0.room ?? "Other" }.sorted { $0.key < $1.key }
-        Picker("Device", selection: Binding(get: { selection ?? "" }, set: { Haptics.tick(); pick($0) })) {
-            if selection.map({ id in !devices.contains { $0.id == id } }) ?? true { Text("Choose").tag("") }
+        NavigationLink {
+            RuleDevices(devices: devices, selection: selection, pick: pick)
+        } label: {
+            LabeledContent("Device", value: devices.first { $0.id == selection }?.name ?? "Choose")
+        }
+        .accessibilityIdentifier("automationDevice")
+    }
+}
+
+/// Devices by room, with search. Pressing or switching a device while the list is open moves it to the top.
+private struct RuleDevices: View {
+    let devices: [Device]
+    let selection: String?
+    let pick: (String) -> Void
+    @Environment(HomeStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var used: [String] = []
+    @State private var flash: String?
+
+    var body: some View {
+        let shown = query.isEmpty ? devices : devices.filter { "\($0.name) \($0.room ?? "")".localizedStandardContains(query) }
+        let recent = used.compactMap { id in shown.first { $0.id == id } }
+        let rooms = Dictionary(grouping: shown.filter { !used.contains($0.id) }) { $0.room ?? "Other" }.sorted { $0.key < $1.key }
+        List {
+            Section("Just used") {
+                if recent.isEmpty {
+                    Label("Press or switch a device to find it here.", systemImage: "hand.tap")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(recent) { row($0, room: true) }
+                }
+            }
             ForEach(rooms, id: \.key) { room, members in
                 Section(room) {
-                    ForEach(members) { Text($0.name).tag($0.id) }
+                    ForEach(members) { row($0, room: false) }
                 }
             }
         }
+        .animation(.smooth, value: used)
+        .animation(.smooth, value: flash)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        .navigationTitle("Device")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: store.snapshot?.devices) { old, new in
+            let before = Dictionary((old ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            guard let id = new?.first(where: { device in before[device.id].map { Self.used($0, device) } ?? false && devices.contains { $0.id == device.id } })?.id else { return }
+            Haptics.press()
+            used = [id] + used.filter { $0 != id }.prefix(2)
+            flash = id
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                if flash == id { flash = nil }
+            }
+        }
+    }
+
+    private func row(_ device: Device, room: Bool) -> some View {
+        Button {
+            Haptics.tick()
+            pick(device.id)
+            dismiss()
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(device.name).foregroundStyle(.primary)
+                    if room, let name = device.room { Text(name).font(.subheadline).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                Text(device.state.text).font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
+                if device.id == selection { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
+            }
+        }
+        .listRowBackground(flash == device.id ? Color.accentColor.opacity(0.18) : nil)
+        .accessibilityAddTraits(device.id == selection ? .isSelected : [])
+    }
+
+    /// A press, or a change someone makes at the device, as opposed to a reading drifting.
+    private static func used(_ before: Device, _ after: Device) -> Bool {
+        if case .event(let old) = before, case .event(let new) = after { return new.last != nil && new.last != old.last }
+        return after.kind != "sensor" && before.state.text != after.state.text
     }
 }
 
@@ -401,7 +557,7 @@ private struct MatchRows: View {
     var conditional = false
 
     var body: some View {
-        let options = device.map(AutomationOptions.matches)?.filter { !conditional || $0.key != "rang" } ?? []
+        let options = device.map(AutomationOptions.matches)?.filter { !conditional || !AutomationOptions.presses.contains($0.key) } ?? []
         Picker(title, selection: Binding(get: { match.is }, set: { key in if let option = options.first(where: { $0.key == key }) { match = option.match } })) {
             ForEach(options, id: \.key) { Text(words($0.label).capitalizedFirst).tag($0.key) }
         }

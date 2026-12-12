@@ -1,5 +1,6 @@
 import { unreachableMessage } from "../reach";
 import { IntegrationError } from "../types";
+import { Cluster, switchPress, type MatterEvent } from "./mapping";
 
 export interface MatterNode {
   node_id: number | bigint;
@@ -48,8 +49,8 @@ export class MatterServerClient {
   private readonly pending = new Map<string, Pending>();
   private sequence = 0;
   private readonly listeners = new Set<() => void>();
-  /** When each `node/endpoint` last fired an event, such as a button or doorbell press. */
-  readonly lastEvents = new Map<string, string>();
+  /** The last event each `node/endpoint` fired, such as a button or doorbell press. */
+  readonly lastEvents = new Map<string, MatterEvent>();
   info: MatterServerInfo | null = null;
 
   constructor(readonly url: string) {}
@@ -174,8 +175,10 @@ export class MatterServerClient {
         this.nodes.delete(String(data));
         break;
       case "node_event": {
-        const { node_id, endpoint_id } = data as { node_id: number | bigint; endpoint_id: number };
-        this.lastEvents.set(`${node_id}/${endpoint_id}`, new Date().toISOString());
+        const { node_id, endpoint_id, cluster_id, event_id, data: details } = data as { node_id: number | bigint; endpoint_id: number; cluster_id?: number; event_id?: number; data?: unknown };
+        const node = this.nodes.get(String(node_id));
+        const at = new Date().toISOString();
+        this.lastEvents.set(`${node_id}/${endpoint_id}`, node && cluster_id === Cluster.Switch && event_id !== undefined ? { at, press: switchPress(node, endpoint_id, event_id, details) } : { at });
         break;
       }
       case "attribute_updated": {

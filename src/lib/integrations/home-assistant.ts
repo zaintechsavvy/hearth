@@ -1,5 +1,5 @@
 import {
-  clamp, deviceId, fanRest, fanTimeable, type ThermostatDevice, type BinarySensorClass, type CoverClass, type CoverState, type Device, type DeviceCommand, type EventClass, type LockState, type SceneVariant, type SensorClass, type TemperatureUnit, type ThermostatAction, type ThermostatMode, type MediaPlayerDevice, type MediaState, type RepeatMode, parseDeviceId, type AlarmState, type ArmMode, type TodoItem, type VacuumState,
+  clamp, deviceId, fanRest, fanTimeable, type ThermostatDevice, type BinarySensorClass, type CoverClass, type CoverState, type Device, type DeviceCommand, type EventClass, type Press, type LockState, type SceneVariant, type SensorClass, type TemperatureUnit, type ThermostatAction, type ThermostatMode, type MediaPlayerDevice, type MediaState, type RepeatMode, parseDeviceId, type AlarmState, type ArmMode, type TodoItem, type VacuumState,
 } from "@/lib/devices/types";
 import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
 import { unreachableMessage } from "./reach";
@@ -48,6 +48,21 @@ const SENSOR_CLASSES: Record<string, SensorClass> = {
   carbon_dioxide: "co2", pm25: "pm25",
 };
 const EVENT_CLASSES: Record<string, EventClass> = { doorbell: "doorbell", button: "button", motion: "motion" };
+const NOT_A_PRESS = /release|initial_press|ongoing|complete|triple|quadruple|multi_press_[3-9]/;
+
+/**
+ * How an event entity's `event_type` pressed the button. Integrations name them differently: ZHA and Zigbee2MQTT
+ * ("single", "double", "hold"), HomeKit ("single_press", "long_press"), Matter ("multi_press_2", "long_release"),
+ * Hue ("short_release", "double_short_release"). The start or end of a press is not a press of its own, except a
+ * short release on a button that does not count its presses.
+ */
+export function pressOf(type: string, types: string[]): Press | null {
+  if (/double|multi_press_2$/.test(type)) return "double";
+  if (type === "short_release" && !types.includes("multi_press_1")) return "single";
+  if (NOT_A_PRESS.test(type)) return null;
+  return /long|hold/.test(type) ? "long" : "single";
+}
+
 /** Fired before a fan timer starts or stops, so a timer Hearth started earlier ends without turning the fan back. */
 const FAN_TIMER_EVENT = "hearth_fan_timer";
 /** A month of a thermostat's attribute changes is a large answer over a remote connection. */
@@ -208,8 +223,14 @@ export function mapHassState(integrationId: string, entity: HassState, unit: Tem
       const open = Number.parseInt(entity.state, 10);
       return { ...base, kind: "todo", open: Number.isFinite(open) ? open : 0, can: { add: (features & 1) === 1, remove: (features & 2) === 2, check: (features & 4) === 4 } };
     }
-    case "event":
-      return { ...base, kind: "event", eventClass: EVENT_CLASSES[deviceClass ?? ""] ?? "other", last: timestamp(entity.state) };
+    case "event": {
+      const types = strings(attributes.event_types);
+      const presses = [...new Set(types.map(type => pressOf(type, types)).filter(press => press != null))];
+      return {
+        ...base, kind: "event", eventClass: EVENT_CLASSES[deviceClass ?? ""] ?? "other", last: timestamp(entity.state),
+        ...typeof attributes.event_type === "string" && { press: pressOf(attributes.event_type, types) }, ...presses.length > 0 && { presses },
+      };
+    }
     default: {
       const variant = SCENE_DOMAINS[domain];
       return variant ? { ...base, kind: "scene", variant, available: true } : null;
