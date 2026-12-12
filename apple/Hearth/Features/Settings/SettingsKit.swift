@@ -83,7 +83,7 @@ struct SettingsBackdrop: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Wallpaper(background: app.background, photo: app.photo, blur: 50)
+        Wallpaper(background: app.background, photo: app.photo, blur: Backdrop.settingsBlur)
             .overlay((scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.6)).ignoresSafeArea())
             .allowsHitTesting(false)
     }
