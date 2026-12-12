@@ -10,7 +10,7 @@ struct LibraryView: View {
     let onClose: () -> Void
     @Environment(MusicStore.self) private var music
     @State private var query = UserDefaults.standard.string(forKey: "librarySearch") ?? ""
-    @State private var path: [MediaItem] = UserDefaults.standard.string(forKey: "libraryOpen").flatMap(DemoMusic.collection).map { [$0] } ?? []
+    @State private var path = NavigationPath(UserDefaults.standard.string(forKey: "libraryOpen").flatMap(DemoMusic.collection).map { [$0] } ?? [])
     @Namespace private var zoom
 
     var body: some View {
