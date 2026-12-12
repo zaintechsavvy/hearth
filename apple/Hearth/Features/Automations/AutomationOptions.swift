@@ -106,6 +106,10 @@ enum AutomationOptions {
         return date.formatted(date: .omitted, time: .shortened)
     }
 
+    static func waitWords(_ seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) sec" : seconds < 3600 ? "\(Int((Double(seconds) / 60).rounded())) min" : "\(Int((Double(seconds) / 3600).rounded())) hr"
+    }
+
     static func number(_ value: Double) -> String { Temperature.format(value) }
 
     static func actionWords(_ device: Device, _ command: DeviceCommand) -> String {
@@ -149,6 +153,7 @@ enum AutomationOptions {
             switch action.type {
             case "scene": return "run \(scenes.first { $0.id == action.sceneId }?.name ?? "a scene")"
             case "notify": return "send \u{201C}\(action.title ?? "")\u{201D}"
+            case "wait": return "wait \(waitWords(action.seconds ?? 60))"
             default:
                 guard let device = action.deviceId.flatMap({ byId[$0] }), let command = action.command else { return "control a device that is gone" }
                 return actionWords(device, command)

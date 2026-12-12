@@ -11,6 +11,7 @@ struct AutomationEditor: View {
     @State private var error: String?
     @State private var saving = false
     @State private var deleting = false
+    @State private var path: [Int] = []
 
     private var devices: [Device] { (store.snapshot?.devices ?? []).sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) } }
     private var watchable: [Device] { devices.filter { !["camera", "scene"].contains($0.kind) && !AutomationOptions.matches($0).isEmpty } }
@@ -18,7 +19,7 @@ struct AutomationEditor: View {
     private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: Space.xs) {
@@ -57,15 +58,14 @@ struct AutomationEditor: View {
                         if rule.conditions.isEmpty { Text("Optional. Without a condition it runs every time.") }
                     }
                 }
-                ForEach(rule.actions.indices, id: \.self) { index in
-                    Section {
-                        step(index)
-                    } header: {
-                        PartHeader(index == 0 ? "Then" : "And then", remove: rule.actions.count > 1 ? { remove { rule.actions.remove(at: index) } } : nil)
-                    }
-                }
                 Section {
+                    ForEach(rule.actions.indices, id: \.self) { index in
+                        NavigationLink(value: index) { StepRow(action: rule.actions[index], devices: devices, scenes: scenes) }
+                    }
+                    .onDelete(perform: rule.actions.count > 1 ? { offsets in remove { rule.actions.remove(atOffsets: offsets) } } : nil)
                     if rule.actions.count < 12 { addStep }
+                } header: {
+                    PartHeader("Then")
                 } footer: {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         if let status { Text(status) }
@@ -85,18 +85,41 @@ struct AutomationEditor: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .animation(.smooth, value: rule)
+            .navigationDestination(for: Int.self) { index in
+                Form {
+                    step(index)
+                    if rule.actions.count > 1 {
+                        Section {
+                            Button("Remove Step", role: .destructive) {
+                                path.removeAll()
+                                remove { if rule.actions.indices.contains(index) { rule.actions.remove(at: index) } }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .animation(.smooth, value: rule)
+                .navigationTitle(StepRow.title(rule.actions.indices.contains(index) ? rule.actions[index].type : ""))
+                .navigationBarTitleDisplayMode(.inline)
+            }
             .navigationTitle(rule.isNew ? "New Automation" : "Edit Automation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { Task { await save() } } label: { Text(rule.isNew ? "Create" : "Save") }
-                        .disabled(saving || rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(saving || incomplete)
                         .accessibilityIdentifier("saveAutomation")
                 }
             }
         }
         .presentationSizing(.form)
+    }
+
+    private var incomplete: Bool {
+        rule.name.trimmingCharacters(in: .whitespaces).isEmpty || rule.actions.contains {
+            ($0.type == "device" && $0.command == nil) || ($0.type == "notify" && ($0.title ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+        }
     }
 
     private func remove(_ change: () -> Void) {
@@ -233,15 +256,29 @@ struct AutomationEditor: View {
         let action = actionBinding(index)
         switch action.wrappedValue.type {
         case "scene":
-            Picker("Run Scene", selection: Binding(get: { action.wrappedValue.sceneId ?? "" }, set: { action.wrappedValue.sceneId = $0 })) {
+            Picker("Scene", selection: Binding(get: { action.wrappedValue.sceneId ?? "" }, set: { Haptics.tick(); action.wrappedValue.sceneId = $0 })) {
                 ForEach(scenes) { Text($0.name).tag($0.id) }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         case "notify":
-            LabeledContent("Alert") {
+            Section {
                 TextField("Title", text: Binding(get: { action.wrappedValue.title ?? "" }, set: { action.wrappedValue.title = String($0.prefix(80)) }))
-                    .multilineTextAlignment(.trailing)
+                TextField("Message (optional)", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
+            } footer: {
+                Text("Sent as a notification to this home's phones.")
             }
-            TextField("Details (optional)", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
+        case "wait":
+            let seconds = action.wrappedValue.seconds ?? 60
+            Section {
+                Picker("Wait", selection: Binding(get: { seconds }, set: { Haptics.tick(); action.wrappedValue.seconds = $0 })) {
+                    ForEach(Array(Set([10, 30, 60, 300, 600, 900, 1800, 3600, seconds])).sorted(), id: \.self) { Text(AutomationOptions.waitWords($0)).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } footer: {
+                Text("The steps after this one run once it is up.")
+            }
         default:
             let device = devices.first { $0.id == action.wrappedValue.deviceId }
             let options = device.map(AutomationOptions.commands) ?? []
@@ -267,15 +304,21 @@ struct AutomationEditor: View {
 
     private var addStep: some View {
         AddMenu(title: "Add Step") {
-            if let device = controllable.first, let option = AutomationOptions.commands(device).first {
-                Button("Control a device", systemImage: "lightswitch.on") { rule.actions.append(Automation.Action(type: "device", deviceId: device.id, command: option.command)) }
+            if !controllable.isEmpty {
+                Button(StepRow.title("device"), systemImage: StepRow.symbol("device")) { addStep(Automation.Action(type: "device")) }
             }
             if let scene = scenes.first {
-                Button("Run a scene", systemImage: "theatermasks") { rule.actions.append(Automation.Action(type: "scene", sceneId: scene.id)) }
+                Button(StepRow.title("scene"), systemImage: StepRow.symbol("scene")) { addStep(Automation.Action(type: "scene", sceneId: scene.id)) }
             }
-            Button("Send an alert", systemImage: "bell") { rule.actions.append(Automation.Action(type: "notify", title: rule.name, body: "")) }
+            Button(StepRow.title("notify"), systemImage: StepRow.symbol("notify")) { addStep(Automation.Action(type: "notify", title: rule.name, body: "")) }
+            Button(StepRow.title("wait"), systemImage: StepRow.symbol("wait")) { addStep(Automation.Action(type: "wait", seconds: 60)) }
         }
         .accessibilityIdentifier("addStep")
+    }
+
+    private func addStep(_ action: Automation.Action) {
+        rule.actions.append(action)
+        path = [rule.actions.count - 1]
     }
 
     private func save() async {
@@ -297,6 +340,46 @@ struct AutomationEditor: View {
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// One step in the list under Then, as a sentence with its kind's symbol.
+private struct StepRow: View {
+    let action: Automation.Action
+    let devices: [Device]
+    let scenes: [HearthScene]
+
+    static func title(_ type: String) -> String {
+        ["device": "Control a Device", "scene": "Run a Scene", "notify": "Send an Alert", "wait": "Wait"][type] ?? "Step"
+    }
+
+    static func symbol(_ type: String) -> String {
+        ["device": "lightswitch.on", "scene": "theatermasks", "notify": "bell", "wait": "timer"][type] ?? "circle"
+    }
+
+    var body: some View {
+        let words = self.words
+        Label {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(words.title).foregroundStyle(words.ready ? .primary : .secondary)
+                if let detail = words.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+            }
+        } icon: {
+            Image(systemName: Self.symbol(action.type)).foregroundStyle(.tint)
+        }
+    }
+
+    private var words: (title: String, detail: String?, ready: Bool) {
+        switch action.type {
+        case "scene": return ("Run \(scenes.first { $0.id == action.sceneId }?.name ?? "a scene")", nil, true)
+        case "notify":
+            let title = action.title ?? ""
+            return (title.isEmpty ? "Send an alert" : "Send \u{201C}\(title)\u{201D}", action.body.flatMap { $0.isEmpty ? nil : $0 }, !title.isEmpty)
+        case "wait": return ("Wait \(AutomationOptions.waitWords(action.seconds ?? 60))", nil, true)
+        default:
+            guard let device = devices.first(where: { $0.id == action.deviceId }), let command = action.command else { return ("Choose a device", nil, false) }
+            return (AutomationOptions.actionWords(device, command).capitalizedFirst, device.room, true)
         }
     }
 }
