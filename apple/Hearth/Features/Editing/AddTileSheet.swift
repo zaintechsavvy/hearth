@@ -157,7 +157,7 @@ struct DeviceList: View {
                 if kind == "event", sensor.sensorClass != "other" || device.name.range(of: "bell|ding|chime|ring", options: [.regularExpression, .caseInsensitive]) == nil { continue }
             }
             let style = TileIcons.defaultStyle(device)
-            list.append(Candidate(id: device.id, kind: kind, name: device.name, room: device.room, detail: [KindInfo.label(device.kind), device.state.text].filter { !$0.isEmpty }.joined(separator: " · "), icon: style.icon, color: style.color))
+            list.append(Candidate(id: device.id, kind: kind, name: device.name, room: device.room, detail: [device.isHomeKit ? "Apple Home" : "", KindInfo.label(device.kind), device.state.text].filter { !$0.isEmpty }.joined(separator: " · "), icon: style.icon, color: style.color))
         }
         return list
     }
