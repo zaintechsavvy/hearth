@@ -1,5 +1,12 @@
-import Foundation
-import Observation
+import SwiftUI
+
+/// A tablet's pages as a drag sees them: the first row of each page the layout fills, how many rows a page holds, and
+/// how far apart the pages sit.
+struct PageFrame: Equatable {
+    var starts: [Int]
+    var rows: Int
+    var stride: CGFloat
+}
 
 /// One page being edited: its tiles as they will be saved, the drag in progress, and the last layout to undo to.
 @MainActor
@@ -30,6 +37,10 @@ final class DashboardEditor {
     /// Tiles still flying to new cells, by how far they go, so the furthest is drawn above the rest.
     private(set) var settling: [String: Double] = [:]
     var dragOffset: CGSize = .zero
+    /// The tablet page showing, which a drag held at the screen's edge turns.
+    var page = 0
+    /// The most pages a drag has turned through, so an empty page opened past the last stays until editing ends.
+    private(set) var pages = 0
     var sheet: Sheet?
     /// The tile just added, which the dashboard scrolls to and outlines for a moment.
     var added: String?
@@ -79,8 +90,10 @@ final class DashboardEditor {
         }
     }
 
-    func resize(_ id: String, to option: SizeOption) {
+    /// On a phone the pick is the tile's phone template; elsewhere it is the size every other screen shares.
+    func resize(_ id: String, to option: SizeOption, phone: Bool) {
         update(id) {
+            if phone { return $0.phone = PhoneTemplate(size: option.size, variant: option.variant) }
             $0.size = option.size
             $0.options["variant"] = option.variant.map(JSONValue.string)
         }
@@ -141,16 +154,34 @@ final class DashboardEditor {
     @ObservationIgnored private var replan: Task<Void, Never>?
     @ObservationIgnored private var plan: (() -> [String: Cell])?
     @ObservationIgnored private var settled: Task<Void, Never>?
+    @ObservationIgnored private var startPage = 0
+    @ObservationIgnored private var edge = 0
+    @ObservationIgnored private var turning: Task<Void, Never>?
+    @ObservationIgnored private var last: (offset: CGSize, x: CGFloat, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int, paging: PageFrame)?
 
     /// Follows the finger, and moves the other tiles only once the cell under it has held for a moment, so passing over
-    /// tiles on the way does not shuffle them.
-    func drag(_ id: String, offset: CGSize, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int) {
+    /// tiles on the way does not shuffle them. On a tablet's pages the cell is on the page showing, and holding the tile
+    /// at the screen's edge turns to the page beside it, or to a new empty page past the last.
+    func drag(_ id: String, offset: CGSize, at x: CGFloat, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int, paging: PageFrame?) {
+        if origin == nil { startPage = page }
         let start = origin ?? cells
         guard let from = start[id] else { return }
         origin = start
         dragging = id
-        dragOffset = offset
-        let cell = Cell(column: from.column + Int((offset.width / step.width).rounded()), row: max(0, from.row + Int((offset.height / step.height).rounded())))
+        let column = from.column + Int((offset.width / step.width).rounded())
+        var cell = Cell(column: column, row: max(0, from.row + Int((offset.height / step.height).rounded())))
+        if let paging {
+            last = (offset, x, step, cells, spans, columns, paging)
+            dragOffset = CGSize(width: offset.width + CGFloat(page - startPage) * paging.stride, height: offset.height)
+            let home = paging.starts.lastIndex { $0 <= from.row } ?? 0
+            let top = Placement.start(page, of: paging.starts, rows: paging.rows)
+            let height = Placement.start(page + 1, of: paging.starts, rows: paging.rows) - top
+            let row = from.row - paging.starts[home] + Int((offset.height / step.height).rounded())
+            cell = Cell(column: column, row: top + min(max(0, row), max(0, height - (spans[id]?.rows ?? 1))))
+            turn(toward: x > paging.stride - 60 ? 1 : x < 60 ? -1 : 0)
+        } else {
+            dragOffset = offset
+        }
         guard cell != target else { return }
         target = cell
         plan = { Placement.move(start, id: id, to: cell, spans: spans, columns: columns) }
@@ -165,6 +196,27 @@ final class DashboardEditor {
         }
     }
 
+    private func turn(toward direction: Int) {
+        guard direction != edge else { return }
+        edge = direction
+        turning?.cancel()
+        guard direction != 0 else { return }
+        turning = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(550))
+                guard !Task.isCancelled, let id = dragging, let last else { return }
+                let next = page + direction
+                guard next >= 0, next <= last.paging.starts.count else { return }
+                withAnimation(Tiles.spring) {
+                    page = next
+                    pages = max(pages, next + 1)
+                    target = nil
+                    drag(id, offset: last.offset, at: last.x, step: last.step, cells: last.cells, spans: last.spans, columns: last.columns, paging: last.paging)
+                }
+            }
+        }
+    }
+
     /// Keeps each tile at its new cell for this width and lists them in reading order. A phone's arrangement is derived
     /// from that order, so there the new order is packed into the four-column layout instead.
     func drop(columns: Int, phone: Bool) {
@@ -172,7 +224,8 @@ final class DashboardEditor {
         let shown = preview ?? origin ?? [:]
         if let plan { preview = plan() }
         settle(from: shown, to: preview == origin ? origin ?? [:] : preview ?? [:])
-        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil; target = nil; plan = nil }
+        turning?.cancel()
+        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil; target = nil; plan = nil; last = nil; edge = 0 }
         guard let preview, preview != origin else { return }
         let sorted = tiles.sorted { Placement.order(preview[$0.id] ?? Cell(column: 0, row: 0), preview[$1.id] ?? Cell(column: 0, row: 0)) }
         let cells = phone ? Placement.flow(sorted, columns: 4) : preview

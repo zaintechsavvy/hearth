@@ -38,12 +38,13 @@ export function phoneSpan({ kind, size, options }: Pick<TileConfig, "kind" | "si
   return LISTS.has(kind) || CRAMPED[kind]?.includes(size) ? { columns: 4, rows: span.rows } : span;
 }
 
-export function phoneSize({ kind, size }: Pick<TileConfig, "kind" | "size">): TileSize {
+export function phoneSize({ kind, size, phone }: Pick<TileConfig, "kind" | "size" | "phone">): TileSize {
+  const allowed = SIZE_OPTIONS[kind].map(option => option.size);
+  if (phone && allowed.includes(phone.size)) return phone.size;
   if (kind === "camera") return "4x2";
   if (kind === "thermostat") return "4x3";
   const instead = INSTEAD[kind]?.[size];
   if (instead) return instead;
-  const allowed = SIZE_OPTIONS[kind].map(option => option.size);
   return WIDER[size]?.find(wider => allowed.includes(wider)) ?? size;
 }
 
@@ -55,5 +56,9 @@ export function phoneTiles(tiles: TileConfig[]): TileConfig[] {
   const byId = new Map(tiles.map(tile => [tile.id, tile]));
   const cells = arrange(tiles.map(tile => tile.id), id => spanOf(byId.get(id)!.size), 4, id => byId.get(id)?.at?.[4]);
   const order = byPosition(cells);
-  return [...tiles].sort((a, b) => order(a.id, b.id)).map(tile => ({ ...tile, size: phoneSize(tile), at: undefined }));
+  return [...tiles].sort((a, b) => order(a.id, b.id)).map(tile => ({ ...tile, size: phoneSize(tile), options: phoneOptions(tile), at: undefined }));
+}
+
+function phoneOptions({ kind, options, phone }: Pick<TileConfig, "kind" | "options" | "phone">): TileConfig["options"] {
+  return phone && SIZE_OPTIONS[kind].some(option => option.size === phone.size) ? { ...options, variant: phone.variant } : options;
 }

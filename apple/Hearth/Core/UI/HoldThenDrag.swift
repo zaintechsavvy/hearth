@@ -6,6 +6,7 @@ import SwiftUI
 struct HoldThenDrag: UIGestureRecognizerRepresentable {
     struct Value {
         var location: CGPoint
+        var global: CGPoint
         var translation: CGSize
     }
 
@@ -34,7 +35,7 @@ struct HoldThenDrag: UIGestureRecognizerRepresentable {
         case .began, .changed:
             if recognizer.state == .began { context.coordinator.start = point }
             let start = context.coordinator.start
-            changed(Value(location: context.converter.localLocation, translation: CGSize(width: point.x - start.x, height: point.y - start.y)))
+            changed(Value(location: context.converter.localLocation, global: point, translation: CGSize(width: point.x - start.x, height: point.y - start.y)))
         case .ended:
             ended()
         case .cancelled:
