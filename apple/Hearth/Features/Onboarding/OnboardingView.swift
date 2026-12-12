@@ -5,7 +5,6 @@ import SwiftUI
 struct OnboardingView: View {
     enum Step { case tour, background, welcome, signIn }
 
-    @Environment(AppModel.self) private var app
     @State private var step: Step = UserDefaults.standard.string(forKey: "welcome") == "signin" ? .signIn : .tour
 
     var body: some View {
@@ -21,15 +20,8 @@ struct OnboardingView: View {
                 SignInView { go(.welcome) }
             }
         }
-        .background {
-            ZStack {
-                OnboardingBackdrop()
-                if step != .tour {
-                    Wallpaper(background: app.background, photo: app.photo).transition(.opacity)
-                }
-            }
-            .animation(Motion.gentle, value: app.background)
-        }
+        .environment(\.veiled, true)
+        .background { OnboardingBackdrop() }
     }
 
     private func go(_ next: Step) {

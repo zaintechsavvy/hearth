@@ -125,7 +125,7 @@ struct HomeView: View {
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
-            .background { Wallpaper(background: app.background, photo: app.photo) }
+            .background { if welcoming { OnboardingBackdrop() } else { Wallpaper(background: app.background, photo: app.photo) } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .toolbarVisibility(wall.settings.enabled || (editor == nil && welcoming) ? .hidden : .automatic, for: .navigationBar)
