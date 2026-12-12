@@ -20,6 +20,9 @@ struct AssistantSheet: View {
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The floating tab bar's and its accessory's side inset on iPhone, so the panel shares their edges.
+    private static let barInset: CGFloat = 21
+
     private struct Turn: Identifiable {
         let id = UUID()
         var role: String
@@ -38,7 +41,7 @@ struct AssistantSheet: View {
                     .accessibilityHidden(true)
                 panel(messagesHeight: max(0, proxy.size.height - 190))
                     .frame(maxWidth: 560)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, Self.barInset)
                     .padding(.bottom, 8)
                     .offset(y: pull)
                     .opacity(shown ? 1 : 0)
