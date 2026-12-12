@@ -67,7 +67,7 @@ private struct SetupCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text(title).font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
                 Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             content
@@ -88,7 +88,7 @@ private struct ConnectStep: View {
     private var connected: Bool { store.snapshot?.integrations.isEmpty == false }
 
     var body: some View {
-        SetupCard(title: "Connect your home", detail: "Hearth shows the devices Home Assistant or a Matter server already knows. Add yours in Settings, under Connections.") {
+        SetupCard(title: "Connect your home", detail: "Hearth shows the devices your Home Assistant or Matter server already knows.") {
             VStack(spacing: 10) {
                 Button { Haptics.tap(); open = true } label: { Text("Open Connections").onboardingButton() }
                     .buttonStyle(.plain)

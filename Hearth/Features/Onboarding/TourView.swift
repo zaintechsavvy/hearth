@@ -79,7 +79,7 @@ private struct TourPage: View {
             .frame(maxWidth: 360, maxHeight: 300)
             .accessibilityHidden(true)
             VStack(spacing: Space.xs) {
-                Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text(title).font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
                 Text(line).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.center)

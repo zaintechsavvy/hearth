@@ -60,7 +60,7 @@ struct SignInView: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(creating ? "Create your account" : "Sign in").font(.largeTitle.bold()).contentTransition(.opacity).accessibilityAddTraits(.isHeader)
+                Text(creating ? "Create your account" : "Sign in").font(.largeTitle.weight(.medium)).contentTransition(.opacity).accessibilityAddTraits(.isHeader)
                 Text(creating ? "One account for every screen in your home." : "Welcome back to your home.")
                     .font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
             }

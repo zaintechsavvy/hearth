@@ -40,7 +40,7 @@ private struct BackgroundStep: View {
         VStack(spacing: Space.l) {
             Spacer(minLength: 0)
             VStack(spacing: Space.xs) {
-                Text("Choose a background").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text("Choose a background").font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
                 Text("You can change it later in Settings.").font(.body).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
@@ -77,7 +77,6 @@ private struct BackgroundStep: View {
 private struct WelcomeStep: View {
     let signIn: () -> Void
     @Environment(AppModel.self) private var app
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
     var body: some View {
@@ -89,25 +88,24 @@ private struct WelcomeStep: View {
                     .frame(width: 50, height: 52)
                     .accessibilityHidden(true)
                 VStack(spacing: Space.xs) {
-                    Text("Hearth").font(.system(.largeTitle, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Text("Hearth").font(.largeTitle.weight(.medium)).accessibilityAddTraits(.isHeader)
                     Text("Your home, calm and at hand").font(.title3).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
             }
             .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 10)
             Spacer(minLength: Space.xxl)
             Spacer(minLength: Space.xxl)
             VStack(spacing: Space.l) {
                 VStack(spacing: Space.xs) {
-                    Button(action: signIn) { Text("Sign in").onboardingButton() }
+                    Button { Haptics.tap(); signIn() } label: { Text("Sign in").onboardingButton() }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("welcomeSignIn")
-                        .accessibilityHint("Use your Hearth account to connect your home")
-                    caption("Use your Hearth account to connect your home")
+                        .accessibilityHint("Sign in or create an account to connect your home")
+                    caption("Sign in or create an account to connect your home")
                 }
                 VStack(spacing: Space.xs) {
-                    Button { app.startDemo() } label: {
+                    Button { Haptics.tap(); app.startDemo() } label: {
                         Text("Try the demo home").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52)
                     }
                     .buttonStyle(.glass)
