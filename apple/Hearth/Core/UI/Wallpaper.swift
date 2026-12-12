@@ -4,8 +4,8 @@ import SwiftUI
 struct Wallpaper: View {
     let background: SyncedBackground
     let photo: UIImage?
-    /// Softens a photo further, as Settings does to set its rows on a wash; presets and gradients are already soft. Lake is
-    /// always blurred by `lakeBlur`, or by this where it is more, and has no blur of its own to change.
+    /// The least blur a photo is drawn with, as Settings asks for its wash; presets and gradients are already soft. Lake has no
+    /// blur of its own to change and is never softer than `lakeBlur`.
     var blur: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
 
@@ -34,7 +34,7 @@ struct Wallpaper: View {
                 BlurredImage(image: Self.lake, radius: max(Self.lakeBlur, blur))
                     .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
             } else if background.wallpaper == "photo", let photo {
-                BlurredImage(image: photo, radius: (background.photo?.blur ?? 0) + blur)
+                BlurredImage(image: photo, radius: max(background.photo?.blur ?? 0, blur))
                     .overlay((scheme == .dark ? Color.black : Color.white).opacity(background.photo?.dim ?? 0))
             } else if let colors = meshColors {
                 MeshGradient(width: 3, height: 3, points: [
@@ -71,6 +71,11 @@ struct Wallpaper: View {
         let luminance = 0.2126 * Double((value >> 16) & 0xff) + 0.7152 * Double((value >> 8) & 0xff) + 0.0722 * Double(value & 0xff)
         return luminance < 140
     }
+}
+
+enum Backdrop {
+    /// How far Settings blurs the wallpaper behind its rows, which a photo can also be given as its own blur.
+    static let settingsBlur: CGFloat = 57
 }
 
 /// A photo filling its space, blurred once into a bitmap the size of that space rather than by a live filter, which the
