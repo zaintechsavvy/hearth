@@ -1,10 +1,12 @@
+import type { CameraEvent, EventFile, EventGroup } from "@/lib/cameras/camera-events";
 import type { Device, DeviceCommand } from "@/lib/devices/types";
 
-export type IntegrationKind = "home-assistant" | "matter" | "demo";
+export type IntegrationKind = "home-assistant" | "matter" | "frigate" | "demo";
 
 export type IntegrationConfig =
   | { kind: "home-assistant"; url: string; token: string }
   | { kind: "matter"; url: string }
+  | { kind: "frigate"; url: string; username?: string; password?: string; token?: string }
   | { kind: "demo" };
 
 export interface DeviceList {
@@ -53,6 +55,10 @@ export interface Provider {
   logbook?(from: Date, to: Date, nativeIds?: string[]): Promise<LogbookEntry[]>;
   /** Fetches a playlist or segment of a stream `cameraHls` started. */
   cameraHlsFetch?(path: string, search: string, signal: AbortSignal): Promise<Response>;
+  /** What a camera detected recently, newest first, only of these groups when any are given. */
+  cameraEvents?(nativeId: string, groups: EventGroup[], limit: number): Promise<CameraEvent[]>;
+  /** A detection's picture or clip, for this camera's events only. `range` is passed on so players can seek a clip. */
+  cameraEventMedia?(nativeId: string, eventId: string, file: EventFile, options: { range: string | null; height: number | null; signal: AbortSignal }): Promise<Response>;
 }
 
 /** What can cast Spotify onto an idle Google Cast speaker: Spotcast, or the Google Assistant SDK asked in words. */
@@ -158,5 +164,6 @@ export class WebRtcUnsupportedError extends IntegrationError {
 export const INTEGRATION_LABELS: Record<IntegrationKind, string> = {
   "home-assistant": "Home Assistant",
   matter: "Matter server",
+  frigate: "Frigate",
   demo: "Demo home",
 };
