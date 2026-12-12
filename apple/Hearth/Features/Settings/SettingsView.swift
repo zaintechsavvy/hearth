@@ -159,7 +159,7 @@ private struct SettingsRoot: View {
                 Section {
                     NavigationLink(value: SettingsSection.account) {
                         HStack(spacing: Space.s) {
-                            Avatar(name: account.name).frame(width: 40, height: 40)
+                            Avatar(name: account.name, id: account.email).frame(width: 40, height: 40)
                             TwoLine(title: account.name, detail: store.isDemo ? "Demo home" : account.email)
                         }
                     }
@@ -184,7 +184,7 @@ private struct SettingsRoot: View {
                     Text(facts.summary(demo: store.isDemo)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
-                AvatarStack(names: facts.people, size: 36, ring: .white.opacity(0.7))
+                AvatarStack(names: facts.people, ids: app.account.map { account in Dictionary([account.name, account.firstName].map { ($0, account.email) }) { first, _ in first } } ?? [:], size: 36, ring: .white.opacity(0.7))
             }
             .contentShape(.rect)
         }
@@ -248,7 +248,10 @@ struct SettingsFacts {
         switch section {
         case .connections: return settings.map { $0.integrations.count == 1 ? $0.integrations[0].name : count($0.integrations.count) }
         case .rooms: return snapshot.map { count($0.rooms.count) }
-        case .cameras: return settings.map { count($0.cameras.count) }
+        case .cameras:
+            let own = (snapshot?.cameras.count ?? settings?.cameras.count ?? 0) + (snapshot?.devices.filter { $0.kind == "camera" }.count ?? 0)
+            let apple = HomeKitCameras.shared.enabled ? HomeKitCameras.shared.cameras.count : 0
+            return own == 0 && apple > 0 ? "Apple Home" : count(own + apple)
         case .household: return settings.map { $0.owner ? (people.count > 1 ? "\(people.count) People" : "Just You") : $0.ownerName }
         case .security: return (settings?.security.method ?? snapshot?.openMethod) == "pin" ? "PIN" : "Hold"
         case .bedtime: return snapshot?.bedtime?.chosen == true ? "On" : "Off"

@@ -4,6 +4,7 @@ import SwiftUI
 struct BedtimeSettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(HomeStore.self) private var store
+    @State private var advanced = false
 
     private static let choices: [(key: WritableKeyPath<Bedtime, String>, title: String, symbol: String, options: [(String, String)])] = [
         (\.locks, "Locks", "lock", [("do", "Lock"), ("check", "Check Only"), ("skip", "Leave Alone")]),
@@ -40,9 +41,8 @@ struct BedtimeSettings: View {
             } footer: {
                 GlassFooter(owner ? "What one hold of Good Night does, for everyone." : "Only the owner can change this.")
             }
-            Section {
-                NavigationLink { BedtimeAdvanced() } label: { Label("Advanced", systemImage: "slider.horizontal.3") }
-            }
+            Section { MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced) }
+            if advanced { BedtimeAdvanced() }
             ErrorSection()
         }
         .disabled(!owner)
@@ -65,10 +65,11 @@ private struct BedtimeStore {
     }
 }
 
-/// Devices Good night also turns on or off, or never touches.
+/// Devices Good night also turns on or off, or never touches, as sections of the Good Night page.
 private struct BedtimeAdvanced: View {
     @Environment(SettingsModel.self) private var model
     @Environment(HomeStore.self) private var store
+    @State private var advanced = false
 
     private var settings: Bedtime { store.snapshot?.bedtime ?? .none }
     private var devices: [Device] { store.snapshot?.devices ?? [] }
@@ -86,16 +87,11 @@ private struct BedtimeAdvanced: View {
     }
 
     var body: some View {
-        GlassForm {
+        Group {
             list("Also Turn On", "A porch light or night light, on for the night.", \.turnOn, switched) { var b = settings; b.turnOn = $0; b.turnOff.removeAll(where: $0.contains); return b }
             list("Also Turn Off", "Switches and fans, as well as the lights.", \.turnOff, switched.filter { $0.kind != "light" || settings.lights == "skip" }) { var b = settings; b.turnOff = $0; b.turnOn.removeAll(where: $0.contains); return b }
             list("Never Touch", "Left as they are, and never reported.", \.keep, keepable) { var b = settings; b.keep = $0; return b }
-            ErrorSection()
         }
-        .disabled(model.settings?.owner == false)
-        .calmChange(store.snapshot?.bedtime)
-        .calmChange(model.error)
-        .glassTitle("Advanced")
     }
 
     private func list(_ title: String, _ footer: String, _ key: KeyPath<Bedtime, [String]>, _ choices: [Device], change: @escaping ([String]) -> Bedtime) -> some View {

@@ -185,40 +185,45 @@ struct StatusDot: View {
     }
 }
 
-/// A person as an initial on a warm disc, its colour fixed by their name.
-struct Avatar: View {
-    let name: String
-    private static let palette = ["#e8875b", "#4fa39b", "#8f7ad8", "#de6a86", "#6890d6", "#d7a03c"]
-
-    var body: some View {
-        let tint = Color(hex: Self.palette[name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.palette.count])
-        GeometryReader { proxy in
-            Circle()
-                .fill(LinearGradient(colors: [tint.mix(with: .white, by: 0.22), tint], startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    Text(name.prefix(1).uppercased())
-                        .font(.system(size: proxy.size.width * 0.44, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// Up to four people, overlapping, each ringed so they separate.
+/// `ids` names whose avatar was chosen on this device, by the id it is kept under.
 struct AvatarStack: View {
     let names: [String]
+    var ids: [String: String] = [:]
     var size: CGFloat = 36
     var ring: Color = .white
 
     var body: some View {
         HStack(spacing: -size * 0.3) {
             ForEach(Array(names.prefix(4).enumerated()), id: \.offset) { _, name in
-                Avatar(name: name).frame(width: size, height: size).padding(2).background(ring, in: .circle)
+                Avatar(name: name, id: ids[name]).frame(width: size, height: size).padding(2).background(ring, in: .circle)
             }
         }
         .accessibilityElement()
         .accessibilityLabel(ListFormatter.localizedString(byJoining: names))
+    }
+}
+
+/// A row that unfolds more of its page beneath it, so no setting sits a page deeper.
+struct MoreRow: View {
+    let title: String
+    let symbol: String
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button {
+            Haptics.tick()
+            withAnimation(.smooth) { isOpen.toggle() }
+        } label: {
+            HStack {
+                Label(title, systemImage: symbol)
+                Spacer(minLength: Space.xs)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .contentShape(.rect)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityValue(isOpen ? "Shown" : "Hidden")
     }
 }
 
