@@ -3,7 +3,7 @@ import SwiftUI
 /// A generated avatar in the manner of Boring Avatars: shapes and gradients from a small calm palette, drawn from a
 /// person's name so they always get the same one until they choose a style or shuffle its colours.
 enum AvatarStyle: String, CaseIterable, Identifiable {
-    case marble, beam, ring, sunset
+    case marble, beam
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
@@ -21,11 +21,11 @@ struct AvatarChoice: Equatable {
         self.seed = seed
     }
 
-    /// The stored choice, or the one the name picks.
+    /// The stored choice, Marble for a style no longer offered, or the one the name picks.
     init(stored: String, name: String) {
         let parts = stored.split(separator: ":")
         let hash = Avatar.hash(name)
-        style = parts.first.flatMap { AvatarStyle(rawValue: String($0)) } ?? AvatarStyle.allCases[Int(hash % UInt64(AvatarStyle.allCases.count))]
+        style = parts.first.map { AvatarStyle(rawValue: String($0)) ?? .marble } ?? AvatarStyle.allCases[Int(hash % UInt64(AvatarStyle.allCases.count))]
         seed = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
     }
 
@@ -93,26 +93,27 @@ struct AvatarArt: View {
                 .frame(width: side * 0.78, height: side * 0.78)
                 .rotationEffect(.degrees(tilt))
                 .offset(x: side * (turns[1] - 0.5) * 0.2, y: side * 0.06)
-            VStack(spacing: side * 0.1) {
-                HStack(spacing: side * 0.2) {
-                    Capsule().frame(width: side * 0.07, height: side * 0.1)
-                    Capsule().frame(width: side * 0.07, height: side * 0.1)
+            VStack(spacing: side * 0.07) {
+                HStack(spacing: side * 0.15) {
+                    Capsule().frame(width: side * 0.055, height: side * 0.08)
+                    Capsule().frame(width: side * 0.055, height: side * 0.08)
                 }
-                Capsule().frame(width: side * (0.14 + turns[2] * 0.12), height: side * 0.05)
+                Smile()
+                    .stroke(style: StrokeStyle(lineWidth: side * 0.04, lineCap: .round))
+                    .frame(width: side * (0.14 + turns[2] * 0.06), height: side * 0.05)
             }
             .foregroundStyle(Color(hex: "#2d2a32").opacity(0.75))
             .rotationEffect(.degrees(tilt * 0.6))
             .offset(x: side * (turns[1] - 0.5) * 0.2, y: side * 0.08)
-        case .ring:
-            ForEach(0..<4, id: \.self) { index in
-                Circle().fill(colors[index]).frame(width: side * (1 - CGFloat(index) * 0.24), height: side * (1 - CGFloat(index) * 0.24))
-            }
-            Rectangle().fill(colors[4].opacity(0.55)).frame(width: side, height: side / 2).offset(y: side / 4).rotationEffect(.degrees(turns[0] * 360)).blendMode(.softLight)
-        case .sunset:
-            VStack(spacing: 0) {
-                LinearGradient(colors: [colors[0], colors[1]], startPoint: .top, endPoint: .bottom)
-                LinearGradient(colors: [colors[2], colors[3]], startPoint: .top, endPoint: .bottom)
-            }
+        }
+    }
+}
+
+private struct Smile: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.minY + rect.height * 2))
         }
     }
 }

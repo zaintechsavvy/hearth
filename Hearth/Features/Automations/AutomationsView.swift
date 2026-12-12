@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Rules that run the home on their own, the ideas not tried yet, and the scenes they and the dashboard can run.
 struct AutomationsView: View {
-    @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
     @State private var listing: AutomationList?
     @State private var error: String?
@@ -20,55 +19,42 @@ struct AutomationsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    HStack(alignment: .center) {
-                        PageHeader(title: "Automations", subtitle: "")
-                        Button("New automation", systemImage: "plus") { editing = Self.blank }
-                            .labelStyle(.iconOnly)
-                            .font(.title3)
-                            .frame(width: 48, height: 48)
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .onBackground()
-                            .accessibilityIdentifier("newAutomation")
-                    }
-                    rules
-                    if listing != nil {
-                        if !ideas.isEmpty { ideasSection.transition(Motion.arrive) }
-                        scenesSection
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                rules
+                if listing != nil {
+                    if !ideas.isEmpty { ideasSection.transition(Motion.arrive) }
+                    scenesSection
                 }
-                .frame(maxWidth: 680)
-                .padding(.top, Space.l)
-                .padding(.horizontal, Space.m)
-                .padding(.bottom, Space.xl)
-                .frame(maxWidth: .infinity)
             }
-            .background { Wallpaper(background: app.background, photo: app.photo) }
-            .navigationTitle("Automations")
-            .toolbar(.hidden, for: .navigationBar)
-            .refreshes { await load() }
-            .task(id: store.changes) { await load() }
-            .sheet(item: $editing) { rule in
-                AutomationEditor(rule: rule, location: listing?.location, sun: listing?.sun).environment(store)
+            .padding(.top, Space.xs)
+        }
+        .glassBackdrop()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New automation", systemImage: "plus") { editing = Self.blank }.labelStyle(.iconOnly).accessibilityIdentifier("newAutomation")
             }
-            .sheet(isPresented: $showingIdeas, onDismiss: { editing = picked; picked = nil }) {
-                IdeasSheet(ideas: ideas) { picked = $0.rule; showingIdeas = false }
-            }
-            .sheet(item: $scene) { draft in
-                SceneEditor(scene: draft.scene).environment(store)
-            }
-            .alert("Could not do that", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: { Text(failure ?? "") }
-            .onAppear {
-                guard let launch = UserDefaults.standard.string(forKey: "automation"), editing == nil else { return }
-                Task {
-                    await load()
-                    editing = launch == "new" ? Self.blank : listing?.automations.first { $0.id == launch } ?? ideas.first { $0.id == launch }?.rule
-                    if launch == "scene" { scene = SceneDraft(scene: scenes.first) }
-                }
+        }
+        .refreshes { await load() }
+        .task(id: store.changes) { await load() }
+        .sheet(item: $editing) { rule in
+            AutomationEditor(rule: rule, location: listing?.location, sun: listing?.sun).environment(store)
+        }
+        .sheet(isPresented: $showingIdeas, onDismiss: { editing = picked; picked = nil }) {
+            IdeasSheet(ideas: ideas) { picked = $0.rule; showingIdeas = false }
+        }
+        .sheet(item: $scene) { draft in
+            SceneEditor(scene: draft.scene).environment(store)
+        }
+        .alert("Could not do that", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(failure ?? "") }
+        .onAppear {
+            guard let launch = UserDefaults.standard.string(forKey: "automation"), editing == nil else { return }
+            Task {
+                await load()
+                editing = launch == "new" ? Self.blank : listing?.automations.first { $0.id == launch } ?? ideas.first { $0.id == launch }?.rule
+                if launch == "scene" { scene = SceneDraft(scene: scenes.first) }
             }
         }
     }
