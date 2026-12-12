@@ -48,6 +48,7 @@ struct PlayerView: View {
                 }
                 .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { beside = $0 }
                 .background { backdrop }
+                .ignoresSafeArea(.keyboard)
                 .artwork(player.artwork, into: $art)
                 .sheet(item: Binding(get: { beside ? nil : panel }, set: { if !beside { panel = $0 } })) { panel in sheet(panel, player) }
             } else {
@@ -120,24 +121,22 @@ struct PlayerView: View {
                 Text(Speakers.playingOn(player)).font(.footnote.weight(.semibold)).lineLimit(1)
             }
             Spacer()
-            if player.can.shuffle || player.can.repeat { options(player) } else { Color.clear.frame(width: 44, height: 44) }
+            options(player)
         }
         .padding(.top, 6)
     }
 
     private func options(_ player: Player) -> some View {
         Menu {
-            if player.can.shuffle {
-                Toggle("Shuffle", systemImage: "shuffle", isOn: Binding(get: { player.shuffle == true }, set: { music.act(player, .shuffle($0)) }))
+            Button(player.shuffle == true ? "Turn Shuffle Off" : "Shuffle", systemImage: "shuffle") { music.act(player, .shuffle(player.shuffle != true)) }
+                .disabled(!player.can.shuffle)
+            Picker("Repeat", systemImage: "repeat", selection: Binding(get: { player.repeat ?? .off }, set: { music.act(player, .repeat($0)) })) {
+                Text("Off").tag(RepeatMode.off)
+                Text("All").tag(RepeatMode.all)
+                Text("This track").tag(RepeatMode.one)
             }
-            if player.can.repeat {
-                Picker("Repeat", systemImage: "repeat", selection: Binding(get: { player.repeat ?? .off }, set: { music.act(player, .repeat($0)) })) {
-                    Text("Off").tag(RepeatMode.off)
-                    Text("All").tag(RepeatMode.all)
-                    Text("This track").tag(RepeatMode.one)
-                }
-                .pickerStyle(.menu)
-            }
+            .pickerStyle(.menu)
+            .disabled(!player.can.repeat)
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
         }

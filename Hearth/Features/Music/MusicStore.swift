@@ -178,10 +178,11 @@ final class MusicStore {
         shown.shuffle = playback.shuffle
         shown.repeat = playback.repeat
         shown.media = playback.media
+        shown.can.shuffle = true; shown.can.repeat = true
         if player.platform == "spotify" {
             shown.output = playback.speaker
             shown.can.pause = true; shown.can.seek = true; shown.can.next = true; shown.can.previous = true
-            shown.can.shuffle = true; shown.can.repeat = true; shown.can.play = true; shown.can.volume = playback.volume != nil
+            shown.can.play = true; shown.can.volume = playback.volume != nil
         }
         return shown
     }
