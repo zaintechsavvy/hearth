@@ -13,6 +13,8 @@ final class SettingsModel {
 
     var demo: Bool { store.isDemo }
 
+    static let demoNote = "Sign in to connect your own home."
+
     func load() async {
         switch store.backend {
         case .demo:

@@ -102,7 +102,8 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Connect your home"].waitForExistence(timeout: 10))
         attach(app, "Connect your home")
         app.buttons["setupConnections"].tap()
-        XCTAssertTrue(app.buttons["Add Connection"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sign in to connect your own home."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add Connection"].exists)
         attach(app, "Connections")
         app.navigationBars.buttons["Done"].tap()
         app.buttons["setupAppleHome"].tap()
@@ -190,6 +191,29 @@ final class HearthFlowsUITests: XCTestCase {
 
     func testLeavingTheDemoFromAccountReturnsToTheTour() {
         leaveDemo(launch("-demo", "YES", "-tab", "settings"))
+    }
+
+    func testReturningToTheDemoStartsItAfresh() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        let sam = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sam'")).firstMatch
+        openSection(app, "Household", showing: sam)
+        sam.tap()
+        app.buttons["Remove from Home"].tap()
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(sam.waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        leaveDemo(app)
+        app.buttons["tourSkip"].tap()
+        let demo = app.buttons["tryDemo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 5))
+        demo.tap()
+        tab(app, "Settings").tap()
+        openSection(app, "Household", showing: sam)
+        attach(app, "Household after returning")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Sign in to connect your own home."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add Connection"].exists)
     }
 
     private func leaveDemo(_ app: XCUIApplication) {

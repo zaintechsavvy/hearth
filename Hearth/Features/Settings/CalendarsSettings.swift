@@ -21,9 +21,9 @@ struct CalendarsSettings: View {
                         }
                     }
                 }
-                AddRow(title: "Add Calendar") { adding = true }
+                if !model.demo { AddRow(title: "Add Calendar") { adding = true } }
             } footer: {
-                if model.settings?.calendars.isEmpty == true { GlassFooter("Show a Google, Apple or Outlook calendar on a tile.") }
+                if model.demo { GlassFooter(SettingsModel.demoNote) } else if model.settings?.calendars.isEmpty == true { GlassFooter("Show a Google, Apple or Outlook calendar on a tile.") }
             }
             ErrorSection()
         }
