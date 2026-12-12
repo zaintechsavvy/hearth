@@ -10,6 +10,12 @@ struct AccountSettings: View {
     @State private var signingOut = false
     @ScaledMetric(relativeTo: .largeTitle) private var side = 76.0
 
+    private var server: String {
+        guard !store.isDemo else { return "Demo" }
+        guard let url = URL(string: app.server), let host = url.host() else { return app.server }
+        return url.port.map { "\(host):\($0)" } ?? host
+    }
+
     var body: some View {
         GlassForm {
             if let account = app.account {
@@ -27,6 +33,12 @@ struct AccountSettings: View {
                     .padding(.vertical, Space.s)
                     .listRowBackground(Color.clear)
                 }
+            }
+            Section {
+                LabeledContent("Server", value: server)
+                    .contextMenu {
+                        if !store.isDemo { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = app.server } }
+                    }
             }
             Section {
                 if !store.isDemo { Button("Change Password") { changing = true } }
