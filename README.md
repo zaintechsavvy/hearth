@@ -79,6 +79,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 | `STREAM_RELAY_URL` | The go2rtc relay for cameras. |
 | `DISABLE_SIGNUP` | `true` closes sign up. |
 | `SPOTIFY_CLIENT_ID` | Optional. Your Spotify app's Client ID, instead of pasting it in Settings, Spotify. |
+| `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Optional, for Vercel. Upstash QStash ends device timers there; see [docs/vercel.md](docs/vercel.md). |
 
 ## Privacy
 

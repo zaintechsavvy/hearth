@@ -19,6 +19,7 @@ Under **Settings**, **Environment Variables**, add:
 | `TRUSTED_ORIGINS` | Optional. Other addresses that may sign in, comma separated, such as a second domain. |
 | `CRON_SECRET` | A long random value: `openssl rand -hex 32`. The same value goes in the GitHub repository's **Settings**, **Secrets and variables**, **Actions**, as a secret called `CRON_SECRET`. A scheduled job then looks at every home every five minutes, so Activity and alerts keep up with no screen open. |
 | `SPOTIFY_CLIENT_ID` | Optional. Your Spotify app's Client ID, for Settings, Spotify. It can be pasted there instead. |
+| `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Optional, for device timers such as "run the fan for 10 minutes". In the [Upstash console](https://console.upstash.com), open **QStash** and copy all three from its environment keys. When a timer ends, QStash calls `<BETTER_AUTH_URL>/api/timers/fire`, so `BETTER_AUTH_URL` must be the production address. Without them, timers are refused. If the console also shows a `QSTASH_URL` other than `https://qstash.upstash.io`, add that too. |
 | `DISABLE_SIGNUP` | Optional. `true` once everyone in your household has an account. A public deployment lets anyone who finds it sign up until then. |
 
 ## 3. Redeploy
@@ -29,4 +30,5 @@ Settings only reach new deployments. Open **Deployments**, then the latest one's
 
 - **Your devices must be reachable from the internet.** Hearth calls Home Assistant and the Matter Server from Vercel's servers, not from your home, so `http://homeassistant.local:8123` or a `192.168.x.x` address won't connect. Use a public address such as Home Assistant Cloud (Nabu Casa) or a Tailscale Funnel. Add RTSP cameras through Home Assistant (Settings, Cameras, Add): Home Assistant streams them with its own go2rtc, so there is no relay to expose.
 - **Background work runs every five minutes, not all the time.** With `CRON_SECRET` set, the **Sweep homes** GitHub Action looks at every home every five minutes: changes reach Activity and door, leak, and doorbell alerts go out even with every screen closed, a few minutes late at most. GitHub can delay scheduled runs at busy times. Automations, sensor history, timers, and doses still need the monitor of a Hearth on an always-on machine with Docker (see the README).
+- **Device timers run through Upstash QStash.** With the three `QSTASH_` settings, a timer is a delayed message QStash sends back when it ends; a new timer for the same device replaces the last. An automation's wait step still needs an always-on server.
 - **The phone certificate route does nothing.** Vercel serves real HTTPS, so phones can install Hearth and allow notifications directly.
