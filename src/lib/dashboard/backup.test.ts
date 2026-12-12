@@ -31,7 +31,7 @@ describe("layout export", () => {
 
   it("counts what an import brings", () => {
     expect(summarize(buildExport(pages, null, new Date()))).toBe("2 pages, 4 tiles");
-    expect(summarize({ pages: [{ id: "home", name: "Home", layout: [light] }] })).toBe("1 page, 1 tile");
+    expect(summarize({ pages: [{ layout: [light] }] })).toBe("1 page, 1 tile");
   });
 
   it("refuses files that are not a version 1 layout export", () => {

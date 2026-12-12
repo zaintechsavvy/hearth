@@ -21,7 +21,14 @@ export const layoutExportSchema = z.object({
   pages: z.array(page).min(1).max(MAX_PAGES).refine(pages => new Set(pages.map(entry => entry.id)).size === pages.length, "Each page needs its own id."),
   background: z.looseObject({ wallpaper: z.string() }).nullable(),
 });
-export type LayoutExport = z.infer<typeof layoutExportSchema>;
+
+export interface LayoutExport {
+  hearth: "layout-export";
+  version: 1;
+  exportedAt: string;
+  pages: DashboardPage[];
+  background: Omit<SyncedBackground, "savedAt"> | null;
+}
 
 /** Pages as saved, without tiles from before tiles had a kind, and the background without when it was saved. */
 export function buildExport(pages: DashboardPage[], background: SyncedBackground | null, now: Date): LayoutExport {
@@ -34,7 +41,7 @@ export function buildExport(pages: DashboardPage[], background: SyncedBackground
   };
 }
 
-export function summarize({ pages }: Pick<LayoutExport, "pages">) {
+export function summarize({ pages }: { pages: { layout: unknown[] }[] }) {
   const tiles = pages.reduce((total, entry) => total + entry.layout.length, 0);
   return `${pages.length} ${pages.length === 1 ? "page" : "pages"}, ${tiles} ${tiles === 1 ? "tile" : "tiles"}`;
 }

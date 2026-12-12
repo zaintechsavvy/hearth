@@ -9,7 +9,9 @@ import { StreamRelay, relayStreamName } from "@/lib/cameras/stream-relay";
 import { ASSISTANT_PROVIDER_IDS, ASSISTANT_PROVIDERS, matchModel, providerOfKey, type AssistantProvider } from "@/lib/assistant/providers";
 import { checkAssistantKey } from "@/lib/assistant/run";
 import { seal, unseal } from "@/lib/crypto";
-import { createTile, HOME_PAGE_ID, newTileId, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
+import { saveBackground } from "@/lib/background-sync";
+import { IMPORT_MODES, layoutExportSchema, mergePages } from "@/lib/dashboard/backup";
+import { createTile, type DashboardPage, HOME_PAGE_ID, newTileId, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
 import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, scene } from "@/lib/db/schema";
@@ -300,6 +302,32 @@ export async function movePage(id: string, by: number): Promise<ActionResult> {
     const next = [...pages];
     [next[from], next[to]] = [next[to], next[from]];
     await savePreferences(userId, { pages: next, layout: next[0].layout });
+    return OK;
+  });
+}
+
+/** Brings in a layout export's pages, in place of every page or after them. Replacing also takes the file's background. */
+export async function importLayout(file: unknown, mode: unknown): Promise<ActionResult> {
+  const parsed = layoutExportSchema.safeParse(file);
+  if (!parsed.success) return { ok: false, error: "That file is not a Hearth layout export." };
+  const chosen = z.enum(IMPORT_MODES).safeParse(mode);
+  if (!chosen.success) return { ok: false, error: "Choose whether to replace your pages or add to them." };
+  const pages: DashboardPage[] = [];
+  for (const page of parsed.data.pages) {
+    const layout = z.array(tileSchema).safeParse(page.layout);
+    if (!layout.success) return { ok: false, error: `${page.name} has tiles this Hearth cannot read. Update Hearth and try again.` };
+    pages.push({ ...page, layout: layout.data });
+  }
+  return authed(async userId => {
+    const { background } = parsed.data;
+    if (chosen.data === "replace" && background) {
+      const saved = await saveBackground(background);
+      if (!saved.ok) return saved;
+    }
+    const { pages: current } = await getPreferences(userId);
+    const next = mergePages(current, pages, chosen.data);
+    await savePreferences(userId, { pages: next, layout: next[0].layout });
+    revalidatePath("/", "layout");
     return OK;
   });
 }
