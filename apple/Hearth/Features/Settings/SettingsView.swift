@@ -159,7 +159,7 @@ private struct SettingsRoot: View {
                 Section {
                     NavigationLink(value: SettingsSection.account) {
                         HStack(spacing: Space.s) {
-                            Avatar(name: account.name).frame(width: 40, height: 40)
+                            Avatar(name: account.name, id: account.email).frame(width: 40, height: 40)
                             TwoLine(title: account.name, detail: store.isDemo ? "Demo home" : account.email)
                         }
                     }
@@ -184,7 +184,7 @@ private struct SettingsRoot: View {
                     Text(facts.summary(demo: store.isDemo)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
-                AvatarStack(names: facts.people, size: 36, ring: .white.opacity(0.7))
+                AvatarStack(names: facts.people, ids: app.account.map { account in Dictionary([account.name, account.firstName].map { ($0, account.email) }) { first, _ in first } } ?? [:], size: 36, ring: .white.opacity(0.7))
             }
             .contentShape(.rect)
         }

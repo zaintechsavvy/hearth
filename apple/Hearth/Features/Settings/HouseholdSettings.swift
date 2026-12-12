@@ -33,12 +33,19 @@ struct HouseholdSettings: View {
         }
     }
 
+    private func person(_ name: String, detail: String?, id: String?) -> some View {
+        HStack(spacing: Space.s) {
+            Avatar(name: name, id: id).frame(width: 32, height: 32)
+            TwoLine(title: name, detail: detail)
+        }
+    }
+
     @ViewBuilder private func owner(_ settings: HomeSettings) -> some View {
         Section {
-            LabeledContent { Text("Owner") } label: { TwoLine(title: settings.ownerName, detail: app.account?.email) }
+            LabeledContent { Text("Owner") } label: { person(settings.ownerName, detail: app.account?.email, id: app.account?.email) }
             ForEach(settings.members) { person in
                 NavigationLink { MemberPage(id: person.id) } label: {
-                    LabeledContent { Text(person.role == "guest" ? "Guest" : "Member") } label: { TwoLine(title: person.name, detail: person.email) }
+                    LabeledContent { Text(person.role == "guest" ? "Guest" : "Member") } label: { self.person(person.name, detail: person.email, id: person.email == app.account?.email ? person.email : nil) }
                 }
             }
             AddRow(title: "Invite Someone") { inviting = true }

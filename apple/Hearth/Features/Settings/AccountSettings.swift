@@ -13,7 +13,7 @@ struct AccountSettings: View {
             if let account = app.account {
                 Section {
                     VStack(spacing: Space.s) {
-                        Avatar(name: account.name).frame(width: side, height: side).shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                        Avatar(name: account.name, id: account.email).frame(width: side, height: side).shadow(color: .black.opacity(0.15), radius: 10, y: 4)
                         VStack(spacing: 2) {
                             Text(account.name).font(.title2.weight(.semibold))
                             Text(account.email).font(.subheadline).foregroundStyle(.secondary)
@@ -26,6 +26,7 @@ struct AccountSettings: View {
                     .accessibilityElement(children: .combine)
                     .listRowBackground(Color.clear)
                 }
+                AvatarPicker(account: account)
             }
             if !store.isDemo {
                 Section {
@@ -48,6 +49,56 @@ struct AccountSettings: View {
         .calmChange(app.account)
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
         .sheet(isPresented: $deleting) { PasswordSheet(mode: .delete) }
+    }
+}
+
+/// Choose how your avatar is drawn, and shuffle its colours, kept on this device.
+private struct AvatarPicker: View {
+    let account: Account
+    @AppStorage private var stored: String
+    @ScaledMetric(relativeTo: .body) private var side = 44.0
+
+    init(account: Account) {
+        self.account = account
+        _stored = AppStorage(wrappedValue: "", AvatarChoice.key(account.email))
+    }
+
+    var body: some View {
+        let choice = AvatarChoice(stored: stored, name: account.name)
+        Section {
+            HStack(spacing: Space.s) {
+                ForEach(AvatarStyle.allCases) { style in
+                    let chosen = choice.style == style
+                    Button {
+                        Haptics.tick()
+                        withAnimation(.smooth) { stored = AvatarChoice(style: style, seed: choice.seed).stored }
+                    } label: {
+                        VStack(spacing: Space.xxs) {
+                            AvatarArt(name: account.name, choice: AvatarChoice(style: style, seed: choice.seed))
+                                .frame(width: side, height: side)
+                                .padding(3)
+                                .overlay(Circle().strokeBorder(chosen ? Color.primary : .clear, lineWidth: 2))
+                            Text(style.title).font(.caption).foregroundStyle(chosen ? .primary : .secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(style.title)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+            Button {
+                Haptics.tick()
+                withAnimation(.smooth) { stored = AvatarChoice(style: choice.style, seed: choice.seed + 1).stored }
+            } label: {
+                Label("Shuffle Colours", systemImage: "shuffle")
+            }
+        } header: {
+            GlassHeader("Avatar")
+        } footer: {
+            GlassFooter("Kept on this device.")
+        }
     }
 }
 
