@@ -84,7 +84,7 @@ final class OnDeviceAssistant {
             run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
             anything is doing. Answer only what was asked, in one short sentence from what the tools return, and never \
             mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
-            If a tool says to confirm, say it is ready to confirm below.
+            If a tool says to confirm, reply only: Confirm below to proceed.
             Devices by room:
             \(rooms.joined(separator: "\n"))
             Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
@@ -122,7 +122,7 @@ final class OnDeviceAssistant {
             lines = [await self.scene(line)]
         }
         guard let lines else { return whichOne() }
-        if !confirmations.isEmpty { return "Ready to confirm below." }
+        if !confirmations.isEmpty { return "Confirm below to proceed." }
         guard actions.count == lines.count, actions.allSatisfy(\.ok) else { return lines.joined(separator: " ") }
         return seconds.map { "Done, for \(Self.words($0))." } ?? "Done."
     }
