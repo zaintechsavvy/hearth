@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 
 /// Ask Hearth on Apple's on-device model, used whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
@@ -18,6 +19,8 @@ final class OnDeviceAssistant {
 
     static var available: Bool { SystemLanguageModel.default.isAvailable }
 
+    private static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
+
     private let store: HomeStore
     private var actions: [AssistantReply.Action] = []
     private var confirmations: [Confirmation] = []
@@ -25,10 +28,15 @@ final class OnDeviceAssistant {
 
     init(store: HomeStore) { self.store = store }
 
-    /// Streams the reply into `partial`; a conversation that outgrows the context window starts over once.
+    /// Loads the model and its instructions while the person is still typing.
+    func prewarm() { session.prewarm() }
+
+    /// Answers a plain command at once, otherwise streams the model's reply into `partial`; a conversation that outgrows
+    /// the context window starts over once.
     func ask(_ question: String, partial: (String) -> Void) async throws -> Answer {
         actions = []
         confirmations = []
+        if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
         var text = ""
         do {
             for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
@@ -41,41 +49,87 @@ final class OnDeviceAssistant {
 
     private func makeSession() -> LanguageModelSession {
         let snapshot = store.snapshot
-        let rooms = Dictionary(grouping: (snapshot?.devices ?? []).filter { $0.kind != "other" }) { $0.room ?? "No room" }
+        let rooms = Dictionary(grouping: (snapshot?.devices ?? []).filter { Self.listed.contains($0.kind) }) { $0.room ?? "No room" }
             .sorted { $0.key < $1.key }
-            .map { room, devices in "\(room): \(devices.map { "\($0.name) (\($0.kind))" }.joined(separator: ", "))" }
+            .map { room, devices in "\(room): \(devices.map(\.name).joined(separator: ", "))" }
         let scenes = (snapshot?.scenes ?? []).map(\.name)
         return LanguageModelSession(
-            tools: [ControlTool(assistant: self), ThermostatTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)],
+            tools: [ControlTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)],
             instructions: """
-            You are Hearth, the assistant for a smart home. Act at once and never ask for permission.
-            To change devices, always call controlDevice; to set a temperature, call setThermostat; to run a scene, call runScene.
-            To answer what is on, open, locked or how warm it is, always call getHomeState first and never guess.
-            Then reply in one short sentence, using only what the tools returned. When a tool says something needs confirming, \
-            say it is ready to confirm below.
+            You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
+            run scenes with runScene, and call getHomeState before saying what anything is doing. Reply in one short sentence \
+            from what the tools return; if one says to confirm, say it is ready to confirm below.
             Devices by room:
             \(rooms.joined(separator: "\n"))
-            Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: "; ")).
+            Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
             """
         )
     }
 
+    // MARK: Commands without the model
+
+    /// "Turn off the kitchen lights", "lock the front door", "dim the lamp to 30%", "set the bedroom to 21", "run good
+    /// night": when the words name something in the home, it acts without a round trip to the model.
+    private func command(_ question: String) async -> String? {
+        let words = Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
+            .filter { !$0.isEmpty }
+        let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
+        let line = words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+        var lines: [String]?
+        if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
+            lines = await run(String(match.2), String(match.1), value: nil)
+        } else if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) {
+            lines = await run(String(match.1), String(match.2), value: nil)
+        } else if let match = line.wholeMatch(of: /(lock|unlock|open|close) (.+)/) {
+            lines = await run(String(match.2), String(match.1), value: nil)
+        } else if let match = line.wholeMatch(of: /(set|dim|brighten) (.+) to (\d+(?:\.\d+)?)( ?%| percent| degrees)?/), let value = Double(match.3) {
+            if match.1 == "set", match.4.map({ $0.contains("degrees") }) ?? true { lines = await run(String(match.2), "temperature", value: value) }
+            if lines == nil, match.4.map({ !$0.contains("degrees") }) ?? true { lines = await run(String(match.2), "brightness", value: value) }
+        } else if let match = line.wholeMatch(of: /(?:run|start|activate) (.+?)(?: scene)?/), scene(named: String(match.1)) != nil {
+            lines = [await scene(String(match.1))]
+        } else if let scene = scene(named: line), Search.terms(scene.name) == words {
+            lines = [await self.scene(line)]
+        }
+        guard let lines else { return nil }
+        if !confirmations.isEmpty { return "Ready to confirm below." }
+        return actions.count == lines.count && actions.allSatisfy(\.ok) ? "Done." : lines.joined(separator: " ")
+    }
+
+    private func run(_ target: String, _ action: String, value: Double?) async -> [String]? {
+        let name = target.hasPrefix("the ") ? String(target.dropFirst(4)) : target
+        let devices = resolve(name, kinds: Self.kinds(action))
+        guard !devices.isEmpty else { return nil }
+        return await apply(devices, action, value: value)
+    }
+
     // MARK: Tools
 
-    fileprivate func control(_ names: [String], _ action: String, percent: Int?) async -> String {
-        let kinds: Set<String> = switch action {
+    private static func kinds(_ action: String) -> Set<String> {
+        switch action {
         case "lock", "unlock": ["lock"]
         case "open", "close": ["cover"]
         case "brightness": ["light"]
+        case "temperature": ["thermostat"]
         default: ["light", "switch", "fan"]
         }
-        let devices = names.flatMap { resolve($0, kinds: kinds) }
+    }
+
+    fileprivate func control(_ names: [String], _ action: String, value: Double?) async -> String {
+        let kinds = Self.kinds(action)
+        var devices = names.flatMap { resolve($0, kinds: kinds) }
+        if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
+        return await apply(devices, action, value: value).joined(separator: " ")
+    }
+
+    private func apply(_ devices: [Device], _ action: String, value: Double?) async -> [String] {
         var lines: [String] = []
         for device in Set(devices).sorted(by: { $0.name < $1.name }) {
             let command: DeviceCommand? = switch (action, device) {
             case ("on", _), ("off", _): .power(action == "on")
-            case ("brightness", .light(let light)) where light.base.available && light.fields.dimmable: percent.map { .brightness(Double(min(100, max(0, $0)))) }
+            case ("brightness", .light(let light)) where light.base.available && light.fields.dimmable: value.map { .brightness(min(100, max(0, $0))) }
+            case ("temperature", _): value.map { .targetTemperature($0) }
             case ("lock", _), ("unlock", _): .lock(action == "lock")
             case ("open", _), ("close", _): .cover(action)
             default: nil
@@ -83,19 +137,17 @@ final class OnDeviceAssistant {
             guard let command else { lines.append("\(device.name) cannot do that."); continue }
             lines.append(await send(device, command))
         }
-        return lines.joined(separator: " ")
+        return lines
     }
 
-    fileprivate func thermostat(_ name: String?, _ temperature: Double) async -> String {
-        guard let device = resolve(name ?? "", kinds: ["thermostat"]).first ?? store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) else { return "There is no thermostat." }
-        return await send(device, .targetTemperature(temperature))
+    private func scene(named name: String) -> HearthScene? {
+        let folded = Search.terms(name)
+        return store.snapshot?.scenes.first(where: { Search.terms($0.name) == folded })
+            ?? store.snapshot?.scenes.first(where: { scene in folded.contains { Search.terms(scene.name).contains($0) } })
     }
 
     fileprivate func scene(_ name: String) async -> String {
-        let folded = Search.terms(name)
-        guard let scene = store.snapshot?.scenes.first(where: { Search.terms($0.name) == folded })
-            ?? store.snapshot?.scenes.first(where: { scene in folded.contains { Search.terms(scene.name).contains($0) } })
-        else { return "There is no scene called \(name)." }
+        guard let scene = scene(named: name) else { return "There is no scene called \(name)." }
         do {
             let run = try await store.run(scene)
             let ok = run.failed.isEmpty
@@ -108,7 +160,7 @@ final class OnDeviceAssistant {
     }
 
     fileprivate func state(_ filter: String?) -> String {
-        let devices = (store.snapshot?.devices ?? []).filter { $0.kind != "other" }
+        let devices = (store.snapshot?.devices ?? []).filter { Self.listed.contains($0.kind) }
         let matched = filter.map { resolve($0, kinds: nil) } ?? []
         return (matched.isEmpty ? devices : matched).map { "\($0.name)\($0.room.map { " (\($0))" } ?? ""): \($0.state.text)" }.joined(separator: "\n")
     }
@@ -146,49 +198,32 @@ final class OnDeviceAssistant {
 
 private struct ControlTool: Tool {
     let name = "controlDevice"
-    let description = "Turns devices on or off, sets a light's brightness, locks or unlocks, and opens or closes doors, garages and blinds."
+    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "Exact device names from the list, or only a room name, such as Kitchen, to act on every matching device in that room")
+        @Guide(description: "Device names from the list, or a room name for every match in it")
         var devices: [String]
-        @Guide(.anyOf(["on", "off", "brightness", "lock", "unlock", "open", "close"]))
+        @Guide(.anyOf(["on", "off", "brightness", "temperature", "lock", "unlock", "open", "close"]))
         var action: String
-        @Guide(description: "Brightness from 0 to 100, only for the brightness action")
-        var percent: Int?
+        @Guide(description: "Brightness 0 to 100, or the target temperature")
+        var value: Double?
     }
 
     @concurrent func call(arguments: Arguments) async throws -> String {
-        await assistant.control(arguments.devices, arguments.action, percent: arguments.percent)
-    }
-}
-
-private struct ThermostatTool: Tool {
-    let name = "setThermostat"
-    let description = "Sets a thermostat's target temperature, in the thermostat's own unit."
-    let assistant: OnDeviceAssistant
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "The thermostat's name, if the home has more than one")
-        var thermostat: String?
-        var temperature: Double
-    }
-
-    @concurrent func call(arguments: Arguments) async throws -> String {
-        await assistant.thermostat(arguments.thermostat, arguments.temperature)
+        await assistant.control(arguments.devices, arguments.action, value: arguments.value)
     }
 }
 
 private struct SceneTool: Tool {
     let name = "runScene"
-    let description = "Runs one of the home's scenes."
+    let description = "Runs a scene."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "The scene's name as listed")
+        @Guide(description: "The scene's name")
         var scene: String
     }
 
@@ -199,12 +234,12 @@ private struct SceneTool: Tool {
 
 private struct StateTool: Tool {
     let name = "getHomeState"
-    let description = "Returns what each device is doing now: on or off, open or closed, locked, temperatures and readings."
+    let description = "Says what devices are doing now."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "A device name, room or kind to narrow the answer, or nothing for the whole home")
+        @Guide(description: "A device, room or kind, or nothing for the whole home")
         var filter: String?
     }
 
