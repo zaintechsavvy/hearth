@@ -147,7 +147,7 @@ struct TileSettingsSheet: View {
         }
     }
 
-    /// A phone widens narrow tiles, as `PhoneLayout` does, so a template can show there as another one.
+    /// A phone widens lists and a few cramped templates to its full width, as `PhoneLayout` does, so a template can show there as another one.
     private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
 
     private func resized(_ tile: Tile, _ size: TileSize) -> Tile {
