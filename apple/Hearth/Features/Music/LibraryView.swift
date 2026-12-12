@@ -10,7 +10,7 @@ struct LibraryView: View {
     let onClose: () -> Void
     @Environment(MusicStore.self) private var music
     @State private var query = UserDefaults.standard.string(forKey: "librarySearch") ?? ""
-    @State private var path: [MediaItem] = UserDefaults.standard.string(forKey: "libraryOpen").flatMap(DemoMusic.collection).map { [$0] } ?? []
+    @State private var path = NavigationPath(UserDefaults.standard.string(forKey: "libraryOpen").flatMap(DemoMusic.collection).map { [$0] } ?? [])
     @Namespace private var zoom
 
     var body: some View {
@@ -40,6 +40,7 @@ struct LibraryView: View {
             }
             .containerBackground(.clear, for: .navigation)
         }
+        .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
         .safeAreaInset(edge: .bottom) {
             if let start = music.start, start.key == "library" {
                 SpotifyStartStatus(start: start, onCancel: music.cancelStart)
@@ -201,9 +202,8 @@ private struct BrowseSections: View {
         do {
             let top = try await music.browse(nil)
             let folder = top.items.first { $0.isFolder && $0.media.id == "hearth:albums" }
-            withAnimation(.calm) { playlists = top.items.filter { !$0.isFolder && $0.kind != "other" } }
-            let saved = if let folder { try await music.browse(folder.media).items } else { [MediaItem]() }
-            withAnimation(.calm) { albums = saved }
+            playlists = top.items.filter { !$0.isFolder && $0.kind != "other" }
+            albums = if let folder { try await music.browse(folder.media).items } else { [] }
         } catch is CancellationError {
         } catch {
             failed = true
