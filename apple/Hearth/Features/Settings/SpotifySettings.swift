@@ -30,7 +30,13 @@ struct SpotifySettings: View {
                     }
                 }
             }
-            if let spotify = model.settings?.spotify {
+            if model.demo {
+                Section {
+                    Label("Not available in the demo home", systemImage: "music.note")
+                } footer: {
+                    GlassFooter(SettingsModel.demoNote)
+                }
+            } else if let spotify = model.settings?.spotify {
                 if spotify.linked {
                     Section {
                         LabeledContent { Text(spotify.account ?? "Spotify") } label: { Label("Account", systemImage: "person.crop.circle") }
@@ -94,11 +100,11 @@ struct SpotifySettings: View {
         }
         Section {
             Button(busy ? "Connecting…" : spotify.linked ? "Reconnect Spotify" : "Connect Spotify") { connect(spotify) }
-                .disabled(busy || model.demo || (clientId.isEmpty ? !spotify.fromEnv : !valid))
+                .disabled(busy || (clientId.isEmpty ? !spotify.fromEnv : !valid))
         } header: {
             GlassHeader("3. Connect")
         } footer: {
-            GlassFooter(model.demo ? "Not available in the demo home." : "Playing needs Spotify Premium.")
+            GlassFooter("Playing needs Spotify Premium.")
         }
     }
 
