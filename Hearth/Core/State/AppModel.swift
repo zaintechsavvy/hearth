@@ -13,13 +13,14 @@ final class AppModel {
     }
 
     static let defaultServer = "https://hearth-kappa-six.vercel.app"
-    private static let serverKey = "server", accountKey = "account", demoKey = "demo", backgroundKey = "background"
+    private static let serverKey = "server", accountKey = "account", demoKey = "demo", backgroundKey = "background", unsavedKey = "backgroundUnsaved"
     private static var photoURL: URL { URL.cachesDirectory.appending(path: "background-photo") }
 
     private(set) var phase: Phase = .signedOut
     private(set) var store: HomeStore?
     private(set) var background: SyncedBackground = .lake
     private(set) var photo: UIImage?
+    private var picks = 0
     var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
 
     init() {
@@ -54,6 +55,7 @@ final class AppModel {
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
+        UserDefaults.standard.removeObject(forKey: Self.backgroundKey)
         HomeStore.clearCache()
         begin(account)
     }
@@ -64,6 +66,7 @@ final class AppModel {
         self.store = store
         background = .lake
         photo = nil
+        restoreBackground()
         phase = .demo
         AppGroup.publish(.demo)
     }
@@ -77,6 +80,7 @@ final class AppModel {
         Keychain.clear()
         HomeStore.clearCache()
         UserDefaults.standard.removeObject(forKey: Self.backgroundKey)
+        UserDefaults.standard.removeObject(forKey: Self.unsavedKey)
         try? FileManager.default.removeItem(at: Self.photoURL)
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
@@ -107,13 +111,17 @@ final class AppModel {
         await loadBackground()
     }
 
-    /// Shows a background at once and saves it for every screen this person signs in on, keeping what the app does not draw, such as saved gradients.
+    /// Shows a background at once, keeps it on this device, and saves it for every screen this person signs in on, keeping
+    /// what the app does not draw, such as saved gradients. Until the server has it, it stays unsaved and wins over the server's.
     func choose(_ next: SyncedBackground, gradient: JSONValue? = nil, photo image: UIImage? = nil) async throws {
+        picks += 1
+        let pick = picks
         background = next
         if let image { photo = image } else if next.wallpaper != "photo" { photo = nil }
-        guard let client else { return }
         UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: Self.backgroundKey)
         if let data = image?.jpegData(compressionQuality: 0.9) { try? data.write(to: Self.photoURL, options: .atomic) }
+        guard let client else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(gradient ?? .null), forKey: Self.unsavedKey)
         var saved: [String: JSONValue] = [:]
         if case .object(let object)? = try? await client.savedBackground() { saved = object }
         var gradients: [JSONValue] = []
@@ -126,6 +134,7 @@ final class AppModel {
         saved["photo"] = next.photo.map { .object(["id": .string($0.id), "blur": .number($0.blur), "dim": .number($0.dim)]) } ?? saved["photo"] ?? .null
         saved["savedAt"] = nil
         try await client.change("background", "PUT", saved)
+        if pick == picks { UserDefaults.standard.removeObject(forKey: Self.unsavedKey) }
     }
 
     /// Brings back the last background and photo before the server answers, so a launch never flashes the default.
@@ -138,12 +147,19 @@ final class AppModel {
         background = saved
     }
 
-    /// Swaps the background only once its photo is ready, and fetches the photo only when it changed, so waking up redraws nothing.
+    /// Sends a background the server never got, or else swaps in the server's once its photo is ready, fetching the photo only
+    /// when it changed, so waking up redraws nothing. A pick made while the server answers wins.
     func loadBackground() async {
-        guard let client, let saved = try? await client.background() else { return }
+        guard let client else { return }
+        if let data = UserDefaults.standard.data(forKey: Self.unsavedKey), let gradient = try? JSONDecoder().decode(JSONValue.self, from: data) {
+            try? await choose(background, gradient: gradient == .null ? nil : gradient)
+            return
+        }
+        let pick = picks
+        guard let saved = try? await client.background(), pick == picks else { return }
         if saved.wallpaper == "photo", let id = saved.photo?.id {
             if photo == nil || id != background.photo?.id {
-                guard let data = try? await client.photo(id), let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value else { return }
+                guard let data = try? await client.photo(id), let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value, pick == picks else { return }
                 try? data.write(to: Self.photoURL, options: .atomic)
                 photo = image
             }
