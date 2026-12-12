@@ -37,9 +37,13 @@ export type { ActionResult, CreatedResult } from "@/lib/action-helpers";
 const httpUrl = z.url({ protocol: /^https?$/, error: "Enter a full address, like http://homeassistant.local:8123" });
 const wsUrl = z.url({ protocol: /^wss?$/, error: "Enter a WebSocket address, like ws://homeassistant.local:5580/ws" });
 
+const optional = (max: number) => z.string().trim().max(max).optional().transform(value => value || undefined);
+
 const integrationInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("home-assistant"), name: z.string().trim().max(60), url: httpUrl, token: z.string().trim().min(20, "Paste a long-lived access token from your Home Assistant profile.") }),
   z.object({ kind: z.literal("matter"), name: z.string().trim().max(60), url: wsUrl }),
+  z.object({ kind: z.literal("frigate"), name: z.string().trim().max(60), url: z.url({ protocol: /^https?$/, error: "Enter Frigate's address, like http://frigate.local:5000" }), username: optional(120), password: z.string().max(200).optional().transform(value => value || undefined), token: optional(2000) })
+    .refine(config => !config.password || config.username, { error: "Enter the username that goes with the password.", path: ["username"] }),
   z.object({ kind: z.literal("demo"), name: z.string().trim().max(60) }),
 ]);
 

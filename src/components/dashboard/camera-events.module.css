@@ -1,0 +1,167 @@
+/* Beside the picture in the expanded view, clear of the caption and tools along the bottom. */
+.panel {
+  position: absolute;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + 56px);
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100% - 2 * var(--space-3)));
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px oklch(50% 0 0 / .24);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.chip:hover:not([aria-pressed="true"]) {
+  background: oklch(50% 0 0 / .1);
+  color: var(--foreground);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--foreground);
+  box-shadow: none;
+  color: var(--background);
+}
+
+.list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  flex: 1;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.row:hover,
+.row:focus-visible {
+  background: oklch(50% 0 0 / .1);
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-control-sm);
+  background: oklch(50% 0 0 / .14);
+  color: var(--text-secondary);
+  object-fit: cover;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label,
+.viewerTitle {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  margin: var(--space-4) 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.viewer {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  justify-self: start;
+  min-height: 32px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.clip {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-control);
+  background: oklch(0% 0 0);
+  object-fit: contain;
+}
+
+.viewerTitle {
+  margin: var(--space-1) 0 0;
+}
+
+/* A phone shows the list as a sheet along the bottom half, above the tools. */
+@media (max-width: 640px) {
+  .panel {
+    top: auto;
+    left: max(var(--space-3), env(safe-area-inset-left));
+    width: auto;
+    height: 48%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip, .row { transition: none; }
+}

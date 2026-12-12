@@ -9,6 +9,8 @@ struct CameraFullScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chrome = true
     @State private var notice: CameraNotice?
+    @State private var events: CameraEventList?
+    @State private var showingEvents = false
 
     var body: some View {
         CameraPicture(feed: feed, fill: false, offersPictureInPicture: true)
@@ -38,6 +40,9 @@ struct CameraFullScreen: View {
                             Task { notice = await CameraNotice.saving(feed) }
                         }
                     }
+                    if events?.available == true {
+                        CameraButton(label: "Events", symbol: "list.bullet.rectangle", size: 50) { showingEvents = true }
+                    }
                 }
                 .padding(.bottom, 24)
                 .opacity(chrome ? 1 : 0)
@@ -47,6 +52,19 @@ struct CameraFullScreen: View {
             .statusBarHidden(!chrome)
             .persistentSystemOverlays(chrome ? .automatic : .hidden)
             .onChange(of: feed.pictureInPicture) { _, active in if active { dismiss() } }
+            .task {
+                guard case .device(let id) = feed.source.origin, let client = feed.client else { return }
+                let list = CameraEventList(deviceId: id, client: client)
+                await list.load()
+                events = list
+            }
+            .sheet(isPresented: $showingEvents) {
+                if let events {
+                    CameraEventsSheet(list: events)
+                        .presentationDetents([.medium, .large])
+                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                }
+            }
     }
 }
 

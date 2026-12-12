@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where Hearth finds the devices: Home Assistant, a Matter server, or the demo home.
+/// Where Hearth finds the devices: Home Assistant, a Matter server, Frigate, or the demo home.
 struct ConnectionsSettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(HomeStore.self) private var store
@@ -27,7 +27,7 @@ struct ConnectionsSettings: View {
                             Label {
                                 TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
                             } icon: {
-                                Image(systemName: integration.kind == "matter" ? "point.3.filled.connected.trianglepath.dotted" : integration.kind == "demo" ? "sparkles" : "house")
+                                Image(systemName: Connection.symbol(integration.kind))
                             }
                         }
                     }
@@ -56,11 +56,15 @@ struct ConnectionsSettings: View {
 
 enum Connection {
     static func label(_ kind: String) -> String {
-        ["home-assistant": "Home Assistant", "matter": "Matter server", "demo": "Demo home"][kind] ?? kind
+        ["home-assistant": "Home Assistant", "matter": "Matter server", "frigate": "Frigate", "demo": "Demo home"][kind] ?? kind
+    }
+
+    static func symbol(_ kind: String) -> String {
+        ["matter": "point.3.filled.connected.trianglepath.dotted", "frigate": "web.camera", "demo": "sparkles"][kind] ?? "house"
     }
 
     /// The server's checks, so a mistyped address or a short token is caught before Hearth tries to connect.
-    static func problem(kind: String, url: String, token: String) -> String? {
+    static func problem(kind: String, url: String, token: String, username: String = "", password: String = "") -> String? {
         let scheme = URL(string: url)?.scheme?.lowercased(), host = URL(string: url)?.host
         switch kind {
         case "home-assistant":
@@ -68,6 +72,9 @@ enum Connection {
             if token.count < 20 { return "Paste a long-lived access token from your Home Assistant profile." }
         case "matter":
             if !["ws", "wss"].contains(scheme ?? "") || host == nil { return "Enter a WebSocket address, like ws://homeassistant.local:5580/ws" }
+        case "frigate":
+            if !["http", "https"].contains(scheme ?? "") || host == nil { return "Enter Frigate's address, like http://frigate.local:5000" }
+            if !password.isEmpty && username.isEmpty { return "Enter the username that goes with the password." }
         default: break
         }
         return nil
@@ -83,10 +90,12 @@ struct AddConnectionSheet: View {
     @State private var name = ""
     @State private var url = ""
     @State private var token = ""
+    @State private var username = ""
+    @State private var password = ""
     @State private var busy = false
     @State private var error: String?
 
-    private static let kinds = ["home-assistant", "matter", "demo"]
+    private static let kinds = ["home-assistant", "matter", "frigate", "demo"]
 
     var body: some View {
         NavigationStack {
@@ -100,6 +109,7 @@ struct AddConnectionSheet: View {
                     switch kind {
                     case "home-assistant": Text("Lights, switches, fans and climate, through its REST API.")
                     case "matter": Text("Matter devices directly. Connect this or Home Assistant, not both, or devices show twice.")
+                    case "frigate": Text("Cameras and what they detected, from a Frigate NVR.")
                     default: Text("Simulated devices, to look around without hardware.")
                     }
                 }
@@ -110,9 +120,15 @@ struct AddConnectionSheet: View {
                         SecureField("Access Token", text: $token).textInputAutocapitalization(.never)
                     } else if kind == "matter" {
                         TextField("Address", text: $url, prompt: Text("ws://homeassistant.local:5580/ws")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    } else if kind == "frigate" {
+                        TextField("Address", text: $url, prompt: Text("http://frigate.local:5000")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField("Username", text: $username, prompt: Text("Optional")).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField("Password", text: $password, prompt: Text("Optional"))
+                        SecureField("Token", text: $token, prompt: Text("Optional")).textInputAutocapitalization(.never)
                     }
                 } footer: {
                     if kind == "home-assistant" { Text("Make a long-lived token in Home Assistant under your profile, then Security.") }
+                    if kind == "frigate" { Text("Port 5000 needs no sign in. On the authenticated port, usually 8971, add a username and password, or a token instead.") }
                 }
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
@@ -132,13 +148,18 @@ struct AddConnectionSheet: View {
     }
 
     private func connect() {
-        let url = url.trimmingCharacters(in: .whitespaces), token = token.trimmingCharacters(in: .whitespaces)
-        if let problem = Connection.problem(kind: kind, url: url, token: token) { error = problem; Haptics.error(); return }
+        let url = url.trimmingCharacters(in: .whitespaces), token = token.trimmingCharacters(in: .whitespaces), username = username.trimmingCharacters(in: .whitespaces)
+        if let problem = Connection.problem(kind: kind, url: url, token: token, username: username, password: password) { error = problem; Haptics.error(); return }
         if model.demo && kind != "demo" { error = "The demo home cannot reach your devices. Sign in to your own Hearth to connect them."; return }
         busy = true
         var body: [String: JSONValue] = ["kind": .string(kind), "name": .string(name.trimmingCharacters(in: .whitespaces))]
         if kind != "demo" { body["url"] = .string(url) }
         if kind == "home-assistant" { body["token"] = .string(token) }
+        if kind == "frigate" {
+            body["token"] = .string(token)
+            body["username"] = .string(username)
+            body["password"] = .string(password)
+        }
         Task {
             let added = await model.send("integrations", "POST", body)
             busy = false

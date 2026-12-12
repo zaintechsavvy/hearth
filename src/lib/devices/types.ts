@@ -141,6 +141,8 @@ export interface CameraDevice extends DeviceBase {
   kind: "camera";
   /** False when the integration can see the camera but cannot relay its video, as with Matter cameras today. */
   streamable: boolean;
+  /** It keeps a list of what it detected, served by `/api/devices/<id>/camera/events`, as Frigate cameras do. */
+  events?: boolean;
 }
 
 export type EventClass = "doorbell" | "button" | "motion" | "other";

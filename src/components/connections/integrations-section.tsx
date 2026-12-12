@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, House, Plus, Radio, Sparkles } from "lucide-react";
+import { Cctv, Cpu, House, Plus, Radio, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/arc/badge/badge";
@@ -23,7 +23,7 @@ export interface IntegrationSummary {
   address: string | null;
 }
 
-const ICONS: Record<IntegrationKind, typeof House> = { "home-assistant": House, matter: Radio, demo: Sparkles };
+const ICONS: Record<IntegrationKind, typeof House> = { "home-assistant": House, matter: Radio, frigate: Cctv, demo: Sparkles };
 
 export function IntegrationsSection({ integrations }: { integrations: IntegrationSummary[] }) {
   const router = useRouter();
