@@ -6,6 +6,7 @@ struct AssistantSheet: View {
     var first: String?
     @Environment(HomeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
     @State private var turns: [Turn] = []
     @State private var text = ""
@@ -77,22 +78,27 @@ struct AssistantSheet: View {
                 }
                 .padding(.leading, 12)
                 .padding(.vertical, 7)
-            Button("Send", systemImage: "arrow.up") { send() }
-                .labelStyle(.iconOnly)
-                .font(.body.weight(.semibold))
-                .frame(width: 34, height: 34)
-                .foregroundStyle(Color(.systemBackground))
-                .background(Circle().fill(.primary))
-                .contentShape(.circle)
-                .buttonStyle(.plain)
-                .opacity(thinking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
-                .disabled(thinking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            sendButton
         }
         .padding(5)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
         .disabled(status?.configured == false)
+    }
+
+    private var sendButton: some View {
+        let ready = !thinking && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return Button("Send", systemImage: "arrow.up") { send() }
+            .labelStyle(.iconOnly)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(ready ? accent.color == nil ? Color(.systemBackground) : .white : Color.secondary)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(ready ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
+            .contentShape(.circle)
+            .buttonStyle(.plain)
+            .disabled(!ready)
+            .animation(Motion.fade, value: ready)
     }
 
     private func bubble(_ turn: Turn) -> some View {
