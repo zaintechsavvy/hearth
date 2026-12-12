@@ -5,6 +5,7 @@ import SwiftUI
 /// saved for every screen this person uses; theme, accent, tiles and page times are this device's.
 struct AppearanceSettings: View {
     @Environment(AppModel.self) private var app
+    @Environment(SettingsModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
@@ -57,7 +58,10 @@ struct AppearanceSettings: View {
                 }
                 .padding(.vertical, Space.xxs)
             }
-            Section { MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced) }
+            Section {
+                if !model.demo { NavigationLink { BackupSettings().glassTitle("Back Up & Restore") } label: { Label("Back Up & Restore", systemImage: "externaldrive") } }
+                MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced)
+            }
             if advanced { AppearanceAdvanced() }
         }
         .listSectionSpacing(Space.l)
