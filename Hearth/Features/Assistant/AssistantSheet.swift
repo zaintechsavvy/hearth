@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed.
+/// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed. Apple's
+/// on-device model answers where Apple Intelligence is ready, otherwise the server's assistant, or the demo's.
 struct AssistantSheet: View {
     var first: String?
     @Environment(HomeStore.self) private var store
@@ -10,7 +11,8 @@ struct AssistantSheet: View {
     @State private var text = ""
     @State private var thinking = false
     @State private var error: String?
-    @FocusState private var focused: Bool
+    @State private var local: OnDeviceAssistant?
+    @State private var detent = PresentationDetent.medium
 
     private static let suggestions = ["Turn off the downstairs lights", "Set the living room to 21", "Is the garage closed?", "Make a movie scene"]
 
@@ -19,6 +21,7 @@ struct AssistantSheet: View {
         var role: String
         var text: String
         var actions: [AssistantReply.Action] = []
+        var confirmations: [OnDeviceAssistant.Confirmation] = []
     }
 
     var body: some View {
@@ -46,7 +49,7 @@ struct AssistantSheet: View {
                             .padding(.top, 4)
                         }
                         ForEach(turns) { turn in bubble(turn).id(turn.id).transition(Motion.arrive) }
-                        if thinking { ProgressView().padding(.leading, 6).id("thinking").transition(.opacity) }
+                        if thinking, turns.last?.role == "user" { ThinkingOrb().padding(.leading, 4).id("thinking").transition(.scale(0.6).combined(with: .opacity)) }
                         if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                     }
                     .padding(20)
@@ -54,6 +57,8 @@ struct AssistantSheet: View {
                     .animation(Motion.fade, value: thinking)
                 }
                 .onChange(of: turns.count) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
+                .onChange(of: turns.last?.text) { proxy.scrollTo(turns.last?.id, anchor: .bottom) }
+                .onChange(of: thinking) { withAnimation(Tiles.spring) { proxy.scrollTo(turns.last?.id, anchor: .bottom) } }
             }
             .safeAreaInset(edge: .bottom) { composer }
             .navigationTitle("Ask Hearth")
@@ -62,37 +67,47 @@ struct AssistantSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } } }
         }
         .frame(idealHeight: 460)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .fraction(0.9)], selection: $detent)
         .presentationSizing(.form.fitted(horizontal: false, vertical: true))
         .presentationDragIndicator(.visible)
         .task {
-            do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
-            if let first, status?.configured == true { text = first; send(); return }
-            guard UIDevice.current.userInterfaceIdiom == .phone else { return }
-            try? await Task.sleep(for: .milliseconds(450))
-            focused = true
+            if OnDeviceAssistant.available {
+                local = OnDeviceAssistant(store: store)
+                status = AssistantStatus(configured: true, label: "On device")
+            } else {
+                do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
+            }
+            if let first, status?.configured == true { text = first; send() }
         }
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        // A vertical field's Return inserts a newline rather than submitting, so a typed newline sends instead.
+        HStack(alignment: .bottom, spacing: 8) {
             TextField("Ask Hearth", text: $text, axis: .vertical)
                 .lineLimit(1...4)
-                .focused($focused)
                 .submitLabel(.send)
                 .onSubmit(send)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+                .onChange(of: text) { _, value in
+                    guard value.hasSuffix("\n") else { return }
+                    text = String(value.dropLast())
+                    send()
+                }
+                .padding(.leading, 12)
+                .padding(.vertical, 7)
             Button("Send", systemImage: "arrow.up") { send() }
                 .labelStyle(.iconOnly)
-                .font(.headline.weight(.medium))
-                .frame(width: 44, height: 44)
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
-                .tint(.onInk)
+                .font(.body.weight(.semibold))
+                .frame(width: 34, height: 34)
+                .foregroundStyle(Color(.systemBackground))
+                .background(Circle().fill(.primary))
+                .contentShape(.circle)
+                .buttonStyle(.plain)
+                .opacity(thinking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
                 .disabled(thinking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
+        .padding(5)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
         .disabled(status?.configured == false)
@@ -101,7 +116,7 @@ struct AssistantSheet: View {
     private func bubble(_ turn: Turn) -> some View {
         let mine = turn.role == "user"
         return VStack(alignment: mine ? .trailing : .leading, spacing: 8) {
-            Text(turn.text)
+            Group { if mine { Text(turn.text) } else { RevealText(text: turn.text) } }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(Radius.card(20).fill(mine ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.06)))
@@ -110,8 +125,27 @@ struct AssistantSheet: View {
                     .font(.footnote)
                     .foregroundStyle(action.ok ? Color.secondary : .red)
             }
+            ForEach(turn.confirmations, id: \.self, content: confirmation)
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    }
+
+    /// Unlocking and opening wait here for the same hold, or PIN, as the device's own card.
+    private func confirmation(_ item: OnDeviceAssistant.Confirmation) -> some View {
+        VStack(spacing: 8) {
+            Text(item.device.name).font(.subheadline).foregroundStyle(.secondary)
+            if store.snapshot?.openMethod == "pin" {
+                PinEntry(verb: item.command.actionWord) { pin in try await store.send(item.device, item.command, pin: pin) }
+            } else {
+                HoldButton(verb: item.command.actionWord, name: item.device.name) {
+                    Task {
+                        do { try await store.send(item.device, item.command) } catch { Haptics.error(); self.error = error.localizedDescription }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: 320)
+        .padding(.top, 4)
     }
 
     private func send() {
@@ -119,18 +153,85 @@ struct AssistantSheet: View {
         guard !question.isEmpty, !thinking else { return }
         text = ""
         error = nil
+        Haptics.tap()
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
         thinking = true
         let history = turns.suffix(20).map { AssistantTurn(role: $0.role, text: $0.text) }
         Task {
             defer { thinking = false }
             do {
-                let reply = try await store.ask(history)
+                if let local {
+                    let answer = try await local.ask(question) { partial in
+                        if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
+                    }
+                    if turns.last?.role != "assistant" { turns.append(Turn(role: "assistant", text: answer.text)) }
+                    turns[turns.count - 1].actions = answer.actions
+                    turns[turns.count - 1].confirmations = answer.confirmations
+                } else {
+                    let reply = try await store.ask(history)
+                    turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                }
                 Haptics.success()
-                turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
             } catch {
                 Haptics.error()
                 self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// A reply that fades in word by word, each with a short blur, as it streams or arrives whole.
+private struct RevealText: View {
+    let text: String
+    @State private var arrivals: [Date] = []
+    @State private var revealing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let stagger = 0.035
+    private static let fade = 0.4
+
+    var body: some View {
+        let words = text.split(separator: " ", omittingEmptySubsequences: false)
+        let line = words.indices.reduce(Text(verbatim: "")) { line, index in
+            Text("\(line)\(Text(verbatim: index < words.count - 1 ? words[index] + " " : String(words[index])).customAttribute(Word(index: index)))")
+        }
+        Group {
+            if revealing {
+                TimelineView(.animation) { context in line.textRenderer(Fade(arrivals: arrivals, now: context.date, fade: Self.fade)) }
+            } else {
+                line
+            }
+        }
+        .onChange(of: words.count, initial: true) { _, count in
+            guard count > arrivals.count else { return }
+            if reduceMotion { arrivals += Array(repeating: .distantPast, count: count - arrivals.count); return }
+            var next = max(Date(), (arrivals.last ?? .distantPast).addingTimeInterval(Self.stagger))
+            while arrivals.count < count { arrivals.append(next); next.addTimeInterval(Self.stagger) }
+            revealing = true
+        }
+        .task(id: arrivals.last) {
+            guard let last = arrivals.last, revealing else { return }
+            try? await Task.sleep(for: .seconds(max(0, last.timeIntervalSinceNow + Self.fade)))
+            if !Task.isCancelled { revealing = false }
+        }
+    }
+
+    private struct Word: TextAttribute { let index: Int }
+
+    private struct Fade: TextRenderer {
+        let arrivals: [Date]
+        let now: Date
+        let fade: Double
+
+        func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+            for run in layout.flatMap({ $0 }) {
+                var copy = context
+                if let word = run[Word.self] {
+                    let shown = arrivals.indices.contains(word.index) ? min(1, max(0, now.timeIntervalSince(arrivals[word.index]) / fade)) : 0
+                    copy.opacity = shown
+                    if shown < 1 { copy.addFilter(.blur(radius: (1 - shown) * 3)) }
+                }
+                copy.draw(run)
             }
         }
     }
