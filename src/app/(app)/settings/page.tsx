@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { AccountSection } from "@/components/connections/account-section";
 import { AlertsSection } from "@/components/connections/alerts-section";
 import { AppearanceSection } from "@/components/connections/appearance-section";
+import { BackupSection } from "@/components/connections/backup-section";
 import { BedtimeSection } from "@/components/connections/bedtime-section";
 import { HouseholdSection } from "@/components/connections/household-section";
 import { CalendarsSection } from "@/components/connections/calendars-section";
@@ -51,6 +52,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
         ] },
         { title: "This screen", description: "How Hearth looks and behaves here.", items: [
           { id: "appearance", label: "Appearance", summary: "Theme, background, and sounds" },
+          { id: "backup", label: "Back up and restore", summary: "Your pages in one file" },
           { id: "wall", label: "Wall tablet", summary: "A screen that stays on the wall" },
           { id: "alerts", label: "Alerts", summary: "Notifications on this device" },
         ] },
@@ -75,6 +77,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
       {owner && <SpotifySection settings={spotifySettings} />}
       <CalendarsSection calendars={calendars} />
       <AppearanceSection pages={pages} owner={owner} shareBackground={shareBackground} />
+      <BackupSection />
       <WallSection />
       <AccountSection user={{ name: user.name, email: user.email }} />
       </SettingsShell>
