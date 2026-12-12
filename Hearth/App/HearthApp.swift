@@ -50,22 +50,28 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case home, activity, automations, settings
+    case home, activity, settings, ask
 
-    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-automation` starts on Automations.
+    /// The `-tab` launch argument, so a screenshot run or a UI test can start on any tab. `-tab automations` and `-automation`
+    /// start on Settings, which opens Automations.
     init(launch defaults: UserDefaults) {
         switch defaults.string(forKey: "tab") {
         case "activity": self = .activity
-        case "automations": self = .automations
-        case "settings": self = .settings
+        case "settings", "automations": self = .settings
         default:
-            self = defaults.string(forKey: "automation") != nil ? .automations : .home
+            self = defaults.string(forKey: "automation") != nil ? .settings : .home
         }
+    }
+
+    /// Ask Hearth sits apart from the other tabs: iOS 27's prominent tab, or the search tab before it.
+    static var askRole: TabRole {
+        if #available(iOS 27.0, *) { .prominent } else { .search }
     }
 }
 
-/// The web's four places: a bar at the bottom on iPhone, and on iPad a bar at the top that opens into a sidebar.
-/// Rooms stay on Home as its room filter, and Ask Hearth is a button in Home's bar, so neither needs an entry of its own.
+/// Home, Activity and Settings: a bar at the bottom on iPhone and at the top on iPad, with Ask Hearth set apart as the
+/// search tab, which opens Ask Hearth over the current place rather than becoming one. Rooms stay on Home as its room filter,
+/// and Automations live in Settings.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
@@ -75,6 +81,8 @@ struct MainTabs: View {
     @State private var welcoming = false
     @State private var editing = false
     @State private var safeTop: CGFloat = 0
+    @State private var asking = false
+    @Environment(\.horizontalSizeClass) private var size
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
 
@@ -82,8 +90,8 @@ struct MainTabs: View {
         TabView(selection: $tab) {
             Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar) } label: { Label("Home", systemImage: "house") }
             Tab(value: AppTab.activity) { place(ActivityView()) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
-            Tab(value: AppTab.automations) { place(AutomationsView()) } label: { Label("Automations", systemImage: "point.3.connected.trianglepath.dotted") }
             Tab(value: AppTab.settings) { place(SettingsView()) } label: { Label("Settings", systemImage: "gearshape") }
+            Tab("Ask Hearth", systemImage: "sparkles", value: AppTab.ask, role: AppTab.askRole) { Color.clear }
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -91,6 +99,16 @@ struct MainTabs: View {
         .overlay(alignment: .topTrailing) {
             if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop) }
         }
+        .onChange(of: tab) { old, new in
+            guard new == .ask else { return }
+            tab = old
+            asking = true
+        }
+        .sheet(isPresented: $asking) { AssistantSheet().environment(store) }
+        .overlay {
+            if asking, size == .regular { Color.black.opacity(0.2).ignoresSafeArea().allowsHitTesting(false).transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.2), value: asking)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.homeRoom, $room)
@@ -101,6 +119,7 @@ struct MainTabs: View {
             launched = true
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
+            asking = UserDefaults.standard.bool(forKey: "ask")
         }
     }
 

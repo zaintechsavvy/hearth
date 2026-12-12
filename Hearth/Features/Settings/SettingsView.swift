@@ -9,16 +9,21 @@ enum ThemePreference: String, CaseIterable, Identifiable {
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
-    case account, connections, rooms, cameras, household, security, bedtime, alerts, appearance, wall, spotify, calendars, extras
+    case account, connections, rooms, cameras, household, automations, security, bedtime, alerts, appearance, wall, spotify, calendars, extras
 
     var id: String { rawValue }
 
-    /// `-settings <section>` opens a section on launch, for screenshots and UI tests.
-    static var launch: SettingsSection? { SettingsSection(rawValue: UserDefaults.standard.string(forKey: "settings") ?? "") }
+    /// `-settings <section>` opens a section on launch, for screenshots and UI tests; `-tab automations` and `-automation`
+    /// open Automations.
+    static var launch: SettingsSection? {
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: "tab") == "automations" || defaults.string(forKey: "automation") != nil { return .automations }
+        return SettingsSection(rawValue: defaults.string(forKey: "settings") ?? "")
+    }
 
     @MainActor static var groups: [(title: String, items: [SettingsSection])] {
         [
-            ("Home", [.connections, .rooms, .cameras, .household]),
+            ("Home", [.connections, .rooms, .cameras, .household, .automations]),
             ("Safety", [.security, .bedtime]),
             (UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone", [.appearance, .wall, .alerts]),
             ("Extras", [.spotify, .calendars, .extras]),
@@ -32,6 +37,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .rooms: "Rooms"
         case .cameras: "Cameras"
         case .household: "Household"
+        case .automations: "Automations"
         case .security: "Doors & Alarm"
         case .bedtime: "Good Night"
         case .alerts: "Notifications"
@@ -51,6 +57,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .rooms: "square.split.2x2"
         case .cameras: "video"
         case .household: "person.2"
+        case .automations: "point.3.connected.trianglepath.dotted"
         case .security: "lock"
         case .bedtime: "moon"
         case .alerts: "bell"
@@ -260,7 +267,7 @@ struct SettingsFacts {
         case .wall: return wallOn ? "On" : "Off"
         case .spotify: return settings.map { $0.spotify.linked ? $0.spotify.account ?? "On" : "Off" }
         case .calendars: return settings.map { count($0.calendars.count) }
-        case .account, .extras: return nil
+        case .account, .automations, .extras: return nil
         }
     }
 }
@@ -282,6 +289,7 @@ struct SettingsDetail: View {
         case .rooms: RoomsView()
         case .cameras: CamerasSettings()
         case .household: HouseholdSettings()
+        case .automations: AutomationsView()
         case .security: SecuritySettings()
         case .bedtime: BedtimeSettings()
         case .alerts: AlertsSettings()
