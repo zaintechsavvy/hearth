@@ -58,7 +58,7 @@ enum AppGroup {
     }
 
     static func cache(_ snapshot: HomeSnapshot) {
-        try? JSONEncoder().encode(snapshot).write(to: snapshotURL, options: .atomic)
+        try? JSONEncoder().encode(snapshot.withoutHomeKit).write(to: snapshotURL, options: .atomic)
     }
 
     static func clearCache() {

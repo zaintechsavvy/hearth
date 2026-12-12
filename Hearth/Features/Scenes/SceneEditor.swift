@@ -31,7 +31,7 @@ struct SceneEditor: View {
         _chosen = State(initialValue: grouped)
     }
 
-    private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !SceneState.capture($0).isEmpty } }
+    private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !$0.isHomeKit && !SceneState.capture($0).isEmpty } }
     private var rooms: [(String, [Device])] {
         let included = Set(chosen.map(\.deviceId))
         let left = candidates.filter { !included.contains($0.id) }
