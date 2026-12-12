@@ -2,8 +2,8 @@ import Charts
 import SwiftUI
 
 /// A reading's history as a soft area under a smooth line, read again when the home changes. With `trend` the line is
-/// tinted by whether the reading is rising or falling there; with `scrubs` a press and drag reads off any point, with a
-/// rule, a dot and a callout, ticking as it moves from one reading to the next.
+/// tinted by whether the reading is rising or falling there; with `scrubs` a short hold reads off the point under the finger,
+/// with a rule, a dot and a callout, then follows the drag, ticking as it moves from one reading to the next.
 struct HistoryChart: View {
     let history: DeviceHistory?
     var tint: Color = .tile("teal")
@@ -32,9 +32,6 @@ struct HistoryChart: View {
                     RuleMark(x: .value("Time", selected.date))
                         .foregroundStyle(Color.primary.opacity(0.3))
                         .lineStyle(StrokeStyle(lineWidth: 1))
-                        .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                            callout(selected, history)
-                        }
                     PointMark(x: .value("Time", selected.date), y: .value("Value", selected.v))
                         .symbolSize(70)
                         .foregroundStyle(Color.primary)
@@ -44,7 +41,23 @@ struct HistoryChart: View {
                 if scrubs {
                     GeometryReader { geometry in
                         Rectangle().fill(.clear).contentShape(.rect)
-                            .gesture(scrub(proxy, geometry, history.points))
+                            .gesture(HoldThenDrag(duration: 0.15, changed: { drag in
+                                lock?.locked = true
+                                guard let plot = proxy.plotFrame, let date: Date = proxy.value(atX: drag.location.x - geometry[plot].origin.x) else { return }
+                                pick(history.points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) })
+                            }, ended: {
+                                lock?.locked = false
+                                selected = nil
+                            }))
+                        if let selected, let plot = proxy.plotFrame, let x = proxy.position(forX: selected.date) {
+                            let frame = geometry[plot], width = geometry.size.width
+                            callout(selected, history)
+                                .fixedSize()
+                                .alignmentGuide(.leading) { -min(max(0, frame.minX + x - $0.width / 2), width - $0.width) }
+                                .frame(width: width, alignment: .topLeading)
+                                .offset(y: frame.minY)
+                                .allowsHitTesting(false)
+                        }
                     }
                 }
             }
@@ -66,29 +79,13 @@ struct HistoryChart: View {
         let span = (history.points.last?.t ?? 0) - (history.points.first?.t ?? 0)
         let time = span > 86_400_000 * 1.5 ? point.date.formatted(.dateTime.weekday(.abbreviated).day().hour().minute()) : point.date.formatted(date: .omitted, time: .shortened)
         return VStack(spacing: 0) {
-            Text(format(point.v)).font(.subheadline.weight(.semibold)).monospacedDigit()
-            Text(time).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            Text(format(point.v)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+            Text(time).font(.caption2).foregroundStyle(Color.secondary)
         }
+        .monospacedDigit()
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(.regularMaterial, in: .capsule)
-    }
-
-    /// A short hold before the drag, so a swipe across the chart still scrolls the page.
-    private func scrub(_ proxy: ChartProxy, _ geometry: GeometryProxy, _ points: [HistoryPoint]) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.15)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                lock?.locked = true
-                guard let plot = proxy.plotFrame, let x = drag?.location.x,
-                      let date: Date = proxy.value(atX: x - geometry[plot].origin.x) else { return }
-                pick(points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) })
-            }
-            .onEnded { _ in
-                lock?.locked = false
-                selected = nil
-            }
+        .glassEffect(.regular, in: .capsule)
     }
 
     private func pick(_ point: HistoryPoint?) {
