@@ -39,6 +39,7 @@ final class VoiceInput {
         listening = true
         let results: AsyncThrowingStream<String, any Error>
         do { results = try await recorder.start() } catch { finish(sending: false); throw error }
+        guard listening, self.recorder === recorder else { return recorder.stop() }
         let started = Date()
         tasks = [
             Task {
