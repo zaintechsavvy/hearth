@@ -31,9 +31,11 @@ final class OnDeviceAssistant {
 
     init(store: HomeStore) { self.store = store }
 
-    /// Loads the model and its instructions for the next question while the person is still typing or speaking.
+    /// Loads the model and the instructions for the next question ahead of it: when Home first loads, when Ask Hearth
+    /// opens, in case the system unloaded it since, and with a fresh session after each answer.
     func prewarm() {
-        let next = makeSession()
+        guard Self.available else { return }
+        let next = session ?? makeSession()
         next.prewarm()
         session = next
     }
@@ -47,7 +49,10 @@ final class OnDeviceAssistant {
         if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
         guard Self.available else { return nil }
         let session = session ?? makeSession()
-        defer { prewarm() }
+        defer {
+            self.session = nil
+            prewarm()
+        }
         var text = ""
         for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
         return Answer(text: text, actions: actions, confirmations: confirmations)
