@@ -32,6 +32,7 @@ struct SetupView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Space.xl)
+        .environment(\.veiled, true)
         .animation(.smooth(duration: 0.45), value: step)
         .task {
             guard step == nil else { return }

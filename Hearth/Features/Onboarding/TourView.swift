@@ -90,20 +90,16 @@ private struct TourPage: View {
     }
 }
 
-/// The calm wash every onboarding screen sits on: the Lake photo blurred far out and faded into the system background.
+/// The wash every onboarding screen sits on: the chosen background, the Lake until one is chosen, blurred and veiled as Settings is.
 struct OnboardingBackdrop: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemBackground)
-            Color.clear.overlay {
-                Image("Lake").resizable().scaledToFill().blur(radius: 60, opaque: true)
-            }
-            .clipped()
-            .opacity(scheme == .dark ? 0.32 : 0.22)
-        }
-        .ignoresSafeArea()
+        Wallpaper(background: app.background, photo: app.photo, blur: 50)
+            .overlay((scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.6)).ignoresSafeArea())
+            .animation(Motion.gentle, value: app.background)
+            .allowsHitTesting(false)
     }
 }
 
