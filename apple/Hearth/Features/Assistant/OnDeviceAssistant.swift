@@ -2,8 +2,8 @@ import Foundation
 import FoundationModels
 
 /// Ask Hearth's plain commands, and Apple's on-device model for the rest whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
-/// so the server's PIN and guest rules still apply, and they never send an unlock or open: those come back as
-/// `confirmations` for the sheet to hold or take the PIN for.
+/// so the server's PIN and guest rules still apply, and an unlock or open comes back as a `confirmation` for the sheet
+/// to hold or take the PIN for, unless the person turned that off and no PIN is needed.
 @MainActor @Observable
 final class OnDeviceAssistant {
     struct Confirmation: Hashable {
@@ -19,6 +19,9 @@ final class OnDeviceAssistant {
 
     static var available: Bool { SystemLanguageModel.default.isAvailable }
 
+    /// Whether unlocking, opening and disarming wait for a hold below the reply; the household's PIN is still asked for when it uses one.
+    static let confirmKey = "assistant.confirmSensitive"
+
     static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
 
     /// What it is doing for the question in flight, such as "Turning off the fan…", once it knows.
@@ -31,23 +34,35 @@ final class OnDeviceAssistant {
 
     init(store: HomeStore) { self.store = store }
 
-    /// Loads the model and its instructions for the next question while the person is still typing or speaking.
+    /// Loads the model and the instructions for the next question ahead of it: when Home first loads, when Ask Hearth
+    /// opens, in case the system unloaded it since, and with a fresh session after each answer.
     func prewarm() {
-        let next = makeSession()
+        guard Self.available else { return }
+        let next = session ?? makeSession()
         next.prewarm()
         session = next
     }
 
-    /// Answers a plain command or small talk at once, otherwise streams the model's reply into `partial`, or returns nil
-    /// without the model. Each question gets a fresh session, so no earlier reply leaks into the next answer.
-    func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
+    /// Answers a plain command, a question about the home's state or small talk at once, and says it did not catch a
+    /// fragment with nothing to act on; nil for anything that needs a model.
+    func quick(_ question: String) async -> Answer? {
         actions = []
         confirmations = []
         doing = guess(question)
-        if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
-        guard Self.available else { return nil }
+        guard let text = await command(question) ?? (Self.unclear(question) ? "Sorry, I didn't catch that." : nil) else { return nil }
+        return Answer(text: text, actions: actions, confirmations: confirmations)
+    }
+
+    /// Streams Apple's on-device model's reply into `partial`. Each question gets a fresh session, so no earlier reply
+    /// leaks into the next answer.
+    func think(_ question: String, partial: (String) -> Void) async throws -> Answer {
+        actions = []
+        confirmations = []
         let session = session ?? makeSession()
-        defer { prewarm() }
+        defer {
+            self.session = nil
+            prewarm()
+        }
         var text = ""
         for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
         return Answer(text: text, actions: actions, confirmations: confirmations)
@@ -65,7 +80,8 @@ final class OnDeviceAssistant {
             You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
             run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
             anything is doing. Answer only what was asked, in one short sentence from what the tools return, and never \
-            mention other devices. If a tool says to confirm, say it is ready to confirm below.
+            mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
+            If a tool says to confirm, say it is ready to confirm below.
             Devices by room:
             \(rooms.joined(separator: "\n"))
             Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
@@ -76,13 +92,14 @@ final class OnDeviceAssistant {
     // MARK: Commands without the model
 
     /// "Turn off the kitchen lights", "lock the front door", "dim the lamp to 30%", "set the bedroom to 21", "run good
-    /// night", "is the front door locked": when the words name something in the home, it acts or answers without a
+    /// night", "is the front door locked", "in 5 minutes turn off the fan": when the words name something in the home, it acts or answers without a
     /// round trip to the model.
     private func command(_ question: String) async -> String? {
         let words = Self.words(question)
         var line = Self.line(words)
         if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(Array(words.drop { Self.filler.contains($0) })) { return answer }
+        if let delay = Self.delay(in: &line) { return await later(line, after: delay) }
         let seconds = Self.duration(in: &line)
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
@@ -109,6 +126,27 @@ final class OnDeviceAssistant {
 
     private static let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
 
+    private static let intents: Set<String> = [
+        "turn", "switch", "set", "dim", "brighten", "lock", "unlock", "open", "close", "run", "start", "stop", "activate", "keep", "make",
+        "on", "off", "up", "down", "warmer", "cooler", "what", "whats", "how", "hows", "is", "are", "which", "any", "who", "why", "when",
+        "where", "tell", "show", "do", "does", "did", "should", "will", "help",
+    ]
+
+    /// A few words with nothing to do or ask, such as speech cut off at "in exactly" or "the bedroom".
+    private static func unclear(_ question: String) -> Bool {
+        let words = words(question).filter { !filler.contains($0) }
+        return words.count <= 3 && words.allSatisfy { !intents.contains($0) }
+    }
+
+    /// Whether the question names an Apple Home device, which only this device can see and control.
+    func namesAppleHome(_ question: String) -> Bool {
+        let words = Set(Self.words(question))
+        return (store.snapshot?.devices ?? []).contains { device in
+            let name = Self.words(device.name)
+            return device.isHomeKit && !name.isEmpty && name.allSatisfy(words.contains)
+        }
+    }
+
     private static func words(_ question: String) -> [String] {
         Search.terms(String(question.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" ? $0 : " " }))
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
@@ -124,6 +162,7 @@ final class OnDeviceAssistant {
     private func guess(_ question: String) -> String? {
         let words = Self.words(question)
         var line = Self.line(words)
+        if Self.delay(in: &line) != nil { return "Setting a timer…" }
         let seconds = Self.duration(in: &line)
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) { return Self.doing(String(match.1), String(match.2), value: nil, for: seconds) }
         if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) { return Self.doing(String(match.2), String(match.1), value: nil, for: seconds) }
@@ -146,14 +185,28 @@ final class OnDeviceAssistant {
 
     /// Takes "for 10 minutes", "for an hour" or "for half an hour" off the end of `line`, as seconds.
     private static func duration(in line: inout String) -> Int? {
-        guard let match = line.wholeMatch(of: /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/) else { return nil }
-        let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty five": 45]
-        let unit = match.3.hasPrefix("h") ? 3600.0 : match.3.hasPrefix("m") ? 60 : 1
-        let count = match.2.hasPrefix("half") ? 0.5 : Double(Int(match.2) ?? numbers[String(match.2)] ?? 0)
-        let seconds = Int(count * unit)
-        guard seconds > 0, seconds <= 12 * 3600 else { return nil }
+        guard let match = line.wholeMatch(of: /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/),
+              let seconds = seconds(match.2, match.3) else { return nil }
         line = String(match.1)
         return seconds
+    }
+
+    /// Takes "in 5 minutes", "after an hour" or "10 minutes from now" out of `line`, before or after the command, as seconds.
+    private static func delay(in line: inout String) -> Int? {
+        guard let match = line.firstMatch(of: /(?:^| )(?:(?:in|after) (?:exactly |about |around |roughly |just )?(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)(?: from now)?|(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?) from now)(?: and| then)?(?= |$)/),
+              let count = match.1 ?? match.3, let unit = match.2 ?? match.4, let seconds = seconds(count, unit) else { return nil }
+        line.removeSubrange(match.range)
+        line = line.trimmingCharacters(in: .whitespaces)
+        return seconds
+    }
+
+    private static func seconds(_ count: Substring, _ unit: Substring) -> Int? {
+        let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15,
+                       "twenty": 20, "thirty": 30, "forty": 40, "forty five": 45, "sixty": 60, "ninety": 90]
+        let scale = unit.hasPrefix("h") ? 3600.0 : unit.hasPrefix("m") ? 60 : 1
+        let value = count.hasPrefix("half") ? 0.5 : Double(Int(count) ?? numbers[String(count)] ?? 0)
+        let seconds = Int(value * scale)
+        return seconds > 0 && seconds <= 12 * 3600 ? seconds : nil
     }
 
     private static func words(_ seconds: Int) -> String {
@@ -220,9 +273,14 @@ final class OnDeviceAssistant {
         }
     }
 
-    fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?) async -> String {
+    fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?, after delay: Int?) async -> String {
         let kinds = Self.kinds(action)
         var devices = names.flatMap { resolve($0, kinds: kinds) }
+        if let delay {
+            guard ["on", "off"].contains(action) else { return "Nothing changed: only switching on or off can wait." }
+            guard !devices.isEmpty else { return "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", ")). Nothing changed." }
+            return await schedule(devices, on: action == "on", after: min(12 * 3600, max(1, delay)))
+        }
         if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
         let named = names.isEmpty ? devices.map(\.name) : names
@@ -244,34 +302,66 @@ final class OnDeviceAssistant {
             default: nil
             }
             guard let command else { lines.append("\(device.name) cannot do that."); continue }
+            guard let seconds, case .power(let on) = command else { lines.append(await send(device, command)); continue }
+            let until: Date
+            do {
+                until = try await timer(device, on: !on, after: seconds)
+            } catch {
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+                lines.append("Nothing changed: \(device.name) could not get a timer to turn \(on ? "off" : "on") again. \(error.localizedDescription)")
+                continue
+            }
             let line = await send(device, command)
-            guard let seconds, case .power(let on) = command, actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
-            lines.append(line + " " + (await switchLater(device, on: !on, after: seconds)))
+            guard actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
+            if on { LiveActivityCenter.deviceTimer(device, until: until) }
+            lines.append(line + " It turns \(on ? "off" : "on") in \(Self.words(seconds)).")
         }
         return lines
     }
 
-    /// Switches a device back once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
-    /// here in the demo. Turning something off later shows the countdown as a Live Activity.
-    private func switchLater(_ device: Device, on: Bool, after seconds: Int) async -> String {
-        var until = Date().addingTimeInterval(Double(seconds))
-        do {
-            if device.isHomeKit {
-                until = try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds)
-            } else if store.isDemo {
-                Task { [store] in
-                    try? await Task.sleep(for: .seconds(seconds))
-                    if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
-                }
-            } else {
-                try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
+    /// "In 5 minutes, turn off the fan": nothing changes now; the switch is left to a timer.
+    private func later(_ line: String, after seconds: Int) async -> String {
+        let parsed = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/).map { (String($0.1), String($0.2)) }
+            ?? line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
+        guard let (action, target) = parsed else { return "I can only turn lights, switches and fans on or off later." }
+        let devices = resolve(Self.bare(target), kinds: Self.kinds(action))
+        guard !devices.isEmpty else { return "I couldn't find \(Self.bare(target)) to turn \(action) later." }
+        return await schedule(devices, on: action == "on", after: seconds)
+    }
+
+    fileprivate func schedule(_ devices: [Device], on: Bool, after seconds: Int) async -> String {
+        let verb = on ? "on" : "off"
+        var scheduled: [String] = []
+        var failures: [String] = []
+        for device in Set(devices).sorted(by: { $0.name < $1.name }) {
+            doing = "Setting a timer for \(device.name)…"
+            do {
+                let until = try await timer(device, on: on, after: seconds)
+                if !on, device.isOn { LiveActivityCenter.deviceTimer(device, until: until) }
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "\(on ? "On" : "Off") in \(Self.words(seconds))", ok: true))
+                scheduled.append(device.name)
+            } catch {
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
+                failures.append("I couldn't set a timer for \(device.name). \(error.localizedDescription)")
             }
-        } catch {
-            actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
-            return "It will not turn \(on ? "on" : "off") by itself: \(error.localizedDescription)"
         }
-        if !on { LiveActivityCenter.deviceTimer(device, until: until) }
-        return "It turns \(on ? "on" : "off") in \(Self.words(seconds))."
+        let done = scheduled.isEmpty ? [] : ["I'll turn \(verb) \(ListFormatter.localizedString(byJoining: scheduled)) in \(Self.words(seconds))."]
+        return (done + failures).joined(separator: " ")
+    }
+
+    /// Switches a device once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
+    /// here in the demo, returning when it will.
+    private func timer(_ device: Device, on: Bool, after seconds: Int) async throws -> Date {
+        if device.isHomeKit { return try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds) }
+        if store.isDemo {
+            Task { [store] in
+                try? await Task.sleep(for: .seconds(seconds))
+                if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
+            }
+        } else {
+            try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
+        }
+        return Date().addingTimeInterval(Double(seconds))
     }
 
     private func scene(named name: String) -> HearthScene? {
@@ -302,7 +392,8 @@ final class OnDeviceAssistant {
     }
 
     private func send(_ device: Device, _ command: DeviceCommand) async -> String {
-        if device.isSensitive(command) {
+        let confirm = UserDefaults.standard.object(forKey: Self.confirmKey) as? Bool ?? true
+        if device.isSensitive(command), confirm || !device.isHomeKit && store.snapshot?.openMethod == "pin" {
             confirmations.append(Confirmation(device: device, command: command))
             return "Not done: \(command.actionWord.lowercased()) \(device.name) needs the person to confirm with the button below."
         }
@@ -317,24 +408,25 @@ final class OnDeviceAssistant {
         }
     }
 
-    /// A device by its name, every device in a named room, or every device of a kind ("lights"), narrowed to `kinds`.
+    /// A device by its name, every device in a named room, or every device of a kind ("lights"), narrowed to `kinds`. Names
+    /// are split into words as the question is, so "Zain's fan" matches "zain s fan".
     func resolve(_ name: String, kinds: Set<String>?) -> [Device] {
         let devices = (store.snapshot?.devices ?? []).filter { kinds?.contains($0.kind) ?? true }
-        let terms = Search.terms(name)
+        let terms = Self.words(name)
         guard !terms.isEmpty else { return [] }
-        if let exact = devices.first(where: { Search.terms($0.name) == terms }) { return [exact] }
-        let room = devices.filter { Search.terms($0.room ?? "") == terms }
+        if let exact = devices.first(where: { Self.words($0.name) == terms }) { return [exact] }
+        let room = devices.filter { Self.words($0.room ?? "") == terms }
         if !room.isEmpty { return room }
         let mentioned = devices.filter { device in terms.contains { $0.hasPrefix(device.kind) } }
         let words = terms.filter { term in !["the", "all", "every"].contains(term) && !devices.contains { term.hasPrefix($0.kind) } }
         guard !words.isEmpty else { return mentioned }
-        return (mentioned.isEmpty ? devices : mentioned).filter { device in words.allSatisfy((Search.terms(device.name) + Search.terms(device.room ?? "")).contains) }
+        return (mentioned.isEmpty ? devices : mentioned).filter { device in words.allSatisfy((Self.words(device.name) + Self.words(device.room ?? "")).contains) }
     }
 }
 
 private struct ControlTool: Tool {
     let name = "controlDevice"
-    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat; switches back after a duration if one is asked for."
+    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat; switches back after a duration, or switches only later, if asked."
     let assistant: OnDeviceAssistant
 
     @Generable
@@ -347,10 +439,12 @@ private struct ControlTool: Tool {
         var value: Double?
         @Guide(description: "For on or off with a duration, such as for 5 minutes, the seconds until it switches back (300)")
         var forSeconds: Int?
+        @Guide(description: "For on or off later, such as in 5 minutes, the seconds to wait (300); nothing changes until then")
+        var afterSeconds: Int?
     }
 
     @concurrent func call(arguments: Arguments) async throws -> String {
-        await assistant.control(arguments.devices, arguments.action, value: arguments.value, for: arguments.forSeconds)
+        await assistant.control(arguments.devices, arguments.action, value: arguments.value, for: arguments.forSeconds, after: arguments.afterSeconds)
     }
 }
 

@@ -82,6 +82,7 @@ struct MainTabs: View {
     @State private var editing = false
     @State private var safeTop: CGFloat = 0
     @State private var asking = false
+    @State private var assistant: OnDeviceAssistant?
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
 
@@ -101,6 +102,7 @@ struct MainTabs: View {
         .onChange(of: tab) { old, new in
             guard new == .ask else { if old != .ask { asking = false }; return }
             tab = old
+            if assistant == nil { assistant = OnDeviceAssistant(store: store) }
             asking = true
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
@@ -111,6 +113,9 @@ struct MainTabs: View {
         .task(id: store.loaded) {
             guard store.loaded, !launched else { return }
             launched = true
+            let assistant = OnDeviceAssistant(store: store)
+            assistant.prewarm()
+            self.assistant = assistant
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
             asking = UserDefaults.standard.bool(forKey: "ask")
@@ -119,7 +124,9 @@ struct MainTabs: View {
 
     /// Ask Hearth inside the place's own content, so the tab bar stays shown and usable below it.
     private func ask(_ content: some View) -> some View {
-        content.overlay { if asking { AssistantSheet { asking = false } } }
+        content.overlay {
+            if asking, let assistant { AssistantSheet(local: assistant) { asking = false } }
+        }
     }
 
     /// On a wall tablet the other places start below the corner menu; Home lays its greeting out beside it instead.

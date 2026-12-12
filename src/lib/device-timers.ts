@@ -66,7 +66,7 @@ export async function switchLater(deviceId: string, on: boolean, seconds: number
   if (!parsed.success) return { ok: false, error: "That timer is not valid." };
   const hosted = isServerless() ? qstashConfig() : null;
   const url = timerCallbackUrl();
-  if (isServerless() && !(hosted && url)) return { ok: false, error: `This Hearth has no server that stays on to end the timer. Add ${QSTASH_ENV.join(", ")} from Upstash QStash to use timers here.` };
+  if (isServerless() && !(hosted && url)) return { ok: false, error: `Timers need Upstash set up on your Hearth server: add ${QSTASH_ENV.join(", ")} from Upstash QStash.` };
   return authed(async (homeId, access) => {
     if (!(await guestCanReach(access, parsed.data.deviceId))) return { ok: false, error: "Guests cannot do that." };
     if (hosted && url) await scheduleHostedSwitch(hosted, url, homeId, parsed.data.deviceId, parsed.data.on, parsed.data.seconds);
