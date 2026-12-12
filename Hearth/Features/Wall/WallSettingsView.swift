@@ -4,12 +4,11 @@ import SwiftUI
 /// thing most people set once (the clock, photos, night, waking, and moments), each opening a page of its own.
 struct WallSettingsView: View {
     enum Page: String, Identifiable {
-        case clock, photos, night, waking, moments
+        case photos, night, waking, moments
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .clock: "Clock"
             case .photos: "Photos"
             case .night: "At night"
             case .waking: "Waking"
@@ -22,6 +21,7 @@ struct WallSettingsView: View {
     @Environment(HomeStore.self) private var store
     @Environment(AppModel.self) private var app
     @State private var page: Page?
+    @State private var clockOpen = false
 
     private static let wakeClasses = ["motion": "Motion sensor", "occupancy": "Presence sensor", "door": "Door sensor", "opening": "Opening sensor", "garage": "Garage door sensor"]
 
@@ -59,8 +59,15 @@ struct WallSettingsView: View {
             }
             if value.enabled {
                 SettingsPanel { resting(settings) }
+                if value.restOn != .dark {
+                    SettingsPanel {
+                        PageRow(title: "Clock", value: value.clockFace.rawValue.capitalized, open: clockOpen) {
+                            withAnimation(.smooth(duration: 0.3)) { clockOpen.toggle() }
+                        }
+                        if clockOpen { clock(settings) }
+                    }
+                }
                 SettingsPanel {
-                    if value.restOn != .dark { PageRow(title: "Clock", value: value.clockFace.rawValue.capitalized) { page = .clock } }
                     if value.restOn == .photos { PageRow(title: "Photos", value: "Every \(Int(value.frameSeconds)) s") { page = .photos } }
                     PageRow(title: "At night", value: "\(Self.time(value.dimFrom)) to \(Self.time(value.dimTo))") { page = .night }
                     PageRow(title: "Waking", value: value.keepAwake == .always ? "Always on" : value.keepAwake == .inUse ? "While in use" : "Auto-Lock") { page = .waking }
@@ -98,7 +105,6 @@ struct WallSettingsView: View {
             .accessibilityLabel("Back to Wall tablet")
             SettingsPage(title: page.title) {
                 switch page {
-                case .clock: SettingsPanel { clock(settings) }
                 case .photos: SettingsPanel { photos(settings) }
                 case .night: SettingsPanel { night(settings) }
                 case .waking: SettingsPanel { waking(settings) }
@@ -117,11 +123,10 @@ struct WallSettingsView: View {
                     let chosen = value.clockFace == face
                     Button { Haptics.tick(); settings.wrappedValue.clockFace = face } label: {
                         VStack(spacing: 8) {
-                            FacePreview(settings: value.showing(face), night: false, width: 132)
-                                .padding(3)
-                                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(chosen ? Color.primary : .clear, lineWidth: 1.75))
+                            FacePreview(settings: value.showing(face), night: false, width: 132, chosen: chosen)
                             Text(face.rawValue.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? .primary : .secondary)
                         }
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -256,10 +261,11 @@ struct WallSettingsView: View {
     }
 }
 
-/// A row that opens one of the section's pages, with what it is set to beside its name.
+/// A row that opens one of the section's pages, or with `open` unfolds its settings beneath, with what it is set to beside its name.
 private struct PageRow: View {
     let title: String
     let value: String
+    var open: Bool?
     let action: () -> Void
 
     var body: some View {
@@ -272,6 +278,7 @@ private struct PageRow: View {
                 Spacer(minLength: 8)
                 Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SettingsInk.muted)
+                    .rotationEffect(.degrees(open == true ? 90 : 0))
             }
             .rowInsets()
             .contentShape(.rect)
@@ -279,6 +286,7 @@ private struct PageRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityValue(value)
+        .accessibilityHint(open == nil ? "" : open == true ? "Hides its settings" : "Shows its settings")
     }
 }
 
@@ -387,35 +395,56 @@ private struct Swatch: View {
     }
 }
 
-/// The resting screen as it shows on a tablet on its side, scaled into Settings.
+/// The resting screen at this device's own proportions on its side, scaled into Settings, with its screen's rounded corners.
+/// `chosen` rings it as a choice.
 struct FacePreview: View {
     let settings: WallSettings
     let night: Bool
     var width: CGFloat?
+    var chosen: Bool?
     @Environment(HomeStore.self) private var store
-    private static let screen = CGSize(width: 1366, height: 1024)
 
     var body: some View {
+        let screen = Self.screen
         GeometryReader { proxy in
-            let scale = proxy.size.width / Self.screen.width
+            let scale = proxy.size.width / screen.width
+            let corner = max(8, Self.corner * scale)
             ZStack {
                 RadialGradient(colors: [OKLCH(0.22, 0.01, 260).color, OKLCH(0.08, 0.005, 260).color], center: .top, startRadius: 0, endRadius: 1400)
                 Color.black.opacity(night ? 1 : 0)
                 if !settings.darkRest {
-                    RestFace(settings: settings, night: night, sun: store.snapshot?.sun, size: Self.screen)
+                    RestFace(settings: settings, night: night, sun: store.snapshot?.sun, size: screen)
                         .opacity(settings.restBrightness(night: night))
                 }
             }
-            .frame(width: Self.screen.width, height: Self.screen.height)
+            .frame(width: screen.width, height: screen.height)
             .environment(\.colorScheme, .dark)
             .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay {
+                if let chosen {
+                    RoundedRectangle(cornerRadius: corner + 3, style: .continuous)
+                        .strokeBorder(chosen ? Color.primary : .clear, lineWidth: 1.75)
+                        .padding(-3)
+                }
+            }
         }
-        .aspectRatio(Self.screen.width / Self.screen.height, contentMode: .fit)
-        .frame(width: width, height: width.map { $0 * Self.screen.height / Self.screen.width })
-        .clipShape(RoundedRectangle(cornerRadius: width == nil ? 16 : 10, style: .continuous))
-        .frame(maxWidth: width ?? 520)
+        .aspectRatio(screen.width / screen.height, contentMode: .fit)
+        .frame(width: width, height: width.map { $0 * screen.height / screen.width })
+        .padding(chosen == nil ? 0 : 3)
+        .frame(maxWidth: (width ?? 520) + (chosen == nil ? 0 : 6))
         .frame(maxWidth: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    /// This device's screen, longer side across, as a tablet on its side or a phone on its side would rest.
+    private static var screen: CGSize {
+        let bounds = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.size ?? CGSize(width: 1366, height: 1024)
+        return CGSize(width: max(bounds.width, bounds.height), height: min(bounds.width, bounds.height))
+    }
+
+    /// The screen's own corner radius in points, roughly: a phone's corners are far rounder than a tablet's.
+    private static var corner: CGFloat { UIDevice.current.userInterfaceIdiom == .phone ? 55 : 18 }
 }
