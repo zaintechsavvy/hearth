@@ -21,9 +21,22 @@ private struct GridSpan: LayoutValueKey {
     static let defaultValue = TileSize(1, 1)
 }
 
-/// Square cells, as the web grid derives row height from column width; each tile sits at its cell for this width.
+private struct GridPage: LayoutValueKey {
+    static let defaultValue = 0
+}
+
+/// Pages of `rows` rows, `width` wide and `stride` apart, set side by side for a dashboard that scrolls sideways.
+struct GridPaging: Equatable {
+    var rows: Int
+    var width: CGFloat
+    var stride: CGFloat
+}
+
+/// Square cells, as the web grid derives row height from column width; each tile sits at its cell for this width, and
+/// with paging at its cell on its page.
 struct GridLayout: Layout {
     var metrics: GridMetrics
+    var paging: GridPaging?
 
     private func step(_ width: CGFloat) -> (column: CGFloat, row: CGFloat) {
         let column = (width - CGFloat(metrics.columns - 1) * metrics.gap) / CGFloat(metrics.columns)
@@ -31,19 +44,21 @@ struct GridLayout: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 390
+        let width = paging?.width ?? proposal.width ?? 390
         let rows = subviews.map { $0[GridCell.self].row + $0[GridSpan.self].rows }.max() ?? 0
         let row = step(width).row
-        return CGSize(width: width, height: CGFloat(rows) * row + CGFloat(max(0, rows - 1)) * metrics.gap)
+        let pages = CGFloat(subviews.map { $0[GridPage.self] }.max() ?? 0)
+        return CGSize(width: width + pages * (paging?.stride ?? 0), height: CGFloat(rows) * row + CGFloat(max(0, rows - 1)) * metrics.gap)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (column, row) = step(bounds.width)
+        let (column, row) = step(paging?.width ?? bounds.width)
         for subview in subviews {
             let cell = subview[GridCell.self], span = subview[GridSpan.self]
             let size = CGSize(width: CGFloat(span.columns) * column + CGFloat(span.columns - 1) * metrics.gap,
                               height: CGFloat(span.rows) * row + CGFloat(span.rows - 1) * metrics.gap)
-            subview.place(at: CGPoint(x: bounds.minX + CGFloat(cell.column) * (column + metrics.gap), y: bounds.minY + CGFloat(cell.row) * (row + metrics.gap)),
+            let page = CGFloat(subview[GridPage.self]) * (paging?.stride ?? 0)
+            subview.place(at: CGPoint(x: bounds.minX + page + CGFloat(cell.column) * (column + metrics.gap), y: bounds.minY + CGFloat(cell.row) * (row + metrics.gap)),
                           proposal: ProposedViewSize(size))
         }
     }
@@ -59,6 +74,9 @@ struct DashboardGrid: View {
     var editor: DashboardEditor?
     /// A phone draws the arrangement `PhoneLayout` derives from the tiles' order, so a move there reorders them.
     var phone = false
+    /// Set on a tablet outside editing: rows past a page's height go onto the pages to its right.
+    var paging: GridPaging?
+    @Binding var pages: Int
     @State private var width: CGFloat = 0
 
     private var step: CGSize {
@@ -75,7 +93,9 @@ struct DashboardGrid: View {
         let spans = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, span($0)) })
         let cells = editor?.preview ?? origin
         let settling = editor?.settling ?? [:]
-        GridLayout(metrics: metrics) {
+        let starts = paging.map { Placement.pages(origin, spans: spans, rows: $0.rows) } ?? [0]
+        let page = { (id: String) in starts.lastIndex { $0 <= cells[id]?.row ?? 0 } ?? 0 }
+        GridLayout(metrics: metrics, paging: paging) {
             if let id = editor?.dragging, let tile = shown.first(where: { $0.id == id }), let landing = cells[id] {
                 Tiles.shape
                     .strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
@@ -86,7 +106,9 @@ struct DashboardGrid: View {
             ForEach(shown) { tile in
                 GridTile(tile: tile, editor: editor, step: step, columns: metrics.columns, cells: origin, spans: spans, phone: phone, content: TileView(tile: tile, snapshot: snapshot))
                     .equatable()
-                    .layoutValue(key: GridCell.self, value: (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0))
+                    .layoutValue(key: GridCell.self, value: paging == nil ? (editor?.dragging == tile.id ? origin[tile.id] : cells[tile.id]) ?? Cell(column: 0, row: 0)
+                        : Cell(column: cells[tile.id]?.column ?? 0, row: (cells[tile.id]?.row ?? 0) - starts[page(tile.id)]))
+                    .layoutValue(key: GridPage.self, value: page(tile.id))
                     .layoutValue(key: GridSpan.self, value: Placement.within(span(tile), metrics.columns))
                     .zIndex(editor?.dragging == tile.id ? 1000 : settling[tile.id] ?? 0)
                     .transition(.opacity)
@@ -98,6 +120,7 @@ struct DashboardGrid: View {
         .animation(Tiles.spring, value: tiles)
         .animation(Tiles.spring, value: editor?.preview)
         .animation(Tiles.spring, value: metrics)
+        .onChange(of: starts.count, initial: true) { _, count in pages = count }
     }
 }
 
