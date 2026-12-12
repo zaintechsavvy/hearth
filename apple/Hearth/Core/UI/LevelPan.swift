@@ -1,13 +1,16 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
-/// A drag that sets a level. One that starts on `track`, a vertical slider in the view's own space, and moves along it
-/// claims the touch at once; anywhere on the view, one that moves mostly sideways does. Anything else, and a flick,
-/// fails at once, and the scroll view, which waits for it, scrolls the page; a touch that never moves leaves taps and
-/// holds alone.
+/// A drag that sets a level. One that moves mostly sideways anywhere on the view claims the touch at once. One along
+/// `track`, a vertical slider in the view's own space, claims it only after the finger rests on it for `rest` before
+/// moving, with a light tap; sooner, or as a flick, it fails, and the scroll view, which waits for it, scrolls the page.
+/// A touch that never moves leaves taps and holds alone.
 struct LevelPan: UIGestureRecognizerRepresentable {
     enum Axis { case horizontal, vertical }
 
     static let flick: CGFloat = 900
+    static let rest: TimeInterval = 0.18
+    static let slop: CGFloat = 6
 
     var enabled = true
     var track: CGRect?
@@ -16,19 +19,19 @@ struct LevelPan: UIGestureRecognizerRepresentable {
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(converter: converter) }
 
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let recognizer = UIPanGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let recognizer = Recognizer()
         recognizer.cancelsTouchesInView = false
         recognizer.delegate = context.coordinator
         return recognizer
     }
 
-    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
         recognizer.isEnabled = enabled
         context.coordinator.track = track
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
         switch recognizer.state {
         case .began, .changed:
             let moved = recognizer.translation(in: recognizer.view)
@@ -42,6 +45,36 @@ struct LevelPan: UIGestureRecognizerRepresentable {
         }
     }
 
+    /// A pan that notes whether its finger rested before it first moved further than `slop`.
+    final class Recognizer: UIPanGestureRecognizer {
+        private var start: (point: CGPoint, time: TimeInterval)?
+        private var moved: TimeInterval?
+
+        var rested: Bool {
+            guard let start else { return false }
+            return (moved ?? ProcessInfo.processInfo.systemUptime) - start.time >= LevelPan.rest
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if start == nil, let touch = touches.first { start = (touch.location(in: nil), touch.timestamp) }
+            super.touchesBegan(touches, with: event)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            if moved == nil, let start, let touch = touches.first {
+                let point = touch.location(in: nil)
+                if hypot(point.x - start.point.x, point.y - start.point.y) > LevelPan.slop { moved = touch.timestamp }
+            }
+            super.touchesMoved(touches, with: event)
+        }
+
+        override func reset() {
+            super.reset()
+            start = nil
+            moved = nil
+        }
+    }
+
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         let converter: CoordinateSpaceConverter
         var track: CGRect?
@@ -50,7 +83,7 @@ struct LevelPan: UIGestureRecognizerRepresentable {
         init(converter: CoordinateSpaceConverter) { self.converter = converter }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            guard let pan = recognizer as? Recognizer else { return false }
             let moved = pan.translation(in: pan.view)
             let speed = pan.velocity(in: pan.view)
             let still = moved == .zero
@@ -60,8 +93,9 @@ struct LevelPan: UIGestureRecognizerRepresentable {
                 return true
             }
             let now = converter.location(in: .local), offset = converter.translation(in: .local) ?? .zero
-            guard let track, track.contains(CGPoint(x: now.x - offset.x, y: now.y - offset.y)), abs(speed.y) < LevelPan.flick else { return false }
+            guard pan.rested, let track, track.contains(CGPoint(x: now.x - offset.x, y: now.y - offset.y)), abs(speed.y) < LevelPan.flick else { return false }
             axis = .vertical
+            Haptics.tap()
             return true
         }
 
