@@ -199,7 +199,7 @@ struct StateControls: View {
                 Text("Since \(RelativeTime.string(changed))").font(.subheadline).foregroundStyle(.secondary)
             }
             if let command = device.tapCommand, device.available {
-                if device.isSensitive(command), store.snapshot?.openMethod == "pin" {
+                if device.isSensitive(command), store.snapshot?.openMethod == "pin", !device.isHomeKit {
                     PinEntry(verb: command.actionWord) { pin in try await store.send(device, command, pin: pin) }
                 } else {
                     HoldButton(verb: command.actionWord, name: device.name, holds: device.isSensitive(command)) { send(command) }
