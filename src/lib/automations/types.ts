@@ -26,6 +26,7 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("device"), deviceId: z.string().min(1).max(300), command: deviceCommandSchema }),
   z.object({ type: z.literal("scene"), sceneId: z.string().min(1).max(100) }),
   z.object({ type: z.literal("notify"), title: z.string().trim().min(1).max(80), body: z.string().trim().max(200).default("") }),
+  z.object({ type: z.literal("wait"), seconds: z.number().int().min(1).max(3600) }),
 ]);
 
 export const automationInput = z.object({
