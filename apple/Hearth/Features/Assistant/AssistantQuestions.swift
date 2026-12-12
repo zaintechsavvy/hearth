@@ -36,7 +36,7 @@ extension OnDeviceAssistant {
         guard !kinds.isEmpty else { return terms.isEmpty ? devices : resolve(terms.joined(separator: " "), kinds: nil) }
         let pool = devices.filter { kinds.contains($0.kind) || kinds.contains("\($0.kind):\(Self.sensorClass($0) ?? "")") }
         guard !rest.isEmpty else { return pool }
-        let named = pool.filter { device in rest.allSatisfy { term in (Search.terms(device.name) + Search.terms(device.room ?? "")).contains { $0.hasPrefix(term) } } }
+        let named = pool.filter { device in rest.allSatisfy { term in (Search.terms(device.name) + Search.terms(device.room ?? "")).contains { $0.hasPrefix(term) || Self.similarity(term, $0) >= 0.7 } } }
         return named.isEmpty ? pool.filter { device in rest.contains { Search.terms(device.room ?? "").contains($0) } } : named
     }
 
