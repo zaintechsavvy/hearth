@@ -77,8 +77,7 @@ struct AssistantSheet: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Ask Hearth").font(.headline)
-            if let label = status?.label { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+            Text(Self.greeting).font(.headline)
             Spacer()
             Button("Close", systemImage: "xmark", action: close)
                 .labelStyle(.iconOnly)
@@ -91,6 +90,11 @@ struct AssistantSheet: View {
         .padding(.leading, 20)
         .padding(.trailing, 12)
         .padding(.top, 12)
+    }
+
+    private static var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return "How can I help \(hour < 5 ? "tonight" : hour < 12 ? "this morning" : hour < 18 ? "this afternoon" : "this evening")?"
     }
 
     private var messages: some View {
@@ -127,7 +131,8 @@ struct AssistantSheet: View {
     private var composer: some View {
         // A vertical field's Return inserts a newline rather than submitting, so a typed newline sends instead.
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask Hearth", text: $text, axis: .vertical)
+            TextField("Ask about your home", text: $text, axis: .vertical)
+                .accessibilityIdentifier("Ask Hearth")
                 .lineLimit(1...4)
                 .submitLabel(.send)
                 .focused($focused)
