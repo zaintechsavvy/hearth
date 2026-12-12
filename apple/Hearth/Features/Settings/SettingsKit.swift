@@ -185,25 +185,6 @@ struct StatusDot: View {
     }
 }
 
-/// Up to four people, overlapping, each ringed so they separate.
-/// `ids` names whose avatar was chosen on this device, by the id it is kept under.
-struct AvatarStack: View {
-    let names: [String]
-    var ids: [String: String] = [:]
-    var size: CGFloat = 36
-    var ring: Color = .white
-
-    var body: some View {
-        HStack(spacing: -size * 0.3) {
-            ForEach(Array(names.prefix(4).enumerated()), id: \.offset) { _, name in
-                Avatar(name: name, id: ids[name]).frame(width: size, height: size).padding(2).background(ring, in: .circle)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(ListFormatter.localizedString(byJoining: names))
-    }
-}
-
 /// A row that unfolds more of its page beneath it, so no setting sits a page deeper.
 struct MoreRow: View {
     let title: String
