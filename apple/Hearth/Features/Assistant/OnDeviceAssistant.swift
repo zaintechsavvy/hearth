@@ -27,28 +27,29 @@ final class OnDeviceAssistant {
     @ObservationIgnored let store: HomeStore
     @ObservationIgnored private var actions: [AssistantReply.Action] = []
     @ObservationIgnored private var confirmations: [Confirmation] = []
-    @ObservationIgnored private lazy var session = makeSession()
+    @ObservationIgnored private var session: LanguageModelSession?
 
     init(store: HomeStore) { self.store = store }
 
-    /// Loads the model and its instructions while the person is still typing.
-    func prewarm() { session.prewarm() }
+    /// Loads the model and its instructions for the next question while the person is still typing or speaking.
+    func prewarm() {
+        let next = makeSession()
+        next.prewarm()
+        session = next
+    }
 
-    /// Answers a plain command at once, otherwise streams the model's reply into `partial`, or returns nil without the
-    /// model; a conversation that outgrows the context window starts over once.
+    /// Answers a plain command or small talk at once, otherwise streams the model's reply into `partial`, or returns nil
+    /// without the model. Each question gets a fresh session, so no earlier reply leaks into the next answer.
     func ask(_ question: String, partial: (String) -> Void) async throws -> Answer? {
         actions = []
         confirmations = []
         doing = nil
         if let text = await command(question) { return Answer(text: text, actions: actions, confirmations: confirmations) }
         guard Self.available else { return nil }
+        let session = session ?? makeSession()
+        defer { prewarm() }
         var text = ""
-        do {
-            for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
-        } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
-            session = makeSession()
-            for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
-        }
+        for try await snapshot in session.streamResponse(to: question) { text = snapshot.content; partial(text) }
         return Answer(text: text, actions: actions, confirmations: confirmations)
     }
 
@@ -83,6 +84,7 @@ final class OnDeviceAssistant {
             .filter { !$0.isEmpty }
         let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
         let line = words.drop { filler.contains($0) }.reversed().drop { $0 == "please" }.reversed().joined(separator: " ")
+        if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(Array(words.drop { filler.contains($0) })) { return answer }
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
@@ -102,6 +104,13 @@ final class OnDeviceAssistant {
         guard let lines else { return nil }
         if !confirmations.isEmpty { return "Ready to confirm below." }
         return actions.count == lines.count && actions.allSatisfy(\.ok) ? "Done." : lines.joined(separator: " ")
+    }
+
+    private static func smallTalk(_ line: String) -> String? {
+        if line.isEmpty || line.wholeMatch(of: /(?:hi|hello|hey|yo|good (?:morning|afternoon|evening))(?: there)?/) != nil { return "Hi. What can I do?" }
+        if line.wholeMatch(of: /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*/) != nil { return "You're welcome." }
+        if line.wholeMatch(of: /(?:ok|okay|k|great|perfect|nice|cool|awesome|good|got it|sounds good|never ?mind|that s all|that s it)(?: thanks| thank you)?/) != nil { return "Okay." }
+        return nil
     }
 
     private func run(_ target: String, _ action: String, value: Double?) async -> [String]? {
