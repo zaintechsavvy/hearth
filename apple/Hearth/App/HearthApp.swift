@@ -70,7 +70,7 @@ enum AppTab: Hashable {
 }
 
 /// Home, Activity and Settings: a bar at the bottom on iPhone and at the top on iPad, with Ask Hearth set apart as the
-/// search tab, which opens Ask Hearth over the current place rather than becoming one. Rooms stay on Home as its room filter,
+/// search tab, which opens Ask Hearth over the current place, above the bar, rather than becoming one. Rooms stay on Home as its room filter,
 /// and Automations live in Settings.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
@@ -87,9 +87,9 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(value: AppTab.home) { HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar) } label: { Label("Home", systemImage: "house") }
-            Tab(value: AppTab.activity) { place(ActivityView()) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
-            Tab(value: AppTab.settings) { place(SettingsView()) } label: { Label("Settings", systemImage: "gearshape") }
+            Tab(value: AppTab.home) { ask(HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar)) } label: { Label("Home", systemImage: "house") }
+            Tab(value: AppTab.activity) { ask(place(ActivityView())) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
+            Tab(value: AppTab.settings) { ask(place(SettingsView())) } label: { Label("Settings", systemImage: "gearshape") }
             Tab("Ask Hearth", systemImage: "sparkles", value: AppTab.ask, role: AppTab.askRole) { Color.clear }
         }
         .tabViewStyle(.tabBarOnly)
@@ -99,13 +99,10 @@ struct MainTabs: View {
             if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop) }
         }
         .onChange(of: tab) { old, new in
-            guard new == .ask else { return }
+            guard new == .ask else { if old != .ask { asking = false }; return }
             tab = old
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { asking = true }
+            asking = true
         }
-        .fullScreenCover(isPresented: $asking) { AssistantSheet().environment(store) }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
         .environment(\.homeRoom, $room)
@@ -118,6 +115,11 @@ struct MainTabs: View {
             tab = AppTab(launch: .standard)
             asking = UserDefaults.standard.bool(forKey: "ask")
         }
+    }
+
+    /// Ask Hearth inside the place's own content, so the tab bar stays shown and usable below it.
+    private func ask(_ content: some View) -> some View {
+        content.overlay { if asking { AssistantSheet { asking = false } } }
     }
 
     /// On a wall tablet the other places start below the corner menu; Home lays its greeting out beside it instead.

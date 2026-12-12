@@ -3,9 +3,8 @@ import SwiftUI
 /// Ask Hearth in words, typed or dictated with the keyboard's microphone; it answers and says what it changed. Apple's
 /// on-device model answers where Apple Intelligence is ready, otherwise the server's assistant, or the demo's.
 struct AssistantSheet: View {
-    var first: String?
+    let onClose: () -> Void
     @Environment(HomeStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
     @State private var turns: [Turn] = []
@@ -45,8 +44,7 @@ struct AssistantSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
-        .background { Settled { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } } }
-        .presentationBackground(.clear)
+        .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
             if OnDeviceAssistant.available {
                 let assistant = OnDeviceAssistant(store: store)
@@ -56,7 +54,6 @@ struct AssistantSheet: View {
             } else {
                 do { status = try await store.assistantStatus() } catch { self.error = error.localizedDescription }
             }
-            if let first, status?.configured == true { text = first; send() }
         }
     }
 
@@ -149,14 +146,9 @@ struct AssistantSheet: View {
         .disabled(status?.configured == false)
     }
 
-    /// Fades out in place, then leaves without the presentation's own slide.
     private func close() {
         focused = false
-        withAnimation(Motion.fade) { shown = false } completion: {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { dismiss() }
-        }
+        withAnimation(Motion.fade) { shown = false } completion: { onClose() }
     }
 
     private var sendButton: some View {
@@ -237,30 +229,6 @@ struct AssistantSheet: View {
                 Haptics.error()
                 self.error = error.localizedDescription
             }
-        }
-    }
-}
-
-/// Calls `action` once the presentation's own transition has finished, so the panel fades in where it rests.
-private struct Settled: UIViewControllerRepresentable {
-    let action: () -> Void
-
-    func makeUIViewController(context: Context) -> Controller { Controller(action: action) }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
-
-    final class Controller: UIViewController {
-        let action: () -> Void
-
-        init(action: @escaping () -> Void) {
-            self.action = action
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            action()
         }
     }
 }
