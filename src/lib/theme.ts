@@ -54,7 +54,7 @@ export interface ShownPhoto extends PhotoBackground {
 
 /** Photos that ship with Hearth. They paint through the same path as an upload, with the dim for each theme fixed. */
 export const BUILT_IN_PHOTOS: Record<PhotoWallpaper, { src: string; blur: number; dim: Record<"light" | "dark", number> }> = {
-  lake: { src: "/backgrounds/lake.webp", blur: 7, dim: { light: 0, dark: 0.3 } },
+  lake: { src: "/backgrounds/lake.webp", blur: 24, dim: { light: 0, dark: 0.3 } },
 };
 
 /** The background as one device saved it for the others; `savedAt` is the server's clock, so the newest wins. */

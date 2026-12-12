@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Activity, House, Settings, Workflow, type LucideIcon } from "lucide-react";
+import { DropdownMenu } from "@/components/arc/dropdown-menu/dropdown-menu";
 import { Logo } from "@/components/brand/logo";
 import { CommandMenuButton } from "./command-menu";
 import { ProfileMenu } from "./profile-menu";
@@ -25,6 +26,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ user, role, ownerName }: AppHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const reduce = useReducedMotion();
   const links = LINKS.filter(link => role !== "guest" || link.href === "/dashboard");
   // The highlight moves on the tap, not when the next page has loaded; the tap only counts while still on this page.
@@ -32,6 +34,7 @@ export function AppHeader({ user, role, ownerName }: AppHeaderProps) {
   // A page reached any other way, such as from the account menu, forgets the tap, so an old one never comes back.
   if (tapped && tapped.from !== pathname) setTapped(null);
   const chosen = tapped?.href ?? links.find(link => pathname.startsWith(link.href))?.href;
+  const current = links.find(link => pathname.startsWith(link.href)) ?? links[0];
 
   return (
     <header className={styles.header} data-wall-hide>
@@ -46,12 +49,18 @@ export function AppHeader({ user, role, ownerName }: AppHeaderProps) {
             <Link key={link.href} href={link.href} prefetch className={styles.link} aria-current={pathname.startsWith(link.href) ? "page" : undefined}
               data-active={active || undefined} onClick={() => setTapped({ href: link.href, from: pathname })}>
               {active && <motion.span layoutId="nav-highlight" className={styles.highlight} transition={reduce ? { duration: 0 } : { duration: .18, ease: [.2, .8, .2, 1] }} aria-hidden="true" />}
-              <link.icon className={styles.icon} size={22} strokeWidth={1.75} aria-hidden="true" />
               <span className={styles.label}>{link.label}</span>
             </Link>
           );
         })}
       </nav>
+      {links.length > 1 && (
+        <div className={styles.pageMenu} data-on-wall>
+          <DropdownMenu label={current.label} icon={<current.icon size={16} strokeWidth={1.75} />} items={[
+            ...links.map(link => ({ label: link.label, icon: <link.icon size={16} strokeWidth={1.75} />, onSelect: () => router.push(link.href) })),
+          ]} />
+        </div>
+      )}
       <div className={styles.account} data-on-wall>
         <CommandMenuButton className={styles.search} />
         <ProfileMenu user={user} guest={role === "guest"} />

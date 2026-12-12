@@ -14,10 +14,11 @@ describe("phone layout", () => {
     expect(phoneSize(tile("a", "lock", "2x2"))).toBe("2x2");
   });
 
-  it("gives cameras the full width and thermostats their dial", () => {
+  it("gives cameras and thermostats the full width, keeping a thermostat's dial only where it was chosen", () => {
     expect(phoneSize(tile("a", "camera", "3x3"))).toBe("4x2");
-    expect(phoneSize(tile("a", "thermostat", "2x2"))).toBe("4x3");
-    expect(phoneSize(tile("a", "thermostat", "4x2"))).toBe("4x3");
+    expect(phoneSize(tile("a", "thermostat", "2x2"))).toBe("4x2");
+    expect(phoneSize(tile("a", "thermostat", "4x2"))).toBe("4x2");
+    expect(phoneSize(tile("a", "thermostat", "3x3"))).toBe("4x3");
   });
 
   it("stretches list tiles across the screen at their own height", () => {

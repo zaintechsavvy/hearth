@@ -9,10 +9,6 @@
   letter-spacing: .02em;
 }
 
-@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
-  .avatar { width: 44px; height: 44px; }
-}
-
 /* The same sheet and items as the wall tablet's menu. */
 .content.content {
   display: grid;

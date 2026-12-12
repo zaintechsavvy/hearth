@@ -42,7 +42,7 @@ export function phoneSize({ kind, size, phone }: Pick<TileConfig, "kind" | "size
   const allowed = SIZE_OPTIONS[kind].map(option => option.size);
   if (phone && allowed.includes(phone.size)) return phone.size;
   if (kind === "camera") return "4x2";
-  if (kind === "thermostat") return "4x3";
+  if (kind === "thermostat") return spanOf(size).rows >= 3 ? "4x3" : "4x2";
   const instead = INSTEAD[kind]?.[size];
   if (instead) return instead;
   return WIDER[size]?.find(wider => allowed.includes(wider)) ?? size;

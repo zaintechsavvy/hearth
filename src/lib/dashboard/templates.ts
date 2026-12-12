@@ -95,18 +95,19 @@ export const TEMPLATES: DashboardTemplate[] = [
       { size: "2x2", at: { column: 0, row: 2 }, fits: ["dimmable", "fan"] },
       small("light"), small("light"), small("light"), small("fan"),
       { size: "2x2", fits: ["media", "dimmable", "fan"] },
-      card("scene", "light", "switch", "fan"), card("scene", "light", "switch", "fan"),
+      card("light", "fan", "switch", "scene"), card("light", "fan", "switch", "scene"),
       card("light", "fan", "switch"), card("light", "fan", "switch"),
     ],
   },
   {
     id: "minimal",
     name: "Minimal",
-    description: "A large thermostat, the locks, and a few lights",
+    description: "A wide thermostat, the locks, and a few lights",
     slots: [
-      { size: "4x3", at: { column: 0, row: 0 }, fits: ["thermostat"] },
+      { size: "4x2", at: { column: 0, row: 0 }, fits: ["thermostat"] },
       card("frontLock", "lock", "garage", "gate"), card("lock", "garage", "gate"),
       card("light", "fan"), card("light", "fan"), card("light", "fan", "switch"), card("light", "fan", "switch"),
+      card("light", "fan", "switch", "scene"), card("light", "fan", "switch", "scene"),
     ],
   },
   {
