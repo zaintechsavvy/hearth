@@ -169,10 +169,11 @@ struct AssistantSheet: View {
     private func bubble(_ turn: Turn) -> some View {
         let mine = turn.role == "user"
         return VStack(alignment: mine ? .trailing : .leading, spacing: 8) {
-            Group { if mine { Text(turn.text) } else { RevealText(text: turn.text) } }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Radius.card(20).fill(mine ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.06)))
+            if mine {
+                Text(turn.text).foregroundStyle(.secondary).multilineTextAlignment(.trailing).padding(.leading, 48)
+            } else {
+                RevealText(text: turn.text)
+            }
             ForEach(turn.actions, id: \.self) { action in
                 Label("\(action.name) · \(action.summary)", systemImage: action.ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                     .font(.footnote)
