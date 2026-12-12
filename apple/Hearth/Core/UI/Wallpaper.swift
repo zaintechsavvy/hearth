@@ -4,6 +4,8 @@ import SwiftUI
 struct Wallpaper: View {
     let background: SyncedBackground
     let photo: UIImage?
+    /// Softens a photo further, as Settings does to set its rows on a wash; presets and gradients are already soft.
+    var blur: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
 
     private static let meshes: [String: [String]] = [
@@ -26,7 +28,7 @@ struct Wallpaper: View {
         ZStack {
             if background.wallpaper == "lake" {
                 Color.clear.overlay {
-                    Image("Lake").resizable().scaledToFill().blur(radius: 7, opaque: true)
+                    Image("Lake").resizable().scaledToFill().blur(radius: 7 + blur, opaque: true)
                 }
                 .clipped()
                 .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
@@ -34,7 +36,7 @@ struct Wallpaper: View {
                 Image(uiImage: photo)
                     .resizable()
                     .scaledToFill()
-                    .blur(radius: background.photo?.blur ?? 0)
+                    .blur(radius: (background.photo?.blur ?? 0) + blur)
                     .overlay((scheme == .dark ? Color.black : Color.white).opacity(background.photo?.dim ?? 0))
             } else if let colors = meshColors {
                 MeshGradient(width: 3, height: 3, points: [
@@ -113,10 +115,16 @@ extension PageHeader where Accessory == EmptyView {
 private struct OnBackground: ViewModifier {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.veiled) private var veiled
 
     func body(content: Content) -> some View {
-        content.environment(\.colorScheme, Wallpaper.isDark(app.background, scheme: scheme) ? .dark : scheme)
+        content.environment(\.colorScheme, !veiled && Wallpaper.isDark(app.background, scheme: scheme) ? .dark : scheme)
     }
+}
+
+extension EnvironmentValues {
+    /// Set over a backdrop veiled in the scheme's own ink, where text on it keeps the scheme rather than turning light.
+    @Entry var veiled = false
 }
 
 extension View {
