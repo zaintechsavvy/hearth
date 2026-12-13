@@ -18,6 +18,7 @@ struct ToggleTile: View {
     private var adjustable: Bool { device.hasLevel && device.available }
     private var spinning: Bool { device.kind == "fan" && on && device.available && !reduceMotion }
     private var spin: SymbolEffectOptions { .repeat(.continuous).speed(device.hasLevel ? 0.5 + level / 100 : 1) }
+    private var bounce: Bool { on && device.kind != "fan" && !reduceMotion }
 
     private var tint: Color {
         if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
@@ -120,8 +121,7 @@ struct ToggleTile: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading) {
                     HStack(alignment: .top) {
-                        TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
-                            .symbolEffect(.rotate, options: spin, isActive: spinning)
+                        badge
                         Spacer(minLength: 0)
                         swatch
                     }
@@ -138,8 +138,7 @@ struct ToggleTile: View {
             .padding(12)
         default:
             HStack(spacing: 12) {
-                TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
-                    .symbolEffect(.rotate, options: spin, isActive: spinning)
+                badge
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if let error {
@@ -186,6 +185,15 @@ struct ToggleTile: View {
             .font(.system(size: size, weight: .regular))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .contentTransition(.symbolEffect(.replace))
+            .symbolVariant(on ? .fill : .none)
+            .symbolEffect(.bounce, value: bounce)
+            .symbolEffect(.rotate, options: spin, isActive: spinning)
+    }
+
+    private var badge: some View {
+        TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+            .symbolVariant(on ? .fill : .none)
+            .symbolEffect(.bounce, value: bounce)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
