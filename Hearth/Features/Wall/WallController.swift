@@ -61,6 +61,7 @@ final class WallController {
     @ObservationIgnored private var lastTouch = Date.distantPast
     @ObservationIgnored private var seen: [String: String]?
     @ObservationIgnored private var savedBrightness: CGFloat?
+    @ObservationIgnored private var dimmedTo: CGFloat?
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var holding: Task<Void, Never>?
     @ObservationIgnored private var ramp: Task<Void, Never>?
@@ -133,7 +134,7 @@ final class WallController {
         case .inUse: Date().timeIntervalSince(lastActive) < settings.awakeMinutes * 60
         case .never: false
         }
-        UIApplication.shared.isIdleTimerDisabled = on && awake
+        if UIApplication.shared.isIdleTimerDisabled != (on && awake) { UIApplication.shared.isIdleTimerDisabled = on && awake }
         if on && resting { dim() } else { restoreBrightness() }
         if on && resting && settings.wakeOnApproach { approach.start() } else { approach.stop() }
     }
@@ -143,11 +144,14 @@ final class WallController {
     private var screen: UIScreen? { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first }
 
     private func dim() {
-        guard let screen, ramp == nil else { return }
+        guard let screen else { return }
         let entering = savedBrightness == nil
         let saved = savedBrightness ?? screen.brightness
         savedBrightness = saved
         let target = night ? min(saved, 0.12) : saved * CGFloat(max(0.35, settings.clockBrightness * 0.7))
+        guard target != dimmedTo else { return }
+        dimmedTo = target
+        ramp?.cancel()
         guard abs(screen.brightness - target) > 0.01 else { return }
         ease(screen, to: target, over: 1.6, after: entering ? WallMotion.settled : 0)
     }
@@ -155,6 +159,7 @@ final class WallController {
     private func restoreBrightness() {
         guard let saved = savedBrightness, let screen else { return }
         savedBrightness = nil
+        dimmedTo = nil
         ramp?.cancel()
         ease(screen, to: saved, over: 0.6)
     }
