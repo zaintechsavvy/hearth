@@ -22,17 +22,12 @@ struct ToggleTile: View {
 
     private var tint: Color {
         if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
-        return Color.tile(tile.color ?? style.color)
+        return Color.tile(tile.color)
     }
 
     private var tone: TileTone {
-        guard on, device.available else { return .rest }
-        if case .light = device { return .lit(tint) }
-        let slider = tile.size == TileSize(1, 2)
-        return tile.options.flag("glow") || slider ? TileTone.lit(tint) : TileTone.on
+        on && device.available ? .lit(tint) : .rest
     }
-
-    private var litIcon: Bool { on && device.available && device.kind == "light" }
 
     private var fill: Double? {
         let sliding = tile.size == TileSize(1, 2) && adjustable
@@ -88,26 +83,28 @@ struct ToggleTile: View {
     @ViewBuilder private var content: some View {
         switch (tile.size.columns, tile.size.rows) {
         case (1, 1):
-            VStack(spacing: 6) {
-                symbol(28)
-                VStack(spacing: 1) {
-                    Text(tile.label ?? device.name)
-                        .font(.system(size: 12, weight: .semibold))
-                        .wordLines(tile.label ?? device.name, 2)
-                    if !tile.options.flag("hideStatus") || draft != nil {
-                        Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
-                            .font(.system(size: 11))
-                            .foregroundStyle(error == nil ? (litIcon ? Color.white.opacity(0.8) : tone.secondary) : .red)
-                            .lineLimit(1)
+            split { ink in
+                VStack(spacing: 6) {
+                    symbol(28, ink: ink)
+                    VStack(spacing: 1) {
+                        Text(tile.label ?? device.name)
+                            .font(.system(size: 12, weight: .semibold))
+                            .wordLines(tile.label ?? device.name, 2)
+                        if !tile.options.flag("hideStatus") || draft != nil {
+                            Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
+                                .font(.system(size: 11))
+                                .foregroundStyle(error == nil ? ink.secondary : .red)
+                                .lineLimit(1)
+                        }
                     }
+                    .multilineTextAlignment(.center)
                 }
-                .multilineTextAlignment(.center)
+                .foregroundStyle(ink.primary)
+                .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .foregroundStyle(litIcon ? Color.white : tone.primary)
-            .shadow(color: litIcon ? .black.opacity(0.25) : .clear, radius: 2, y: 1)
-            .padding(8)
         case (1, 2) where adjustable:
-            SplitLabels(fill: level / 100, reserve: reserve, top: .rest, bottom: tone) { ink in
+            split { ink in
                 VStack(alignment: .leading) {
                     Text(level == 0 ? "Off" : "\(Int(level))%")
                         .font(.title2.weight(.medium))
@@ -141,28 +138,40 @@ struct ToggleTile: View {
             .foregroundStyle(tone.primary)
             .padding(12)
         default:
-            HStack(spacing: 12) {
-                badge
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                    if let error {
-                        Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                    } else if room != nil || status != nil {
-                        HStack(spacing: 0) {
-                            if let room { Text(room) }
-                            if let status { Text(room == nil ? status : " · \(status)").layoutPriority(1) }
+            split { ink in
+                HStack(spacing: 12) {
+                    badge(ink)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
+                        if let error {
+                            Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                        } else if room != nil || status != nil {
+                            HStack(spacing: 0) {
+                                if let room { Text(room) }
+                                if let status { Text(room == nil ? status : " · \(status)").layoutPriority(1) }
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(ink.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         }
-                        .font(.caption2)
-                        .foregroundStyle(tone.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
                     }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .foregroundStyle(ink.primary)
+                .padding(.leading, 14)
+                .padding(.trailing, colored ? 52 : 14)
+                .frame(maxHeight: .infinity)
             }
-            .foregroundStyle(tone.primary)
-            .padding(.leading, 14)
-            .padding(.trailing, colored ? 52 : 14)
+        }
+    }
+
+    /// Draws a partly filled tile's words in the lit ink over the fill and the resting ink beside it.
+    @ViewBuilder private func split(@ViewBuilder _ content: @escaping (TileTone) -> some View) -> some View {
+        if let fill, tone != .rest {
+            SplitLabels(fill: fill, reserve: reserve, across: wide, top: .rest, bottom: tone, content: content)
+        } else {
+            content(tone)
         }
     }
 
@@ -187,15 +196,15 @@ struct ToggleTile: View {
         let ink = ink ?? tone
         return Image(systemName: TileIcons.symbol(icon))
             .font(.system(size: size, weight: .regular))
-            .foregroundStyle(litIcon && tile.size == TileSize(1, 1) ? Color.white : !on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
+            .foregroundStyle(ink == .rest ? Color.secondary : ink.primary)
             .contentTransition(.symbolEffect(.replace))
             .symbolVariant(on ? .fill : .none)
             .symbolEffect(.bounce, value: bounce)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
-    private var badge: some View {
-        TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+    private func badge(_ ink: TileTone) -> some View {
+        TileBadge(symbol: TileIcons.symbol(icon), tone: ink, tint: tint)
             .symbolVariant(on ? .fill : .none)
             .symbolEffect(.bounce, value: bounce)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
@@ -227,20 +236,33 @@ struct ToggleTile: View {
     }
 }
 
-/// A level's words drawn twice and cut at the fill line, so they read over the empty part and the fill alike.
+/// A level's words drawn twice and cut at the fill line, so they read over the empty part and the fill alike. `top` inks the
+/// empty part and `bottom` the fill, which rises from the bottom or, `across`, grows from the leading edge.
 struct SplitLabels<Content: View>: View {
     var fill: Double
     var reserve: CGFloat = 0
+    var across = false
     var top: TileTone
     var bottom: TileTone
     @ViewBuilder var content: (TileTone) -> Content
 
     var body: some View {
         GeometryReader { proxy in
-            let line = reserve + (proxy.size.height - reserve) * (1 - fill)
-            VStack(spacing: 0) {
-                content(top).frame(height: proxy.size.height).frame(height: max(0, line), alignment: .top).clipped()
-                content(bottom).frame(height: proxy.size.height).frame(height: max(0, proxy.size.height - line), alignment: .bottom).clipped()
+            let size = proxy.size
+            Group {
+                if across {
+                    let line = size.width * fill
+                    HStack(spacing: 0) {
+                        content(bottom).frame(width: size.width, height: size.height).frame(width: max(0, line), alignment: .leading).clipped()
+                        content(top).frame(width: size.width, height: size.height).frame(width: max(0, size.width - line), alignment: .trailing).clipped()
+                    }
+                } else {
+                    let line = reserve + (size.height - reserve) * (1 - fill)
+                    VStack(spacing: 0) {
+                        content(top).frame(width: size.width, height: size.height).frame(height: max(0, line), alignment: .top).clipped()
+                        content(bottom).frame(width: size.width, height: size.height).frame(height: max(0, size.height - line), alignment: .bottom).clipped()
+                    }
+                }
             }
             .animation(Tiles.spring, value: fill)
         }
