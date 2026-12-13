@@ -34,18 +34,20 @@ private struct BackgroundStep: View {
     let done: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let options = BackgroundOption.choices(dark: scheme == .dark).filter { ["lake", "studio", "slate"].contains($0.id) }
-        VStack(spacing: Space.l) {
+        let regular = sizeClass == .regular
+        VStack(spacing: regular ? Space.xl : Space.l) {
             Spacer(minLength: 0)
-            VStack(spacing: Space.xs) {
-                Text("Choose a background").font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
-                Text("You can change it later in Settings.").font(.body).foregroundStyle(.secondary)
+            VStack(spacing: regular ? Space.s : Space.xs) {
+                Text("Choose a background").font(regular ? .largeTitle.weight(.medium) : .title.weight(.medium)).accessibilityAddTraits(.isHeader)
+                Text("You can change it later in Settings.").font(regular ? .title3 : .body).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
             .onBackground()
-            HStack(spacing: Space.s) {
+            HStack(spacing: regular ? Space.l : Space.s) {
                 ForEach(options) { option in
                     Button { app.pick(option) } label: {
                         Thumbnail(name: option.name, selected: option.matches(app.background)) { BackgroundPreview(background: option.background) }
@@ -54,7 +56,8 @@ private struct BackgroundStep: View {
                     .accessibilityAddTraits(option.matches(app.background) ? .isSelected : [])
                 }
             }
-            .padding(Space.l)
+            .dynamicTypeSize(regular ? .xxxLarge ... .accessibility5 : .xSmall ... .accessibility5)
+            .padding(regular ? Space.xl : Space.l)
             .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
             Spacer(minLength: 0)
             Button { Haptics.tap(); done() } label: { Text("Continue").onboardingButton() }
@@ -63,7 +66,7 @@ private struct BackgroundStep: View {
                 .accessibilityIdentifier("backgroundContinue")
         }
         .padding(.horizontal, Space.l)
-        .padding(.bottom, Space.l)
+        .padding(.bottom, regular ? Space.xl : Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
