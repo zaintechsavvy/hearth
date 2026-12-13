@@ -6,14 +6,20 @@ import Photos
 import UIKit
 
 /// One camera's picture, as `integration-camera-tile.tsx` plays it: live HLS relayed through Hearth once a frame has
-/// actually played, falling back to a fresh still every two seconds that tries live again every two minutes. With
-/// `every`, it shows a still that often instead, and plays live for two minutes after `watch()`. An Apple Home camera
+/// actually played, falling back to a fresh still every two seconds that tries live again every two minutes. On `stills`,
+/// it shows a still taken on a timer or each time `refresh()` is called instead, and plays live for two minutes after
+/// `watch()`. An Apple Home camera
 /// streams through HomeKit the same way, shown by `HMCameraView` rather than a player.
 @MainActor
 @Observable
 final class CameraFeed {
     enum Status: Equatable {
         case connecting, live, picture, offline
+    }
+
+    enum Stills: Equatable {
+        case onWake
+        case every(Double)
     }
 
     private struct Failure: LocalizedError {
@@ -29,7 +35,7 @@ final class CameraFeed {
     private static let watchFor: Duration = .seconds(120)
 
     let source: CameraSource
-    let every: Double?
+    let stills: Stills?
     let homeKit: HomeKitCamera?
     private(set) var status: Status = .connecting
     private(set) var still: UIImage?
@@ -55,10 +61,10 @@ final class CameraFeed {
     /// The camera view showing what the feed shows now, which saving draws, as HomeKit hands out no image data.
     @ObservationIgnored weak var homeKitView: HMCameraView?
 
-    init(source: CameraSource, backend: Backend, every: Double? = nil) {
+    init(source: CameraSource, backend: Backend, stills: Stills? = nil) {
         self.source = source
         self.backend = backend
-        self.every = every
+        self.stills = stills
         homeKit = if case .homeKit(let id) = source.origin { HomeKitCameras.shared.camera(id) } else { nil }
     }
 
@@ -89,8 +95,11 @@ final class CameraFeed {
             return
         }
         guard case .server(let client) = backend else { return }
-        if let every, !watching {
-            await pictures(client, every: .seconds(every), until: .distantFuture)
+        if let stills, !watching {
+            switch stills {
+            case .onWake: await pictures(client, every: Self.pictureEvery, until: .distantFuture, once: true)
+            case .every(let every): await pictures(client, every: .seconds(every), until: .distantFuture)
+            }
             return
         }
         defer { if !pictureInPicture { end() } }
@@ -118,9 +127,15 @@ final class CameraFeed {
         attempt += 1
     }
 
+    /// A camera taking a still when the screen wakes takes a fresh one.
+    func refresh() {
+        guard stills == .onWake, !watching, status != .connecting else { return }
+        attempt += 1
+    }
+
     /// A camera on stills plays live for two minutes, then settles back.
     func watch() {
-        guard every != nil, !watching else { return }
+        guard stills != nil, !watching else { return }
         watching = true
         status = .connecting
         attempt += 1
@@ -132,12 +147,13 @@ final class CameraFeed {
         }
     }
 
-    private func pictures(_ client: APIClient, every: Duration, until: Date) async {
+    private func pictures(_ client: APIClient, every: Duration, until: Date, once: Bool = false) async {
         var failures = 0
         while !Task.isCancelled, Date() < until {
             if await loadStill(client) {
                 failures = 0
                 status = .picture
+                if once { return }
             } else {
                 failures += 1
                 if failures >= Self.pictureFailures {
@@ -155,12 +171,13 @@ final class CameraFeed {
             status = still == nil ? .offline : .picture
             return
         }
-        if let every, !watching {
+        if let stills, !watching {
             var failures = 0
             while !Task.isCancelled {
                 if await camera.takeSnapshot() {
                     failures = 0
                     status = .picture
+                    if stills == .onWake { return }
                 } else if camera.snapshot == nil || !camera.reachable {
                     failures += 1
                     guard failures < Self.pictureFailures else {
@@ -168,7 +185,7 @@ final class CameraFeed {
                         return
                     }
                 }
-                try? await Task.sleep(for: .seconds(every))
+                if case .every(let every) = stills { try? await Task.sleep(for: .seconds(every)) } else { try? await Task.sleep(for: Self.pictureEvery) }
             }
             return
         }

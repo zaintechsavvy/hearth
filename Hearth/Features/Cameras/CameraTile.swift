@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A camera on the dashboard: live or the latest still, with only its name and state on it. It starts streaming the first
 /// time it comes on screen and stays live while Home is showing in the foreground, and a camera kept on stills plays
-/// live for two minutes each time it comes on screen. A tap opens it full
+/// live for two minutes each time it comes on screen. One taking a still when the screen wakes takes it as Home appears,
+/// the app comes back to the front and a wall tablet wakes from resting. A tap opens it full
 /// screen, or plays a camera on stills live again; its sheet, with saving a snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
@@ -26,8 +27,13 @@ private struct CameraTileFeed: View {
     @Environment(HomeStore.self) private var store
 
     var body: some View {
-        CameraTileContent(tile: tile, feed: CameraFeed(source: source, backend: store.backend, every: tile.options.text("video") == "snapshots" ? tile.options.number("every") ?? 30 : nil))
+        CameraTileContent(tile: tile, feed: CameraFeed(source: source, backend: store.backend, stills: stills))
             .id(source)
+    }
+
+    private var stills: CameraFeed.Stills? {
+        guard tile.options.text("video") == "snapshots" else { return nil }
+        return tile.options.number("every").map { .every($0) } ?? .onWake
     }
 }
 
@@ -39,12 +45,13 @@ private struct CameraTileContent: View {
     @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
     @Environment(\.openTile) private var open
+    @Environment(WallController.self) private var wall: WallController?
 
     var body: some View {
         CameraPicture(feed: feed)
             .overlay(alignment: .bottomLeading) { CameraChip(feed: feed).padding(10) }
             .overlay(alignment: .center) {
-                if feed.every != nil, !feed.watching, feed.status == .picture {
+                if feed.stills != nil, !feed.watching, feed.status == .picture {
                     Label("Live", systemImage: "play.fill")
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14)
@@ -64,6 +71,9 @@ private struct CameraTileContent: View {
             .task(id: "\(feed.attempt)|\(running)") {
                 if running { await feed.run() }
             }
+            .onAppear { feed.refresh() }
+            .onChange(of: phase) { _, phase in if phase == .active { feed.refresh() } }
+            .onChange(of: wall?.resting) { _, resting in if resting == false { feed.refresh() } }
             .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed).navigationTransition(.zoom(sourceID: CameraFullScreen.zoomID, in: zoom)) }
             .onChange(of: feed.restore) { _, restore in
                 guard restore else { return }
@@ -79,7 +89,7 @@ private struct CameraTileContent: View {
 
     private func tap() {
         Haptics.tap()
-        if feed.every != nil, !feed.watching { feed.watch() } else { fullScreen = true }
+        if feed.stills != nil, !feed.watching { feed.watch() } else { fullScreen = true }
     }
 }
 
