@@ -117,7 +117,7 @@ private struct PasswordSheet: View {
                 } footer: {
                     Text(mode == .change ? "At least \(Self.minimum) characters. Other devices stay signed in." : "Removes your connections, cameras and preferences from this Hearth. This cannot be undone.")
                 }
-                if let error { Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) } }
+                if let error { Section { Label(error, systemImage: "exclamationmark.circle") } }
                 if done { Section { Label("Password changed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) } }
             }
             .navigationTitle(mode == .change ? "Change Password" : "Delete Account")

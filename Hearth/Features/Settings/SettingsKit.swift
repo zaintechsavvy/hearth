@@ -125,15 +125,15 @@ struct GlassHeader: View {
 /// A short note under a group of rows.
 struct GlassFooter: View {
     let text: String
-    var color: Color?
+    var warning = false
 
-    init(_ text: String, color: Color? = nil) {
+    init(_ text: String, warning: Bool = false) {
         self.text = text
-        self.color = color
+        self.warning = warning
     }
 
     var body: some View {
-        if let color { Text(text).font(.footnote).foregroundColor(color) } else { Text(text).font(.footnote).foregroundStyle(.secondary) }
+        if warning { Label(text, systemImage: "exclamationmark.circle").font(.footnote) } else { Text(text).font(.footnote).foregroundStyle(.secondary) }
     }
 }
 
@@ -265,7 +265,7 @@ struct ErrorSection: View {
 
     var body: some View {
         if let error = model.error {
-            Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+            Section { Label(error, systemImage: "exclamationmark.circle") }
         }
     }
 }

@@ -294,7 +294,7 @@ struct BackgroundPage: View {
             } header: {
                 GlassHeader("Photo")
             } footer: {
-                if let error { GlassFooter(error, color: .red) }
+                if let error { GlassFooter(error, warning: true) }
             }
             .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images)
             .onAppear {
