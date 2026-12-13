@@ -169,20 +169,22 @@ struct HomeView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let editor, let picked = editor.selected {
-                    SelectBar(count: picked.count, all: picked.count == editor.tiles.count) {
-                        editor.selected = picked.count == editor.tiles.count ? [] : Set(editor.tiles.map(\.id))
-                    } remove: {
-                        withAnimation(Tiles.spring) { editor.removeSelected() }
+                ZStack {
+                    if let editor, let picked = editor.selected {
+                        SelectBar(count: picked.count, all: picked.count == editor.tiles.count) {
+                            editor.selected = picked.count == editor.tiles.count ? [] : Set(editor.tiles.map(\.id))
+                        } remove: {
+                            withAnimation(Tiles.spring) { editor.removeSelected() }
+                        }
+                        .transition(.opacity)
+                    } else if let undo = editor?.undo {
+                        UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    .transition(.opacity)
-                } else if let undo = editor?.undo {
-                    UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+                .animation(Tiles.spring, value: editor?.undo?.label)
+                .animation(Tiles.fade, value: editor?.selected == nil)
             }
-            .animation(Tiles.spring, value: editor?.undo?.label)
-            .animation(Tiles.fade, value: editor?.selected == nil)
         }
         .haptic(trigger: editor != nil) { _, editing in .impact(weight: editing ? .medium : .light) }
         .environment(\.openTile, openAction { open($0) })
@@ -402,9 +404,9 @@ struct EditActions: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 if editor.selected != nil {
-                    Button("Cancel") { editor.selected = nil }.buttonStyle(.glass)
+                    Button("Cancel") { withAnimation(Tiles.fade) { editor.selected = nil } }.buttonStyle(.glass)
                 } else {
-                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { editor.selected = [] }.buttonStyle(.glass) }
+                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }.buttonStyle(.glass) }
                     Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
                 }
