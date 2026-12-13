@@ -465,87 +465,11 @@ private struct DevicePicker: View {
 
     var body: some View {
         NavigationLink {
-            RuleDevices(devices: devices, selection: selection, pick: pick)
+            DevicePickerList(devices: devices, selection: selection, identifying: true) { if let id = $0 { pick(id) } }
         } label: {
             LabeledContent("Device", value: devices.first { $0.id == selection }?.name ?? "Choose")
         }
         .accessibilityIdentifier("automationDevice")
-    }
-}
-
-/// Devices by room, with search. Pressing or switching a device while the list is open moves it to the top.
-private struct RuleDevices: View {
-    let devices: [Device]
-    let selection: String?
-    let pick: (String) -> Void
-    @Environment(HomeStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    @State private var used: [String] = []
-    @State private var flash: String?
-
-    var body: some View {
-        let shown = query.isEmpty ? devices : devices.filter { "\($0.name) \($0.room ?? "")".localizedStandardContains(query) }
-        let recent = used.compactMap { id in shown.first { $0.id == id } }
-        let rooms = Dictionary(grouping: shown.filter { !used.contains($0.id) }) { $0.room ?? "Other" }.sorted { $0.key < $1.key }
-        List {
-            Section("Just used") {
-                if recent.isEmpty {
-                    Label("Press or switch a device to find it here.", systemImage: "hand.tap")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(recent) { row($0, room: true) }
-                }
-            }
-            ForEach(rooms, id: \.key) { room, members in
-                Section(room) {
-                    ForEach(members) { row($0, room: false) }
-                }
-            }
-        }
-        .animation(.smooth, value: used)
-        .animation(.smooth, value: flash)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
-        .navigationTitle("Device")
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: store.snapshot?.devices) { old, new in
-            let before = Dictionary((old ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            guard let id = new?.first(where: { device in before[device.id].map { Self.used($0, device) } ?? false && devices.contains { $0.id == device.id } })?.id else { return }
-            Haptics.press()
-            used = [id] + used.filter { $0 != id }.prefix(2)
-            flash = id
-            Task {
-                try? await Task.sleep(for: .seconds(1.5))
-                if flash == id { flash = nil }
-            }
-        }
-    }
-
-    private func row(_ device: Device, room: Bool) -> some View {
-        Button {
-            Haptics.tick()
-            pick(device.id)
-            dismiss()
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(device.name).foregroundStyle(.primary)
-                    if room, let name = device.room { Text(name).font(.subheadline).foregroundStyle(.secondary) }
-                }
-                Spacer()
-                Text(device.state.text).font(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
-                if device.id == selection { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
-            }
-        }
-        .listRowBackground(flash == device.id ? Color.accentColor.opacity(0.18) : nil)
-        .accessibilityAddTraits(device.id == selection ? .isSelected : [])
-    }
-
-    /// A press, or a change someone makes at the device, as opposed to a reading drifting.
-    private static func used(_ before: Device, _ after: Device) -> Bool {
-        if case .event(let old) = before, case .event(let new) = after { return new.last != nil && new.last != old.last }
-        return after.kind != "sensor" && before.state.text != after.state.text
     }
 }
 
