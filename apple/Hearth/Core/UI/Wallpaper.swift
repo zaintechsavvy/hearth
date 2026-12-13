@@ -17,7 +17,7 @@ struct Wallpaper: View {
     ]
 
     private static let lake = UIImage(named: "Lake")
-    private static let lakeBlur: CGFloat = 24
+    private static let lakeBlur: CGFloat = 34
 
     private var still: (top: Color, bottom: Color) {
         let dark = scheme == .dark
@@ -152,7 +152,7 @@ struct PageHeader<Accessory: View>: View {
     }
 
     @ViewBuilder private var lede: some View {
-        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.primary.opacity(0.75)).contentTransition(.numericText()).lineLimit(1) }
+        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.primary.opacity(0.68)).contentTransition(.numericText()).lineLimit(1) }
     }
 }
 
