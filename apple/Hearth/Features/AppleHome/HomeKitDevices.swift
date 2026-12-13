@@ -9,6 +9,7 @@ import Observation
 final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     static let shared = HomeKitDevices()
     private static let enabledKey = "homeKitDevices"
+    private static let hiddenKey = "homeKitDevicesHidden"
     private static let fanV2 = "000000B7-0000-1000-8000-0026BB765291"
     private static let timerPrefix = "Hearth timer "
 
@@ -22,6 +23,20 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private(set) var access: HomeKitCameras.Access = .off
     private(set) var loaded = false
+    /// Every device found, of which Hearth shows those not in `hidden`.
+    private(set) var choices: [Choice] = [] {
+        didSet { publish() }
+    }
+
+    /// The keys of the devices left out of Hearth, so a device is shown until it is deselected.
+    var hidden: Set<String> {
+        didSet {
+            guard hidden != oldValue else { return }
+            UserDefaults.standard.set(hidden.sorted(), forKey: Self.hiddenKey)
+            publish()
+        }
+    }
+
     private(set) var devices: [Device] = [] {
         didSet { if devices != oldValue { store?.homeKitChanged() } }
     }
@@ -32,6 +47,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        hidden = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? [])
         super.init()
         if enabled { start() }
     }
@@ -52,7 +68,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private func stop() {
         manager?.delegate = nil
         manager = nil
-        devices = []
+        choices = []
         loaded = false
         access = .off
     }
@@ -97,13 +113,41 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private func rebuild() {
         guard let manager else { return }
-        devices = manager.homes.flatMap { home in
+        choices = manager.homes.flatMap { home in
             home.accessories.flatMap { accessory in
                 let room = accessory.room.flatMap { $0 == home.roomForEntireHome() ? nil : $0.name }
-                return accessory.services.compactMap { Self.device($0, of: accessory, room: room) }
+                return accessory.services.compactMap { service in
+                    Self.device(service, of: accessory, room: room).map {
+                        Choice(device: $0, home: home.name, key: [home.name, room ?? "", accessory.name, service.name].joined(separator: "\n"))
+                    }
+                }
             }
         }
-        .sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) }
+        .sorted { ($0.home, $0.device.room ?? "~", $0.device.name) < ($1.home, $1.device.room ?? "~", $1.device.name) }
+    }
+
+    private func publish() {
+        devices = choices.filter { !hidden.contains($0.key) }.map(\.device).sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) }
+    }
+
+    func shows(_ choice: Choice) -> Bool { !hidden.contains(choice.key) }
+
+    func show(_ choice: Choice, _ shown: Bool) {
+        if shown { hidden.remove(choice.key) } else { hidden.insert(choice.key) }
+    }
+
+    func showAll(_ shown: Bool) {
+        hidden = shown ? hidden.subtracting(choices.map(\.key)) : hidden.union(choices.map(\.key))
+    }
+
+    /// A device found in Apple Home, kept shown or hidden under its home, room, accessory and service names, as HomeKit's
+    /// identifiers for the same accessory differ between devices.
+    struct Choice: Identifiable, Equatable {
+        let device: Device
+        let home: String
+        let key: String
+
+        var id: String { device.id }
     }
 
     // MARK: Commands
