@@ -83,7 +83,6 @@ struct StateTile: View {
                     .overlay(button.strokeBorder(Color.primary.opacity(tone == .rest ? 0.08 : 0), lineWidth: 1))
                     .contentShape(button)
                     .holdToAct(command.actionWord, device.name, enabled: held != nil, state: $hold, perform: act)
-                    .padding(.bottom, large ? 16 : 10)
             }
             .foregroundStyle(tone.primary)
             .padding(inset)
