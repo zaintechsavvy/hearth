@@ -62,10 +62,13 @@ struct DigitalTime: View {
         }
     }
 
+    /// Tracks every digit but the last: tracking also pulls in the last glyph's advance, and the numeric transition clips
+    /// wide glyphs like 5 and 8 to that narrower frame.
     private func line(_ text: String, _ size: CGFloat, tracking: CGFloat) -> some View {
-        Text(text)
+        var tracked = AttributedString(text)
+        if let last = tracked.characters.indices.last { tracked[tracked.startIndex..<last].tracking = size * tracking }
+        return Text(tracked)
             .font(.system(size: size, weight: .medium).monospacedDigit())
-            .tracking(size * tracking)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .fixedSize(horizontal: false, vertical: true)
