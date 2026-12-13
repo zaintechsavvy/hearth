@@ -16,7 +16,7 @@ enum TileTone: Equatable {
 
     var secondary: Color {
         switch self {
-        case .rest: Color.secondary
+        case .rest: Color.primary.opacity(0.75)
         case .on: Color.onInk.opacity(0.6)
         case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1).opacity(0.72)
         }
@@ -253,7 +253,7 @@ struct TileBadge: View {
             .resizable()
             .symbolRenderingMode(.monochrome)
             .scaledToFit()
-            .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
+            .foregroundStyle(tone == .rest ? tone.secondary : tone == .on ? tint : tone.primary)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size * 0.48, height: size * 0.48)
             .frame(width: size, height: size)
