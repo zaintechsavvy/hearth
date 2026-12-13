@@ -10,8 +10,6 @@ struct WallSettingsView: View {
     @Environment(WallController.self) private var wall
     @Environment(HomeStore.self) private var store
     @Environment(AppModel.self) private var app
-    @Environment(\.showHome) private var showHome
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var open: Part?
     @State private var guidedAccess = UIAccessibility.isGuidedAccessEnabled
@@ -87,18 +85,7 @@ struct WallSettingsView: View {
             FacePreview(settings: value.showing(value.clockFace, rest: value.restOn), night: false)
             SegmentedChoice(options: WallSettings.RestOn.allCases.map { ($0, $0.title) }, selection: settings.restOn)
             SettingsSlider(title: "Rest after", value: value.idleMinutes == 0 ? "Never" : "\(Int(value.idleMinutes)) min", amount: settings.idleMinutes, range: 0...30)
-            Button("Rest the screen now") {
-                wall.rest()
-                Task {
-                    try? await Task.sleep(for: .seconds(WallMotion.dark))
-                    var quiet = Transaction()
-                    quiet.disablesAnimations = true
-                    withTransaction(quiet) {
-                        dismiss()
-                        showHome(())
-                    }
-                }
-            }.buttonStyle(.settings())
+            Button("Rest the screen now") { wall.rest() }.buttonStyle(.settings())
         }
     }
 

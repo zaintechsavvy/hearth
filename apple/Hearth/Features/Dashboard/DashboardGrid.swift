@@ -145,7 +145,7 @@ struct TileView: View, Equatable {
     }
 
     var body: some View {
-        content.zoomSource(tile.id, namespace)
+        content.zoomSource(tile.id, device?.kind == "thermostat" ? nil : namespace)
     }
 
     @ViewBuilder private var content: some View {

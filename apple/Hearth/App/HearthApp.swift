@@ -84,6 +84,7 @@ struct MainTabs: View {
     @State private var safeTop: CGFloat = 0
     @State private var asking = false
     @State private var assistant: OnDeviceAssistant?
+    @State private var rests = 0
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -91,8 +92,8 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: AppTab.home) { ask(HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar)) } label: { Label("Home", systemImage: "house") }
-            Tab(value: AppTab.activity) { ask(place(ActivityView())) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
-            Tab(value: AppTab.settings) { ask(place(SettingsView())) } label: { Label("Settings", systemImage: "gearshape") }
+            Tab(value: AppTab.activity) { ask(place(ActivityView())).id(rests) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
+            Tab(value: AppTab.settings) { ask(place(SettingsView())).id(rests) } label: { Label("Settings", systemImage: "gearshape") }
             if !pad { Tab("Ask Hearth", systemImage: "sparkles", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
         }
         .tabViewStyle(.tabBarOnly)
@@ -113,9 +114,9 @@ struct MainTabs: View {
             tab = old
             openAsk()
         }
+        .onChange(of: wall.resting) { _, resting in if resting { Task { await homeWhileDark() } } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
-        .environment(\.showHome, EnvironmentAction { _ in tab = .home })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
         .environment(\.homeEditing, $editing)
@@ -128,6 +129,18 @@ struct MainTabs: View {
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
             asking = UserDefaults.standard.bool(forKey: "ask")
+        }
+    }
+
+    /// Waking always lands on Home: once the resting screen is dark, the other places go back to their roots unseen.
+    private func homeWhileDark() async {
+        try? await Task.sleep(for: .seconds(WallMotion.dark))
+        guard wall.resting else { return }
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            tab = .home
+            rests += 1
         }
     }
 
@@ -155,5 +168,4 @@ extension EnvironmentValues {
     @Entry var homeRoom: Binding<String?> = .constant(nil)
     @Entry var homeWelcoming: Binding<Bool> = .constant(false)
     @Entry var homeEditing: Binding<Bool> = .constant(false)
-    @Entry var showHome = EnvironmentAction<Void> { _ in }
 }
