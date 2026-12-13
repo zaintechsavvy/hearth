@@ -208,7 +208,7 @@ struct MoreRow: View {
     }
 }
 
-/// A red button that asks first, with the confirm button named for what it does.
+/// A button that asks first, with the confirm button named for what it does.
 struct DestructiveButton: View {
     let title: String
     let question: String
@@ -219,7 +219,8 @@ struct DestructiveButton: View {
     @State private var busy = false
 
     var body: some View {
-        Button(title, role: .destructive) { Haptics.tap(); asking = true }
+        Button(title) { Haptics.tap(); asking = true }
+            .foregroundStyle(.primary)
             .disabled(busy)
             .haptic(.warning, trigger: busy, when: { !$0 && $1 })
             .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
@@ -498,7 +499,7 @@ struct SettingsButton: ButtonStyle {
         case .primary: return dark ? .black : .white
         case .secondary: return .primary
         case .ghost: return .secondary
-        case .danger: return .red
+        case .danger: return .primary
         }
     }
 }
