@@ -1,4 +1,4 @@
-import { SIZE_OPTIONS, spanOf, type TileConfig, type TileKind, type TileSize } from "./layout";
+import { SIZE_OPTIONS, spanOf, type SizeOption, type TileConfig, type TileKind, type TileSize } from "./layout";
 import { arrange, byPosition, type Span } from "./placement";
 
 /** What a narrow tile grows into on a phone, first allowed for its kind wins; the rest keep their size. */
@@ -56,7 +56,24 @@ export function phoneTiles(tiles: TileConfig[]): TileConfig[] {
   const byId = new Map(tiles.map(tile => [tile.id, tile]));
   const cells = arrange(tiles.map(tile => tile.id), id => spanOf(byId.get(id)!.size), 4, id => byId.get(id)?.at?.[4]);
   const order = byPosition(cells);
-  return [...tiles].sort((a, b) => order(a.id, b.id)).map(tile => ({ ...tile, size: phoneSize(tile), options: phoneOptions(tile), at: undefined }));
+  return [...tiles].sort((a, b) => order(a.id, b.id)).map(tile => ({ ...phoneTile(tile), at: undefined }));
+}
+
+/** A tile as a phone draws it: at its phone size, with the phone's variant. */
+export const phoneTile = (tile: TileConfig): TileConfig => ({ ...tile, size: phoneSize(tile), options: phoneOptions(tile) });
+
+/** The template a phone draws now, as one the tile can keep, so a change to its shared size leaves the phone alone. */
+export function frozenPhone(tile: Pick<TileConfig, "kind" | "size" | "options" | "phone">): TileConfig["phone"] {
+  if (tile.phone) return tile.phone;
+  const size = phoneSize(tile);
+  return SIZE_OPTIONS[tile.kind].some(option => option.size === size) ? { size, variant: tile.options?.variant } : undefined;
+}
+
+/** On a phone a pick is the tile's phone template; elsewhere it is the shared size, and a phone with no template keeps the one it draws now. */
+export function resizeTile(tile: TileConfig, option: SizeOption, onPhone: boolean): Partial<TileConfig> {
+  if (onPhone) return { phone: { size: option.size, variant: option.variant } };
+  const variant = SIZE_OPTIONS[tile.kind].some(other => other.variant) ? { options: { ...tile.options, variant: option.variant } } : {};
+  return { phone: frozenPhone(tile), size: option.size, ...variant };
 }
 
 function phoneOptions({ kind, options, phone }: Pick<TileConfig, "kind" | "options" | "phone">): TileConfig["options"] {

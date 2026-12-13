@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TileConfig } from "./layout";
-import { phoneSize, phoneSpan, phoneTiles } from "./phone";
+import { frozenPhone, phoneSize, phoneSpan, phoneTiles, resizeTile } from "./phone";
 
 const tile = (id: string, kind: TileConfig["kind"], size: TileConfig["size"], at?: TileConfig["at"]): TileConfig => ({ id, kind, link: null, size, at });
 
@@ -44,5 +44,17 @@ describe("phone layout", () => {
     expect(phoneSize({ ...tile("a", "switch", "1x1"), phone: { size: "1x1" } })).toBe("1x1");
     expect(phoneSize({ ...tile("a", "camera", "4x3"), phone: { size: "2x2" } })).toBe("2x2");
     expect(phoneSize({ ...tile("a", "switch", "1x1"), phone: { size: "4x4" } })).toBe("2x1");
+  });
+
+  it("keeps the phone's template when the shared size changes", () => {
+    expect(resizeTile(tile("a", "switch", "1x1"), { size: "2x2", label: "Large" }, false)).toEqual({ phone: { size: "2x1" }, size: "2x2" });
+    expect(resizeTile({ ...tile("a", "switch", "1x1"), phone: { size: "1x1" } }, { size: "2x2", label: "Large" }, false)).toEqual({ phone: { size: "1x1" }, size: "2x2" });
+    expect(resizeTile({ ...tile("a", "media_player", "4x2"), options: { variant: "upnext" } }, { size: "4x1", label: "Bar" }, false))
+      .toEqual({ phone: { size: "4x2", variant: "upnext" }, size: "4x1", options: { variant: undefined } });
+    expect(frozenPhone(tile("a", "switch", "4x4"))).toBeUndefined();
+  });
+
+  it("changes only the phone's template when picked on a phone", () => {
+    expect(resizeTile(tile("a", "switch", "1x1"), { size: "2x2", label: "Large" }, true)).toEqual({ phone: { size: "2x2", variant: undefined } });
   });
 });

@@ -16,7 +16,9 @@ import { Select } from "@/components/arc/select/select";
 import { Switch } from "@/components/arc/switch/switch";
 import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { glassSheetClass } from "@/components/glass/glass";
+import { usePhone } from "@/components/shell/use-phone";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
+import { phoneTile, resizeTile } from "@/lib/dashboard/phone";
 import { isWidget, SIZE_OPTIONS, spanOf, templateKey, templateOf, TILE_COLORS, TILE_ICONS, type DeviceState, type ScreenKind, type SizeOption, type TileColor, type TileConfig, type TileHold, type TileIcon, type TileKind, type TileOptions, type TileSize, type TileWhen, type TimerPreset } from "@/lib/dashboard/layout";
 import type { SwitchableKind } from "@/lib/devices/types";
 import type { Agenda } from "@/lib/widgets/calendar";
@@ -138,22 +140,22 @@ const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 
 export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, rooms, onIdentity, renderPreview, extra, whenDevices }: TileEditorProps) {
   const [preview, setPreview] = useState<Preview>({});
+  const phone = usePhone();
+  const config = tile && (phone ? phoneTile(tile.config) : tile.config);
   const styled = tile && tile.icon !== null;
   const options = tile ? SIZE_OPTIONS[tile.kind] : [];
   // Sliders need a level; a cover without one gets the tall and large cards instead.
   const blocked = (size: TileSize) => !tile?.adjustable && (tile?.kind === "light" || tile?.kind === "fan") && (size === "1x2" || size === "2x2");
-  const shown: TileConfig | null = tile && {
-    ...tile.config,
-    size: preview.template?.size ?? tile.config.size,
+  const shown: TileConfig | null = tile && config && {
+    ...config,
+    size: preview.template?.size ?? config.size,
     icon: preview.icon ?? tile.icon ?? undefined,
     color: preview.color ?? tile.color ?? undefined,
-    options: preview.template ? { ...tile.config.options, variant: preview.template.variant } : tile.config.options,
+    options: preview.template ? { ...config.options, variant: preview.template.variant } : config.options,
   };
   const previewing = Boolean(preview.template || preview.icon || preview.color);
-  const current = tile ? templateOf(options, tile.config) : undefined;
-  const choose = (option: SizeOption) => onChange(options.some(other => other.variant)
-    ? { size: option.size, options: { ...tile?.config.options, variant: option.variant } }
-    : { size: option.size });
+  const current = config ? templateOf(options, config) : undefined;
+  const choose = (option: SizeOption) => tile && onChange(resizeTile(tile.config, option, phone));
   const close = (open: boolean) => {
     if (!open) setPreview({});
     onOpenChange(open);
@@ -181,7 +183,7 @@ export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, r
                 <RadioCards
                   aria-labelledby="tile-size"
                   minColumnWidth={150}
-                  value={current ? templateKey(current) : tile.config.size}
+                  value={current ? templateKey(current) : shown.size}
                   onValueChange={key => { const option = options.find(other => templateKey(other) === key); if (option) choose(option); }}
                   options={options.map(option => ({
                     value: templateKey(option),
