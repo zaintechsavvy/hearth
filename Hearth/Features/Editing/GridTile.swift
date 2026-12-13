@@ -10,8 +10,6 @@ struct GridTile<Content: View>: View {
     let cells: [String: Cell]
     let spans: [String: TileSize]
     var phone = false
-    /// A tablet's pages while editing, which a drag can carry the tile across.
-    var paging: PageFrame?
     let content: Content
     @Environment(\.scrollLock) private var lock
     @Environment(\.startEditing) private var startEditing
@@ -67,7 +65,7 @@ struct GridTile<Content: View>: View {
             return startEditing(tile.id)
         }
         if editor.dragging == nil { lock?.locked = true }
-        editor.drag(tile.id, offset: value.translation, at: value.global.x, step: step, cells: cells, spans: spans, columns: columns, paging: paging)
+        editor.drag(tile.id, offset: value.translation, step: step, cells: cells, spans: spans, columns: columns)
     }
 
     private func released() {
@@ -135,7 +133,7 @@ private struct LiftShadow: View {
 /// Compared by what it draws, so the grid redrawing for one tile's change leaves the others alone.
 extension GridTile: Equatable where Content: Equatable {
     static func == (a: GridTile, b: GridTile) -> Bool {
-        a.tile == b.tile && a.editor === b.editor && a.step == b.step && a.columns == b.columns && a.cells == b.cells && a.spans == b.spans && a.phone == b.phone && a.paging == b.paging && a.content == b.content
+        a.tile == b.tile && a.editor === b.editor && a.step == b.step && a.columns == b.columns && a.cells == b.cells && a.spans == b.spans && a.phone == b.phone && a.content == b.content
     }
 }
 

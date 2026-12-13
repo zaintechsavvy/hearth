@@ -114,7 +114,7 @@ private struct TourWallHome: View {
         let width = size.width - WallCorner.inset * 2
         Group {
             if let snapshot = store.snapshot {
-                DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: width), pages: .constant(1)).frame(width: width)
+                DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: width)).frame(width: width)
             }
         }
         .padding(WallCorner.inset)
