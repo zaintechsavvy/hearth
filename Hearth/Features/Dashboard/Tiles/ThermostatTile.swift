@@ -65,6 +65,7 @@ struct ThermostatTile: View {
     let device: Entity<Thermostat>
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
+    @Environment(\.tileNamespace) private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var setter = ThermostatSetter()
     @State private var size = CGSize(width: 300, height: 300)
@@ -93,6 +94,7 @@ struct ThermostatTile: View {
         .padding(.top, short ? 12 : min(24, max(12, size.width * 0.06)))
         .padding(.bottom, short ? 8 : min(24, max(12, size.width * 0.06)))
         .background { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse) }
+        .zoomSource(tile.id, namespace)
         .tileSurface(.rest)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .opacity(device.available ? 1 : 0.55)
