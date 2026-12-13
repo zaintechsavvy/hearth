@@ -124,6 +124,17 @@ async function ownPlaylists(homeId: string) {
 const liked = (homeId: string, max: number) => pages<{ track: SpotifyTrack }>(homeId, "me/tracks?limit=50", max);
 const spotifyId = (uri: string) => encodeURIComponent(uri.split(":").at(-1) ?? "");
 
+/** An artist's most played songs, or, for an app in development mode, which Spotify denies them, the leading songs a search for the artist finds. */
+async function popular(homeId: string, artist: SpotifyArtist) {
+  try {
+    return (await spotify<{ tracks: SpotifyTrack[] }>(homeId, `artists/${spotifyId(artist.uri)}/top-tracks?market=from_token`)).tracks;
+  } catch (error) {
+    if (!(error instanceof SpotifyError) || (error.status !== 403 && error.status !== 404)) throw error;
+    const found = await spotify<{ tracks?: Page<SpotifyTrack | null> }>(homeId, `search?${new URLSearchParams({ q: `artist:"${artist.name}"`, type: "track", market: "from_token", limit: String(SEARCH_LIMIT) })}`);
+    return (found.tracks?.items ?? []).filter((track): track is SpotifyTrack => Boolean(track?.artists?.some(one => one.name === artist.name)));
+  }
+}
+
 export async function browse(homeId: string, media: { id: string; type: string } | null): Promise<{ title: string; items: MediaItem[]; note?: string }> {
   if (!media) return { title: "Spotify", items: [folderItem("Albums", ALBUMS), folderItem("Artists", ARTISTS), likedItem(), ...await ownPlaylists(homeId)] };
   if (media.id === LIKED) return { title: "Liked songs", items: (await liked(homeId, 4)).flatMap(entry => trackItem(entry.track, LIKED)) };
@@ -152,7 +163,7 @@ export async function browse(homeId: string, media: { id: string; type: string }
       spotify<SpotifyArtist>(homeId, `artists/${spotifyId(media.id)}`),
       spotify<Page<SpotifyAlbum>>(homeId, `artists/${spotifyId(media.id)}/albums?include_groups=album,single&limit=50`),
     ]);
-    return { title: artist.name, items: albums.items.map(albumItem) };
+    return { title: artist.name, items: [...(await popular(homeId, artist)).flatMap(track => trackItem(track)), ...albums.items.map(albumItem)] };
   }
   throw new IntegrationError("Spotify cannot open that.");
 }
