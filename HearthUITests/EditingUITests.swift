@@ -12,7 +12,7 @@ final class EditingUITests: XCTestCase {
 
     /// The night page keeps its lights above the fold on a phone, where the home page's thermostat would need scrolling past.
     private func launch(page: String = "home") {
-        app.launchArguments = ["-demo", "YES", "-page", page, "-tile", ""]
+        app.launchArguments = ["-demo", "YES", "-hearth-wall", #""{\"enabled\":false}""#, "-page", page, "-tile", ""]
         app.launch()
         XCTAssertTrue(tile(page == "home" ? "tile-dining" : "tile-bedside").waitForExistence(timeout: 15))
     }
