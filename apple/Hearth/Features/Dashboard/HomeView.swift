@@ -32,12 +32,6 @@ struct HomeView: View {
     @State private var editor: DashboardEditor?
     @State private var position = ScrollPosition(idType: String.self)
     @State private var scrolled = ScrollOffset()
-    @State private var gridTop: CGFloat = 0
-    @State private var pageCount = 1
-    @State private var shownPage = 0
-    @State private var pagePosition = ScrollPosition()
-    /// Where the grid starts outside editing, so a tablet's pages split the same while the edit actions show above it.
-    @State private var restingTop: CGFloat = 0
     /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
     /// shows it over any home, for screenshots and UI tests.
     @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
@@ -52,8 +46,10 @@ struct HomeView: View {
     /// The web's phone breakpoint: a narrow window, or any iPhone, which is a phone on its side too.
     private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
     private var screen: String { wall.settings.enabled ? "wall" : phone ? "phone" : "tablet" }
-    private var padding: CGFloat { wall.settings.enabled ? WallCorner.inset : Space.margin(width) }
-    private var gridWidth: CGFloat { wall.settings.enabled ? width - padding * 2 : min(1240, width - padding * 2) }
+    private var padding: CGFloat { wall.settings.enabled ? WallCorner.inset : phone ? Space.margin(width) : width > 1100 ? Space.xxl : Space.xl }
+    private var gridWidth: CGFloat { wall.settings.enabled || phone ? width - padding * 2 : min(1180, width - padding * 2) }
+    /// A tablet takes its columns from the window's width, as the web does from the viewport.
+    private var metrics: GridMetrics { GridMetrics(width: phone ? gridWidth : width) }
 
     var body: some View {
         NavigationStack {
@@ -85,17 +81,12 @@ struct HomeView: View {
                             if tiles.isEmpty {
                                 empty(snapshot)
                             } else if gridWidth > 0 {
-                                let grid = DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: GridMetrics(width: gridWidth), placed: editor != nil || shownRoom == nil, editor: editor, phone: phone,
-                                                         paging: phone ? nil : paging, pages: $pageCount, hidden: TileConditions.hidden(tiles, in: snapshot, screen: screen))
-                                if phone { grid } else { pager(grid) }
+                                DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: metrics, placed: editor != nil || shownRoom == nil, editor: editor, phone: phone,
+                                              hidden: TileConditions.hidden(tiles, in: snapshot, screen: screen))
                             }
                         }
                         .transition(Motion.arrive)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in
-                            gridTop = new
-                            if editor == nil { restingTop = new }
-                            hold(by: new - old)
-                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in hold(by: new - old) }
                     } else if let error = store.loadError {
                         ContentUnavailableView {
                             Label("Could not load your home", systemImage: "wifi.exclamationmark")
@@ -113,7 +104,7 @@ struct HomeView: View {
                 .animation(Motion.gentle, value: store.snapshot == nil)
                 .animation(Tiles.spring, value: shownRoom)
                 .frame(width: max(0, gridWidth))
-                .padding(.bottom, wall.settings.enabled ? WallCorner.inset : phone ? 96 : 40)
+                .padding(.bottom, wall.settings.enabled ? WallCorner.inset : 96)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
                 .background {
                     if editor != nil {
@@ -199,49 +190,6 @@ struct HomeView: View {
         .environment(\.startEditing, editAction { _ in startEditing() })
     }
 
-    private var rowStep: CGFloat {
-        let metrics = GridMetrics(width: gridWidth)
-        return (gridWidth - CGFloat(metrics.columns - 1) * metrics.gap) / CGFloat(metrics.columns) * metrics.rowScale + metrics.gap
-    }
-
-    /// A tablet's pages: as many rows as fit under the header, the full width apart so each swipe lands on the next.
-    private var paging: GridPaging {
-        let room = height - (restingTop > 0 ? restingTop : gridTop) - (wall.settings.enabled ? WallCorner.inset : 40) - PageDots.height
-        return GridPaging(rows: max(1, Int((room + GridMetrics(width: gridWidth).gap) / rowStep)), width: gridWidth, stride: width)
-    }
-
-    /// Swipes a tablet's grid a page at a time, from edge to edge of the screen, editing too, where a tile held at the
-    /// screen's edge turns the page under it.
-    private func pager(_ grid: DashboardGrid) -> some View {
-        let side = (width - gridWidth) / 2
-        return VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                grid
-                    .padding(.horizontal, side)
-                    .background { if editor != nil { Color.clear.contentShape(.rect).onTapGesture { finishEditing() }.accessibilityHidden(true) } }
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition($pagePosition)
-            .scrollDisabled(lock.locked)
-            .scrollClipDisabled()
-            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max(1, $0.containerSize.width)).rounded()) } action: { _, new in
-                shownPage = new
-                if editor?.dragging == nil { editor?.page = new }
-            }
-            .onChange(of: editor?.page) { followEditor() }
-            .onChange(of: pageCount) { followEditor() }
-            .haptic(.impact(weight: .light), trigger: shownPage)
-            .padding(.horizontal, -side)
-            if pageCount > 1 { PageDots(count: pageCount, current: shownPage) }
-        }
-    }
-
-    /// Turns to the page a drag held at the screen's edge asked for, once the grid has that many pages.
-    private func followEditor() {
-        guard let page = editor?.page, page != shownPage, page < pageCount else { return }
-        Task { withAnimation(Tiles.spring) { pagePosition.scrollTo(x: CGFloat(page) * width) } }
-    }
-
     /// The thermostat's full screen fades itself in and out in place, so the cover comes and goes without the system's slide.
     private func present(_ next: HomeSheet?) {
         var transaction = Transaction()
@@ -260,7 +208,6 @@ struct HomeView: View {
         withAnimation(Tiles.spring) {
             chosenRoom.wrappedValue = nil
             editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices))
-            editor?.page = shownPage
         }
     }
 
@@ -305,7 +252,6 @@ struct HomeView: View {
             pageId = id
             guard let snapshot = store.snapshot, let page = snapshot.pages.first(where: { $0.id == id }) else { return }
             withAnimation(Tiles.spring) { self.editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
-            pagePosition.scrollTo(x: 0)
         }
     }
 
@@ -497,25 +443,5 @@ struct UndoBar: View {
         .padding(.vertical, 12)
         .glassEffect(.regular, in: .capsule)
         .padding(.bottom, 12)
-    }
-}
-
-/// Which of a tablet dashboard's pages is showing.
-struct PageDots: View {
-    static let height: CGFloat = 28
-    let count: Int
-    let current: Int
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(0..<count, id: \.self) { index in
-                Circle().fill(Color.white.opacity(index == current ? 0.95 : 0.4)).frame(width: 7, height: 7)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: Self.height, alignment: .bottom)
-        .animation(Motion.fade, value: current)
-        .accessibilityElement()
-        .accessibilityLabel("Page \(current + 1) of \(count)")
     }
 }
