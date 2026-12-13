@@ -44,8 +44,9 @@ enum ISO8601 {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
     }()
-    nonisolated(unsafe) private static let plain = ISO8601DateFormatter()
 
-    static func parse(_ text: String) -> Date? { fractional.date(from: text) ?? plain.date(from: text) }
+    private static let parsing = (fractional: Date.ISO8601FormatStyle(includingFractionalSeconds: true), plain: Date.ISO8601FormatStyle())
+
+    static func parse(_ text: String) -> Date? { (try? parsing.fractional.parse(text)) ?? (try? parsing.plain.parse(text)) }
     static func string(_ date: Date) -> String { fractional.string(from: date) }
 }
