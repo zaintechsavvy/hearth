@@ -7,6 +7,7 @@ struct ToggleTile: View {
     let device: Device
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft: Double?
     @State private var error: String?
 
@@ -15,6 +16,8 @@ struct ToggleTile: View {
     private var level: Double { draft ?? device.level }
     private var on: Bool { draft.map { $0 > 0 } ?? device.isOn }
     private var adjustable: Bool { device.hasLevel && device.available }
+    private var spinning: Bool { device.kind == "fan" && on && device.available && !reduceMotion }
+    private var spin: SymbolEffectOptions { .repeat(.continuous).speed(device.hasLevel ? 0.5 + level / 100 : 1) }
 
     private var tint: Color {
         if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
@@ -116,6 +119,7 @@ struct ToggleTile: View {
                 VStack(alignment: .leading) {
                     HStack(alignment: .top) {
                         TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+                            .symbolEffect(.rotate, options: spin, isActive: spinning)
                         Spacer(minLength: 0)
                         swatch
                     }
@@ -133,6 +137,7 @@ struct ToggleTile: View {
         default:
             HStack(spacing: 12) {
                 TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+                    .symbolEffect(.rotate, options: spin, isActive: spinning)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if let error {
@@ -179,6 +184,7 @@ struct ToggleTile: View {
             .font(.system(size: size, weight: .regular))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
     private func toggle() {
