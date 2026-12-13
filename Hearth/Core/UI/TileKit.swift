@@ -16,7 +16,7 @@ enum TileTone: Equatable {
 
     var secondary: Color {
         switch self {
-        case .rest: Color.primary.opacity(0.75)
+        case .rest: Color.primary.opacity(0.68)
         case .on: Color.onInk.opacity(0.6)
         case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1).opacity(0.72)
         }
