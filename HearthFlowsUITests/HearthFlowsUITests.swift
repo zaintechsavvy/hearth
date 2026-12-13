@@ -239,6 +239,29 @@ final class HearthFlowsUITests: XCTestCase {
         attach(app, "Appearance")
     }
 
+    func testMutedLightLeavesTheHeaderCount() {
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
+        openSection(app, "Appearance", showing: app.buttons["Photo or Gradient"])
+        app.buttons["headerLightsRow"].tap()
+        let pendants = app.switches["count-demo:kitchen-pendants"]
+        XCTAssertTrue(pendants.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["identify"].exists)
+        XCTAssertEqual(pendants.value as? String, "1")
+        pendants.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertEqual(pendants.value as? String, "0")
+        attach(app, "Lights in the Header Count")
+        tab(app, "Home").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 lights on'")).firstMatch.waitForExistence(timeout: 5))
+        tab(app, "Settings").tap()
+        app.buttons["Select None"].tap()
+        tab(app, "Home").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'All lights off'")).firstMatch.waitForExistence(timeout: 5))
+        tab(app, "Settings").tap()
+        app.buttons["Select All"].tap()
+        tab(app, "Home").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3 lights on'")).firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// Notifications are turned on in Settings first, then the demo doorbell rings shortly after launch, once the app is in
     /// the background. A freshly booted simulator can still deliver it quietly, with no banner, so it is then looked for in
     /// Notification Center.
