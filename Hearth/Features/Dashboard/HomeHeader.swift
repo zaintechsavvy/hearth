@@ -10,12 +10,14 @@ struct HomeHeader<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: size, weight: .medium)).contentTransition(.interpolate).lineLimit(1).minimumScaleFactor(0.7)
+                .offset(x: -size * 0.04)
             HStack(spacing: Space.xs) {
                 if !subtitle.isEmpty {
                     Text(subtitle).font(.footnote).foregroundStyle(.secondary).contentTransition(.numericText()).lineLimit(1).layoutPriority(1)
                 }
                 accessory
             }
+            .offset(x: -1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, -Space.xxs)
