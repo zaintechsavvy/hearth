@@ -6,8 +6,9 @@ struct TileSettingsSheet: View {
     let tileId: String
     let editor: DashboardEditor
     let snapshot: HomeSnapshot
+    /// Whether the dashboard behind is a phone's: a form sheet is compact even on an iPad, so it cannot tell for itself.
+    let phone: Bool
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var confirmingRemove = false
     @State private var name = ""
 
@@ -50,7 +51,7 @@ struct TileSettingsSheet: View {
             }
         }
         .presentationDetents([.large])
-        .presentationSizing(.page)
+        .presentationSizing(.form)
         .presentationBackground(.thickMaterial)
         .accessibilityIdentifier("tile-settings")
     }
@@ -66,7 +67,7 @@ struct TileSettingsSheet: View {
     /// the phone's arrangement draws it.
     @ViewBuilder private func preview(_ tile: Tile) -> some View {
         if !["camera", "media_player"].contains(tile.kind) {
-            let compact = sizeClass == .compact, unit: CGFloat = compact ? 80 : 112, gap: CGFloat = compact ? 10 : 14, row = unit * (compact ? 1.22 : 1)
+            let unit: CGFloat = phone ? 80 : 112, gap: CGFloat = phone ? 10 : 14, row = unit * (phone ? 1.22 : 1)
             let drawn = phone ? PhoneLayout.drawn(tile) : tile, span = phone ? PhoneLayout.span(drawn) : tile.size, columns = min(span.columns, 4)
             TileView(tile: drawn, snapshot: snapshot)
                 .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(span.rows) * row + CGFloat(span.rows - 1) * gap)
@@ -130,7 +131,7 @@ struct TileSettingsSheet: View {
     }
 
     private func templates(_ tile: Tile, _ options: [SizeOption]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: phone ? 150 : 220), spacing: 10)], spacing: 10) {
             ForEach(options, id: \.self) { option in
                 let selected = phone ? PhoneLayout.template(tile) == PhoneTemplate(size: option.size, variant: option.variant)
                     : option.size == tile.size && option.variant == tile.options.text("variant")
@@ -167,9 +168,6 @@ struct TileSettingsSheet: View {
             }
         }
     }
-
-    /// A phone picks the tile's phone template, which leaves its size on a tablet and the web alone.
-    private var phone: Bool { sizeClass == .compact || UIDevice.current.userInterfaceIdiom == .phone }
 
     private func picked(_ tile: Tile, _ option: SizeOption) -> Tile {
         var tile = tile
