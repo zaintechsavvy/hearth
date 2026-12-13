@@ -14,6 +14,8 @@ final class HomeKitCameras: NSObject {
     static let shared = HomeKitCameras()
     static let linkPrefix = "homekit:"
     private static let enabledKey = "homeKitCameras"
+    private static let matchesKey = "homeKitCameraMatches"
+    private static let longestLink = 300
 
     var enabled: Bool {
         didSet {
@@ -31,6 +33,7 @@ final class HomeKitCameras: NSObject {
     private var found: [HomeKitCamera] = []
 
     @ObservationIgnored private var manager: HMHomeManager?
+    @ObservationIgnored private var matches = UserDefaults.standard.dictionary(forKey: HomeKitCameras.matchesKey) as? [String: String] ?? [:]
     @ObservationIgnored private let sample = HomeKitCamera(sample: "side-gate-homekit", id: "sample-garden", name: "Garden", room: "Backyard")
 
     override private init() {
@@ -44,9 +47,66 @@ final class HomeKitCameras: NSObject {
     /// The demo's tile shows the sample before Apple Home is on, so it never stands as a dead tile.
     func camera(_ id: String) -> HomeKitCamera? { cameras.first { $0.id == id } ?? (demo && !enabled && id == sample.id ? sample : nil) }
 
+    /// The camera a tile's link stands for on this device. HomeKit gives each device its own identifiers for the same
+    /// camera, so a link made on another device is matched by the name, room and home it carries, or by the tile's label,
+    /// and the match is remembered here so a later rename keeps it.
+    func camera(link: String?, label: String? = nil) -> HomeKitCamera? {
+        guard let id = Self.id(link) else { return nil }
+        if let camera = camera(id) { return camera }
+        if let local = matches[id], let camera = camera(local) { return camera }
+        let wanted = Self.query(link)
+        let candidates = [wanted.name, label].compactMap(\.self)
+        for name in candidates {
+            let named = cameras.filter { $0.sample == nil && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            let placed = named.filter { wanted.room == nil || $0.room == wanted.room }
+            let homed = placed.filter { wanted.home == nil || $0.home == wanted.home }
+            guard let match = [homed, placed, named].first(where: { $0.count == 1 })?.first else { continue }
+            matches[id] = match.id
+            UserDefaults.standard.set(matches, forKey: Self.matchesKey)
+            return match
+        }
+        return nil
+    }
+
+    /// Why a tile's Apple Home camera isn't showing on this device.
+    var missing: Missing {
+        if !enabled { return .off }
+        switch access {
+        case .off, .asking: return .asking
+        case .denied: return .denied
+        case .restricted: return .restricted
+        case .allowed: return loaded ? .unmatched : .looking
+        }
+    }
+
+    enum Missing: Equatable {
+        case off, asking, denied, restricted, looking, unmatched
+    }
+
     static func id(_ link: String?) -> String? {
         guard let link, link.hasPrefix(linkPrefix) else { return nil }
-        return String(link.dropFirst(linkPrefix.count))
+        return String(link.dropFirst(linkPrefix.count).prefix { $0 != "?" })
+    }
+
+    /// The name a link was made with, for a tile whose camera this device can't match.
+    static func name(_ link: String?) -> String? { id(link) == nil ? nil : query(link).name }
+
+    /// A link to `camera` that other devices in the same home can match: its identifier here, then its name, room and home.
+    static func link(_ camera: HomeKitCamera) -> String {
+        let fields = [("name", camera.name), ("room", camera.room), ("home", camera.home)].compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
+        for count in stride(from: fields.count, to: 0, by: -1) {
+            var components = URLComponents()
+            components.queryItems = Array(fields.prefix(count))
+            let link = linkPrefix + camera.id + (components.string ?? "")
+            if link.count <= longestLink { return link }
+        }
+        return linkPrefix + camera.id
+    }
+
+    private static func query(_ link: String?) -> (name: String?, room: String?, home: String?) {
+        guard let link, let start = link.firstIndex(of: "?"), let items = URLComponents(string: String(link[start...]))?.queryItems else { return (nil, nil, nil) }
+        let value = { (key: String) in items.first { $0.name == key }?.value.flatMap { $0.isEmpty ? nil : $0 } }
+        return (value("name"), value("room"), value("home"))
     }
 
     private func start() {

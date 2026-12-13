@@ -147,7 +147,7 @@ struct DeviceList: View {
         if kind == "camera" {
             list += snapshot.cameras.map { Candidate(id: "camera:\($0.id)", kind: kind, name: $0.name, detail: "RTSP camera", icon: "camera", color: "graphite") }
             list += HomeKitCameras.shared.cameras.map {
-                Candidate(id: HomeKitCameras.linkPrefix + $0.id, kind: kind, name: $0.name, room: $0.room, detail: ["Apple Home", $0.home].compactMap(\.self).joined(separator: " · "), icon: "camera", color: "graphite")
+                Candidate(id: HomeKitCameras.link($0), kind: kind, name: $0.name, room: $0.room, detail: ["Apple Home", $0.home].compactMap(\.self).joined(separator: " · "), icon: "camera", color: "graphite")
             }
         }
         let kinds = KindInfo.devices(for: kind)

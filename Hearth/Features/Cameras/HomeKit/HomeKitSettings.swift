@@ -38,7 +38,7 @@ struct HomeKitSettings: View {
         case .asking:
             Waiting(title: "Waiting for your answer")
         case .denied:
-            TwoLine(title: "Hearth can't see your homes", detail: "Allow Home access for Hearth in Settings, then come back here.")
+            TwoLine(title: "Allow Hearth to use Apple Home", detail: "Turn on Home for Hearth in iOS Settings, then come back here.")
             if let url = URL(string: UIApplication.openSettingsURLString) {
                 Button("Open Settings") { openURL(url) }
             }
