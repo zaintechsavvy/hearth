@@ -39,8 +39,9 @@ final class ThermostatUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "thermostat-screen-dial").firstMatch.waitForExistence(timeout: 2))
     }
 
-    /// A point on the dial's ring, at an angle in degrees clockwise from three o'clock.
-    private func ring(_ degrees: Double) -> XCUICoordinate {
+    /// A point on a dial's ring, at an angle in degrees clockwise from three o'clock.
+    private func ring(_ degrees: Double, on dial: XCUIElement? = nil) -> XCUICoordinate {
+        let dial = dial ?? self.dial
         let frame = dial.frame, radius = min(frame.width, frame.height) * 0.433
         let angle = degrees * .pi / 180
         return dial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: cos(angle) * radius, dy: sin(angle) * radius))
@@ -61,6 +62,17 @@ final class ThermostatUITests: XCTestCase {
         XCTAssertTrue(close.waitForNonExistence(timeout: 4))
         XCTAssertTrue(tile.waitForExistence(timeout: 2))
         snap("thermostat-shrunk")
+    }
+
+    func testDraggingTheFullScreenDialDownKeepsItOpen() {
+        expand()
+        let screenDial = app.descendants(matching: .any).matching(identifier: "thermostat-screen-dial").firstMatch
+        let before = screenDial.value as? String
+        ring(200, on: screenDial).press(forDuration: 0.3, thenDragTo: ring(110, on: screenDial), withVelocity: .slow, thenHoldForDuration: 0.2)
+        let changed = expectation(for: NSPredicate { _, _ in screenDial.value as? String != before }, evaluatedWith: nil)
+        wait(for: [changed], timeout: 4)
+        XCTAssertTrue(close.exists)
+        snap("thermostat-full-screen-dragged")
     }
 
     func testDraggingTheDialChangesTheTarget() {
