@@ -303,6 +303,7 @@ struct ThermostatModeRow: View {
     var includeOff = false
     var spacing: CGFloat = 4
     let choose: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var modes: [String] { (includeOff && device.modes.contains("off") ? ["off"] : []) + device.modeOrder }
 
@@ -324,6 +325,7 @@ struct ThermostatModeRow: View {
                     if !selected { choose(mode) }
                 } label: {
                     label(mode, style)
+                        .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
                         .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
                         .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color(white: 0.5).opacity(0.08)))
                         .contentShape(.capsule)
