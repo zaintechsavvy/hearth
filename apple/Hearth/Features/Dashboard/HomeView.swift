@@ -30,8 +30,7 @@ struct HomeView: View {
     @State private var safeTop: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
-    @State private var position = ScrollPosition(idType: String.self)
-    @State private var scrolled = ScrollOffset()
+    @State private var scroll = DashboardScroll()
     /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
     /// shows it over any home, for screenshots and UI tests.
     @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
@@ -116,8 +115,8 @@ struct HomeView: View {
                 }
             }
             .scrollDisabled(lock.locked)
-            .scrollPosition($position)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled.y = y }
+            .modifier(ScrollPositioned(scroll: scroll))
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scroll.y = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
@@ -170,20 +169,22 @@ struct HomeView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let editor, let picked = editor.selected {
-                    SelectBar(count: picked.count, all: picked.count == editor.tiles.count) {
-                        editor.selected = picked.count == editor.tiles.count ? [] : Set(editor.tiles.map(\.id))
-                    } remove: {
-                        withAnimation(Tiles.spring) { editor.removeSelected() }
+                ZStack {
+                    if let editor, let picked = editor.selected {
+                        SelectBar(count: picked.count, all: picked.count == editor.tiles.count) {
+                            editor.selected = picked.count == editor.tiles.count ? [] : Set(editor.tiles.map(\.id))
+                        } remove: {
+                            withAnimation(Tiles.spring) { editor.removeSelected() }
+                        }
+                        .transition(.opacity)
+                    } else if let undo = editor?.undo {
+                        UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    .transition(.opacity)
-                } else if let undo = editor?.undo {
-                    UndoBar(label: undo.label) { withAnimation(Tiles.spring) { editor?.restore() } }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+                .animation(Tiles.spring, value: editor?.undo?.label)
+                .animation(Tiles.fade, value: editor?.selected == nil)
             }
-            .animation(Tiles.spring, value: editor?.undo?.label)
-            .animation(Tiles.fade, value: editor?.selected == nil)
         }
         .haptic(trigger: editor != nil) { _, editing in .impact(weight: editing ? .medium : .light) }
         .environment(\.openTile, openAction { open($0) })
@@ -210,9 +211,9 @@ struct HomeView: View {
     /// actions, unless the page is at its top. A geometry change runs outside any animation, so the scroll waits for
     /// the next turn of the run loop to ride the same spring as the rows.
     private func hold(by change: CGFloat) {
-        guard scrolled.y > 1, abs(change) > 0.5 else { return }
-        let target = scrolled.y + change
-        Task { withAnimation(Tiles.spring) { position.scrollTo(y: target) } }
+        guard scroll.y > 1, abs(change) > 0.5 else { return }
+        let target = scroll.y + change
+        Task { withAnimation(Tiles.spring) { scroll.position.scrollTo(y: target) } }
     }
 
     /// Scrolls a tile just added into view once its sheet has gone, then lets its outline fade.
@@ -220,7 +221,7 @@ struct HomeView: View {
         guard let id else { return }
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
-        withAnimation(Tiles.spring) { position.scrollTo(id: id, anchor: .center) }
+        withAnimation(Tiles.spring) { scroll.position.scrollTo(id: id, anchor: .center) }
         try? await Task.sleep(for: .seconds(1.4))
         guard !Task.isCancelled else { return }
         withAnimation(.easeOut(duration: 0.6)) { editor?.added = nil }
@@ -346,9 +347,19 @@ struct HomeView: View {
     }
 }
 
-/// How far the dashboard is scrolled, kept outside SwiftUI's state: it changes every frame of a scroll, and nothing draws from it.
-private final class ScrollOffset {
-    var y: CGFloat = 0
+/// Where the dashboard is scrolled, kept out of `HomeView`'s state: the offset changes every frame of a scroll and nothing
+/// draws from it, and the position changes as tiles pass the top, which only `.scrollPosition` reads.
+@MainActor
+@Observable
+private final class DashboardScroll {
+    var position = ScrollPosition(idType: String.self)
+    @ObservationIgnored var y: CGFloat = 0
+}
+
+private struct ScrollPositioned: ViewModifier {
+    @Bindable var scroll: DashboardScroll
+
+    func body(content: Content) -> some View { content.scrollPosition($scroll.position) }
 }
 
 /// Rooms as a scrolling row of glass tabs, one tap away, as on the web dashboard.
@@ -393,9 +404,9 @@ struct EditActions: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 if editor.selected != nil {
-                    Button("Cancel") { editor.selected = nil }.buttonStyle(.glass)
+                    Button("Cancel") { withAnimation(Tiles.fade) { editor.selected = nil } }.buttonStyle(.glass)
                 } else {
-                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { editor.selected = [] }.buttonStyle(.glass) }
+                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }.buttonStyle(.glass) }
                     Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
                 }

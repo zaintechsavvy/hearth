@@ -30,26 +30,30 @@ enum ActivityGrouping {
         var seen = Set<String>()
         let lines = entries.flatMap { $0.group?.isEmpty == false ? $0.group! : [$0] }
             .filter { seen.insert($0.id).inserted }
-            .enumerated().sorted { ($0.element.date, $0.offset) < ($1.element.date, $1.offset) }.map(\.element)
+            .enumerated().map { (date: $0.element.date, offset: $0.offset, line: $0.element) }
+            .sorted { ($0.date, $0.offset) < ($1.date, $1.offset) }
 
         var runs: [[ActivityEntry]] = []
+        var ends: [Date] = []
         var open: [String: Int] = [:]
         var levels: [String: Double] = [:]
         var starts: [Int: Double] = [:]
-        for line in lines {
-            guard let key = key(line) else { runs.append([line]); continue }
+        for (date, _, line) in lines {
+            guard let key = key(line) else { runs.append([line]); ends.append(date); continue }
             let kind = kind(line.what)
             if let index = open[key], let kind, let last = runs[index].last, Self.kind(last.what) == kind,
-               last.by == line.by, last.via == line.via, line.date.timeIntervalSince(last.date) <= window {
+               last.by == line.by, last.via == line.via, date.timeIntervalSince(ends[index]) <= window {
                 runs[index].append(line)
+                ends[index] = date
             } else {
                 runs.append([line])
+                ends.append(date)
                 open[key] = runs.count - 1
                 if case .level? = kind, let known = levels[key] { starts[runs.count - 1] = known }
             }
             if case .level? = kind, let value = level(line.what)?.value { levels[key] = value }
         }
-        return runs.enumerated().map { index, run in fold(run, start: starts[index]) }.sorted { $0.date > $1.date }
+        return runs.enumerated().map { index, run in (fold(run, start: starts[index]), ends[index]) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
     private static func key(_ line: ActivityEntry) -> String? {
