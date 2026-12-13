@@ -17,14 +17,12 @@ struct ShowWhenPicker: View {
     var body: some View {
         Form {
             Section {
-                Picker("Device", selection: Binding(get: { when.device?.id }, set: pick)) {
-                    Text("Any time").tag(String?.none)
-                    if let id = when.device?.id, snapshot.device(id) == nil { Text("A device that is gone").tag(Optional(id)) }
-                    ForEach(devices) { device in
-                        Text([device.name, device.room].compactMap(\.self).joined(separator: " · ")).tag(Optional(device.id))
-                    }
+                NavigationLink {
+                    DevicePickerList(devices: devices, selection: when.device?.id, none: "Any time", pick: pick)
+                } label: {
+                    LabeledContent("Device", value: when.device.map { snapshot.device($0.id)?.name ?? "A device that is gone" } ?? "Any time")
                 }
-                .pickerStyle(.navigationLink)
+                .accessibilityIdentifier("show-when-device")
                 if let rule = when.device, let device = snapshot.device(rule.id) {
                     Picker("Is", selection: Binding(get: { rule.state }, set: { state in change { $0.device?.state = state; $0.device?.value = Self.measured(state) ? rule.value ?? 20 : nil } })) {
                         ForEach(TileConditions.states(device), id: \.self) { Text(TileConditions.words[$0] ?? $0).tag($0) }
