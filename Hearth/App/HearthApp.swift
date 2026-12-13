@@ -115,6 +115,7 @@ struct MainTabs: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
+        .environment(\.showHome, EnvironmentAction { _ in tab = .home })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
         .environment(\.homeEditing, $editing)
@@ -154,4 +155,5 @@ extension EnvironmentValues {
     @Entry var homeRoom: Binding<String?> = .constant(nil)
     @Entry var homeWelcoming: Binding<Bool> = .constant(false)
     @Entry var homeEditing: Binding<Bool> = .constant(false)
+    @Entry var showHome = EnvironmentAction<Void> { _ in }
 }
