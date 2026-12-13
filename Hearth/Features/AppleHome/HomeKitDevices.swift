@@ -1,5 +1,6 @@
 import HomeKit
 import Observation
+import UIKit
 
 /// The lights, switches, fans, locks, doors, coverings, thermostats and sensors in every Apple Home this device's Apple
 /// Account can see, as Hearth devices with ids `homekit:<accessory>:<service>`. Like `HomeKitCameras` it is per device
@@ -60,6 +61,17 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         hidden = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? [])
         super.init()
         if enabled { start() }
+        NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// HomeKit sends no changes while the app is in the background, so its cached values are stale on return.
+    @objc private func becameActive() {
+        for service in manager?.homes.flatMap(\.accessories).flatMap(\.services) ?? [] where Self.kinds.contains(service.serviceType) { read(service) }
+    }
+
+    /// Reads a device's state from the accessory itself, as when its tile appears.
+    func refresh(_ id: String) {
+        if let service = service(id) { read(service) }
     }
 
     func attach(_ store: HomeStore) {
@@ -87,28 +99,28 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         access = status.contains(.authorized) ? .allowed : status.contains(.restricted) ? .restricted : status.contains(.determined) ? .denied : .asking
     }
 
-    /// Listens to every characteristic a device is drawn from, then reads them all once, as HomeKit's cached values can be stale.
     private func reload() {
         guard let manager else { return }
         for home in manager.homes {
             home.delegate = self
             for accessory in home.accessories {
                 accessory.delegate = self
-                for service in accessory.services where Self.kinds.contains(service.serviceType) {
-                    for characteristic in service.characteristics {
-                        if characteristic.properties.contains(HMCharacteristicPropertySupportsEventNotification), !characteristic.isNotificationEnabled {
-                            characteristic.enableNotification(true) { _ in }
-                        }
-                        if characteristic.properties.contains(HMCharacteristicPropertyReadable) {
-                            characteristic.readValue { [weak self] _ in Task { @MainActor in self?.soon() } }
-                        }
-                    }
-                }
+                for service in accessory.services where Self.kinds.contains(service.serviceType) { read(service) }
             }
         }
         rebuild()
         loaded = true
         sweep()
+    }
+
+    /// Listens to every characteristic a device is drawn from and reads them, as HomeKit's cached values can be stale.
+    private func read(_ service: HMService) {
+        for characteristic in service.characteristics {
+            if characteristic.properties.contains(HMCharacteristicPropertySupportsEventNotification) { characteristic.enableNotification(true) { _ in } }
+            if characteristic.properties.contains(HMCharacteristicPropertyReadable) {
+                characteristic.readValue { [weak self] _ in Task { @MainActor in self?.soon() } }
+            }
+        }
     }
 
     /// Rebuilds once for a burst of reads and changes.
@@ -286,6 +298,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let writes = planned.compactMap { type, value in service.characteristic(type).map { ($0, value) } }
         guard !planned.isEmpty, writes.count == planned.count else { throw APIError(status: 400, message: "\(device.name) cannot do that through Apple Home.") }
         for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }
+        for characteristic in service.characteristics where characteristic.properties.contains(HMCharacteristicPropertyReadable) { try? await characteristic.readValue() }
         rebuild()
     }
 
