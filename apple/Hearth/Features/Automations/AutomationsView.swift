@@ -127,6 +127,10 @@ struct AutomationsView: View {
                             ListRow(title: item.name, detail: count == 1 ? "1 device" : "\(count) devices")
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Edit", systemImage: "pencil") { scene = SceneDraft(scene: item) }
+                            Button("Delete", systemImage: "trash", role: .destructive) { Haptics.tap(); act("deleteScene", [.string(item.id)]) }
+                        }
                         if item.id != scenes.last?.id { Divider().padding(.leading, Space.m) }
                     }
                 }
