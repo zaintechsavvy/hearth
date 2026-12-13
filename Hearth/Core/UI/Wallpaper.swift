@@ -17,7 +17,7 @@ struct Wallpaper: View {
     ]
 
     private static let lake = UIImage(named: "Lake")
-    private static let lakeBlur: CGFloat = 24
+    private static let lakeBlur: CGFloat = 15
 
     private var still: (top: Color, bottom: Color) {
         let dark = scheme == .dark
@@ -31,8 +31,10 @@ struct Wallpaper: View {
     var body: some View {
         ZStack {
             if background.wallpaper == "lake" {
-                BlurredImage(image: Self.lake, radius: max(Self.lakeBlur, blur))
-                    .overlay(Color.black.opacity(scheme == .dark ? 0.18 : 0))
+                let dark = scheme == .dark
+                BlurredImage(image: Self.lake, radius: max(Self.lakeBlur, blur), saturation: dark ? 0.72 : 0.85, brightness: dark ? -0.12 : -0.04)
+                    .overlay(Color(red: 0.04, green: 0.08, blue: 0.14).opacity(dark ? 0.38 : 0.14))
+                    .overlay(LakeShade(dark: dark))
             } else if background.wallpaper == "photo", let photo {
                 BlurredImage(image: photo, radius: max(background.photo?.blur ?? 0, blur))
                     .overlay((scheme == .dark ? Color.black : Color.white).opacity(background.photo?.dim ?? 0))
@@ -78,11 +80,38 @@ enum Backdrop {
     static let settingsBlur: CGFloat = 57
 }
 
+/// The Lake photo's cinematic grade: a navy wash deepening toward the bottom, and a soft vignette at the edges.
+private struct LakeShade: View {
+    let dark: Bool
+
+    var body: some View {
+        LinearGradient(stops: dark ? [
+            .init(color: Color(red: 0.06, green: 0.11, blue: 0.18).opacity(0.35), location: 0),
+            .init(color: Color(red: 0.07, green: 0.12, blue: 0.19).opacity(0.2), location: 0.35),
+            .init(color: Color(red: 0.04, green: 0.07, blue: 0.1).opacity(0.6), location: 0.72),
+            .init(color: Color(red: 0.02, green: 0.03, blue: 0.05).opacity(0.9), location: 1),
+        ] : [
+            .init(color: Color(red: 0.06, green: 0.11, blue: 0.18).opacity(0.25), location: 0),
+            .init(color: Color(red: 0.07, green: 0.12, blue: 0.19).opacity(0.08), location: 0.35),
+            .init(color: Color(red: 0.07, green: 0.12, blue: 0.19).opacity(0.12), location: 0.72),
+            .init(color: Color(red: 0.07, green: 0.12, blue: 0.19).opacity(0.2), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .overlay {
+            GeometryReader { proxy in
+                EllipticalGradient(colors: [.clear, Color.black.opacity(dark ? 0.35 : 0.12)], center: .center, startRadiusFraction: 0.45, endRadiusFraction: 0.85)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+        }
+    }
+}
+
 /// A photo filling its space, blurred once into a bitmap the size of that space rather than by a live filter, which the
 /// glass over it would make the GPU redo every frame the page scrolls.
 private struct BlurredImage: View {
     let image: UIImage?
     let radius: Double
+    var saturation = 1.0
+    var brightness = 0.0
     @State private var size = CGSize.zero
     @State private var blurred: UIImage?
 
@@ -97,9 +126,9 @@ private struct BlurredImage: View {
             }
             .clipped()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .task(id: [size.width, size.height, radius, Double(image.map { ObjectIdentifier($0).hashValue } ?? 0)]) {
+            .task(id: [size.width, size.height, radius, saturation, brightness, Double(image.map { ObjectIdentifier($0).hashValue } ?? 0)]) {
                 guard radius > 0, let image, size.width > 0, size.height > 0 else { return }
-                blurred = Self.blur(image, radius: radius, filling: size)
+                blurred = Self.blur(image, radius: radius, saturation: saturation, brightness: brightness, filling: size)
             }
     }
 
@@ -107,8 +136,8 @@ private struct BlurredImage: View {
     private static var cache: [String: UIImage] = [:]
 
     /// Drawn at one pixel a point, which is plenty once blurred, so the radius in pixels is the radius in points.
-    private static func blur(_ image: UIImage, radius: Double, filling size: CGSize) -> UIImage? {
-        let key = "\(ObjectIdentifier(image).hashValue) \(radius) \(Int(size.width))x\(Int(size.height))"
+    private static func blur(_ image: UIImage, radius: Double, saturation: Double, brightness: Double, filling size: CGSize) -> UIImage? {
+        let key = "\(ObjectIdentifier(image).hashValue) \(radius) \(saturation) \(brightness) \(Int(size.width))x\(Int(size.height))"
         if let cached = cache[key] { return cached }
         let scale = max(size.width / image.size.width, size.height / image.size.height)
         let format = UIGraphicsImageRendererFormat()
@@ -116,7 +145,9 @@ private struct BlurredImage: View {
         let drawn = UIGraphicsImageRenderer(size: CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded()), format: format)
             .image { _ in image.draw(in: CGRect(origin: .zero, size: CGSize(width: image.size.width * scale, height: image.size.height * scale))) }
         guard let input = CIImage(image: drawn) else { return nil }
-        let output = input.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: input.extent)
+        let output = input.clampedToExtent().applyingGaussianBlur(sigma: radius)
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: saturation, kCIInputBrightnessKey: brightness])
+            .cropped(to: input.extent)
         guard let cgImage = context.createCGImage(output, from: input.extent) else { return nil }
         let result = UIImage(cgImage: cgImage)
         if cache.count > 8 { cache.removeAll() }
@@ -152,7 +183,7 @@ struct PageHeader<Accessory: View>: View {
     }
 
     @ViewBuilder private var lede: some View {
-        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText()).lineLimit(1) }
+        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.primary.opacity(0.75)).contentTransition(.numericText()).lineLimit(1) }
     }
 }
 

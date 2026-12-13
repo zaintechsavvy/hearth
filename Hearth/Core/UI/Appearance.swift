@@ -31,7 +31,7 @@ enum TileStyle: String, CaseIterable, Identifiable {
     static let opacityKey = "tileOpacity"
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
-    var opacity: Double { self == .solid ? 1 : self == .clear ? 0.3 : 0.55 }
+    var opacity: Double { self == .solid ? 1 : self == .clear ? 0.3 : 0.8 }
 
     /// The chosen opacity, or the style's own while none is.
     func shown(_ chosen: Double) -> Double { chosen > 0 ? chosen : opacity }
