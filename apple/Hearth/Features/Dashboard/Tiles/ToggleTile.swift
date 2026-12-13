@@ -114,6 +114,7 @@ struct ToggleTile: View {
                         .contentTransition(.numericText(value: level))
                     Spacer()
                     symbol(22, ink: ink)
+                        .padding(.bottom, 6)
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                 }
                 .foregroundStyle(ink.primary)
@@ -124,7 +125,7 @@ struct ToggleTile: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading) {
                     HStack(alignment: .top) {
-                        badge
+                        symbol(26)
                         Spacer(minLength: 0)
                         swatch
                     }
