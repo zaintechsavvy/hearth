@@ -30,7 +30,6 @@ private struct WallMode: ViewModifier {
                         .opacity(shown ? 1 : 0)
                         .animation(shown ? WallMotion.clock : WallMotion.clockOut, value: shown)
                         .allowsHitTesting(shown)
-                        .accessibilityHidden(!shown)
                 }
             }
             .overlay {
