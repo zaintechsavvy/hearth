@@ -65,10 +65,10 @@ struct CameraChip: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Circle()
-                .fill(dot)
-                .frame(width: 8, height: 8)
-                .phaseAnimator([1, 0.45]) { $0.opacity(feed.status == .live && !reduceMotion ? $1 : 1) } animation: { _ in .easeInOut(duration: 1.2) }
+            Image(systemName: "circle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(dot)
+                .symbolEffect(.pulse, options: .repeat(.continuous), isActive: feed.status == .live && !reduceMotion)
             Text(feed.source.name).fontWeight(.medium).lineLimit(1)
             Text(badge).foregroundStyle(.secondary).lineLimit(1).fixedSize().contentTransition(.opacity)
         }
