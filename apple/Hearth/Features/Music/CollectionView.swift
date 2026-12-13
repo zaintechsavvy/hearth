@@ -99,7 +99,7 @@ struct CollectionView: View {
 
     private var byline: String {
         var parts = [item.subtitle].compactMap(\.self)
-        if !tracks.isEmpty {
+        if !tracks.isEmpty, item.kind != "artist" {
             parts.append(tracks.count == 1 ? "1 song" : "\(tracks.count) songs")
             let minutes = Int((tracks.compactMap(\.duration).reduce(0, +) / 60).rounded())
             if minutes > 0 { parts.append(minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min") }
@@ -131,12 +131,23 @@ struct CollectionView: View {
             if page.items.isEmpty {
                 LibraryNote(title: "Nothing in here yet", text: page.note, symbol: item.symbol)
             }
-            if !cards.isEmpty {
-                CardGrid(items: cards, zoom: zoom, onPlay: onPlay)
-            }
-            if !tracks.isEmpty {
-                Tracks(items: tracks, player: player, numbered: true, art: item.kind != "album", onPlay: onPlay)
-                    .transition(.opacity)
+            if item.kind == "artist" {
+                if !tracks.isEmpty {
+                    SectionHeader(title: "Popular")
+                    Tracks(items: tracks, player: player, numbered: true, onPlay: onPlay).transition(.opacity)
+                }
+                if !cards.isEmpty {
+                    SectionHeader(title: "Albums")
+                    CardGrid(items: cards, zoom: zoom, onPlay: onPlay)
+                }
+            } else {
+                if !cards.isEmpty {
+                    CardGrid(items: cards, zoom: zoom, onPlay: onPlay)
+                }
+                if !tracks.isEmpty {
+                    Tracks(items: tracks, player: player, numbered: true, art: item.kind != "album", onPlay: onPlay)
+                        .transition(.opacity)
+                }
             }
         } else if let error {
             LibraryNote(title: "That did not open", text: error, symbol: "exclamationmark.triangle") {
