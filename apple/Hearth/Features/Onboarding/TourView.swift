@@ -11,6 +11,7 @@ struct TourView: View {
     @State private var lock = ScrollLock()
     @State private var sheet: HomeSheet?
     @State private var expanded: HomeSheet?
+    @State private var landscape = false
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -29,6 +30,7 @@ struct TourView: View {
     }
 
     private var last: Bool { page == Self.pages.count - 1 }
+    private var regular: Bool { sizeClass == .regular }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,11 +43,11 @@ struct TourView: View {
                     .disabled(last)
                     .accessibilityIdentifier("tourSkip")
             }
-            .frame(height: 44)
-            .padding(.horizontal, Space.l)
+            .frame(height: regular ? 52 : 44)
+            .padding(.horizontal, regular ? Space.xl : Space.l)
             TabView(selection: $page) {
                 ForEach(Self.pages.indices, id: \.self) { index in
-                    TourPage(index: index, title: Self.pages[index].title, line: Self.pages[index].line, shown: page == index).tag(index)
+                    TourPage(index: index, title: Self.pages[index].title, line: Self.pages[index].line, shown: page == index, sideBySide: regular && landscape).tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -68,9 +70,10 @@ struct TourView: View {
                 .accessibilityIdentifier("tourContinue")
             }
             .padding(.horizontal, Space.l)
-            .padding(.bottom, Space.l)
+            .padding(.bottom, regular ? Space.xl : Space.l)
             .animation(Motion.snappy, value: page)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
         .haptic(.impact(weight: .light), trigger: page)
         .environment(home)
         .environment(music)
@@ -107,28 +110,47 @@ private struct TourPage: View {
     let title: String
     let line: String
     let shown: Bool
+    let sideBySide: Bool
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        VStack(spacing: Space.xl) {
-            Spacer(minLength: Space.m)
-            Group {
-                switch index {
-                case 0: TourTiles()
-                case 1: TourHold()
-                default: TourWall(shown: shown)
+        let regular = sizeClass == .regular
+        Group {
+            if sideBySide {
+                HStack(spacing: 72) {
+                    art.frame(maxWidth: 560, maxHeight: 480)
+                    caption(regular: true, alignment: .leading).frame(maxWidth: 380, alignment: .leading)
+                }
+                .frame(maxWidth: 1040)
+            } else {
+                VStack(spacing: regular ? Space.xxl : Space.xl) {
+                    Spacer(minLength: Space.m)
+                    art.frame(maxWidth: regular ? 600 : 360, maxHeight: regular ? 520 : 340)
+                    caption(regular: regular, alignment: .center).frame(maxWidth: regular ? 560 : 400)
+                    Spacer(minLength: Space.m)
                 }
             }
-            .frame(maxWidth: 360, maxHeight: 340)
-            .accessibilityHidden(true)
-            VStack(spacing: Space.xs) {
-                Text(title).font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
-                Text(line).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 400)
-            Spacer(minLength: Space.m)
         }
-        .padding(.horizontal, Space.xl)
+        .padding(.horizontal, regular ? Space.xxl : Space.xl)
+    }
+
+    private var art: some View {
+        Group {
+            switch index {
+            case 0: TourTiles()
+            case 1: TourHold()
+            default: TourWall(shown: shown)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func caption(regular: Bool, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: regular ? Space.s : Space.xs) {
+            Text(title).font(regular ? .largeTitle.weight(.medium) : .title.weight(.medium)).accessibilityAddTraits(.isHeader)
+            Text(line).font(regular ? .title3 : .body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(alignment == .leading ? .leading : .center)
     }
 }
 
@@ -146,11 +168,18 @@ struct OnboardingBackdrop: View {
 }
 
 extension View {
-    /// The onboarding's one prominent button: ink on a capsule, in the label colour.
-    func onboardingButton() -> some View {
-        font(.body.weight(.semibold))
+    /// The onboarding's one prominent button: ink on a capsule, in the label colour, taller with larger type on iPad.
+    func onboardingButton() -> some View { modifier(OnboardingButton()) }
+}
+
+private struct OnboardingButton: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .font(sizeClass == .regular ? .title3.weight(.semibold) : .body.weight(.semibold))
             .foregroundStyle(Color(uiColor: .systemBackground))
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: sizeClass == .regular ? 60 : 52)
             .background(Capsule().fill(Color(uiColor: .label)))
             .contentShape(.capsule)
     }
