@@ -324,23 +324,6 @@ enum Placement {
         return next
     }
 
-    /// The first row of each page `rows` rows tall, breaking only between rows no tile spans, so a page never cuts a tile.
-    static func pages(_ cells: [String: Cell], spans: [String: TileSize], rows: Int) -> [Int] {
-        let height = { (id: String) in spans[id]?.rows ?? 1 }
-        let end = cells.map { $0.value.row + height($0.key) }.max() ?? 0
-        func clean(_ row: Int) -> Bool { !cells.contains { $0.value.row < row && row < $0.value.row + height($0.key) } }
-        var starts = [0]
-        while let start = starts.last, start + rows < end {
-            starts.append((start + 1...start + rows).reversed().first(where: clean) ?? (start + rows...end).first(where: clean) ?? end)
-        }
-        return starts
-    }
-
-    /// The first row of `page`: past the last of `starts`, a page of `rows` rows after the one before.
-    static func start(_ page: Int, of starts: [Int], rows: Int) -> Int {
-        page < starts.count ? starts[page] : (starts.last ?? 0) + (page - starts.count + 1) * rows
-    }
-
     /// Ports `collapse`: the cells without the `hidden` tiles. In reading order, each tile left moves up its column, then
     /// left along its row, into cells a hidden or moved tile gave up, and a row left empty closes. A gap left on purpose stays.
     static func collapse(_ cells: [String: Cell], spans: [String: TileSize], columns: Int, hidden: Set<String>) -> [String: Cell] {

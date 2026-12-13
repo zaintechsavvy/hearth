@@ -32,7 +32,7 @@ struct Wallpaper: View {
         ZStack {
             if background.wallpaper == "lake" {
                 BlurredImage(image: Self.lake, radius: max(Self.lakeBlur, blur))
-                    .overlay(Color.black.opacity(scheme == .dark ? 0.3 : 0))
+                    .overlay(Color.black.opacity(scheme == .dark ? 0.18 : 0))
             } else if background.wallpaper == "photo", let photo {
                 BlurredImage(image: photo, radius: max(background.photo?.blur ?? 0, blur))
                     .overlay((scheme == .dark ? Color.black : Color.white).opacity(background.photo?.dim ?? 0))

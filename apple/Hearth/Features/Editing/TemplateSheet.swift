@@ -26,7 +26,7 @@ struct TemplateSheet: View {
                 do { templates = try await editor.store.templates() } catch { self.error = error.localizedDescription }
             }
         }
-        .presentationSizing(.page)
+        .presentationSizing(.form)
     }
 
     private var choices: some View {
