@@ -58,7 +58,7 @@ struct HomeView: View {
                         if wall.settings.enabled {
                             WallHeader(title: title, subtitle: subtitle, safeTop: safeTop) { HeaderStatus() }
                         } else {
-                            PageHeader(title: title, subtitle: subtitle) { HeaderStatus() }
+                            HomeHeader(title: title, subtitle: subtitle) { HeaderStatus() }
                         }
                     }
                     if welcoming, store.snapshot != nil {
@@ -315,25 +315,37 @@ struct HomeView: View {
                         }
                     } label: {
                         HStack(spacing: Space.xxs) {
-                            Text(page?.name ?? "Pages").font(.body.weight(.medium))
-                            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(page?.name ?? "Pages").font(.subheadline.weight(.medium))
+                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                         }
-                        .padding(.horizontal, Space.xxs)
+                        .padding(.horizontal, Space.s)
+                        .frame(height: 32)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .onBackground()
                     }
                     .accessibilityLabel("Page: \(page?.name ?? "")")
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 if editor != nil {
                     Button("Done") { finishEditing() }
                         .fontWeight(.semibold)
                 } else {
-                    Menu("Home options", systemImage: "ellipsis.circle") {
+                    Menu {
                         Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
                         Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 32, height: 32)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .onBackground()
                     }
+                    .accessibilityLabel("Home options")
                 }
             }
+            .sharedBackgroundVisibility(editor == nil ? .hidden : .automatic)
         }
     }
 
