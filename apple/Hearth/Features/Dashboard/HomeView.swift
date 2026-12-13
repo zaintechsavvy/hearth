@@ -71,7 +71,7 @@ struct HomeView: View {
                                 EditActions(editor: editor, done: wall.settings.enabled ? { finishEditing() } : nil)
                                 PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
                             } else if snapshot.rooms.count > 1, !wall.settings.enabled {
-                                RoomBar(rooms: snapshot.rooms, selection: chosenRoom).onBackground()
+                                RoomBar(rooms: snapshot.rooms, selection: chosenRoom, inset: padding).onBackground()
                             }
                         }
                         .transition(.opacity.animation(Motion.fade))
@@ -374,35 +374,49 @@ private struct ScrollPositioned: ViewModifier {
     func body(content: Content) -> some View { content.scrollPosition($scroll.position) }
 }
 
-/// Rooms as a scrolling row of glass tabs, one tap away, as on the web dashboard.
+/// Rooms as a scrolling row of glass tabs, one tap away, as on the web dashboard. The row runs to the screen's edges, starts on
+/// the grid's margin, and fades out at the trailing edge.
 struct RoomBar: View {
     let rooms: [String]
     @Binding var selection: String?
+    var inset: CGFloat = 0
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
+            GlassEffectContainer(spacing: Space.xs) {
+                HStack(spacing: Space.xs) {
                     chip("All", nil)
                     ForEach(rooms, id: \.self) { chip($0, $0) }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Space.xxs)
             }
         }
-        .scrollClipDisabled()
+        .contentMargins(.horizontal, inset, for: .scrollContent)
+        .mask {
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Space.xl)
+            }
+        }
+        .padding(.horizontal, -inset)
     }
 
-    @ViewBuilder private func chip(_ title: String, _ value: String?) -> some View {
-        let button = Button(title) {
+    private func chip(_ title: String, _ value: String?) -> some View {
+        let selected = selection == value
+        return Button {
             Haptics.tick()
             withAnimation(Tiles.spring) { selection = value }
+        } label: {
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
+                .padding(.horizontal, Space.s)
+                .frame(height: 30)
+                .glassEffect(selected ? .regular.tint(Color.primary.opacity(0.88)).interactive() : .regular.tint(Color.primary.opacity(0.04)).interactive(), in: .capsule)
+                .contentShape(.capsule)
         }
-        .font(.subheadline.weight(.medium))
-        if selection == value {
-            button.buttonStyle(.glassProminent).tint(Color(uiColor: .label)).foregroundStyle(Color(uiColor: .systemBackground))
-        } else {
-            button.buttonStyle(.glass)
-        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
