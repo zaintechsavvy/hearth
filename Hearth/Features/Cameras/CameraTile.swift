@@ -3,8 +3,9 @@ import SwiftUI
 /// A camera on the dashboard: live or the latest still, with only its name and state on it. It starts streaming the first
 /// time it comes on screen and stays live while Home is showing in the foreground and a wall tablet is awake, showing a
 /// fresh still while live comes back, and a camera kept on stills keeps to its stills until tapped. One taking a still
-/// when the screen wakes takes it as Home appears, the app comes back to the front and a wall tablet wakes from resting. A tap opens it full screen, playing a camera on stills live; its sheet, with saving a
-/// snapshot, opens from its controls.
+/// when the screen wakes takes it as Home appears, the app comes back to the front and a wall tablet wakes from resting.
+/// A tap plays a camera on stills live in the tile for two minutes, until its stop button or until it scrolls away, and
+/// opens any other camera full screen; its sheet, with saving a snapshot and full screen, opens on a long press.
 struct CameraTile: View {
     let tile: Tile
     let source: CameraSource?
@@ -63,9 +64,13 @@ private struct CameraTileContent: View {
             .matchedTransitionSource(id: CameraFullScreen.zoomID, in: zoom)
             .tileSurface(.rest)
             .tileGesture(onTap: tap, onHold: { open(tile.id) })
+            .overlay(alignment: .topTrailing) {
+                if feed.stills != nil, feed.watching {
+                    CameraButton(label: "Back to snapshots", symbol: "stop.fill") { feed.settle() }.padding(10)
+                }
+            }
             .onScrollVisibilityChange(threshold: 0.2) { shown in
-                guard shown else { return }
-                started = true
+                if shown { started = true } else if !fullScreen { feed.settle() }
             }
             .task(id: "\(feed.attempt)|\(running)") {
                 if running { await feed.run() }
@@ -81,15 +86,17 @@ private struct CameraTileContent: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(feed.source.name)
-            .accessibilityAction(named: "Show full screen") { tap() }
+            .accessibilityAction(named: "Show full screen") {
+                feed.watch()
+                fullScreen = true
+            }
     }
 
     private var running: Bool { (started && phase != .background && wall?.resting != true) || fullScreen || feed.pictureInPicture }
 
     private func tap() {
         Haptics.tap()
-        feed.watch()
-        fullScreen = true
+        if feed.stills != nil, !feed.watching { feed.watch() } else { fullScreen = true }
     }
 }
 
