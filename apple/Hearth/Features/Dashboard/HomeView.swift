@@ -28,6 +28,8 @@ struct HomeView: View {
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var safeTop: CGFloat = 0
+    @State private var columnLeading: CGFloat = 0
+    @State private var pageMenuLeading: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     @State private var scroll = DashboardScroll()
@@ -103,6 +105,7 @@ struct HomeView: View {
                 .animation(Motion.gentle, value: store.snapshot == nil)
                 .animation(Tiles.spring, value: shownRoom)
                 .frame(width: max(0, gridWidth))
+                .background(alignment: .leading) { WindowLeading { columnLeading = $0 } }
                 .padding(.bottom, wall.settings.enabled ? WallCorner.inset : AskHearthButton.clearance + Space.l)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
                 .background {
@@ -322,6 +325,10 @@ struct HomeView: View {
                         .frame(height: 32)
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .onBackground()
+                        .background(alignment: .leading) {
+                            WindowLeading { pageMenuLeading = $0 }
+                        }
+                        .offset(x: columnLeading - pageMenuLeading)
                     }
                     .accessibilityLabel("Page: \(page?.name ?? "")")
                 }
@@ -366,6 +373,36 @@ struct HomeView: View {
 private final class DashboardScroll {
     var position = ScrollPosition(idType: String.self)
     @ObservationIgnored var y: CGFloat = 0
+}
+
+/// Where a view's leading edge sits in its window, which lines up views in different hosts, such as a toolbar item and the page.
+private struct WindowLeading: UIViewRepresentable {
+    let changed: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> Probe { Probe(changed) }
+    func updateUIView(_ view: Probe, context: Context) { view.changed = changed }
+
+    final class Probe: UIView {
+        var changed: (CGFloat) -> Void
+        private var reported: CGFloat?
+
+        init(_ changed: @escaping (CGFloat) -> Void) {
+            self.changed = changed
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard window != nil else { return }
+            let x = convert(CGPoint.zero, to: nil).x
+            guard x != reported else { return }
+            reported = x
+            Task { @MainActor in changed(x) }
+        }
+    }
 }
 
 private struct ScrollPositioned: ViewModifier {
