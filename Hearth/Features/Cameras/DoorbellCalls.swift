@@ -80,39 +80,25 @@ final class DoorbellCalls {
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert
         window.overrideUserInterfaceStyle = .dark
+        let root = UIViewController()
+        root.view.backgroundColor = .clear
+        window.rootViewController = root
         let host = UIHostingController(rootView: DoorbellCallView(calls: self).environment(store))
         host.view.backgroundColor = .clear
-        window.rootViewController = host
-        window.alpha = 0
-        host.view.transform = Self.away
+        host.modalPresentationStyle = .overFullScreen
         window.makeKeyAndVisible()
-        Self.calmly {
-            window.alpha = 1
-            host.view.transform = .identity
-        }
+        root.present(host, animated: true)
         self.window = window
     }
 
     func dismiss() {
         guard let window else { return call = nil }
         self.window = nil
-        Self.calmly {
-            window.alpha = 0
-            window.rootViewController?.view.transform = Self.away
-        } completion: {
+        window.rootViewController?.dismiss(animated: true) {
             window.isHidden = true
             window.windowScene?.windows.first { $0 !== window && !$0.isHidden }?.makeKey()
             if self.window == nil { self.call = nil }
         }
-    }
-
-    /// Where the takeover rests before it arrives and after it leaves: a little lower, or in place with Reduce Motion.
-    private static var away: CGAffineTransform {
-        UIAccessibility.isReduceMotionEnabled ? .identity : CGAffineTransform(translationX: 0, y: 28).scaledBy(x: 0.98, y: 0.98)
-    }
-
-    private static func calmly(_ change: @escaping () -> Void, completion: (() -> Void)? = nil) {
-        UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: change) { _ in completion?() }
     }
 }
 
