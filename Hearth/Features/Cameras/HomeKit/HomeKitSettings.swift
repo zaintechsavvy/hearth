@@ -14,18 +14,18 @@ struct HomeKitSettings: View {
                 .accessibilityIdentifier("homeKitToggle")
             Toggle("Apple Home devices", isOn: $devices.enabled.animation(.smooth))
                 .accessibilityIdentifier("homeKitDevicesToggle")
-            status
             found
+            status
             ForEach(cameras.cameras) { camera in
                 Label { TwoLine(title: camera.name, detail: detail(camera)) } icon: { Image(systemName: "video") }
             }
         } header: {
             GlassHeader("Apple Home")
         } footer: {
-            GlassFooter("Cameras from the Home app, streamed by your home hub straight to this device, and its lights, plugs, locks and sensors, controlled from here through Apple Home. Each iPhone or iPad sees the homes of its own Apple Account.")
+            GlassFooter("Cameras from the Home app, streamed by your home hub straight to this device, and its lights, plugs, locks and sensors, controlled from here through Apple Home. Activity, automations and the web don't see them. Each iPhone or iPad sees the homes of its own Apple Account.")
         }
         .animation(.smooth, value: access)
-        .animation(.smooth, value: devices.devices.count)
+        .animation(.smooth, value: devices.choices.isEmpty)
         .animation(.smooth, value: cameras.cameras.map(\.id))
     }
 
@@ -59,12 +59,13 @@ struct HomeKitSettings: View {
         if devices.enabled, devices.access == .allowed {
             if !devices.loaded {
                 Waiting(title: "Looking for devices")
-            } else if devices.devices.isEmpty {
+            } else if devices.choices.isEmpty {
                 TwoLine(title: "No Apple Home devices", detail: "Lights, plugs, locks and sensors you add in the Home app show up here.")
             } else {
-                Label {
-                    TwoLine(title: "\(devices.devices.count) Apple Home \(devices.devices.count == 1 ? "device" : "devices")", detail: "Ready to put on a page. Activity, automations and the web don't see them.")
-                } icon: { Image(systemName: "house") }
+                NavigationLink { HomeKitDeviceChooser() } label: {
+                    LabeledContent("Choose Devices", value: "\(devices.devices.count) of \(devices.choices.count)")
+                }
+                .accessibilityIdentifier("homeKitChooseDevices")
             }
         }
     }
