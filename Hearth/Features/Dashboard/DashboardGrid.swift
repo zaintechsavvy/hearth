@@ -170,6 +170,8 @@ struct TileView: View, Equatable {
             case .mediaPlayer(let player): MusicTile(tile: tile, player: player)
             case .other, .person, .vacuum, .alarm, .todo: PlaceholderTile(tile: tile, device: device)
             }
+        } else if HomeKitDevices.id(tile.link) != nil {
+            HomeKitDeviceAwayTile(tile: tile)
         } else {
             PlaceholderTile(tile: tile, device: nil)
         }
