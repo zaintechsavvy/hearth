@@ -219,6 +219,7 @@ final class CameraFeed {
         player.isMuted = !listening
         player.preventsDisplaySleepDuringVideoPlayback = keepsAwake
         self.player = player
+        DisplayHolds.track(player)
         player.play()
 
         let started = ContinuousClock.now

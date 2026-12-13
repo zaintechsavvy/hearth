@@ -154,6 +154,7 @@ private struct HomeKitPicture: UIViewRepresentable {
         let view = HMCameraView()
         view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
+        DisplayHolds.track(view)
         return view
     }
 
