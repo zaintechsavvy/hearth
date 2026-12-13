@@ -308,7 +308,7 @@ struct HomeView: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Done and Edit share one item, so the bar swaps its label rather than its glass.
+    /// Done and the Home menu share one item, so the bar swaps its label rather than its glass.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if store.snapshot != nil {
             if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
@@ -332,7 +332,10 @@ struct HomeView: View {
                     Button("Done") { finishEditing() }
                         .fontWeight(.semibold)
                 } else {
-                    Button("Edit") { startEditing() }
+                    Menu("Home options", systemImage: "ellipsis.circle") {
+                        Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
+                        Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
+                    }
                 }
             }
         }

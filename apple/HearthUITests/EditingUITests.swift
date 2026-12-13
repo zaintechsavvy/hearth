@@ -94,11 +94,11 @@ final class EditingUITests: XCTestCase {
         edit()
         snap("editing")
         done.tap()
-        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
         tile("tile-dining").press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 6, dy: tile("tile-dining").frame.midY)).tap()
-        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
     }
 
     func testDragSidewaysDimsALight() {
