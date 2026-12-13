@@ -83,9 +83,16 @@ struct WallSettingsView: View {
             SegmentedChoice(options: WallSettings.RestOn.allCases.map { ($0, $0.title) }, selection: settings.restOn)
             SettingsSlider(title: "Rest after", value: value.idleMinutes == 0 ? "Never" : "\(Int(value.idleMinutes)) min", amount: settings.idleMinutes, range: 0...30)
             Button("Rest the screen now") {
-                dismiss()
-                showHome(())
                 wall.rest()
+                Task {
+                    try? await Task.sleep(for: .seconds(WallMotion.dark))
+                    var quiet = Transaction()
+                    quiet.disablesAnimations = true
+                    withTransaction(quiet) {
+                        dismiss()
+                        showHome(())
+                    }
+                }
             }.buttonStyle(.settings())
         }
     }
