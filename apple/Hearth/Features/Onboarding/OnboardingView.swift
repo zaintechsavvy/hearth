@@ -75,19 +75,23 @@ private struct BackgroundStep: View {
 private struct WelcomeStep: View {
     let signIn: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @ScaledMetric(relativeTo: .largeTitle) private var hero = 56.0
     @State private var shown = false
+
+    private var regular: Bool { sizeClass == .regular }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: Space.xxl)
-            VStack(spacing: Space.m) {
+            VStack(spacing: regular ? Space.l : Space.m) {
                 HearthMark()
-                    .stroke(.primary, style: StrokeStyle(lineWidth: 5.5, lineJoin: .round))
-                    .frame(width: 50, height: 52)
+                    .stroke(.primary, style: StrokeStyle(lineWidth: regular ? 8 : 5.5, lineJoin: .round))
+                    .frame(width: regular ? 72 : 50, height: regular ? 75 : 52)
                     .accessibilityHidden(true)
-                VStack(spacing: Space.xs) {
-                    Text("Hearth").font(.largeTitle.weight(.medium)).accessibilityAddTraits(.isHeader)
-                    Text("Your home, calm and at hand").font(.title3).foregroundStyle(.secondary)
+                VStack(spacing: regular ? Space.s : Space.xs) {
+                    Text("Hearth").font(regular ? .system(size: hero, weight: .medium) : .largeTitle.weight(.medium)).accessibilityAddTraits(.isHeader)
+                    Text("Your home, calm and at hand").font(regular ? .title2 : .title3).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
             }
@@ -104,7 +108,7 @@ private struct WelcomeStep: View {
                 }
                 VStack(spacing: Space.xs) {
                     Button { Haptics.tap(); app.startDemo() } label: {
-                        Text("Try the demo home").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52)
+                        Text("Try the demo home").font(regular ? .title3.weight(.semibold) : .body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: regular ? 60 : 52)
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.capsule)
@@ -117,13 +121,13 @@ private struct WelcomeStep: View {
             .opacity(shown ? 1 : 0)
         }
         .padding(.horizontal, Space.l)
-        .padding(.bottom, Space.l)
+        .padding(.bottom, regular ? Space.xl : Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onBackground()
         .onAppear { withAnimation(.smooth(duration: 0.7)) { shown = true } }
     }
 
     private func caption(_ text: String) -> some View {
-        Text(text).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).accessibilityHidden(true)
+        Text(text).font(regular ? .subheadline : .footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).accessibilityHidden(true)
     }
 }
