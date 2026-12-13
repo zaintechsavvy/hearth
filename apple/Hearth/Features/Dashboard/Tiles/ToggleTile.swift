@@ -33,12 +33,14 @@ struct ToggleTile: View {
 
     private var fill: Double? {
         let sliding = tile.size == TileSize(1, 2) && adjustable
-        let small = tile.size == TileSize(1, 1) && adjustable && device.kind == "light"
+        let small = (tile.size == TileSize(1, 1) || wide) && adjustable && device.kind == "light"
         return sliding || small ? level / 100 : nil
     }
 
+    private var wide: Bool { tile.size.rows == 1 && tile.size.columns >= 2 }
+
     private var room: String? { tile.options.flag("hideRoom") ? nil : device.room }
-    private var status: String? { tile.options.flag("hideStatus") ? nil : adjustable && on ? "\(Int(level))%" : device.state.text }
+    private var status: String? { draft.map { "\(Int($0))%" } ?? (tile.options.flag("hideStatus") ? nil : adjustable && on ? "\(Int(level))%" : device.state.text) }
     private var meta: String { error ?? [room, status].compactMap(\.self).joined(separator: " · ") }
 
     private var colored: Bool {
@@ -68,7 +70,7 @@ struct ToggleTile: View {
     var body: some View {
         content
             .animation(Motion.snappy, value: on)
-            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill, reserve: reserve)
+            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill, across: wide, reserve: reserve)
             .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { if tile.size != TileSize(2, 2) || !adjustable { swatch.padding(12) } }
             .opacity(device.available ? 1 : 0.55)
             .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction, track: track)
@@ -89,7 +91,7 @@ struct ToggleTile: View {
                     Text(tile.label ?? device.name)
                         .font(.system(size: 12, weight: .semibold))
                         .wordLines(tile.label ?? device.name, 2)
-                    if !tile.options.flag("hideStatus") {
+                    if !tile.options.flag("hideStatus") || draft != nil {
                         Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
                             .font(.system(size: 11))
                             .foregroundStyle(error == nil ? tone.secondary : .red)
