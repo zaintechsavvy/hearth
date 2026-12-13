@@ -7,6 +7,7 @@ struct ToggleTile: View {
     let device: Device
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft: Double?
     @State private var error: String?
 
@@ -15,6 +16,8 @@ struct ToggleTile: View {
     private var level: Double { draft ?? device.level }
     private var on: Bool { draft.map { $0 > 0 } ?? device.isOn }
     private var adjustable: Bool { device.hasLevel && device.available }
+    private var spinning: Bool { device.kind == "fan" && on && device.available && !reduceMotion }
+    private var spin: SymbolEffectOptions { .repeat(.continuous).speed(device.hasLevel ? 0.5 + level / 100 : 1) }
 
     private var tint: Color {
         if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
@@ -30,12 +33,14 @@ struct ToggleTile: View {
 
     private var fill: Double? {
         let sliding = tile.size == TileSize(1, 2) && adjustable
-        let small = tile.size == TileSize(1, 1) && adjustable && device.kind == "light"
+        let small = (tile.size == TileSize(1, 1) || wide) && adjustable && device.kind == "light"
         return sliding || small ? level / 100 : nil
     }
 
+    private var wide: Bool { tile.size.rows == 1 && tile.size.columns >= 2 }
+
     private var room: String? { tile.options.flag("hideRoom") ? nil : device.room }
-    private var status: String? { tile.options.flag("hideStatus") ? nil : adjustable && on ? "\(Int(level))%" : device.state.text }
+    private var status: String? { draft.map { "\(Int($0))%" } ?? (tile.options.flag("hideStatus") ? nil : adjustable && on ? "\(Int(level))%" : device.state.text) }
     private var meta: String { error ?? [room, status].compactMap(\.self).joined(separator: " · ") }
 
     private var colored: Bool {
@@ -65,7 +70,7 @@ struct ToggleTile: View {
     var body: some View {
         content
             .animation(Motion.snappy, value: on)
-            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill, reserve: reserve)
+            .tileSurface(tone, fill: tile.size == TileSize(2, 2) ? nil : fill, across: wide, reserve: reserve)
             .overlay(alignment: tile.size.rows == 1 ? .trailing : .topTrailing) { if tile.size != TileSize(2, 2) || !adjustable { swatch.padding(12) } }
             .opacity(device.available ? 1 : 0.55)
             .tileGesture(onTap: toggle, onHold: { open(tile.id) }, level: device.level, draft: $draft, onLevel: levelAction, track: track)
@@ -86,7 +91,7 @@ struct ToggleTile: View {
                     Text(tile.label ?? device.name)
                         .font(.system(size: 12, weight: .semibold))
                         .wordLines(tile.label ?? device.name, 2)
-                    if !tile.options.flag("hideStatus") {
+                    if !tile.options.flag("hideStatus") || draft != nil {
                         Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
                             .font(.system(size: 11))
                             .foregroundStyle(error == nil ? tone.secondary : .red)
@@ -116,6 +121,7 @@ struct ToggleTile: View {
                 VStack(alignment: .leading) {
                     HStack(alignment: .top) {
                         TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+                            .symbolEffect(.rotate, options: spin, isActive: spinning)
                         Spacer(minLength: 0)
                         swatch
                     }
@@ -133,6 +139,7 @@ struct ToggleTile: View {
         default:
             HStack(spacing: 12) {
                 TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+                    .symbolEffect(.rotate, options: spin, isActive: spinning)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                     if let error {
@@ -179,6 +186,7 @@ struct ToggleTile: View {
             .font(.system(size: size, weight: .regular))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
     private func toggle() {

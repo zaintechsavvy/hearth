@@ -40,8 +40,14 @@ struct ActivityView: View {
                     }
                     filters.onBackground()
                     if let error, entries.isEmpty {
-                        ContentUnavailableView("Activity is unavailable", systemImage: "clock.badge.exclamationmark", description: Text(error))
-                            .padding(.top, Space.xxl)
+                        ContentUnavailableView {
+                            Label("Couldn’t load activity", systemImage: "clock")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Retry") { retry() }.buttonStyle(.glass)
+                        }
+                        .padding(.top, Space.xxl)
                             .onBackground()
                             .transition(Motion.arrive)
                     } else if loaded && entries.isEmpty {
@@ -241,8 +247,17 @@ struct ActivityView: View {
         loading = true
         defer { loading = false; loaded = true }
         muted = store.muted
+        let deadline = ContinuousClock.now + .seconds(10)
         do {
-            let page = try await store.activity(before: earlier ? next ?? entries.last?.at : nil, category: category, room: room)
+            var attempt: ActivityPage?
+            while attempt == nil {
+                do {
+                    attempt = try await fetch(before: earlier ? next ?? entries.last?.at : nil, within: deadline - .now)
+                } catch where !earlier && entries.isEmpty && !Task.isCancelled && ContinuousClock.now + .seconds(1) < deadline {
+                    try await Task.sleep(for: .seconds(1))
+                }
+            }
+            guard let page = attempt else { return }
             withAnimation(loaded ? Tiles.spring : nil) {
                 if earlier {
                     let known = Set(entries.map(\.id))
@@ -257,8 +272,25 @@ struct ActivityView: View {
             if earlier || next == nil || entries.count == page.entries.count { more = page.more; next = page.next ?? page.entries.last?.at }
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            if !Task.isCancelled { self.error = error.localizedDescription }
         }
+    }
+
+    private func fetch(before: String?, within limit: Duration) async throws -> ActivityPage {
+        let (store, category, room) = (store, category, room)
+        return try await withThrowingTaskGroup(of: ActivityPage.self) { group in
+            group.addTask { try await store.activity(before: before, category: category, room: room) }
+            group.addTask { try await Task.sleep(for: limit); throw URLError(.timedOut) }
+            defer { group.cancelAll() }
+            guard let page = try await group.next() else { throw CancellationError() }
+            return page
+        }
+    }
+
+    private func retry() {
+        Haptics.tap()
+        withAnimation(Motion.fade) { error = nil; loaded = false }
+        Task { await load(more: false) }
     }
 }
 
