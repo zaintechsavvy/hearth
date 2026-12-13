@@ -77,7 +77,7 @@ struct CameraPanel: View {
         if let snapshot = store.snapshot, let source = CameraSource(tile: tile.link, label: tile.label, in: snapshot) {
             CameraPanelContent(feed: CameraFeed(source: source, backend: store.backend)).id(source)
         } else if HomeKitCameras.id(tile.link) != nil {
-            ContentUnavailableView("Apple Home camera", systemImage: "homekit", description: Text(HomeKitAwayTile.hint))
+            HomeKitCameraChooser(tile: tile)
         } else {
             ContentUnavailableView("This camera is no longer connected", systemImage: "video.slash")
         }
