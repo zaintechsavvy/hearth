@@ -132,14 +132,16 @@ private struct TourWallHome: View {
     }
 }
 
-/// The demo home's front door as its large tile, opened with the dashboard's own press and hold.
+/// The demo home's front door as its large tile, opened with the dashboard's own press and hold. On iPad it is drawn at
+/// half again the phone's size, so the Unlock button sits low under room to read the door's state.
 struct TourHold: View {
     @Environment(HomeStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let lock = demoTile("front-lock", "lock", TileSize(2, 2))
 
     var body: some View {
-        let size = PhoneCells(width: 390).size(Self.lock.size)
+        let size = PhoneCells(width: sizeClass == .regular ? 600 : 390).size(Self.lock.size)
         if let snapshot = store.snapshot {
             TileView(tile: Self.lock, snapshot: snapshot).frame(width: size.width, height: size.height)
         }
