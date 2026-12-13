@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A moment across the whole screen: the scene playing the change, then its name and what happened. A light or fan plays
-/// on near black like the web's `DeviceMoments`; a door, lock, garage, leak, or ring over the blurred screen like `StateNotices`.
+/// A moment across the whole screen: the device's symbol playing the change, then its name and what happened. A light or
+/// fan plays on near black; a door, lock, garage, leak, or ring over the blurred screen.
 struct MomentView: View {
     let moment: WallMoment
     let brightness: Double
@@ -18,7 +18,7 @@ struct MomentView: View {
                     (moment.kind == .leak && moment.on ? OKLCH(0.16, 0.04, 25, 0.92) : OKLCH(0.09, 0.003, 260, 0.9)).color
                 }
                 VStack(spacing: ClockWords.clamp(24, proxy.size.height * 0.05, 48)) {
-                    scene.frame(width: side, height: side)
+                    MomentSymbol(moment: moment, size: side)
                     Caption(moment: moment)
                 }
             }
@@ -30,18 +30,60 @@ struct MomentView: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Tap to close")
     }
+}
 
-    @ViewBuilder private var scene: some View {
+/// The device's symbol in the state before the change, switching to the new one a beat after the moment opens. A fan
+/// spins, a doorbell rings, and a leak pulses for as long as the moment shows.
+private struct MomentSymbol: View {
+    let moment: WallMoment
+    let size: CGFloat
+    @State private var on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(moment: WallMoment, size: CGFloat) {
+        self.moment = moment
+        self.size = size
+        _on = State(initialValue: !moment.on)
+    }
+
+    private var symbol: String {
         switch moment.kind {
-        case .light: BulbScene(on: moment.on, tint: moment.tint)
-        case .fan: FanScene(on: moment.on)
-        case .lock: LockScene(locked: !moment.on)
-        case .garage: GarageScene(open: moment.on)
-        case .door: DoorScene(open: moment.on)
-        case .window: WindowScene(open: moment.on)
-        case .leak: LeakScene()
-        case .doorbell: BellScene()
+        case .light: on ? "lightbulb.max.fill" : "lightbulb"
+        case .fan: on ? "fan.fill" : "fan"
+        case .lock: on ? "lock.open.fill" : "lock.fill"
+        case .garage: on ? "door.garage.open" : "door.garage.closed"
+        case .door: on ? "door.left.hand.open" : "door.left.hand.closed"
+        case .window: on ? "window.vertical.open" : "window.vertical.closed"
+        case .leak: on ? "drop.fill" : "drop"
+        case .doorbell: on ? "bell.and.waves.left.and.right.fill" : "bell.fill"
         }
+    }
+
+    private var color: Color {
+        switch moment.kind {
+        case .light: on ? moment.tint ?? OKLCH(0.82, 0.15, 86).color : OKLCH(0.45, 0, 0).color
+        case .leak: OKLCH(0.8, 0.1, 230).color
+        case .doorbell: OKLCH(0.82, 0.15, 86).color
+        default: OKLCH(0.92, 0, 0).color
+        }
+    }
+
+    var body: some View {
+        let moving = on && !reduceMotion
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.5, weight: .light))
+            .foregroundStyle(color)
+            .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
+            .symbolEffect(.bounce, value: moment.kind == .light && moving)
+            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: moment.kind == .fan && moving)
+            .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: moment.kind == .doorbell && moving)
+            .symbolEffect(.pulse, options: .repeat(.continuous), isActive: moment.kind == .leak && on)
+            .frame(width: size, height: size)
+            .task {
+                if !reduceMotion { try? await Task.sleep(for: .seconds(flipDelay)) }
+                withAnimation(.smooth) { on = moment.on }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -71,31 +113,5 @@ private struct Caption: View {
     }
 }
 
-/// Time since a scene appeared, so each part can follow its own keyframes the way the web's motion timelines do. With
-/// Reduce Motion the scene shows how it ends, still.
-struct SceneClock<Content: View>: View {
-    @ViewBuilder var content: (Double) -> Content
-    @State private var start = Date()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if reduceMotion {
-            content(60)
-        } else {
-            TimelineView(.animation) { context in content(context.date.timeIntervalSince(start)) }
-        }
-    }
-}
-
-/// The value `t` seconds into evenly spaced keyframes lasting `duration`, eased out when asked.
-func keyframe(_ t: Double, _ duration: Double, _ values: [Double], easeOut: Bool = false) -> Double {
-    guard t > 0, values.count > 1 else { return values.first ?? 0 }
-    var progress = min(1, t / duration)
-    if easeOut { progress = 1 - pow(1 - progress, 2) }
-    let position = progress * Double(values.count - 1)
-    let index = min(values.count - 2, Int(position))
-    return values[index] + (values[index + 1] - values[index]) * (position - Double(index))
-}
-
-/// The beat after a moment opens when its scene flips from the old state to the new one, so it plays the change itself.
-let flipDelay = 0.26
+/// The beat after a moment opens when its symbol flips from the old state to the new one, so it plays the change itself.
+private let flipDelay = 0.26

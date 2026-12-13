@@ -12,6 +12,7 @@ struct LightDetail: View {
     @State private var sliding = false
     @State private var pending: Task<Void, Never>?
     @State private var error: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let presets = [("Candle", "#ff9a3c"), ("Sunset", "#ff6a3d"), ("Rose", "#ff4f7b"), ("Magenta", "#e64fd0"), ("Violet", "#8b5cf6"), ("Ocean", "#3b82f6"),
                                   ("Sky", "#38bdf8"), ("Teal", "#14b8a6"), ("Lime", "#84cc16"), ("Forest", "#22c55e"), ("Gold", "#facc15"), ("Red", "#ef4444")]
@@ -24,10 +25,9 @@ struct LightDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(spacing: 14) {
-                Circle()
-                    .fill(light.on ? AnyShapeStyle(RadialGradient(colors: [.white, tint], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 30)) : AnyShapeStyle(Color.gray.opacity(0.2)))
-                    .frame(width: 44, height: 44)
-                    .shadow(color: light.on ? tint.opacity(0.55) : .clear, radius: 12)
+                TileBadge(symbol: TileIcons.symbol(TileIcons.defaultStyle(device).icon), tone: light.on ? .on : .rest, tint: tint, size: 44)
+                    .symbolVariant(light.on ? .fill : .none)
+                    .symbolEffect(.bounce, value: light.on && !reduceMotion)
                 Text(light.on ? "On" : "Off")
                     .font(.title3.weight(.semibold))
                     .contentTransition(.interpolate)

@@ -177,7 +177,7 @@ private struct DoorbellCallContent: View {
             Image(systemName: "bell.and.waves.left.and.right.fill")
                 .font(.system(size: 26))
                 .foregroundStyle(Color(hex: "#f6c15b"))
-                .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: !call.looking)
+                .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: !call.looking && !reduceMotion)
                 .frame(width: 60, height: 60)
                 .background(Circle().fill(Color(hex: "#f6c15b").opacity(0.22)))
             VStack(alignment: .leading, spacing: 2) {
