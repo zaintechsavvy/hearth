@@ -248,15 +248,16 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     }
 
     private func portable(_ link: String?, was: String?, label: String? = nil) -> String? {
+        if Self.id(link) == nil, let id = HomeKitCameras.id(link), let camera = HomeKitCameras.shared.camera(id), camera.sample == nil { return HomeKitCameras.link(camera) }
         guard let local = resolve(link, label: label), let choice = shown[local] else { return link }
         if let was, Self.id(was) != local, resolve(was, label: label) == local { return was }
         return Self.link(choice)
     }
 
-    /// Saves again each page the server keeps with a link to one of this device's own devices that lacks its names or
-    /// carries old ones, so other devices can match it. Each layout is tried once.
+    /// Saves again each page the server keeps with a link to one of this device's own devices or cameras that lacks its
+    /// names or carries old ones, so other devices can match it. Each layout is tried once.
     func migrate(_ reported: HomeSnapshot) {
-        guard let store, !shown.isEmpty else { return }
+        guard let store, !shown.isEmpty || HomeKitCameras.shared.loaded else { return }
         for page in reported.pages {
             let layout = portable(page.layout, stored: page.layout)
             guard layout != page.layout, migrated.insert(layout).inserted else { continue }
