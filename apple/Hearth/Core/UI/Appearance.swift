@@ -27,7 +27,7 @@ enum TileStyle: String, CaseIterable, Identifiable {
     case frosted, clear, solid
 
     static let key = "tileStyle"
-    /// A chosen opacity from 0.1 to 1, or 0 for the style's own.
+    /// A chosen opacity from 0.05 to 1, or 0 for the style's own.
     static let opacityKey = "tileOpacity"
     var id: String { rawValue }
     var title: String { rawValue.capitalized }

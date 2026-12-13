@@ -218,7 +218,7 @@ private struct AppearanceAdvanced: View {
                 }
                 VStack(spacing: 6) {
                     LabeledContent("Opacity") { Text("\(Int((shown * 100).rounded()))%").monospacedDigit().contentTransition(.numericText()) }
-                    Slider(value: Binding(get: { shown }, set: { opacity = $0 }), in: 0.1...1, step: 0.05)
+                    Slider(value: Binding(get: { shown }, set: { opacity = $0 }), in: 0.05...1, step: 0.05)
                         .accessibilityLabel("Tile opacity")
                 }
             } header: {
