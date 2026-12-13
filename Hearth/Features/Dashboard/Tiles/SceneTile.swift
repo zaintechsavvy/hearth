@@ -11,7 +11,8 @@ struct SceneTile: View {
     private var symbol: String { TileIcons.symbol(tile.icon ?? scene.icon ?? "clapperboard") }
     private var tint: Color { Color.tile(tile.color ?? "violet") }
     private var tone: TileTone { running || status == "Done" ? .on : .rest }
-    private var meta: String { running ? "Running" : status ?? "\(scene.actions.count) \(scene.actions.count == 1 ? "device" : "devices")" }
+    private var count: Int { Set(scene.actions.map(\.deviceId)).count }
+    private var meta: String { running ? "Running" : status ?? "\(count) \(count == 1 ? "device" : "devices")" }
 
     var body: some View {
         Group {
