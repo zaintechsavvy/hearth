@@ -24,9 +24,22 @@ extension Color {
     static let warm = Color(hex: "#f08a3c")
     static let cool = Color(hex: "#4d9de0")
     static let onInk = Color(hex: "#2a2a2c")
-    static let litInk = Color(hex: "#6e4b12")
-    static let litTop = Color(hex: "#fbe5a6")
-    static let litBottom = Color(hex: "#f3c45f")
+
+    /// This colour darkened with its hue kept, scaling it in linear light so its relative luminance is at most `luminance`.
+    func deepened(to luminance: Float) -> Color {
+        let color = resolve(in: EnvironmentValues())
+        let current = 0.2126 * color.linearRed + 0.7152 * color.linearGreen + 0.0722 * color.linearBlue
+        guard current > luminance else { return self }
+        let scale = luminance / current
+        return Color(Color.Resolved(colorSpace: .sRGBLinear, red: color.linearRed * scale, green: color.linearGreen * scale, blue: color.linearBlue * scale, opacity: color.opacity))
+    }
+
+    /// This colour with a yellow's hue drawn toward amber and its saturation raised, so it deepens to gold rather than olive.
+    func ambered() -> Color {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        guard UIColor(self).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha), (25.0 / 360 ... 70.0 / 360).contains(hue) else { return self }
+        return Color(hue: 30.0 / 360 + (hue - 30.0 / 360) * 0.25, saturation: max(saturation, 0.85), brightness: brightness, opacity: alpha)
+    }
 
     /// A coloured light's glow from its hue and saturation.
     static func light(_ color: HueSaturation?) -> Color? {

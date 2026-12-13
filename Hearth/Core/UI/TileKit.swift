@@ -10,7 +10,7 @@ enum TileTone: Equatable {
         switch self {
         case .rest: Color.primary
         case .on: .onInk
-        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1)
+        case .lit: .white
         }
     }
 
@@ -18,12 +18,14 @@ enum TileTone: Equatable {
         switch self {
         case .rest: Color.primary.opacity(0.68)
         case .on: Color.onInk.opacity(0.6)
-        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1).opacity(0.72)
+        case .lit: Color.white.opacity(0.9)
         }
     }
 
+    /// Deep enough at any tint that white ink reads on it: at least 3.9:1 at the top and 5.8:1 at the bottom.
     static func litGradient(_ tint: Color) -> LinearGradient {
-        LinearGradient(colors: [Color(hex: "#fdf6e0").mix(with: tint, by: 0.58), Color(hex: "#ecdcb4").mix(with: tint, by: 0.8)], startPoint: .top, endPoint: .bottom)
+        let tint = tint.ambered()
+        return LinearGradient(colors: [tint.deepened(to: 0.22), tint.deepened(to: 0.13)], startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -35,7 +37,7 @@ enum Tiles {
 }
 
 /// The surface every tile wears: at rest, material and tint faded together by the chosen opacity down to a hairline edge; lit,
-/// glass with what lights it drawn on the glass beneath the content.
+/// glass with what lights it drawn on the glass beneath the content. A partial fill is drawn on the resting surface instead.
 struct TileSurface: ViewModifier {
     var tone: TileTone
     /// A small dimmable light fills from the bottom to its brightness instead of lighting whole.
@@ -56,32 +58,43 @@ struct TileSurface: ViewModifier {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background { surface.animation(Tiles.fade, value: fill).animation(Tiles.fade, value: tone) }
             .clipShape(Tiles.shape)
-            .glassEffect(tone == .rest || preview ? .identity : style == .clear ? .clear : .regular, in: Tiles.shape)
-            .overlay { if tone == .rest { Tiles.shape.strokeBorder(Color.primary.opacity(0.08 + 0.1 * (1 - strength)), lineWidth: 1) } }
+            .glassEffect(resting || preview ? .identity : style == .clear ? .clear : .regular, in: Tiles.shape)
+            .overlay { if resting { Tiles.shape.strokeBorder(Color.primary.opacity(0.08 + 0.1 * (1 - strength)), lineWidth: 1) } }
             .contentShape(Tiles.shape)
     }
+
+    private var resting: Bool { tone == .rest || fill != nil }
 
     @ViewBuilder private var surface: some View {
         switch (tone, fill) {
         case (.lit(let tint), let fill?):
-            GeometryReader { proxy in
-                if across {
-                    TileTone.litGradient(tint)
-                        .frame(width: proxy.size.width * fill)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    TileTone.litGradient(tint)
-                        .frame(height: (proxy.size.height - reserve) * fill)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
+            ZStack {
+                rest
+                GeometryReader { proxy in
+                    if across {
+                        TileTone.litGradient(tint)
+                            .frame(width: proxy.size.width * fill)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        TileTone.litGradient(tint)
+                            .frame(height: (proxy.size.height - reserve) * fill)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
                 }
             }
         case (.lit(let tint), nil):
             TileTone.litGradient(tint)
         case (.on, _):
             LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
-        case (.rest, _) where preview:
-            Color(uiColor: .secondarySystemBackground)
         case (.rest, _):
+            rest
+        }
+    }
+
+    @ViewBuilder private var rest: some View {
+        if preview {
+            Color(uiColor: .secondarySystemBackground)
+        } else {
             ZStack {
                 Rectangle().fill(style == .clear ? .ultraThinMaterial : .regularMaterial).opacity(strength)
                 Color(uiColor: .systemBackground).opacity(style.tint(style.shown(opacity), dark: scheme == .dark))
@@ -261,6 +274,6 @@ struct TileBadge: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size * 0.48, height: size * 0.48)
             .frame(width: size, height: size)
-            .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
+            .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tone == .on ? tint.opacity(0.18) : Color.white.opacity(0.2)))
     }
 }
