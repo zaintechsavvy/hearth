@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ db: { query: { spotifyLink: { findFirst: async () => ({ accessToken: "token", refreshToken: "refresh", expiresAt: new Date(Date.now() + 3_600_000) }) } } } }));
 vi.mock("@/lib/crypto", () => ({ seal: (value: unknown) => value, unseal: (value: unknown) => value }));
 
-const { play } = await import("./client");
+const { browse, play } = await import("./client");
 const { SpeakerAsleepError } = await import("@/lib/integrations/types");
 
 const woken = (names = ["Bedroom mini"], voice = true) => ({ started: false as const, names, late: "Google Assistant did not start Spotify on Bedroom mini.", voice });
@@ -77,5 +77,37 @@ describe("play", () => {
     const failed = expect(done).rejects.toSatisfy(error => !(error instanceof SpeakerAsleepError));
     await vi.advanceTimersByTimeAsync(17_000);
     await failed;
+  });
+});
+
+describe("browse", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const track = (id: string, artist: string) => ({ name: `Song ${id}`, uri: `spotify:track:${id}`, type: "track", artists: [{ name: artist }], album: { images: [] } });
+
+  function artistApi(topTracks: boolean) {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (input: URL) => {
+      const url = new URL(input);
+      calls.push(`${url.pathname}${url.search}`);
+      if (url.pathname.endsWith("/top-tracks")) return topTracks ? Response.json({ tracks: [track("1", "Adele")] }) : Response.json({ error: { status: 403, message: "Forbidden" } }, { status: 403 });
+      if (url.pathname.endsWith("/albums")) return Response.json({ items: [{ name: "25", uri: "spotify:album:25", artists: [{ name: "Adele" }] }], next: null });
+      if (url.pathname.endsWith("/search")) return Response.json({ tracks: { items: [track("2", "Adele"), track("3", "Someone else"), null], next: null } });
+      return Response.json({ name: "Adele", uri: "spotify:artist:a1" });
+    });
+    return calls;
+  }
+
+  it("opens an artist on their most played songs, then their albums", async () => {
+    artistApi(true);
+    const page = await browse("home", { id: "spotify:artist:a1", type: "artist" });
+    expect(page.items.map(item => [item.kind, item.media.id])).toEqual([["track", "spotify:track:1"], ["album", "spotify:album:25"]]);
+  });
+
+  it("finds the artist's songs by search when Spotify denies their most played", async () => {
+    const calls = artistApi(false);
+    const page = await browse("home", { id: "spotify:artist:a1", type: "artist" });
+    expect(page.items.map(item => item.media.id)).toEqual(["spotify:track:2", "spotify:album:25"]);
+    expect(calls.at(-1)).toContain("q=artist%3A%22Adele%22");
   });
 });
