@@ -6,6 +6,7 @@ import UIKit
 struct RestScreen: View {
     let settings: WallSettings
     let night: Bool
+    let shown: Bool
     @Environment(HomeStore.self) private var store
     @State private var frameEmpty = false
     @State private var weather: String?
@@ -21,7 +22,7 @@ struct RestScreen: View {
             } else {
                 RadialGradient(colors: [OKLCH(0.22, 0.01, 260).color, OKLCH(0.08, 0.005, 260).color], center: .top, startRadius: 0, endRadius: 1400)
                 Color.black.opacity(night ? 1 : 0)
-                if photos { PhotoRest(settings: settings, night: night, empty: $frameEmpty) }
+                if photos { PhotoRest(settings: settings, night: night, shown: shown, empty: $frameEmpty) }
                 GeometryReader { proxy in
                     TimelineView(.everyMinute) { context in
                         let minute = context.date.timeIntervalSince1970 / 60
@@ -39,7 +40,7 @@ struct RestScreen: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 24)
             }
-            if let player = Speakers.players(store.snapshot?.devices ?? []).first(where: { $0.playing && $0.title != nil }) {
+            if shown, let player = Speakers.players(store.snapshot?.devices ?? []).first(where: { $0.playing && $0.title != nil }) {
                 RestNowPlaying(player: player)
                     .opacity(max(0.3, settings.restBrightness(night: night)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: phone ? .topLeading : .bottomLeading)
@@ -51,9 +52,10 @@ struct RestScreen: View {
         .ignoresSafeArea()
         .task(id: weatherTile?.options.place) { await loadWeather() }
         .animation(WallMotion.night, value: night)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Wake the screen")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: shown ? .contain : .ignore)
+        .accessibilityLabel(shown ? "Wake the screen" : "")
+        .accessibilityAddTraits(shown ? .isButton : [])
+        .accessibilityHidden(!shown)
     }
 
     /// A phone's footer lines run the width of the screen, so what plays moves to the top corner there.

@@ -10,6 +10,7 @@ private struct FramePhotoList: Decodable {
 struct PhotoRest: View {
     let settings: WallSettings
     let night: Bool
+    let shown: Bool
     @Binding var empty: Bool
     @Environment(HomeStore.self) private var store
     @State private var sources: [String] = []
@@ -20,7 +21,7 @@ struct PhotoRest: View {
         GeometryReader { proxy in
             ZStack {
                 Color.black
-                if let image = current {
+                if shown, let image = current {
                     KenBurns(image: image, seconds: settings.frameSeconds + 2, forward: index.isMultiple(of: 2), screen: proxy.size)
                         .id(index)
                         .transition(.opacity.animation(.easeInOut(duration: 1.8)))
@@ -31,8 +32,8 @@ struct PhotoRest: View {
         }
         .ignoresSafeArea()
         .task(id: settings.frameSource) { await load() }
-        .task(id: sources.count) {
-            guard sources.count > 1 else { return }
+        .task(id: "\(sources.count)|\(shown)") {
+            guard shown, sources.count > 1 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(settings.frameSeconds))
                 guard !Task.isCancelled else { return }
