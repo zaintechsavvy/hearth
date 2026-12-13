@@ -345,7 +345,7 @@ struct HomeView: View {
         ContentUnavailableView {
             Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
         } description: {
-            Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : snapshot.integrations.isEmpty ? "Connect Home Assistant in Settings, then add tiles." : "Tap Edit to add tiles, or start from a template.")
+            Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : snapshot.integrations.isEmpty ? "Connect Home Assistant in Settings, then add tiles." : "Open the menu at the top and choose Edit Home Screen to add tiles, or start from a template.")
         }
         .padding(.top, 60)
     }
