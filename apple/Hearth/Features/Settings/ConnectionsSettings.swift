@@ -15,7 +15,7 @@ struct ConnectionsSettings: View {
                     let row = LabeledContent {
                         HStack(spacing: Space.xs) {
                             StatusDot(health: health)
-                            Text(status.map(Self.status) ?? health.label).foregroundStyle(health == .down ? Color.red : .secondary).contentTransition(.numericText())
+                            Text(status.map(Self.status) ?? health.label).foregroundStyle(health == .down ? .primary : .secondary).contentTransition(.numericText())
                         }
                     } label: {
                         Label {
@@ -153,7 +153,7 @@ struct AddConnectionSheet: View {
                     if kind == "jellyfin" { Text(withPassword ? "Hearth keeps only the sign in Jellyfin gives back, never the password." : "In Jellyfin, open the Dashboard, then API Keys, then add one for Hearth.") }
                 }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    Section { Label(error, systemImage: "exclamationmark.circle") }
                 }
             }
             .calmChange(kind)

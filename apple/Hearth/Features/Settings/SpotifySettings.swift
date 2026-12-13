@@ -26,7 +26,7 @@ struct SpotifySettings: View {
             if let outcome {
                 Section {
                     Label { TwoLine(title: outcome.ok ? "Spotify Connected" : "Spotify Did Not Connect", detail: outcome.text) } icon: {
-                        Image(systemName: outcome.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle(outcome.ok ? .green : .red)
+                        Image(systemName: outcome.ok ? "checkmark.circle.fill" : "exclamationmark.circle").foregroundStyle(outcome.ok ? .green : .primary)
                     }
                 }
             }
@@ -96,7 +96,7 @@ struct SpotifySettings: View {
         } header: {
             GlassHeader("2. Paste Its Client ID")
         } footer: {
-            if !clientId.isEmpty && !valid { GlassFooter("A Client ID is 32 letters and numbers.", color: .red) } else if spotify.linked { GlassFooter("Changing it signs Spotify out.") }
+            if !clientId.isEmpty && !valid { GlassFooter("A Client ID is 32 letters and numbers.", warning: true) } else if spotify.linked { GlassFooter("Changing it signs Spotify out.") }
         }
         Section {
             Button(busy ? "Connecting…" : spotify.linked ? "Reconnect Spotify" : "Connect Spotify") { connect(spotify) }
