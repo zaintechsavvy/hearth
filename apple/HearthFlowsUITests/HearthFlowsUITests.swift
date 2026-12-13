@@ -159,7 +159,7 @@ final class HearthFlowsUITests: XCTestCase {
 
     private func openSettings(_ app: XCUIApplication) {
         XCTAssertTrue(tab(app, "Settings").waitForExistence(timeout: 15))
-        let home = app.buttons["Edit"]
+        let home = app.buttons["Home options"]
         for _ in 0..<10 where home.exists && home.isHittable { usleep(500_000) }
         if home.exists && home.isHittable { tab(app, "Settings").tap() }
         sleep(1)
