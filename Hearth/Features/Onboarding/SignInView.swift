@@ -5,6 +5,7 @@ import SwiftUI
 struct SignInView: View {
     var back: () -> Void = {}
     @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var server = AppModel.defaultServer
     @State private var name = ""
     @State private var creating = false
@@ -22,7 +23,9 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 0) {
                 Spacer(minLength: Space.xl)
-                card.frame(maxWidth: 440)
+                card
+                    .dynamicTypeSize(sizeClass == .regular ? .xLarge ... .accessibility5 : .xSmall ... .accessibility5)
+                    .frame(maxWidth: sizeClass == .regular ? 520 : 440)
                 Spacer(minLength: Space.xl)
             }
             .frame(maxWidth: .infinity)
@@ -110,7 +113,7 @@ struct SignInView: View {
                 Text(busy ? (creating ? "Creating your account" : "Signing in") : creating ? "Create account" : "Sign in")
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color(uiColor: .systemBackground))
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: sizeClass == .regular ? 56 : 50)
                     .background(Capsule().fill(Color(uiColor: .label)))
                     .contentShape(.capsule)
             }
@@ -141,7 +144,7 @@ struct SignInView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(Space.l)
+        .padding(sizeClass == .regular ? Space.xl : Space.l)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
         .animation(Motion.fade, value: error)
         .animation(Motion.fade, value: APIClient.normalize(server).map(Self.local))
@@ -221,12 +224,13 @@ private struct PasswordRules: View {
 /// A text field on a glass card: near white in light, a faint lift in dark, with a hairline edge.
 struct GlassField: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
         content
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: sizeClass == .regular ? 56 : 50)
             .background(shape.fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.75)))
             .overlay(shape.strokeBorder(.primary.opacity(0.1)))
     }
