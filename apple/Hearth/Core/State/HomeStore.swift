@@ -190,10 +190,13 @@ final class HomeStore {
         }
     }
 
-    /// Apple Home devices open with the hold even when the household uses the PIN, which only the server checks.
+    /// Apple Home devices open with the hold even when the household uses the PIN, which only the server checks. A
+    /// write returns once the accessory has been read back, so its real state replaces the one shown at once.
     private func sendToHomeKit(_ device: Device, _ command: DeviceCommand) async throws {
         guard let homeKit else { throw APIError(status: 503, message: "Turn on Apple Home devices in Settings, Cameras.") }
         try await homeKit.send(device, command)
+        recent[device.id] = nil
+        homeKitChanged()
     }
 
     func run(_ scene: HearthScene) async throws -> SceneRun {
