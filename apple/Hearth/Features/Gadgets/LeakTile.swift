@@ -62,26 +62,18 @@ struct LeakTile: View {
     }
 }
 
-/// A drop that sits still while dry and ripples while wet.
+/// A drop that sits still while dry and pulses while wet.
 struct LeakDrop: View {
     let wet: Bool
     var size: CGFloat = 64
-    @State private var ripple = false
 
     var body: some View {
-        ZStack {
-            if wet {
-                ForEach(0..<2) { index in
-                    Circle().stroke(Color.white.opacity(0.6), lineWidth: 2)
-                        .scaleEffect(ripple ? 1.6 : 0.6)
-                        .opacity(ripple ? 0 : 0.9)
-                        .animation(.easeOut(duration: 1.8).repeatForever(autoreverses: false).delay(Double(index) * 0.9), value: ripple)
-                }
-            }
-            Image(systemName: wet ? "drop.fill" : "drop").font(.system(size: size * 0.6, weight: .light)).foregroundStyle(wet ? Color.white : .secondary)
-        }
-        .frame(width: size, height: size)
-        .onAppear { ripple = true }
+        Image(systemName: wet ? "drop.fill" : "drop")
+            .font(.system(size: size * 0.6, weight: .light))
+            .foregroundStyle(wet ? Color.white : .secondary)
+            .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.pulse, options: .repeat(.continuous), isActive: wet)
+            .frame(width: size, height: size)
     }
 }
 
