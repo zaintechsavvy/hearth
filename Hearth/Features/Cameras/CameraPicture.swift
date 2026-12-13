@@ -115,11 +115,11 @@ struct CameraButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.42, weight: .medium))
                 .frame(width: size, height: size)
-                .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
+        .contentShape(.rect)
         .accessibilityLabel(label)
     }
 }
