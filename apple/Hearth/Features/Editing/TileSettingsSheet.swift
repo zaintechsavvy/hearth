@@ -11,6 +11,7 @@ struct TileSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingRemove = false
     @State private var name = ""
+    @State private var creatingScene = false
 
     private static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
 
@@ -101,6 +102,14 @@ struct TileSettingsSheet: View {
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+            if tile.kind == "scene" {
+                Button("Create new scene", systemImage: "plus") { creatingScene = true }
+                    .buttonStyle(.glass)
+                    .accessibilityIdentifier("create-scene")
+                    .sheet(isPresented: $creatingScene) {
+                        SceneEditor(scene: nil) { id in withAnimation(Tiles.spring) { editor.relink(tileId, to: "scene:\(id)") } }.environment(editor.store)
+                    }
+            }
         }
     }
 

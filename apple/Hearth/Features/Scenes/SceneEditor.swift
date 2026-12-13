@@ -3,6 +3,7 @@ import SwiftUI
 /// Makes or changes a Hearth scene: the devices in it and how each is set when it runs. Locks only lock and doors only close.
 struct SceneEditor: View {
     let scene: HearthScene?
+    var created: (String) -> Void = { _ in }
     @Environment(HomeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
@@ -11,6 +12,7 @@ struct SceneEditor: View {
     @State private var error: String?
     @State private var saving = false
     @State private var deleting = false
+    @State private var picking = false
 
     struct Chosen: Hashable {
         var deviceId: String
@@ -19,8 +21,9 @@ struct SceneEditor: View {
 
     private static let icons = ["clapperboard", "moon", "sun", "sparkles", "house", "tv", "bed", "coffee", "music", "star", "shield", "lock"]
 
-    init(scene: HearthScene?) {
+    init(scene: HearthScene?, created: @escaping (String) -> Void = { _ in }) {
         self.scene = scene
+        self.created = created
         _name = State(initialValue: scene?.name ?? "")
         _icon = State(initialValue: scene?.icon ?? "clapperboard")
         var grouped: [Chosen] = []
@@ -32,12 +35,6 @@ struct SceneEditor: View {
     }
 
     private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !$0.isHomeKit && !SceneState.capture($0).isEmpty } }
-    private var rooms: [(String, [Device])] {
-        let included = Set(chosen.map(\.deviceId))
-        let left = candidates.filter { !included.contains($0.id) }
-        return Dictionary(grouping: left) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
-    }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -82,26 +79,22 @@ struct SceneEditor: View {
                         }
                     }
                     .onDelete { chosen.remove(atOffsets: $0) }
-                    if !rooms.isEmpty {
-                        Menu {
-                            ForEach(rooms, id: \.0) { room, devices in
-                                Section(room) {
-                                    ForEach(devices) { device in
-                                        Button(device.name) {
-                                            Haptics.tap()
-                                            withAnimation(.smooth) { chosen.append(Chosen(deviceId: device.id, commands: SceneState.capture(device))) }
-                                        }
-                                    }
-                                }
-                            }
-                        } label: {
-                            Label("Add a device", systemImage: "plus")
+                    if !candidates.isEmpty {
+                        Button("Add devices", systemImage: "plus") { picking = true }.accessibilityIdentifier("scene-add-devices")
+                    }
+                    if !chosen.isEmpty {
+                        Button("Use current states", systemImage: "arrow.trianglehead.counterclockwise") {
+                            Haptics.tap()
+                            withAnimation(.smooth) { chosen = chosen.compactMap { item in store.snapshot?.device(item.deviceId).map { Chosen(deviceId: item.deviceId, commands: SceneState.capture($0)) } } }
                         }
                     }
                 } header: {
                     Text(chosen.isEmpty ? "In this scene" : "In this scene · \(chosen.count)")
                 } footer: {
-                    if !chosen.isEmpty { Text("Swipe a device to take it out.") }
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !chosen.isEmpty { Text("Swipe a device to take it out.") }
+                        if store.snapshot?.devices.contains(where: \.isHomeKit) == true { Text("Apple Home accessories run only on this device, so they cannot be in a Hearth scene.") }
+                    }
                 }
                 if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
                 if let scene {
@@ -127,6 +120,15 @@ struct SceneEditor: View {
         }
         .presentationDetents([.large])
         .presentationSizing(.page)
+        .sheet(isPresented: $picking) {
+            SceneDevicePicker(devices: candidates, included: Set(chosen.map(\.deviceId))) { picked in
+                withAnimation(.smooth) {
+                    chosen.removeAll { !picked.contains($0.deviceId) }
+                    let have = Set(chosen.map(\.deviceId))
+                    chosen += candidates.filter { picked.contains($0.id) && !have.contains($0.id) }.map { Chosen(deviceId: $0.id, commands: SceneState.capture($0)) }
+                }
+            }
+        }
     }
 
     private func save() async {
@@ -134,7 +136,7 @@ struct SceneEditor: View {
         defer { saving = false }
         let input = SceneInput(name: name, icon: icon, actions: chosen.flatMap { item in item.commands.map { SceneAction(deviceId: item.deviceId, command: $0) } })
         do {
-            if let scene { try await store.perform("updateScene", .string(scene.id), JSONValue(input)) } else { try await store.perform("createScene", JSONValue(input)) }
+            if let scene { try await store.perform("updateScene", .string(scene.id), JSONValue(input)) } else if let id = try await store.perform("createScene", JSONValue(input)) { created(id) }
             Haptics.success()
             dismiss()
         } catch {
@@ -149,6 +151,68 @@ struct SceneEditor: View {
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// The devices a scene can set, by room and searchable, ticked on and off together.
+private struct SceneDevicePicker: View {
+    let devices: [Device]
+    let done: (Set<String>) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var picked: Set<String>
+    @State private var query = ""
+
+    init(devices: [Device], included: Set<String>, done: @escaping (Set<String>) -> Void) {
+        self.devices = devices
+        self.done = done
+        _picked = State(initialValue: included)
+    }
+
+    private var rooms: [(String, [Device])] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        let shown = words.isEmpty ? devices : devices.filter { $0.name.localizedStandardContains(words) || ($0.room ?? "").localizedStandardContains(words) }
+        return Dictionary(grouping: shown) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(rooms, id: \.0) { room, devices in
+                    Section(room) {
+                        ForEach(devices) { device in
+                            Button {
+                                Haptics.tick()
+                                if picked.remove(device.id) == nil { picked.insert(device.id) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).foregroundStyle(.secondary).frame(width: 26).accessibilityHidden(true)
+                                    Text(device.name).foregroundStyle(.primary)
+                                    Spacer()
+                                    if picked.contains(device.id) { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint) }
+                                }
+                                .contentShape(.rect)
+                            }
+                            .accessibilityAddTraits(picked.contains(device.id) ? .isSelected : [])
+                            .accessibilityIdentifier("scene-pick-\(device.id)")
+                        }
+                    }
+                }
+            }
+            .overlay { if rooms.isEmpty { ContentUnavailableView.search(text: query) } }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
+            .navigationTitle("Add devices")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .confirm) {
+                        done(picked)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("scene-devices-done")
+                }
+            }
         }
     }
 }
@@ -207,9 +271,9 @@ private struct SceneState: View {
                 RuleSlider(title: "Temperature", value: Binding(get: { target }, set: { commands = [.thermostatMode(mode), .targetTemperature($0)] }), range: e.min...e.max, step: e.step) { "\(Temperature.format($0))°\(e.unit)" }
             }
         case .lock:
-            Text("Locks. A scene can lock, but never unlock.").font(.footnote).foregroundStyle(.secondary)
+            Label("Locks. A scene can lock, but never unlock.", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
         case .cover(let e) where Self.entry.contains(e.coverClass):
-            Text("Closes. A scene can close it, but never open it.").font(.footnote).foregroundStyle(.secondary)
+            Label("Closes. A scene can close it, but never open it.", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
         case .cover(let e) where e.canSetPosition:
             let position = commands.lazy.compactMap { if case .coverPosition(let v) = $0 { v } else if case .cover(let a) = $0 { a == "open" ? 100 : 0 } else { nil } }.first ?? 0
             RuleSlider(title: "Open", value: Binding(get: { position }, set: { commands = [.coverPosition($0)] }), range: 0...100, step: 5) { $0 == 0 ? "Closed" : "\(Int($0))%" }
@@ -231,6 +295,7 @@ private struct SceneState: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+        .accessibilityIdentifier("scene-power-\(device.id)")
     }
 }
 
