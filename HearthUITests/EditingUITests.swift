@@ -90,6 +90,29 @@ final class EditingUITests: XCTestCase {
         snap("tile-added")
     }
 
+    func testIdentifyingMovesTheSwitchedLightToTheTop() {
+        edit()
+        let add = app.buttons["Add tile"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let lights = app.buttons["kind-light"]
+        XCTAssertTrue(lights.waitForExistence(timeout: 3))
+        lights.tap()
+        let identify = app.buttons["identify"]
+        XCTAssertTrue(identify.waitForExistence(timeout: 3))
+        identify.tap()
+        XCTAssertTrue(tile("identify-hint").waitForExistence(timeout: 3))
+        XCTAssertEqual(identify.label, "Stop Identifying")
+        let identified = app.staticTexts["Identified"]
+        XCTAssertTrue(identified.waitForExistence(timeout: 6))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'add-'")).allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertLessThan(identified.frame.minY, rows.map(\.frame.minY).min() ?? 0)
+        snap("identified")
+        identify.tap()
+        XCTAssertTrue(app.buttons["Start Identifying"].waitForExistence(timeout: 3))
+        XCTAssertFalse(tile("identify-hint").exists)
+    }
+
     func testDoneAndEmptySpaceLeaveEditing() {
         edit()
         snap("editing")

@@ -21,13 +21,13 @@ The project uses Xcode's synchronized folders, so a file added under `Hearth/` i
 
 ## UI tests
 
-`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (the tour, the welcome, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's connect and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side: nothing under the corner menu, no tiles overlapping, its settings unfolding in place, waking and closing a moment) and `HearthUITests` (holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad), which attaches a screenshot at each step.
+`xcodebuild test -project Hearth.xcodeproj -scheme Hearth -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` runs both UI test targets against the demo home: `HearthFlowsUITests` (the tour, the welcome, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's connect and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side: nothing under the corner menu, no tiles overlapping, its settings unfolding in place, waking and closing a moment) and `HearthUITests` (holding to edit, moving, customizing, adding, identifying a light while adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door: a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad), which attaches a screenshot at each step.
 
 ## Signing in
 
 Signed out, the app opens on a short tour of four pages (tiles, Activity, the wall tablet and holding to unlock), each with Skip and Continue, then a welcome with two ways in: **Sign in** and **Try the demo home**. Signing in asks for an email and a password, against `https://hearth-kappa-six.vercel.app` unless **Use another Hearth** gives another address; a local address says first that iOS will ask about the local network. Once signed in, a home with no connection gets one step to connect Home Assistant (or open the server's demo home), and an empty dashboard a step to start from a template. A returning person goes straight to Home. Settings ends with an Account row whose page has **Sign Out**, or **Leave Demo Home** in the demo; either returns to the tour. Notifications are asked for in full only from Settings, Notifications, after a line on what they bring. The server must have better-auth's `bearer` plugin enabled, as `src/lib/auth.ts` does. Sign-in returns a signed token, which the app keeps in the Keychain and sends as `Authorization: Bearer`. Cookies are never stored. A plain `http://` address works only on the local network.
 
-**Try the demo home** runs a sample home on the device, with no server and no network. Launch with `-demo YES` to start in it, or `-demo NO` to start signed out of it.
+**Try the demo home** runs a sample home on the device, with no server and no network. A device picker's Start Identifying moves the next device someone switches or presses to the top; the demo home has nothing to press, so there it switches one of the listed lights or switches two seconds later. Launch with `-demo YES` to start in it, or `-demo NO` to start signed out of it.
 
 ## Layout
 
@@ -44,7 +44,7 @@ Signed out, the app opens on a short tour of four pages (tiles, Activity, the wa
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
 | `Config` | Entitlements and the extensions' Info.plists |
 | `HearthFlowsUITests` | UI tests for the welcome, signing in, the first run's steps, switching tabs, Ask Hearth, making an automation, opening a room, Activity's grouping and muting, and wall tablet mode's layout |
-| `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, leaving editing, dimming a light, the thermostat full screen, and holding Unlock |
+| `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, identifying a light while adding, leaving editing, dimming a light, the thermostat full screen, and holding Unlock |
 
 ## Extensions
 
