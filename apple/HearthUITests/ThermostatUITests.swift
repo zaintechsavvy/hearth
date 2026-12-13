@@ -19,7 +19,7 @@ final class ThermostatUITests: XCTestCase {
     }
 
     private var tile: XCUIElement { app.descendants(matching: .any).matching(identifier: "tile-thermostat").firstMatch }
-    /// The first dial on screen: on an iPad the dashboard's later pages sit off to the right.
+    /// The first dial on screen, as a page can hold more than one thermostat.
     private var dial: XCUIElement {
         let dials = app.descendants(matching: .any).matching(identifier: "thermostat-dial")
         return dials.allElementsBoundByIndex.first { app.frame.contains($0.frame) } ?? dials.firstMatch
