@@ -109,7 +109,7 @@ final class CameraFeed {
         defer { if !pictureInPicture { end() } }
         while !Task.isCancelled {
             if status != .picture { status = .connecting }
-            if still == nil { _ = await loadStill(client) }
+            _ = await loadStill(client)
             var drops = 0
             while drops <= Self.reconnects, !Task.isCancelled {
                 do {
