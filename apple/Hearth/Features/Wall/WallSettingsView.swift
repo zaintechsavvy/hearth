@@ -196,7 +196,8 @@ struct WallSettingsView: View {
         PanelRow(title: "A doorbell ring wakes the screen", meta: "And shows the camera.") {
             Toggle("A doorbell ring wakes the screen", isOn: settings.doorbellCall).labelsHidden()
         }
-        PanelRow(title: "Wake on approach", meta: "While the screen rests, the front camera looks twice a second for someone in front of it. Nothing is recorded or sent, and the camera light stays on while it watches.") {
+        PanelRow(title: "Wake on approach", meta: "While the screen rests, the front camera looks twice a second for someone in front of it. Nothing is recorded or sent, and the camera light stays on while it watches."
+                 + (value.wakeOnApproach ? " While it is on, the iPad never auto-locks: iOS keeps the screen on while the camera runs." : "")) {
             Toggle("Wake on approach", isOn: settings.wakeOnApproach).labelsHidden()
         }
         TimelineView(.periodic(from: .now, by: 1)) { _ in
