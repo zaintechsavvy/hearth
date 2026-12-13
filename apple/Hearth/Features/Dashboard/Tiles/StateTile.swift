@@ -55,17 +55,17 @@ struct StateTile: View {
         if tall, let command = device.tapCommand {
             let large = tile.size.columns >= 2
             let inset: CGFloat = large ? 10 : 8
-            VStack(alignment: .leading, spacing: large ? 12 : 8) {
-                VStack(alignment: .leading, spacing: large ? 10 : 6) {
+            VStack(alignment: .leading, spacing: large ? 8 : 6) {
+                VStack(alignment: .leading, spacing: large ? 8 : 4) {
                     Image(systemName: icon)
-                        .font(.system(size: large ? 30 : 24, weight: .regular))
-                        .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
+                        .font(.system(size: large ? 26 : 22, weight: .regular))
+                        .foregroundStyle(tone == .on ? tint : tone.primary)
                         .contentTransition(.symbolEffect(.replace))
                         .padding(.top, 4)
                     Spacer(minLength: 0)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(text)
-                            .font(large ? .title.weight(.semibold) : .title3.weight(.semibold))
+                            .font(large ? .title2.weight(.semibold) : .headline)
                             .contentTransition(.interpolate)
                         Text(tile.label ?? device.name).font(large ? .headline : .subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                         if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
@@ -73,14 +73,15 @@ struct StateTile: View {
                 }
                 .padding([.top, .horizontal], (large ? 20 : 14) - inset)
                 let button = RoundedRectangle(cornerRadius: Tiles.radius - inset, style: .continuous)
+                let accent = actionTint(command)
                 HoldLabel(word: command.actionWord, state: hold)
-                    .font(large ? .body.weight(.medium) : .subheadline.weight(.medium))
+                    .font(large ? .body.weight(.semibold) : .subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-                    .frame(height: large ? 40 : 34)
-                    .foregroundStyle(tone == .rest ? Color.primary : Color.white)
-                    .background { HoldFill(state: hold, shape: button) }
-                    .background(button.fill(actionFill))
-                    .overlay(button.strokeBorder(Color.primary.opacity(tone == .rest ? 0.08 : 0), lineWidth: 1))
+                    .frame(height: large ? 36 : 30)
+                    .foregroundStyle(accent != nil || tone != .rest ? Color.white : Color.primary)
+                    .background { HoldFill(state: hold, shape: button, color: accent == nil ? .primary.opacity(0.14) : .white.opacity(0.3)) }
+                    .background(button.fill(accent ?? actionFill))
+                    .overlay(button.strokeBorder(Color.primary.opacity(tone == .rest && accent == nil ? 0.08 : 0), lineWidth: 1))
                     .contentShape(button)
                     .holdToAct(command.actionWord, device.name, enabled: held != nil, state: $hold, perform: act)
             }
@@ -120,6 +121,12 @@ struct StateTile: View {
         if held != nil { return { withAnimation(HoldToAct.calm) { hold.tapped() } } }
         guard device.tapCommand != nil else { return nil }
         return { tap() }
+    }
+
+    /// Unlocking is blue and opening a garage, door or gate orange, so the two never read as the same button.
+    private func actionTint(_ command: DeviceCommand) -> Color? {
+        guard device.available, device.isSensitive(command) else { return nil }
+        return device.kind == "lock" ? Color.tile("blue") : Color.tile("orange")
     }
 
     private var actionFill: Color {
