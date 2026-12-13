@@ -70,9 +70,9 @@ enum AppTab: Hashable {
     }
 }
 
-/// Home, Activity and Settings: a bar at the bottom on iPhone and at the top on iPad, with Ask Hearth set apart as the
-/// search tab, which opens Ask Hearth over the current place, above the bar, rather than becoming one. Rooms stay on Home as its room filter,
-/// and Automations live in Settings.
+/// Home, Activity and Settings: a bar at the bottom on iPhone and at the top on iPad. Ask Hearth opens over the current
+/// place rather than becoming one: from a tab set apart on iPhone, and from a glass button in the corner on iPad. Rooms stay
+/// on Home as its room filter, and Automations live in Settings.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
@@ -86,25 +86,32 @@ struct MainTabs: View {
     @State private var assistant: OnDeviceAssistant?
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
+    private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: AppTab.home) { ask(HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar)) } label: { Label("Home", systemImage: "house") }
             Tab(value: AppTab.activity) { ask(place(ActivityView())) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
             Tab(value: AppTab.settings) { ask(place(SettingsView())) } label: { Label("Settings", systemImage: "gearshape") }
-            Tab("Ask Hearth", systemImage: "sparkles", value: AppTab.ask, role: AppTab.askRole) { Color.clear }
+            if !pad { Tab("Ask Hearth", systemImage: "sparkles", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
         .music(store, shown: tab == .home && !welcoming && !editing && !wall.settings.enabled)
         .overlay(alignment: .topTrailing) {
-            if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop) }
+            if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop, ask: openAsk) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            let shown = pad && !wall.settings.enabled && !asking && !editing && !(tab == .home && welcoming)
+            ZStack {
+                if shown { AskHearthButton(action: openAsk).padding(Space.l).transition(.opacity) }
+            }
+            .animation(Motion.fade, value: shown)
         }
         .onChange(of: tab) { old, new in
             guard new == .ask else { if old != .ask { asking = false }; return }
             tab = old
-            if assistant == nil { assistant = OnDeviceAssistant(store: store) }
-            asking = true
+            openAsk()
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
@@ -121,6 +128,11 @@ struct MainTabs: View {
             tab = AppTab(launch: .standard)
             asking = UserDefaults.standard.bool(forKey: "ask")
         }
+    }
+
+    private func openAsk() {
+        if assistant == nil { assistant = OnDeviceAssistant(store: store) }
+        asking = true
     }
 
     /// Ask Hearth inside the place's own content, so the tab bar stays shown and usable below it.

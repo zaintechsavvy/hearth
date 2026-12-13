@@ -33,7 +33,7 @@ struct WallHeader<Accessory: View>: View {
                 }
             }
         }
-        .padding(.trailing, WallCorner.size + WallCorner.gap)
+        .padding(.trailing, WallCorner.width + WallCorner.gap)
         .padding(.top, max(0, WallCorner.inset - safeTop))
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
