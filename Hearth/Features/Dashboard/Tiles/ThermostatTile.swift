@@ -103,47 +103,32 @@ struct ThermostatTile: View {
         .onChange(of: device.mode, initial: true) { _, mode in if mode != "off" { lastOn = mode } }
     }
 
-    /// A thermostat named only for the home, as some integrations name theirs, goes by its room instead.
-    private var name: String {
-        if let label = tile.label { return label }
-        return ["home", "thermostat"].contains(device.name.lowercased()) ? device.room ?? device.name : device.name
-    }
-
     private var header: some View {
         HStack(spacing: 2) {
-            Text(name).font(.system(size: short ? 14 : 16, weight: .medium)).lineLimit(1)
+            Text(tile.label ?? device.name).font(.system(size: short ? 14 : 16, weight: .medium)).lineLimit(1)
             Spacer(minLength: 12)
-            HStack(spacing: 0) {
-                corner("chart.xyaxis.line", "\(name) temperature history") { open(tile.id) }
-                if hasComfort { corner("slider.horizontal.3", "\(name) fan and schedule") { open(tile.id) } }
-                Text("°\(device.unit)").font(.system(size: 12)).foregroundStyle(.tertiary).frame(width: 24, height: 24)
-                    .accessibilityLabel(device.unit == "F" ? "Fahrenheit" : "Celsius")
-                if device.canPower { corner("power", device.off ? "Turn \(name) on" : "Turn \(name) off", lit: !device.off) { togglePower() } }
+            corner("chart.xyaxis.line", "\(device.name) temperature history") { open(tile.id) }
+            if !device.presets.isEmpty || !device.fanModes.isEmpty {
+                corner("slider.horizontal.3", "\(device.name) comfort and fan") { open(tile.id) }
             }
-            .contextMenu {
-                Button("History", systemImage: "chart.xyaxis.line") { open(tile.id) }
-                if hasComfort { Button("Fan & schedule", systemImage: "slider.horizontal.3") { open(tile.id) } }
-                Label("Units: °\(device.unit)", systemImage: "thermometer.medium")
-                if device.canPower { Button(device.off ? "Turn on" : "Turn off", systemImage: "power") { togglePower() } }
+            Text("°\(device.unit)").font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 28, height: 28)
+            if device.canPower {
+                corner("power", device.off ? "Turn \(device.name) on" : "Turn \(device.name) off", lit: !device.off) {
+                    Haptics.tap()
+                    setter.send(.thermostatMode(device.off ? lastOn ?? device.modeOrder.first ?? "heat" : "off"), device, store)
+                }
             }
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: 28)
         .padding(.trailing, -4)
-    }
-
-    private var hasComfort: Bool { !device.presets.isEmpty || !device.fanModes.isEmpty }
-
-    private func togglePower() {
-        Haptics.tap()
-        setter.send(.thermostatMode(device.off ? lastOn ?? device.modeOrder.first ?? "heat" : "off"), device, store)
     }
 
     private func corner(_ symbol: String, _ label: String, lit: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(lit ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                .frame(width: 24, height: 24)
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(lit ? Color.primary : Color.secondary)
+                .frame(width: 28, height: 28)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -180,27 +165,21 @@ struct ThermostatTile: View {
     }
 
     private var readout: some View {
-        let reading = layout == .wide ? min(92, max(44, size.height * 0.24)) : min(60, max(34, size.width * 0.22))
+        let reading = layout == .wide ? min(112, max(48, size.height * 0.3)) : min(60, max(34, size.width * 0.22))
         return HStack(alignment: .center, spacing: layout == .wide ? 16 : 8) {
-            VStack(alignment: .leading, spacing: layout == .wide ? 10 : 2) {
-                HStack(alignment: .center, spacing: layout == .wide ? 18 : 8) {
-                    BigDegrees(value: target, size: reading)
-                        .opacity(device.off ? 0.45 : 1)
-                        .accessibilityLabel("Target \(target.map(Temperature.format) ?? "unknown") degrees")
-                    if layout == .wide { steps }
-                }
+            VStack(alignment: .leading, spacing: layout == .wide ? 8 : 2) {
+                BigDegrees(value: target, size: reading)
+                    .opacity(device.off ? 0.45 : 1)
+                    .accessibilityLabel("Target \(target.map(Temperature.format) ?? "unknown") degrees")
                 status
                 if !short { fanLine }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if layout != .wide { steps.padding(.trailing, -8) }
-        }
-    }
-
-    private var steps: some View {
-        VStack(spacing: layout == .wide ? 4 : 0) {
-            step(1)
-            step(-1)
+            VStack(spacing: layout == .wide ? 8 : 0) {
+                step(1)
+                step(-1)
+            }
+            .padding(.trailing, -8)
         }
     }
 
@@ -208,15 +187,6 @@ struct ThermostatTile: View {
         Group {
             if let error = setter.error {
                 Text(error).foregroundStyle(.red)
-            } else if layout == .wide, !setter.setting, device.available, device.current != nil {
-                HStack(spacing: Space.s) {
-                    Text(device.actionText)
-                    if let current = device.current { Label("\(Temperature.format(current))°", systemImage: "thermometer.medium") }
-                    if let humidity = device.humidity { Label("\(Int(humidity.rounded()))%", systemImage: "humidity") }
-                }
-                .labelStyle(ReadingLabelStyle())
-                .foregroundStyle(.secondary)
-                .accessibilityElement(children: .combine)
             } else {
                 Text(setter.setting && target != nil ? "Setting to \(Temperature.format(target ?? 0))°" : device.status)
                     .foregroundStyle(.secondary)
@@ -224,7 +194,7 @@ struct ThermostatTile: View {
                     .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: device.status)
             }
         }
-        .font(.system(size: layout == .wide ? 14 : short ? 12 : size.width <= 200 ? 11 : 14))
+        .font(.system(size: layout == .wide ? 16 : short ? 12 : size.width <= 200 ? 11 : 14))
         .lineLimit(1)
         .truncationMode(.tail)
     }
@@ -238,10 +208,10 @@ struct ThermostatTile: View {
     private func step(_ direction: Double) -> some View {
         let disabled = device.off || target == nil || (direction > 0 ? (target ?? 0) >= device.max : (target ?? 0) <= device.min)
         let width = layout == .wide ? min(64, max(52, size.width * 0.1)) : min(48, max(36, size.width * 0.15))
-        let height = layout == .wide ? min(44, max(36, size.height * 0.12)) : min(44, max(34, size.width * 0.13))
+        let height = layout == .wide ? min(56, max(44, size.height * 0.15)) : min(44, max(34, size.width * 0.13))
         return Button { setter.nudge(direction, device, store, reduce: reduce) } label: {
             Image(systemName: direction > 0 ? "chevron.up" : "chevron.down")
-                .font(.system(size: layout == .wide ? 20 : 24, weight: .light))
+                .font(.system(size: 24, weight: .light))
                 .frame(width: width, height: height)
                 .contentShape(.capsule)
         }
@@ -256,7 +226,7 @@ struct ThermostatTile: View {
         let style: ThermostatModeRow.Style = switch layout {
         case .compact: .icons(min(36, max(28, size.width * 0.12)))
         case .large: .pills(height: 34, text: 14)
-        case .wide: .pills(height: min(40, max(32, size.height * 0.11)), text: 14)
+        case .wide: .pills(height: min(52, max(40, size.height * 0.15)), text: 16)
         }
         ThermostatModeRow(device: device, style: style, spacing: layout == .wide ? 8 : 4) { mode in
             setter.send(.thermostatMode(mode), device, store)
@@ -358,9 +328,8 @@ struct ThermostatModeRow: View {
                 } label: {
                     label(mode, style)
                         .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
-                        .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.primary.opacity(0.8))
-                        .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color.primary.opacity(0.05)))
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(selected ? 0 : 0.14), lineWidth: 1))
+                        .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
+                        .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color(white: 0.5).opacity(0.08)))
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
@@ -384,15 +353,6 @@ struct ThermostatModeRow: View {
             .frame(height: height)
         case .icons(let side):
             Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: side * 0.44)).frame(width: side, height: side)
-        }
-    }
-}
-
-private struct ReadingLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 3) {
-            configuration.icon.font(.system(size: 12)).foregroundStyle(.tertiary)
-            configuration.title
         }
     }
 }
