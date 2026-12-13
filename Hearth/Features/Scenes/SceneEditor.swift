@@ -186,7 +186,7 @@ private struct SceneDevicePicker: View {
                                 if picked.remove(device.id) == nil { picked.insert(device.id) }
                             } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).foregroundStyle(.secondary).frame(width: 26)
+                                    Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).foregroundStyle(.secondary).frame(width: 26).accessibilityHidden(true)
                                     Text(device.name).foregroundStyle(.primary)
                                     Spacer()
                                     if picked.contains(device.id) { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint) }
@@ -194,6 +194,7 @@ private struct SceneDevicePicker: View {
                                 .contentShape(.rect)
                             }
                             .accessibilityAddTraits(picked.contains(device.id) ? .isSelected : [])
+                            .accessibilityIdentifier("scene-pick-\(device.id)")
                         }
                     }
                 }
@@ -294,6 +295,7 @@ private struct SceneState: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+        .accessibilityIdentifier("scene-power-\(device.id)")
     }
 }
 
