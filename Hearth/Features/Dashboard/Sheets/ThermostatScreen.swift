@@ -2,29 +2,18 @@ import SwiftUI
 
 /// The thermostat full screen: a large dial, its modes, comfort, the fan and its timer, and the room's history, side by
 /// side when the screen is wider than tall, otherwise one scrolling column.
-///
-/// It is presented without the system's animation over a clear background, then fades in from 98% in place, with no
-/// travel. A swipe down from the top or a pinch shrinks the card under the finger, and letting go far enough fades it
-/// out where it is the same way; otherwise it springs back, carrying the finger's speed.
 struct ThermostatScreen: View {
     let tileId: String
     let pageId: String?
-    let close: () -> Void
     @Environment(HomeStore.self) private var store
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dismiss) private var dismiss
     @State private var setter = ThermostatSetter()
     @State private var lock = ScrollLock()
     @State private var range = "24h"
     @State private var history: DeviceHistory?
-    @State private var rect = CGRect.zero
-    @State private var bounds = CGRect.zero
-    @State private var visible = false
-    @State private var atTop = true
-    @State private var dismissing = false
-    @State private var closing = false
 
-    private static let fade = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.32)
     private static let calm = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.28)
 
     private var tile: Tile? {
@@ -41,26 +30,10 @@ struct ThermostatScreen: View {
         GeometryReader { outer in
             let insets = outer.safeAreaInsets
             GeometryReader { proxy in
-                let full = CGRect(origin: .zero, size: proxy.size)
-                let scale = rect.width / max(1, full.width)
                 ZStack(alignment: .top) {
                     background
-                    screen(full.size, insets: insets)
-                        .frame(width: full.width, height: full.height)
-                        .scaleEffect(scale, anchor: .top)
+                    screen(proxy.size, insets: insets)
                 }
-                .frame(width: rect.width, height: rect.height, alignment: .top)
-                .clipShape(RoundedRectangle(cornerRadius: scale < 0.999 ? Tiles.radius : 0, style: .continuous))
-                .position(x: rect.midX, y: rect.midY)
-                .scaleEffect(visible || reduce ? 1 : 0.98)
-                .opacity(visible ? 1 : 0)
-                .allowsHitTesting(!closing)
-                .gesture(pinch(full), including: closing ? .none : .all)
-                .onChange(of: full, initial: true) { _, full in
-                    bounds = full
-                    if !dismissing, !closing { rect = full }
-                }
-                .task { open() }
             }
             .ignoresSafeArea()
         }
@@ -71,82 +44,10 @@ struct ThermostatScreen: View {
         }
     }
 
-    /// Runs from a task, outside the transaction that presented the cover without animation, which would swallow the fade.
-    private func open() {
-        withAnimation(reduce ? .easeInOut(duration: 0.3) : Self.fade) { visible = true }
-    }
-
-    /// Fades the card out from wherever a finger has left it, then takes the cover away without its animation.
-    private func shrink() {
-        guard !closing else { return }
-        closing = true
-        lock.locked = false
-        withAnimation(reduce ? .easeInOut(duration: 0.25) : Self.fade, completionCriteria: .removed) { visible = false } completion: { close() }
-    }
-
-    private func settle(velocity: CGFloat) {
-        lock.locked = false
-        withAnimation(spring(velocity, toward: bounds)) { rect = bounds }
-    }
-
-    /// A spring seeded with the card's vertical speed, which SwiftUI takes as a share of the distance left per second.
-    private func spring(_ velocity: CGFloat, toward target: CGRect) -> Animation {
-        let travel = target.midY - rect.midY
-        let share = abs(travel) > 1 ? velocity / travel : 0
-        return .interpolatingSpring(duration: 0.5, bounce: 0, initialVelocity: max(-8, min(8, share)))
-    }
-
-    /// Following the finger: the card shrinks toward three quarters of its size as it is pulled down and moves down with
-    /// it, giving way less the further it goes.
-    private func follow(_ translation: CGSize, _ full: CGRect) {
-        let down = max(0, translation.height)
-        let scale = 1 - 0.25 * min(1, down / (full.height * 0.7))
-        rect = CGRect(x: full.midX - full.width * scale / 2, y: full.midY - full.height * scale / 2 + Self.band(down), width: full.width * scale, height: full.height * scale)
-    }
-
-    private static func band(_ distance: CGFloat) -> CGFloat { distance * 0.6 / (1 + distance / 400) }
-
-    /// How fast the card's centre moves for a finger moving at `speed` after travelling `distance`, the slope of `band`.
-    private static func bandSpeed(_ speed: CGFloat, at distance: CGFloat) -> CGFloat { speed * 0.6 / pow(1 + max(0, distance) / 400, 2) }
-
-    private func pull(_ full: CGRect) -> some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .onChanged { drag in
-                guard !closing else { return }
-                if !dismissing {
-                    guard !lock.locked, atTop, drag.translation.height > abs(drag.translation.width) else { return }
-                    dismissing = true
-                    lock.locked = true
-                }
-                follow(drag.translation, full)
-            }
-            .onEnded { drag in
-                guard dismissing else { return }
-                dismissing = false
-                let velocity = Self.bandSpeed(drag.velocity.height, at: drag.translation.height)
-                if drag.translation.height > 110 || drag.predictedEndTranslation.height > 320 { shrink() } else { settle(velocity: velocity) }
-            }
-    }
-
-    private func pinch(_ full: CGRect) -> some Gesture {
-        MagnifyGesture()
-            .onChanged { pinch in
-                guard !closing, !lock.locked || dismissing else { return }
-                dismissing = true
-                let scale = max(0.4, min(1, pinch.magnification))
-                rect = CGRect(x: full.midX - full.width * scale / 2, y: full.midY - full.height * scale / 2, width: full.width * scale, height: full.height * scale)
-            }
-            .onEnded { pinch in
-                guard dismissing else { return }
-                dismissing = false
-                if pinch.magnification < 0.85 { shrink() } else { settle(velocity: 0) }
-            }
-    }
-
     @ViewBuilder private func screen(_ size: CGSize, insets: EdgeInsets) -> some View {
         let inner = CGSize(width: size.width - insets.leading - insets.trailing, height: size.height - insets.top - insets.bottom)
         VStack(spacing: 0) {
-            header.simultaneousGesture(pull(CGRect(origin: .zero, size: size)))
+            header
             if let device {
                 if inner.width > inner.height {
                     HStack(spacing: 32) {
@@ -158,7 +59,6 @@ struct ThermostatScreen: View {
                             .frame(width: min(460, inner.width * 0.42))
                     }
                     .padding(.horizontal, 32)
-                    .simultaneousGesture(pull(CGRect(origin: .zero, size: size)))
                 } else {
                     ScrollView {
                         VStack(spacing: 32) {
@@ -172,8 +72,6 @@ struct ThermostatScreen: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollDisabled(lock.locked)
-                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top <= 1 } action: { _, top in atTop = top }
-                    .simultaneousGesture(pull(CGRect(origin: .zero, size: size)))
                 }
             }
         }
@@ -203,7 +101,7 @@ struct ThermostatScreen: View {
                 }
             }
             Spacer()
-            Button { shrink() } label: {
+            Button { dismiss() } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).contentShape(.circle)
             }
             .buttonStyle(.plain)
@@ -214,7 +112,6 @@ struct ThermostatScreen: View {
         .padding(.horizontal, 24)
         .padding(.top, 8)
         .padding(.bottom, 4)
-        .contentShape(.rect)
     }
 
     private var background: some View {

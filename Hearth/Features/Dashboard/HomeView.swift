@@ -148,10 +148,10 @@ struct HomeView: View {
             }
             .fullScreenCover(item: $expanded) { expanded in
                 if case .tile(let id) = expanded {
-                    ThermostatScreen(tileId: id, pageId: page?.id) { present(nil) }
+                    ThermostatScreen(tileId: id, pageId: page?.id)
                         .environment(store)
                         .environment(app)
-                        .presentationBackground(.clear)
+                        .navigationTransition(.zoom(sourceID: id, in: zoom))
                 }
             }
             .overlay {
@@ -190,17 +190,10 @@ struct HomeView: View {
         .environment(\.startEditing, editAction { _ in startEditing() })
     }
 
-    /// The thermostat's full screen fades itself in and out in place, so the cover comes and goes without the system's slide.
-    private func present(_ next: HomeSheet?) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { expanded = next }
-    }
-
-    /// Activity has nothing to control, so opening it goes to the Activity tab; a thermostat opens full screen in place.
+    /// Activity has nothing to control, so opening it goes to the Activity tab; a thermostat zooms full screen from its tile.
     private func open(_ tileId: String) {
         guard let snapshot = store.snapshot, let tile = tiles(snapshot).first(where: { $0.id == tileId }) else { return sheet = .tile(tileId) }
-        if tile.kind == "activity" { showActivity(()) } else if snapshot.device(tile.link)?.kind == "thermostat" { present(.tile(tileId)) } else { sheet = .tile(tileId) }
+        if tile.kind == "activity" { showActivity(()) } else if snapshot.device(tile.link)?.kind == "thermostat" { expanded = .tile(tileId) } else { sheet = .tile(tileId) }
     }
 
     private func startEditing() {

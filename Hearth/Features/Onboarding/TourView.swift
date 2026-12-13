@@ -14,6 +14,7 @@ struct TourView: View {
     @State private var landscape = false
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Namespace private var zoom
 
     private static let pages: [(title: String, line: String)] = [
         ("Your home at a glance", "Lights and fans are tiles. Tap one to switch it, or the thermostat to set it."),
@@ -79,15 +80,16 @@ struct TourView: View {
         .environment(music)
         .environment(\.scrollLock, lock)
         .environment(\.openTile, EnvironmentAction(open))
+        .environment(\.tileNamespace, zoom)
         .sheet(item: $sheet) { sheet in
             if case .tile(let id) = sheet { TileSheet(tileId: id, pageId: "home").environment(home) }
         }
         .fullScreenCover(item: $expanded) { expanded in
             if case .tile(let id) = expanded {
-                ThermostatScreen(tileId: id, pageId: "home") { present(nil) }
+                ThermostatScreen(tileId: id, pageId: "home")
                     .environment(home)
                     .environment(app)
-                    .presentationBackground(.clear)
+                    .navigationTransition(.zoom(sourceID: id, in: zoom))
             }
         }
     }
@@ -95,13 +97,7 @@ struct TourView: View {
     private func open(_ tileId: String) {
         guard let snapshot = home.snapshot else { return }
         let tile = DashboardLayout.resolve(snapshot.pages.first?.layout ?? [], devices: snapshot.devices).first { $0.id == tileId }
-        if snapshot.device(tile?.link)?.kind == "thermostat" { present(.tile(tileId)) } else { sheet = .tile(tileId) }
-    }
-
-    private func present(_ next: HomeSheet?) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { expanded = next }
+        if snapshot.device(tile?.link)?.kind == "thermostat" { expanded = .tile(tileId) } else { sheet = .tile(tileId) }
     }
 }
 
