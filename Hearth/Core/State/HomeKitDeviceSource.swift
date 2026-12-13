@@ -5,6 +5,9 @@ import Foundation
 protocol HomeKitDeviceSource: AnyObject {
     var devices: [Device] { get }
     func send(_ device: Device, _ command: DeviceCommand) async throws
+    func localized(_ snapshot: HomeSnapshot) -> HomeSnapshot
+    func portable(_ layout: [SavedTile], stored: [SavedTile]) -> [SavedTile]
+    func migrate(_ reported: HomeSnapshot)
 }
 
 extension Device {

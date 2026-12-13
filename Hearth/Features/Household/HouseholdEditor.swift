@@ -165,7 +165,7 @@ struct SingleItemForm<T: Codable & Hashable & Sendable, Fields: View>: View {
             next.options = options
             return next
         }
-        try await store.perform("saveLayout", JSONValue(layout), .string(page.id))
+        try await store.perform("saveLayout", JSONValue(store.portable(layout, page: page.id)), .string(page.id))
     }
 }
 

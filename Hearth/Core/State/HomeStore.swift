@@ -42,6 +42,7 @@ final class HomeStore {
     @ObservationIgnored private var inFlight = 0
     @ObservationIgnored private var held: HomeSnapshot?
     @ObservationIgnored private var reported: HomeSnapshot?
+    @ObservationIgnored private var reportedLive = false
     @ObservationIgnored private var stream: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var heardAt = Date.distantPast
@@ -140,15 +141,21 @@ final class HomeStore {
 
     /// Shows Apple Home's devices as they now are, beside the server's last report.
     func homeKitChanged() {
-        if let reported { receive(reported) }
+        if let reported { receive(reported, live: reportedLive) }
     }
 
-    private func receive(_ next: HomeSnapshot) {
+    /// `live` is false while `reported` is still the home cached at launch, which Apple Home links never save over.
+    private func receive(_ next: HomeSnapshot, live: Bool = true) {
         reported = next
+        reportedLive = live
         var merged = next
         merged.devices = next.devices.filter { !$0.isHomeKit } + (homeKit?.devices ?? [])
+        if let homeKit {
+            merged = homeKit.localized(merged)
+            if live { homeKit.migrate(next) }
+        }
+        if inFlight > 0 { held = next; return }
         let reconciled = reconcile(merged)
-        if inFlight > 0 { held = reconciled; return }
         if reconciled != snapshot {
             snapshot = reconciled
             changes += 1
@@ -183,10 +190,13 @@ final class HomeStore {
         }
     }
 
-    /// Apple Home devices open with the hold even when the household uses the PIN, which only the server checks.
+    /// Apple Home devices open with the hold even when the household uses the PIN, which only the server checks. A
+    /// write returns once the accessory has been read back, so its real state replaces the one shown at once.
     private func sendToHomeKit(_ device: Device, _ command: DeviceCommand) async throws {
         guard let homeKit else { throw APIError(status: 503, message: "Turn on Apple Home devices in Settings, Cameras.") }
         try await homeKit.send(device, command)
+        recent[device.id] = nil
+        homeKitChanged()
     }
 
     func run(_ scene: HearthScene) async throws -> SceneRun {
@@ -227,7 +237,7 @@ final class HomeStore {
         inFlight -= 1
         if inFlight == 0, let held {
             self.held = nil
-            receive(held)
+            receive(held, live: reportedLive)
         }
     }
 
@@ -330,13 +340,18 @@ final class HomeStore {
         }
         switch backend {
         case .demo(let demo):
-            demo.saveLayout(pageId: pageId, tiles: saved)
+            demo.saveLayout(pageId: pageId, tiles: portable(saved, page: pageId))
         case .server(let client):
-            do { try await client.saveLayout(pageId: pageId, tiles: saved) } catch {
+            do { try await client.saveLayout(pageId: pageId, tiles: portable(saved, page: pageId)) } catch {
                 await refresh()
                 throw error
             }
         }
+    }
+
+    /// A page's tiles as the server keeps them, with Apple Home links that other devices can match.
+    func portable(_ layout: [SavedTile], page: String) -> [SavedTile] {
+        homeKit?.portable(layout, stored: reported?.pages.first { $0.id == page }?.layout ?? []) ?? layout
     }
 
     func templates() async throws -> [LayoutTemplate] {

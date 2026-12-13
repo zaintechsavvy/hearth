@@ -146,6 +146,7 @@ struct TileView: View, Equatable {
 
     var body: some View {
         content.zoomSource(tile.id, device?.kind == "thermostat" ? nil : namespace)
+            .task(id: device?.isHomeKit == true ? device?.id : nil) { if let id = device?.id, device?.isHomeKit == true { HomeKitDevices.shared.refresh(id) } }
     }
 
     @ViewBuilder private var content: some View {
@@ -170,6 +171,8 @@ struct TileView: View, Equatable {
             case .mediaPlayer(let player): MusicTile(tile: tile, player: player)
             case .other, .person, .vacuum, .alarm, .todo: PlaceholderTile(tile: tile, device: device)
             }
+        } else if HomeKitDevices.id(tile.link) != nil {
+            HomeKitDeviceAwayTile(tile: tile)
         } else {
             PlaceholderTile(tile: tile, device: nil)
         }
