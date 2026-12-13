@@ -7,6 +7,7 @@ struct DoorbellTile: View {
     @Environment(\.openTile) private var open
     @Environment(\.lookAtDoor) private var look
     @State private var ringing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let litFor: TimeInterval = 10
 
@@ -34,7 +35,7 @@ struct DoorbellTile: View {
                     .font(.system(size: 28))
                     .symbolVariant(ringing ? .fill : .none)
                     .foregroundStyle(ringing ? tint : Color.secondary)
-                    .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing)
+                    .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing && !reduceMotion)
                 Text(tile.label ?? doorbell.name).font(.system(size: 12, weight: .medium)).wordLines(tile.label ?? doorbell.name, 2)
                 Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1)
             }
@@ -43,7 +44,7 @@ struct DoorbellTile: View {
         } else {
             HStack(spacing: 12) {
                 TileBadge(symbol: symbol, tone: tone, tint: tint)
-                    .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing)
+                    .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing && !reduceMotion)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.label ?? doorbell.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? doorbell.name, 2)
                     Text([tile.options.flag("hideRoom") ? nil : doorbell.room, text].compactMap(\.self).joined(separator: " · "))
