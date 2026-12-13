@@ -161,7 +161,7 @@ struct HomeView: View {
             .sheet(item: Binding(get: { editor?.sheet }, set: { editor?.sheet = $0 })) { sheet in
                 if let editor, let snapshot = store.snapshot {
                     switch sheet {
-                    case .tile(let id): TileSettingsSheet(tileId: id, editor: editor, snapshot: snapshot)
+                    case .tile(let id): TileSettingsSheet(tileId: id, editor: editor, snapshot: snapshot, phone: phone)
                     case .add: AddTileSheet(editor: editor, snapshot: snapshot)
                     case .templates: TemplateSheet(editor: editor, snapshot: snapshot)
                     }

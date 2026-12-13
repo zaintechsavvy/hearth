@@ -44,7 +44,7 @@ struct AddTileSheet: View {
                 ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { dismiss() } }
             }
         }
-        .presentationSizing(.page)
+        .presentationSizing(.form)
         .presentationBackground(.thickMaterial)
     }
 
