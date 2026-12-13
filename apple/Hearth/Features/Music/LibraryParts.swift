@@ -209,23 +209,17 @@ struct TrackRow: View {
     }
 }
 
-/// Three bars that rise and fall while music plays, and rest when it pauses.
+/// A waveform that ripples while music plays, and rests when it pauses.
 struct PlayingBars: View {
     let paused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 24, paused: paused)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(0..<3, id: \.self) { bar in
-                    let level = paused ? 0.35 : 0.35 + 0.65 * abs(sin(time * (2.1 + Double(bar) * 0.7) + Double(bar)))
-                    Capsule().frame(width: 3, height: 14 * level)
-                }
-            }
-            .frame(height: 14, alignment: .bottom)
-        }
-        .foregroundStyle(Color.accentColor)
-        .accessibilityHidden(true)
+        Image(systemName: "waveform")
+            .font(.system(size: 14, weight: .semibold))
+            .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: !paused && !reduceMotion)
+            .foregroundStyle(Color.accentColor)
+            .accessibilityHidden(true)
     }
 }
 
