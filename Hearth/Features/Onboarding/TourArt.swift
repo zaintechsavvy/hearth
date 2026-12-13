@@ -4,10 +4,12 @@ private func demoTile(_ device: String, _ kind: String, _ size: TileSize) -> Til
     Tile(id: "tile-\(device)", kind: kind, link: "demo:\(device)", size: size, options: [:], at: [:])
 }
 
-/// The phone grid's cells across a width: four columns, with rows a little taller than wide.
+/// Four of the dashboard's columns across a width: the phone's, with rows a little taller than wide, or the tablet's square
+/// cells and wider gaps.
 private struct PhoneCells {
     let width: CGFloat
-    private let metrics = GridMetrics(width: 390)
+    var tablet = false
+    private var metrics: GridMetrics { GridMetrics(width: tablet ? 800 : 390) }
 
     var gap: CGFloat { metrics.gap }
     var column: CGFloat { (width - 3 * gap) / 4 }
@@ -18,11 +20,12 @@ private struct PhoneCells {
     }
 }
 
-/// The demo home's own tiles as a phone draws them: the thermostat's card, two lights and the ceiling fan, which spins
+/// The demo home's own tiles as the phone or tablet draws them: the thermostat's card, two lights and the ceiling fan, which spins
 /// while it is on.
 struct TourTiles: View {
     @Environment(HomeStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var width: CGFloat = 360
 
     private static let thermostat = demoTile("thermostat", "thermostat", TileSize(4, 2))
@@ -30,7 +33,7 @@ struct TourTiles: View {
     private static let fan = demoTile("bedroom-fan", "fan", TileSize(2, 1))
 
     var body: some View {
-        let cells = PhoneCells(width: width)
+        let cells = PhoneCells(width: width, tablet: sizeClass == .regular)
         Group {
             if let snapshot = store.snapshot {
                 GlassEffectContainer(spacing: 0) {
