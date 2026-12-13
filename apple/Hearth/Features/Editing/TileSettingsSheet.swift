@@ -136,7 +136,7 @@ struct TileSettingsSheet: View {
         if link.hasPrefix("scene:") { return snapshot.scenes.first { "scene:\($0.id)" == link }?.name }
         if link.hasPrefix("camera:") { return snapshot.cameras.first { "camera:\($0.id)" == link }?.name }
         if HomeKitCameras.id(link) != nil, snapshot.device(link) == nil { return HomeKitCameras.shared.camera(link: link, label: tile.label)?.name ?? HomeKitCameras.name(link) ?? "Apple Home camera" }
-        return snapshot.device(link)?.name
+        return snapshot.device(link)?.name ?? HomeKitDevices.name(link)
     }
 
     private func templates(_ tile: Tile, _ options: [SizeOption]) -> some View {

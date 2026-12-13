@@ -1,15 +1,23 @@
 import HomeKit
 import Observation
+import UIKit
 
 /// The lights, switches, fans, locks, doors, coverings, thermostats and sensors in every Apple Home this device's Apple
 /// Account can see, as Hearth devices with ids `homekit:<accessory>:<service>`. Like `HomeKitCameras` it is per device
 /// and makes its home manager, which asks for permission, only once switched on. The server never sees these devices.
+///
+/// HomeKit gives each device its own identifiers for the same accessory, so the layout the server keeps links them as
+/// `homekit:<accessory>:<service>?name=…&room=…&home=…`, adding the service's name and type when the accessory has
+/// several. `localized` swaps each link this device can match for its own id, and `portable` swaps them back on saving,
+/// keeping a link made on another device as it was so devices never take turns rewriting it.
 @MainActor
 @Observable
 final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     static let shared = HomeKitDevices()
     private static let enabledKey = "homeKitDevices"
     private static let hiddenKey = "homeKitDevicesHidden"
+    private static let matchesKey = "homeKitDeviceMatches"
+    private static let longestLink = 300
     private static let fanV2 = "000000B7-0000-1000-8000-0026BB765291"
     private static let timerPrefix = "Hearth timer "
 
@@ -44,12 +52,26 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     @ObservationIgnored private weak var store: HomeStore?
     @ObservationIgnored private var manager: HMHomeManager?
     @ObservationIgnored private var rebuilding = false
+    @ObservationIgnored private var shown: [String: Choice] = [:]
+    @ObservationIgnored private var matches = UserDefaults.standard.dictionary(forKey: HomeKitDevices.matchesKey) as? [String: String] ?? [:]
+    @ObservationIgnored private var migrated: Set<[SavedTile]> = []
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         hidden = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? [])
         super.init()
         if enabled { start() }
+        NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// HomeKit sends no changes while the app is in the background, so its cached values are stale on return.
+    @objc private func becameActive() {
+        for service in manager?.homes.flatMap(\.accessories).flatMap(\.services) ?? [] where Self.kinds.contains(service.serviceType) { read(service) }
+    }
+
+    /// Reads a device's state from the accessory itself, as when its tile appears.
+    func refresh(_ id: String) {
+        if let service = service(id) { read(service) }
     }
 
     func attach(_ store: HomeStore) {
@@ -77,28 +99,28 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         access = status.contains(.authorized) ? .allowed : status.contains(.restricted) ? .restricted : status.contains(.determined) ? .denied : .asking
     }
 
-    /// Listens to every characteristic a device is drawn from, then reads them all once, as HomeKit's cached values can be stale.
     private func reload() {
         guard let manager else { return }
         for home in manager.homes {
             home.delegate = self
             for accessory in home.accessories {
                 accessory.delegate = self
-                for service in accessory.services where Self.kinds.contains(service.serviceType) {
-                    for characteristic in service.characteristics {
-                        if characteristic.properties.contains(HMCharacteristicPropertySupportsEventNotification), !characteristic.isNotificationEnabled {
-                            characteristic.enableNotification(true) { _ in }
-                        }
-                        if characteristic.properties.contains(HMCharacteristicPropertyReadable) {
-                            characteristic.readValue { [weak self] _ in Task { @MainActor in self?.soon() } }
-                        }
-                    }
-                }
+                for service in accessory.services where Self.kinds.contains(service.serviceType) { read(service) }
             }
         }
         rebuild()
         loaded = true
         sweep()
+    }
+
+    /// Listens to every characteristic a device is drawn from and reads them, as HomeKit's cached values can be stale.
+    private func read(_ service: HMService) {
+        for characteristic in service.characteristics {
+            if characteristic.properties.contains(HMCharacteristicPropertySupportsEventNotification) { characteristic.enableNotification(true) { _ in } }
+            if characteristic.properties.contains(HMCharacteristicPropertyReadable) {
+                characteristic.readValue { [weak self] _ in Task { @MainActor in self?.soon() } }
+            }
+        }
     }
 
     /// Rebuilds once for a burst of reads and changes.
@@ -116,9 +138,10 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         choices = manager.homes.flatMap { home in
             home.accessories.flatMap { accessory in
                 let room = accessory.room.flatMap { $0 == home.roomForEntireHome() ? nil : $0.name }
+                let shared = accessory.services.count(where: { Self.kinds.contains($0.serviceType) }) > 1
                 return accessory.services.compactMap { service in
                     Self.device(service, of: accessory, room: room).map {
-                        Choice(device: $0, home: home.name, key: [home.name, room ?? "", accessory.name, service.name].joined(separator: "\n"))
+                        Choice(device: $0, home: home.name, accessory: accessory.name, service: service.name, type: Self.short(service.serviceType), shared: shared)
                     }
                 }
             }
@@ -127,7 +150,9 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     }
 
     private func publish() {
-        devices = choices.filter { !hidden.contains($0.key) }.map(\.device).sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) }
+        let visible = choices.filter { !hidden.contains($0.key) }
+        shown = Dictionary(visible.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        devices = visible.map(\.device).sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) }
     }
 
     func shows(_ choice: Choice) -> Bool { !hidden.contains(choice.key) }
@@ -145,9 +170,124 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     struct Choice: Identifiable, Equatable {
         let device: Device
         let home: String
-        let key: String
+        let accessory: String
+        let service: String
+        let type: String
+        /// Whether the accessory has other services Hearth shows, such as the outlets of a strip.
+        let shared: Bool
 
         var id: String { device.id }
+        var key: String { [home, device.room ?? "", accessory, service].joined(separator: "\n") }
+    }
+
+    // MARK: Links
+
+    /// The device id within a link to an Apple Home device, made on this device or another.
+    static func id(_ link: String?) -> String? {
+        guard let link, link.hasPrefix(Device.homeKitIntegration + ":") else { return nil }
+        let id = String(link.prefix { $0 != "?" })
+        let parts = id.split(separator: ":", omittingEmptySubsequences: false)
+        return parts.count == 3 && parts.dropFirst().allSatisfy { UUID(uuidString: String($0)) != nil } ? id : nil
+    }
+
+    /// The name a link was made with, for a tile whose device this device can't match.
+    static func name(_ link: String?) -> String? {
+        guard let link, id(link) != nil else { return nil }
+        let fields = fields(link)
+        return fields["service"] ?? fields["name"]
+    }
+
+    static func link(_ choice: Choice) -> String {
+        let fields = [("name", choice.accessory), ("service", choice.shared ? choice.service : nil), ("type", choice.shared ? choice.type : nil),
+                      ("room", choice.device.room), ("home", choice.home)]
+            .compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
+        for count in stride(from: fields.count, to: 0, by: -1) {
+            var components = URLComponents()
+            components.queryItems = Array(fields.prefix(count))
+            let link = choice.id + (components.string ?? "")
+            if link.count <= longestLink { return link }
+        }
+        return choice.id
+    }
+
+    /// The id on this device of the device a link stands for: the same id, a match remembered here, then the shown
+    /// device the link's names narrow to one, from home, room, accessory and service down to the accessory alone, then
+    /// the one the tile's label names. A new match is remembered, so a later rename keeps it.
+    func resolve(_ link: String?, label: String? = nil) -> String? {
+        guard let link, let id = Self.id(link) else { return nil }
+        if shown[id] != nil { return id }
+        if let local = matches[id], shown[local] != nil { return local }
+        let wanted = Self.fields(link), all = Array(shown.values)
+        var levels: [[Choice]] = []
+        if let name = wanted["name"] {
+            let named = all.filter { Self.same($0.accessory, name) }
+            let typed = named.filter { Self.same($0.type, wanted["type"]) }
+            let serviced = typed.filter { Self.same($0.service, wanted["service"]) }
+            let placed = serviced.filter { Self.same($0.device.room ?? "", wanted["room"]) }
+            levels = [placed.filter { Self.same($0.home, wanted["home"]) }, placed, serviced, typed, named]
+        }
+        if let label { levels.append(all.filter { Self.same($0.device.name, label) }) }
+        guard let match = levels.first(where: { $0.count == 1 })?.first else { return nil }
+        matches[id] = match.id
+        UserDefaults.standard.set(matches, forKey: Self.matchesKey)
+        return match.id
+    }
+
+    /// The home with each Apple Home link in its layout that this device can match replaced by this device's id.
+    func localized(_ snapshot: HomeSnapshot) -> HomeSnapshot {
+        var snapshot = snapshot
+        for page in snapshot.pages.indices {
+            for index in snapshot.pages[page].layout.indices {
+                let tile = snapshot.pages[page].layout[index]
+                if let local = resolve(tile.link, label: tile.label) { snapshot.pages[page].layout[index].link = local }
+                if let local = resolve(tile.when?.device?.id) { snapshot.pages[page].layout[index].when?.device?.id = local }
+            }
+        }
+        return snapshot
+    }
+
+    /// Tiles to save, with links other devices can match. A tile still on the device its saved link stood for keeps that
+    /// link when it was made on another device; otherwise its link is made afresh from this device's names.
+    func portable(_ layout: [SavedTile], stored: [SavedTile]) -> [SavedTile] {
+        let before = Dictionary(stored.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return layout.map { tile in
+            var tile = tile
+            let was = before[tile.id]
+            tile.link = portable(tile.link, was: was?.link, label: tile.label)
+            if let id = tile.when?.device?.id { tile.when?.device?.id = portable(id, was: was?.when?.device?.id) ?? id }
+            return tile
+        }
+    }
+
+    private func portable(_ link: String?, was: String?, label: String? = nil) -> String? {
+        if Self.id(link) == nil, let id = HomeKitCameras.id(link), let camera = HomeKitCameras.shared.camera(id), camera.sample == nil { return HomeKitCameras.link(camera) }
+        guard let local = resolve(link, label: label), let choice = shown[local] else { return link }
+        if let was, Self.id(was) != local, resolve(was, label: label) == local { return was }
+        return Self.link(choice)
+    }
+
+    /// Saves again each page the server keeps with a link to one of this device's own devices or cameras that lacks its
+    /// names or carries old ones, so other devices can match it. Each layout is tried once.
+    func migrate(_ reported: HomeSnapshot) {
+        guard let store, !shown.isEmpty || HomeKitCameras.shared.loaded else { return }
+        for page in reported.pages {
+            let layout = portable(page.layout, stored: page.layout)
+            guard layout != page.layout, migrated.insert(layout).inserted else { continue }
+            Task { try? await store.perform("saveLayout", JSONValue(layout), .string(page.id)) }
+        }
+    }
+
+    private static func fields(_ link: String) -> [String: String] {
+        guard let start = link.firstIndex(of: "?"), let items = URLComponents(string: String(link[start...]))?.queryItems else { return [:] }
+        return Dictionary(items.compactMap { item in item.value.flatMap { $0.isEmpty ? nil : (item.name, $0) } }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func same(_ value: String, _ wanted: String?) -> Bool {
+        wanted.map { value.localizedCaseInsensitiveCompare($0) == .orderedSame } ?? true
+    }
+
+    private static func short(_ type: String) -> String {
+        String(type.prefix { $0 != "-" }.drop { $0 == "0" })
     }
 
     // MARK: Commands
@@ -158,6 +298,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let writes = planned.compactMap { type, value in service.characteristic(type).map { ($0, value) } }
         guard !planned.isEmpty, writes.count == planned.count else { throw APIError(status: 400, message: "\(device.name) cannot do that through Apple Home.") }
         for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }
+        for characteristic in service.characteristics where characteristic.properties.contains(HMCharacteristicPropertyReadable) { try? await characteristic.readValue() }
         rebuild()
     }
 
