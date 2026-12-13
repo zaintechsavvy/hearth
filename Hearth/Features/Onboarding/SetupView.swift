@@ -8,6 +8,7 @@ struct SetupView: View {
 
     var onDone: () -> Void = {}
     @Environment(HomeStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var step: Step?
     @State private var guided = false
     @State private var model: SettingsModel?
@@ -15,7 +16,7 @@ struct SetupView: View {
     var body: some View {
         ZStack {
             switch step {
-            case .guide?: GuideStep(model: model, template: { step = .template }) { finish() }.transition(.opacity)
+            case .guide?: GuideStep(model: model, template: { step = .template }) { finish() }.centred(sizeClass == .regular).transition(.opacity)
             case .template?: TemplateStep { if guided { step = .guide } else { finish() } }.transition(.opacity)
             case nil: EmptyView()
             }
@@ -39,14 +40,23 @@ struct SetupView: View {
     }
 }
 
+private extension View {
+    /// Centres a short step a little above the middle of the screen, where an iPad leaves it otherwise stranded at the top.
+    @ViewBuilder func centred(_ on: Bool) -> some View {
+        if on { containerRelativeFrame(.vertical) { length, _ in length * 0.8 } } else { self }
+    }
+}
+
 /// One step's glass card: a title, a line on what it is for, and the step itself.
 private struct SetupCard<Content: View>: View {
     let title: String
     let detail: String
     var width: CGFloat = 480
     @ViewBuilder var content: Content
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        let regular = sizeClass == .regular
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
@@ -54,8 +64,9 @@ private struct SetupCard<Content: View>: View {
             }
             content
         }
-        .padding(Space.l)
-        .frame(maxWidth: width, alignment: .leading)
+        .dynamicTypeSize(regular ? .xLarge ... .accessibility5 : .xSmall ... .accessibility5)
+        .padding(regular ? Space.xl : Space.l)
+        .frame(maxWidth: regular ? width * 1.2 : width, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
     }
 }
