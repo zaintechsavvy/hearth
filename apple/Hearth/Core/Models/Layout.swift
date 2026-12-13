@@ -422,6 +422,12 @@ enum PhoneLayout {
         tile.phone ?? PhoneTemplate(size: size(tile), variant: tile.options.text("variant"))
     }
 
+    /// The template a phone draws now, as one the tile can keep, so a change to its shared size leaves the phone alone.
+    static func frozen(_ tile: Tile) -> PhoneTemplate? {
+        let template = template(tile)
+        return DashboardLayout.sizeOptions[tile.kind]?.contains { $0.size == template.size } == true ? template : nil
+    }
+
     static func tiles(_ tiles: [Tile]) -> [Tile] {
         let cells = Placement.arrange(tiles, columns: 4, placed: true)
         return tiles

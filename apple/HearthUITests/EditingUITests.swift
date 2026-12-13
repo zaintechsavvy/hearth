@@ -166,8 +166,7 @@ final class EditingUITests: XCTestCase {
         let fan = app.buttons["scene-pick-demo:bedroom-fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 3))
         fan.tap()
-        let close = app.buttons["Close"]
-        close.tap()
+        app.buttons[UIDevice.current.userInterfaceIdiom == .pad ? "Clear text" : "Close"].tap()
         for device in ["dining", "living-lamp", "thermostat"] {
             let row = app.buttons["scene-pick-demo:\(device)"]
             for _ in 0..<4 where !row.isHittable { app.swipeUp() }
