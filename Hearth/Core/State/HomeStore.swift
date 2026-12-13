@@ -154,8 +154,8 @@ final class HomeStore {
             merged = homeKit.localized(merged)
             if live { homeKit.migrate(next) }
         }
+        if inFlight > 0 { held = next; return }
         let reconciled = reconcile(merged)
-        if inFlight > 0 { held = reconciled; return }
         if reconciled != snapshot {
             snapshot = reconciled
             changes += 1
@@ -237,7 +237,7 @@ final class HomeStore {
         inFlight -= 1
         if inFlight == 0, let held {
             self.held = nil
-            receive(held)
+            receive(held, live: reportedLive)
         }
     }
 
