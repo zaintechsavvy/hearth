@@ -103,7 +103,7 @@ struct HomeView: View {
                 .animation(Motion.gentle, value: store.snapshot == nil)
                 .animation(Tiles.spring, value: shownRoom)
                 .frame(width: max(0, gridWidth))
-                .padding(.bottom, wall.settings.enabled ? WallCorner.inset : 96)
+                .padding(.bottom, wall.settings.enabled ? WallCorner.inset : AskHearthButton.clearance + Space.l)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
                 .background {
                     if editor != nil {

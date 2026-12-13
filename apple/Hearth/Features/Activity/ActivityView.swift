@@ -86,7 +86,7 @@ struct ActivityView: View {
                 }
                 .frame(maxWidth: 720)
                 .padding(.horizontal, Space.m)
-                .padding(.bottom, Space.xl)
+                .padding(.bottom, UIDevice.current.userInterfaceIdiom == .pad ? AskHearthButton.clearance : Space.xl)
                 .frame(maxWidth: .infinity)
             }
             .background { Wallpaper(background: app.background, photo: app.photo, blur: 48) }
