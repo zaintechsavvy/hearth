@@ -97,7 +97,7 @@ final class AppleHomeUITests: XCTestCase {
         let cameras = editing.buttons["kind-camera"]
         XCTAssertTrue(cameras.waitForExistence(timeout: 5))
         cameras.tap()
-        let row = editing.buttons["add-homekit:sample-garden"]
+        let row = editing.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'add-homekit:sample-garden?name=Garden'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Apple Home"))
         snap(editing, "apple-home-add-tile")
