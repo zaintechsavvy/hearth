@@ -22,11 +22,15 @@ private struct WallMode: ViewModifier {
                 Color.black.opacity(settings.enabled && wall.resting ? 1 : 0).ignoresSafeArea().allowsHitTesting(false)
             }
             .overlay {
-                if settings.enabled && wall.resting {
-                    RestScreen(settings: settings, night: wall.night)
+                if settings.enabled {
+                    let shown = wall.resting
+                    RestScreen(settings: settings, night: wall.night, shown: shown)
                         .contentShape(Rectangle())
                         .onTapGesture { wall.wake() }
-                        .transition(.asymmetric(insertion: .opacity.animation(WallMotion.clock), removal: .opacity.animation(WallMotion.clockOut)))
+                        .opacity(shown ? 1 : 0)
+                        .animation(shown ? WallMotion.clock : WallMotion.clockOut, value: shown)
+                        .allowsHitTesting(shown)
+                        .accessibilityHidden(!shown)
                 }
             }
             .overlay {
