@@ -39,6 +39,8 @@ struct TileSurface: ViewModifier {
     var tone: TileTone
     /// A small dimmable light fills from the bottom to its brightness instead of lighting whole.
     var fill: Double?
+    /// Fills from the leading edge instead, for a wide tile.
+    var across = false
     /// Points at the top the fill never reaches, so a control set there stays off the level.
     var reserve: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
@@ -58,9 +60,15 @@ struct TileSurface: ViewModifier {
         switch (tone, fill) {
         case (.lit(let tint), let fill?):
             GeometryReader { proxy in
-                TileTone.litGradient(tint)
-                    .frame(height: (proxy.size.height - reserve) * fill)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+                if across {
+                    TileTone.litGradient(tint)
+                        .frame(width: proxy.size.width * fill)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TileTone.litGradient(tint)
+                        .frame(height: (proxy.size.height - reserve) * fill)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
             }
         case (.lit(let tint), nil):
             TileTone.litGradient(tint)
@@ -73,7 +81,7 @@ struct TileSurface: ViewModifier {
 }
 
 extension View {
-    func tileSurface(_ tone: TileTone, fill: Double? = nil, reserve: CGFloat = 0) -> some View { modifier(TileSurface(tone: tone, fill: fill, reserve: reserve)) }
+    func tileSurface(_ tone: TileTone, fill: Double? = nil, across: Bool = false, reserve: CGFloat = 0) -> some View { modifier(TileSurface(tone: tone, fill: fill, across: across, reserve: reserve)) }
 
     /// A panel of rows on the wallpaper. It holds content rather than controls, so it is frosted material, not glass.
     func panel(_ radius: CGFloat = Radius.card) -> some View {

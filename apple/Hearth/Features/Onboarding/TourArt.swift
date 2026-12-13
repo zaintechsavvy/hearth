@@ -20,11 +20,9 @@ private struct PhoneCells {
     }
 }
 
-/// The demo home's own tiles as the phone or tablet draws them: the thermostat's card, two lights and the ceiling fan, which spins
-/// while it is on.
+/// The demo home's own tiles as the phone or tablet draws them: the thermostat's card, two lights and the ceiling fan.
 struct TourTiles: View {
     @Environment(HomeStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var width: CGFloat = 360
 
@@ -42,7 +40,6 @@ struct TourTiles: View {
                         HStack(spacing: cells.gap) {
                             ForEach(Self.lights) { cell($0, snapshot, cells) }
                             cell(Self.fan, snapshot, cells)
-                                .symbolEffect(.rotate, options: .repeat(.continuous), isActive: !reduceMotion && snapshot.device(Self.fan.link)?.isOn == true)
                         }
                     }
                 }
