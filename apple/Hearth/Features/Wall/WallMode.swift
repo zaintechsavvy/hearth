@@ -54,8 +54,11 @@ private struct WallMode: ViewModifier {
 /// takes the dashboard to black with `rest` before the clock comes up with `clock`, so the two never show at once; waking
 /// lifts the black with `wake` while the clock leaves quicker with `clockOut`.
 enum WallMotion {
-    static let rest = Animation.easeInOut(duration: 0.6)
-    static let clock = Animation.easeOut(duration: 0.7).delay(0.6)
+    /// Seconds until the dashboard is black, and until the clock is fully up after it.
+    static let dark = 0.6
+    static let settled = dark + 0.7
+    static let rest = Animation.easeInOut(duration: dark)
+    static let clock = Animation.easeOut(duration: 0.7).delay(dark)
     static let wake = Animation.smooth(duration: 0.5)
     static let clockOut = Animation.smooth(duration: 0.25)
     static let moment = Animation.easeInOut(duration: 0.7)

@@ -144,11 +144,12 @@ final class WallController {
 
     private func dim() {
         guard let screen, ramp == nil else { return }
+        let entering = savedBrightness == nil
         let saved = savedBrightness ?? screen.brightness
         savedBrightness = saved
         let target = night ? min(saved, 0.12) : saved * CGFloat(max(0.35, settings.clockBrightness * 0.7))
         guard abs(screen.brightness - target) > 0.01 else { return }
-        ease(screen, to: target, over: 1.6)
+        ease(screen, to: target, over: 1.6, after: entering ? WallMotion.settled : 0)
     }
 
     private func restoreBrightness() {
@@ -158,9 +159,12 @@ final class WallController {
         ease(screen, to: saved, over: 0.6)
     }
 
-    /// Moves the backlight along an ease-in-out curve, since `UIScreen.brightness` has no animation of its own.
-    private func ease(_ screen: UIScreen, to target: CGFloat, over seconds: Double) {
+    /// Moves the backlight along an ease-in-out curve, since `UIScreen.brightness` has no animation of its own. Each step
+    /// blocks the main thread, so a ramp that would overlap the resting fade waits until the clock is up.
+    private func ease(_ screen: UIScreen, to target: CGFloat, over seconds: Double, after delay: Double = 0) {
         ramp = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled else { return }
             let start = screen.brightness
             let steps = max(1, Int(seconds * 30))
             for step in 1...steps {
