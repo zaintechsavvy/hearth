@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How a tile is lit: the shared glass at rest, a bright surface when on, or a light's own glow.
+/// How a tile is lit: the shared surface at rest, a bright surface when on, or a light's own glow.
 enum TileTone: Equatable {
     case rest
     case on
@@ -34,7 +34,8 @@ enum Tiles {
     static var fade: Animation { Motion.fade }
 }
 
-/// The glass every tile wears, with what lights it drawn on the glass beneath the content.
+/// The surface every tile wears: at rest, material and tint faded together by the chosen opacity down to a hairline edge; lit,
+/// glass with what lights it drawn on the glass beneath the content.
 struct TileSurface: ViewModifier {
     var tone: TileTone
     /// A small dimmable light fills from the bottom to its brightness instead of lighting whole.
@@ -47,12 +48,15 @@ struct TileSurface: ViewModifier {
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
 
+    private var strength: Double { TileStyle.blur(style.shown(opacity)) }
+
     func body(content: Content) -> some View {
         content
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background { surface.animation(Tiles.fade, value: fill).animation(Tiles.fade, value: tone) }
             .clipShape(Tiles.shape)
-            .glassEffect(style == .clear ? .clear : .regular, in: Tiles.shape)
+            .glassEffect(tone == .rest ? .identity : style == .clear ? .clear : .regular, in: Tiles.shape)
+            .overlay { if tone == .rest { Tiles.shape.strokeBorder(Color.primary.opacity(0.08 + 0.1 * (1 - strength)), lineWidth: 1) } }
             .contentShape(Tiles.shape)
     }
 
@@ -75,7 +79,10 @@ struct TileSurface: ViewModifier {
         case (.on, _):
             LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
         case (.rest, _):
-            Color(uiColor: .systemBackground).opacity(scheme == .light && opacity == 0 ? style.lightFill : style.fill(opacity))
+            ZStack {
+                Rectangle().fill(style == .clear ? .ultraThinMaterial : .regularMaterial).opacity(strength)
+                Color(uiColor: .systemBackground).opacity(style.tint(style.shown(opacity), dark: scheme == .dark))
+            }
         }
     }
 }
