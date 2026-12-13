@@ -155,9 +155,11 @@ struct HomeView: View {
                 }
             }
             .overlay {
-                if sheet != nil, !phone { Color.black.opacity(0.2).ignoresSafeArea().allowsHitTesting(false).transition(.opacity) }
+                ZStack {
+                    if sheet != nil, !phone { Color.black.opacity(0.2).ignoresSafeArea().allowsHitTesting(false).transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.2), value: sheet != nil)
             }
-            .animation(.easeOut(duration: 0.2), value: sheet != nil)
             .sheet(item: Binding(get: { editor?.sheet }, set: { editor?.sheet = $0 })) { sheet in
                 if let editor, let snapshot = store.snapshot {
                     switch sheet {
