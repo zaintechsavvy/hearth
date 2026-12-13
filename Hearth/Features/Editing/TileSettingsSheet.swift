@@ -13,6 +13,7 @@ struct TileSettingsSheet: View {
     @State private var name = ""
     @State private var creatingScene = false
 
+    private static let row = RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.05))
     private static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
 
     var body: some View {
@@ -24,10 +25,12 @@ struct TileSettingsSheet: View {
                     VStack(alignment: .leading, spacing: 26) {
                         preview(tile)
                         if AddTileSheet.deviceKinds.contains(tile.kind) { shows(tile) }
-                        if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 { section(phone ? "Template on iPhone" : "Template") { templates(tile, options) } }
+                        if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 { section(phone ? "Template on iPhone" : "Template") {
+                                TemplatePicker(tile: tile, options: options, phone: phone) { option in editor.resize(tileId, to: option, phone: phone) }.equatable()
+                            } }
                         if let device {
                             let style = TileIcons.defaultStyle(device)
-                            section("Icon") { icons(tile.icon ?? style.icon) }
+                            section("Icon") { IconPicker(current: tile.icon ?? style.icon) { icon in editor.style(tileId, icon: icon) }.equatable() }
                             section("Colour") { colors(tile.color ?? style.color) }
                         }
                         if tile.kind == "camera" { section("Video") { video(tile) } }
@@ -71,6 +74,8 @@ struct TileSettingsSheet: View {
             let unit: CGFloat = phone ? 80 : 112, gap: CGFloat = phone ? 10 : 14, row = unit * (phone ? 1.22 : 1)
             let drawn = phone ? PhoneLayout.drawn(tile) : tile, span = phone ? PhoneLayout.span(drawn) : tile.size, columns = min(span.columns, 4)
             TileView(tile: drawn, snapshot: snapshot)
+                .equatable()
+                .environment(\.tilePreview, true)
                 .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(span.rows) * row + CGFloat(span.rows - 1) * gap)
                 .allowsHitTesting(false)
                 .environment(editor.store)
@@ -101,7 +106,7 @@ struct TileSettingsSheet: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+            .background(Self.row)
             if tile.kind == "scene" {
                 Button("Create new scene", systemImage: "plus") { creatingScene = true }
                     .buttonStyle(.glass)
@@ -127,7 +132,7 @@ struct TileSettingsSheet: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+        .background(Self.row)
         .accessibilityIdentifier("show-when")
     }
 
@@ -137,68 +142,6 @@ struct TileSettingsSheet: View {
         if link.hasPrefix("camera:") { return snapshot.cameras.first { "camera:\($0.id)" == link }?.name }
         if HomeKitCameras.id(link) != nil, snapshot.device(link) == nil { return HomeKitCameras.shared.camera(link: link, label: tile.label)?.name ?? HomeKitCameras.name(link) ?? "Apple Home camera" }
         return snapshot.device(link)?.name ?? HomeKitDevices.name(link)
-    }
-
-    private func templates(_ tile: Tile, _ options: [SizeOption]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: phone ? 150 : 220), spacing: 10)], spacing: 10) {
-            ForEach(options, id: \.self) { option in
-                let selected = phone ? PhoneLayout.template(tile) == PhoneTemplate(size: option.size, variant: option.variant)
-                    : option.size == tile.size && option.variant == tile.options.text("variant")
-                let span = phone ? PhoneLayout.span(PhoneLayout.drawn(picked(tile, option))) : option.size
-                let wide = span.columns > option.size.columns ? "Full width" : nil
-                Button {
-                    Haptics.tick()
-                    withAnimation(Tiles.spring) { editor.resize(tileId, to: option, phone: phone) }
-                } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        SizePreview(size: span, selected: selected, unit: 8)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(option.label).font(.subheadline.weight(.medium))
-                                Text("\(option.size.columns)×\(option.size.rows)").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Text(SizeNotes.note(tile.kind, option.size)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            if let wide {
-                                Label(wide, systemImage: "iphone").font(.caption.weight(.medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(selected ? 0.07 : 0.03)))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(selected ? 1 : 0.08), lineWidth: selected ? 2 : 1))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel([option.label, SizeNotes.note(tile.kind, option.size), wide].compactMap(\.self).joined(separator: ", "))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-    }
-
-    private func picked(_ tile: Tile, _ option: SizeOption) -> Tile {
-        var tile = tile
-        tile.phone = PhoneTemplate(size: option.size, variant: option.variant)
-        return tile
-    }
-
-    private func icons(_ current: String) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
-            ForEach(TileIcons.names, id: \.self) { icon in
-                Button { withAnimation(Tiles.fade) { editor.style(tileId, icon: icon) } } label: {
-                    Image(systemName: TileIcons.symbol(icon))
-                        .font(.system(size: 17))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
-                        .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(icon.replacingOccurrences(of: "-", with: " "))
-                .accessibilityAddTraits(icon == current ? .isSelected : [])
-            }
-        }
     }
 
     private func colors(_ current: String) -> some View {
@@ -263,7 +206,7 @@ struct TileSettingsSheet: View {
             }
         }
         .padding(.horizontal, 16)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .background(Self.row)
     }
 
     private func remove(_ title: String) -> some View {
@@ -283,6 +226,87 @@ struct TileSettingsSheet: View {
             tile.options.flag(key) != inverted
         } set: { on in
             editor.setOption(tileId, key, on != inverted)
+        }
+    }
+}
+
+/// The templates a tile can take, each as its footprint and what it gives; drawn again only when the tile or the screen changes.
+struct TemplatePicker: View, Equatable {
+    let tile: Tile
+    let options: [SizeOption]
+    let phone: Bool
+    let pick: (SizeOption) -> Void
+
+    static func == (a: TemplatePicker, b: TemplatePicker) -> Bool { a.tile == b.tile && a.options == b.options && a.phone == b.phone }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: phone ? 150 : 220), spacing: 10)], spacing: 10) {
+            ForEach(options, id: \.self) { option in
+                let selected = phone ? PhoneLayout.template(tile) == PhoneTemplate(size: option.size, variant: option.variant)
+                    : option.size == tile.size && option.variant == tile.options.text("variant")
+                let span = phone ? PhoneLayout.span(PhoneLayout.drawn(picked(option))) : option.size
+                let wide = span.columns > option.size.columns ? "Full width" : nil
+                let note = SizeNotes.note(tile.kind, option.size)
+                Button {
+                    Haptics.tick()
+                    withAnimation(Tiles.spring) { pick(option) }
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        SizePreview(size: span, selected: selected, unit: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(option.label).font(.subheadline.weight(.medium))
+                                Text("\(option.size.columns)×\(option.size.rows)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            if let wide {
+                                Label(wide, systemImage: "iphone").font(.caption.weight(.medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(selected ? 0.07 : 0.03)))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(selected ? 1 : 0.08), lineWidth: selected ? 2 : 1))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel([option.label, note, wide].compactMap(\.self).joined(separator: ", "))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+
+    private func picked(_ option: SizeOption) -> Tile {
+        var tile = tile
+        tile.phone = PhoneTemplate(size: option.size, variant: option.variant)
+        return tile
+    }
+}
+
+/// Every icon a tile can wear, drawn again only when the chosen one changes.
+struct IconPicker: View, Equatable {
+    let current: String
+    let pick: (String) -> Void
+
+    static func == (a: IconPicker, b: IconPicker) -> Bool { a.current == b.current }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+            ForEach(TileIcons.names, id: \.self) { icon in
+                Button { withAnimation(Tiles.fade) { pick(icon) } } label: {
+                    Image(systemName: TileIcons.symbol(icon))
+                        .font(.system(size: 17))
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
+                        .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(icon.replacingOccurrences(of: "-", with: " "))
+                .accessibilityAddTraits(icon == current ? .isSelected : [])
+            }
         }
     }
 }
@@ -315,16 +339,17 @@ struct SizePreview: View {
 
     var body: some View {
         let gap: CGFloat = 2, side = 4 * unit + 3 * gap
-        let columns = min(size.columns, 4), rows = min(size.rows, 4)
-        ZStack(alignment: .bottomLeading) {
-            Grid(horizontalSpacing: gap, verticalSpacing: gap) {
-                ForEach(0..<4, id: \.self) { _ in
-                    GridRow { ForEach(0..<4, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(Color.primary.opacity(0.07)).frame(width: unit, height: unit) } }
+        let columns = CGFloat(min(size.columns, 4)), rows = CGFloat(min(size.rows, 4))
+        Canvas { context, _ in
+            for row in 0..<4 {
+                for column in 0..<4 {
+                    let cell = CGRect(x: CGFloat(column) * (unit + gap), y: CGFloat(row) * (unit + gap), width: unit, height: unit)
+                    context.fill(Path(roundedRect: cell, cornerRadius: 2), with: .color(.primary.opacity(0.07)))
                 }
             }
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(selected ? Color.primary.opacity(0.85) : Color.primary.opacity(0.35))
-                .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(rows) * unit + CGFloat(rows - 1) * gap)
+            let height = rows * unit + (rows - 1) * gap
+            let footprint = CGRect(x: 0, y: side - height, width: columns * unit + (columns - 1) * gap, height: height)
+            context.fill(Path(roundedRect: footprint, cornerRadius: 3, style: .continuous), with: .color(.primary.opacity(selected ? 0.85 : 0.35)))
         }
         .frame(width: side, height: side)
     }

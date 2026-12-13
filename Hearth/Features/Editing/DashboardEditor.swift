@@ -78,10 +78,12 @@ final class DashboardEditor {
         }
     }
 
-    /// On a phone the pick is the tile's phone template; elsewhere it is the size every other screen shares.
+    /// On a phone the pick is the tile's phone template; elsewhere it is the size every other screen shares, and a phone
+    /// with no template of its own keeps the one it draws now.
     func resize(_ id: String, to option: SizeOption, phone: Bool) {
         update(id) {
             if phone { return $0.phone = PhoneTemplate(size: option.size, variant: option.variant) }
+            if $0.phone == nil { $0.phone = PhoneLayout.frozen($0) }
             $0.size = option.size
             $0.options["variant"] = option.variant.map(JSONValue.string)
         }
