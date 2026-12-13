@@ -8,7 +8,7 @@ import { usePrefersReducedMotion } from "@/components/shell/use-reduced-motion-p
 import { useResolvedTheme } from "@/components/shell/use-resolved-theme";
 import { useStoredJson } from "@/components/shell/use-stored-json";
 import {
-  DEFAULT_GRADIENT, DEFAULT_WALLPAPER, GRADIENT_KEY, isBuiltInPhoto, isMesh, MESH_PALETTES, PHOTO_KEY, shownPhoto, shownWallpaper, WALLPAPER_KEY,
+  DEFAULT_GRADIENT, DEFAULT_WALLPAPER, GRADIENT_KEY, PLAIN_WALLPAPER, isBuiltInPhoto, isMesh, MESH_PALETTES, PHOTO_KEY, shownPhoto, shownWallpaper, WALLPAPER_KEY,
   type CustomGradient, type PhotoBackground, type Wallpaper as WallpaperName,
 } from "@/lib/theme";
 import { usePhotoInk } from "./photo-ink";
@@ -29,7 +29,7 @@ export function Wallpaper({ plain = false }: { plain?: boolean }) {
   const [storedPhoto] = useStoredJson<PhotoBackground | null>(PHOTO_KEY, null);
   // Signed-out pages, the landing and sign-in, wear the default backdrop: a photo of someone's own cannot load there.
   const theme = useResolvedTheme();
-  const wallpaper = plain ? DEFAULT_WALLPAPER : shownWallpaper(stored, theme);
+  const wallpaper = plain ? PLAIN_WALLPAPER : shownWallpaper(stored, theme);
   const photo = useMemo(() => shownPhoto(wallpaper, plain ? null : storedPhoto, theme), [wallpaper, plain, storedPhoto, theme]);
   const still = usePrefersReducedMotion();
   usePhotoInk(photo, theme);
