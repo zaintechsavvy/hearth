@@ -135,6 +135,7 @@ final class WallController {
         case .never: false
         }
         if UIApplication.shared.isIdleTimerDisabled != (on && awake) { UIApplication.shared.isIdleTimerDisabled = on && awake }
+        CameraFeed.resting = on && resting
         if on && resting { dim() } else { restoreBrightness() }
         if on && resting && settings.wakeOnApproach { approach.start() } else { approach.stop() }
     }

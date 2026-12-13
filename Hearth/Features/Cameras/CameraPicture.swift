@@ -8,6 +8,7 @@ struct CameraPicture: View {
     var fill = true
     /// The view whose player layer Picture in Picture follows.
     var offersPictureInPicture = false
+    @State private var shown = false
 
     var body: some View {
         Color(white: 0.09).overlay {
@@ -23,12 +24,14 @@ struct CameraPicture: View {
             if let camera = feed.homeKit, camera.sample == nil {
                 ZStack {
                     HomeKitPicture(feed: feed, source: camera.snapshot, current: feed.status != .live)
-                    HomeKitPicture(feed: feed, source: camera.stream, current: feed.status == .live)
+                    HomeKitPicture(feed: feed, source: shown ? camera.stream : nil, current: feed.status == .live)
                         .opacity(feed.status == .live ? 1 : 0)
                         .accessibilityLabel("Live view from \(feed.source.name)")
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Picture from \(feed.source.name)")
+                .onAppear { shown = true }
+                .onDisappear { shown = false }
             }
         }
         .overlay {
