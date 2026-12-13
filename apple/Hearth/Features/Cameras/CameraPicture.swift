@@ -93,7 +93,8 @@ struct CameraChip: View {
         switch feed.status {
         case .connecting: "Connecting"
         case .live: "Live"
-        case .picture: feed.isDemo ? "Sample" : feed.every.map { $0 < 60 ? "Every \(Int($0)) s" : "Every \(Int(($0 / 60).rounded())) min" } ?? "Last picture"
+        case .picture:
+            if feed.isDemo { "Sample" } else if case .every(let every) = feed.stills { every < 60 ? "Every \(Int(every)) s" : "Every \(Int((every / 60).rounded())) min" } else { "Last picture" }
         case .offline: "No video"
         }
     }
