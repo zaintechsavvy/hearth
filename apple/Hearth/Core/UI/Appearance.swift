@@ -33,11 +33,13 @@ enum TileStyle: String, CaseIterable, Identifiable {
     var title: String { rawValue.capitalized }
     var opacity: Double { self == .solid ? 1 : self == .clear ? 0.3 : 0.55 }
 
-    /// The white under a resting tile's glass in light mode, so a dark wallpaper does not grey it.
-    var lightFill: Double { self == .solid ? 0.92 : self == .clear ? 0.2 : 0.5 }
+    /// The chosen opacity, or the style's own while none is.
+    func shown(_ chosen: Double) -> Double { chosen > 0 ? chosen : opacity }
 
-    /// The fill under a resting tile's glass: none for the glass styles, unless an opacity is chosen.
-    func fill(_ chosen: Double) -> Double {
-        chosen > 0 ? max(0, (chosen - 0.3) / 0.7) * 0.92 : self == .solid ? 0.92 : 0
-    }
+    /// How much a resting tile blurs what is behind it at an opacity: fully from half up, fading to none at 0.
+    static func blur(_ opacity: Double) -> Double { min(1, opacity * 2) }
+
+    /// The system background over a resting tile's glass, opaque at 1. Clear glass and dark mode take it in more slowly,
+    /// so the background stays in view until the top of the range.
+    func tint(_ opacity: Double, dark: Bool) -> Double { self == .clear || dark ? opacity * opacity : opacity }
 }

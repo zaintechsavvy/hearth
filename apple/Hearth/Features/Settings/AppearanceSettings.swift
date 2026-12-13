@@ -210,7 +210,7 @@ private struct AppearanceAdvanced: View {
     @AppStorage(Haptics.key) private var haptics = true
 
     var body: some View {
-        let shown = opacity > 0 ? opacity : style.opacity
+        let shown = style.shown(opacity)
         Group {
             Section {
                 Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
