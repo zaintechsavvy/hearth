@@ -88,7 +88,7 @@ struct VerticalSlider: View {
                     .font(.title2.weight(.medium))
                     .monospacedDigit()
                     .contentTransition(.numericText(value: shown))
-                    .foregroundStyle(shown > 85 ? Color.litInk : Color.primary)
+                    .foregroundStyle(shown > 85 && lit ? Color.white : Color.primary)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.top, 22)
             }
