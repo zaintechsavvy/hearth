@@ -69,7 +69,7 @@ final class DoorbellCalls {
     /// An Apple Home doorbell has no Hearth device, so its ring stands in for one showing its own camera.
     func ring(_ camera: HomeKitCamera, _ store: HomeStore) {
         let base = DeviceBase(id: "\(HomeKitCameras.linkPrefix)doorbell:\(camera.id)", integrationId: "homekit", name: camera.name, room: camera.room, available: true)
-        let doorbell = Entity(base: base, state: Event(eventClass: "doorbell", last: ISO8601.string(Date()), camera: HomeKitCameras.linkPrefix + camera.id))
+        let doorbell = Entity(base: base, state: Event(eventClass: "doorbell", last: ISO8601.string(Date()), camera: HomeKitCameras.link(camera)))
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
         show(Call(doorbell: doorbell, looking: false), store)
     }

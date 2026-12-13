@@ -164,7 +164,7 @@ struct TileView: View, Equatable {
         self.tile = tile
         device = snapshot.device(tile.link)
         scene = tile.link.flatMap { link in snapshot.scenes.first { "scene:\($0.id)" == link } }
-        camera = tile.kind == "camera" ? CameraSource(tile: tile.link, in: snapshot) : nil
+        camera = tile.kind == "camera" ? CameraSource(tile: tile.link, label: tile.label, in: snapshot) : nil
         pinOpens = snapshot.openMethod == "pin"
     }
 
