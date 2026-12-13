@@ -59,6 +59,8 @@ struct AppearanceSettings: View {
                 .padding(.vertical, Space.xxs)
             }
             Section {
+                NavigationLink { HeaderLightsSettings().glassTitle("Lights in the Header Count") } label: { Label("Lights in the Header Count", systemImage: "lightbulb") }
+                    .accessibilityIdentifier("headerLightsRow")
                 if !model.demo { NavigationLink { BackupSettings().glassTitle("Back Up & Restore") } label: { Label("Back Up & Restore", systemImage: "externaldrive") } }
                 MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced)
             }
