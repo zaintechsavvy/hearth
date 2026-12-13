@@ -183,7 +183,7 @@ struct PageHeader<Accessory: View>: View {
     }
 
     @ViewBuilder private var lede: some View {
-        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText()).lineLimit(1) }
+        if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.primary.opacity(0.75)).contentTransition(.numericText()).lineLimit(1) }
     }
 }
 
