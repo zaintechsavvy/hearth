@@ -47,6 +47,7 @@ struct TileSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
+    @Environment(\.tilePreview) private var preview
 
     private var strength: Double { TileStyle.blur(style.shown(opacity)) }
 
@@ -55,7 +56,7 @@ struct TileSurface: ViewModifier {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background { surface.animation(Tiles.fade, value: fill).animation(Tiles.fade, value: tone) }
             .clipShape(Tiles.shape)
-            .glassEffect(tone == .rest ? .identity : style == .clear ? .clear : .regular, in: Tiles.shape)
+            .glassEffect(tone == .rest || preview ? .identity : style == .clear ? .clear : .regular, in: Tiles.shape)
             .overlay { if tone == .rest { Tiles.shape.strokeBorder(Color.primary.opacity(0.08 + 0.1 * (1 - strength)), lineWidth: 1) } }
             .contentShape(Tiles.shape)
     }
@@ -78,6 +79,8 @@ struct TileSurface: ViewModifier {
             TileTone.litGradient(tint)
         case (.on, _):
             LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
+        case (.rest, _) where preview:
+            Color(uiColor: .secondarySystemBackground)
         case (.rest, _):
             ZStack {
                 Rectangle().fill(style == .clear ? .ultraThinMaterial : .regularMaterial).opacity(strength)
@@ -146,6 +149,7 @@ extension EnvironmentValues {
     @Entry var scrollLock: ScrollLock?
     @Entry var startEditing = EnvironmentAction<String> { _ in }
     @Entry var tilesEditing = false
+    @Entry var tilePreview = false
 }
 
 /// Where a tile draws its level as a vertical slider: the whole tile below `top`, or a strip `width` wide at its trailing
