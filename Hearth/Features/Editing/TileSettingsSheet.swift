@@ -169,7 +169,7 @@ struct TileSettingsSheet: View {
                 Text("Snapshots").tag(true)
             }
             .pickerStyle(.segmented)
-            Text(snapshots ? "A fresh picture when the screen wakes or every so often, for a screen that stays on. It plays live for two minutes when it comes on screen or is tapped." : "Streams the whole time it is on screen.")
+            Text(snapshots ? "A fresh picture when the screen wakes or every so often, for a screen that stays on. Tap it to watch live for up to two minutes." : "Streams the whole time it is on screen.")
                 .font(.footnote).foregroundStyle(.secondary)
             if snapshots {
                 LabeledContent("New picture") {
