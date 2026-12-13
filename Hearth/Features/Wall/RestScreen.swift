@@ -52,9 +52,10 @@ struct RestScreen: View {
         .ignoresSafeArea()
         .task(id: weatherTile?.options.place) { await loadWeather() }
         .animation(WallMotion.night, value: night)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Wake the screen")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: shown ? .contain : .ignore)
+        .accessibilityLabel(shown ? "Wake the screen" : "")
+        .accessibilityAddTraits(shown ? .isButton : [])
+        .accessibilityHidden(!shown)
     }
 
     /// A phone's footer lines run the width of the screen, so what plays moves to the top corner there.
