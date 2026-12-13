@@ -19,10 +19,18 @@ describe("Hearth's own fan timers", () => {
     expect(ended).toEqual([hall.id]);
   });
 
-  it("forgets a timer whose fan was turned back, but not one whose fan has yet to report on", () => {
+  it("forgets a timer whose fan was turned back, and shows one whose fan has yet to report on running", () => {
     const off = { ...hall, fanMode: "auto" };
-    expect(withFanTimers([off], [{ deviceId: hall.id, startedAt: at(-5), endsAt: at(25) }], now)).toMatchObject({ devices: [{ fanUntil: null }], ended: [hall.id] });
-    expect(withFanTimers([off], [{ deviceId: hall.id, startedAt: at(-0.2), endsAt: at(30) }], now).ended).toEqual([]);
+    expect(withFanTimers([off], [{ deviceId: hall.id, startedAt: at(-5), endsAt: at(25) }], now)).toMatchObject({ devices: [{ fanMode: "auto", fanUntil: null }], ended: [hall.id] });
+    expect(withFanTimers([off], [{ deviceId: hall.id, startedAt: at(-0.2), endsAt: at(10) }], now)).toMatchObject({ devices: [{ fanMode: "on", fanUntil: "2026-11-28T12:10:00.000Z" }], ended: [] });
+  });
+
+  it("shows a Nest timer's end when Nest reports its fan on without one", () => {
+    const nest = { ...hall, fanTimer: "native", fanModes: ["on", "off"] } as ThermostatDevice;
+    const { devices, ended } = withFanTimers([nest], [{ deviceId: hall.id, startedAt: at(-1), endsAt: at(9) }], now);
+    expect(devices[0]).toMatchObject({ fanMode: "on", fanUntil: "2026-11-28T12:09:00.000Z" });
+    expect(ended).toEqual([]);
+    expect(withFanTimers([{ ...nest, fanMode: "off" }], [{ deviceId: hall.id, startedAt: at(-10), endsAt: at(0.5) }], now)).toMatchObject({ devices: [{ fanMode: "off" }], ended: [hall.id] });
   });
 
   it("leaves Nest's own timer as it reports it, and devices without a timer alone", () => {
