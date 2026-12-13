@@ -12,7 +12,7 @@ final class HoldToOpenUITests: XCTestCase {
     }
 
     private func launch(_ arguments: String...) {
-        app.launchArguments = ["-demo", "YES", "-page", "home", "-tile", ""] + arguments
+        app.launchArguments = ["-demo", "YES", "-hearth-wall", #""{\"enabled\":false}""#, "-page", "home", "-tile", ""] + arguments
         app.launch()
     }
 

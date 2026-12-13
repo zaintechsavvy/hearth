@@ -9,7 +9,7 @@ final class ThermostatUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-demo", "YES", "-page", "climate", "-tile", ""]
+        app.launchArguments = ["-demo", "YES", "-hearth-wall", #""{\"enabled\":false}""#, "-page", "climate", "-tile", ""]
         app.launch()
         if !dial.waitForExistence(timeout: 8) {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Page'")).firstMatch.tap()
