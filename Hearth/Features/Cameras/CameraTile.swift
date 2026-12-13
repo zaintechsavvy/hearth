@@ -2,9 +2,8 @@ import SwiftUI
 
 /// A camera on the dashboard: live or the latest still, with only its name and state on it. It starts streaming the first
 /// time it comes on screen and stays live while Home is showing in the foreground and a wall tablet is awake, showing a
-/// fresh still while live comes back, and a camera kept on stills plays live for two minutes each time it comes on
-/// screen. One taking a still when the screen wakes takes it as Home appears, the app comes back to the front and a wall
-/// tablet wakes from resting. A tap opens it full screen, playing a camera on stills live; its sheet, with saving a
+/// fresh still while live comes back, and a camera kept on stills keeps to its stills until tapped. One taking a still
+/// when the screen wakes takes it as Home appears, the app comes back to the front and a wall tablet wakes from resting. A tap opens it full screen, playing a camera on stills live; its sheet, with saving a
 /// snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
@@ -67,7 +66,6 @@ private struct CameraTileContent: View {
             .onScrollVisibilityChange(threshold: 0.2) { shown in
                 guard shown else { return }
                 started = true
-                feed.watch()
             }
             .task(id: "\(feed.attempt)|\(running)") {
                 if running { await feed.run() }
