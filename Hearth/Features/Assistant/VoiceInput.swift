@@ -31,6 +31,10 @@ final class VoiceInput {
     @ObservationIgnored private var done: ((String) -> Void)?
     @ObservationIgnored private var ending = false
 
+    init() {
+        DisplayHolds.track(self)
+    }
+
     func listen(_ done: @escaping (String) -> Void) async throws {
         guard !listening else { return }
         await teardown?.value

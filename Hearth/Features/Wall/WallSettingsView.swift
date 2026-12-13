@@ -199,6 +199,16 @@ struct WallSettingsView: View {
         PanelRow(title: "Wake on approach", meta: "While the screen rests, the front camera looks twice a second for someone in front of it. Nothing is recorded or sent, and the camera light stays on while it watches.") {
             Toggle("Wake on approach", isOn: settings.wakeOnApproach).labelsHidden()
         }
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let holders = DisplayHolds.holders
+            StackedRow(title: "Auto-Lock", meta: "What Hearth is running right now that keeps this iPad from turning its screen off."
+                       + (guidedAccess ? " Guided Access is on, so its own Display Auto-Lock sets when the screen turns off." : "")) {
+                Text(holders.isEmpty ? "Allowed" : "Blocked by: \(holders.joined(separator: ", "))")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(holders.isEmpty ? .green : .orange)
+                    .accessibilityIdentifier("autoLockStatus")
+            }
+        }
     }
 
     private func moments(_ settings: Binding<WallSettings>) -> some View {
