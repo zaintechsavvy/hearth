@@ -7,6 +7,7 @@ struct AddTileSheet: View {
     let snapshot: HomeSnapshot
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var identifier = DeviceIdentifier()
 
     static let deviceKinds = Set(KindInfo.gallery[0].kinds)
 
@@ -14,7 +15,8 @@ struct AddTileSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    if query.isEmpty {
+                    if !DeviceList.devices(nil, snapshot: snapshot).isEmpty { IdentifyControls(identifier: identifier) }
+                    if query.isEmpty, !identifier.active {
                         ForEach(KindInfo.gallery, id: \.title) { section in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(section.title).font(.headline).padding(.leading, Space.xxs).accessibilityAddTraits(.isHeader)
@@ -25,13 +27,14 @@ struct AddTileSheet: View {
                         }
                         .transition(.opacity)
                     } else {
-                        DeviceList(kind: nil, query: query, editor: editor, snapshot: snapshot) { add(kind: $0, link: $1) }
+                        DeviceList(kind: nil, query: query, editor: editor, snapshot: snapshot, identifier: identifier) { add(kind: $0, link: $1) }
                             .transition(.opacity)
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, Space.l)
-                .animation(Motion.fade, value: query.isEmpty)
+                .animation(Motion.fade, value: query.isEmpty && !identifier.active)
+                .identifying(identifier, among: DeviceList.devices(nil, snapshot: snapshot))
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search devices and rooms")
             .navigationTitle("Add a tile")
@@ -95,6 +98,7 @@ struct DeviceChooser: View {
     var adding = true
     let choose: (String?) -> Void
     @State private var query = ""
+    @State private var identifier = DeviceIdentifier()
 
     var body: some View {
         ScrollView {
@@ -102,7 +106,8 @@ struct DeviceChooser: View {
                 if DeviceList.candidates(kind, snapshot: snapshot).isEmpty {
                     ContentUnavailableView("Nothing to link yet", systemImage: "link", description: Text("Connect Home Assistant or a Matter server in Settings, then come back\(adding ? ", or add the tile now and link it later" : "")."))
                 } else {
-                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current) { _, link in choose(link) }
+                    IdentifyControls(identifier: identifier)
+                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, identifier: identifier) { _, link in choose(link) }
                 }
                 if adding {
                     Button("Add without linking") { choose(nil) }
@@ -112,6 +117,7 @@ struct DeviceChooser: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
+            .identifying(identifier, among: DeviceList.devices(kind, snapshot: snapshot))
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
         .navigationTitle("Choose the \(KindInfo.label(kind).lowercased())")
@@ -136,7 +142,14 @@ struct DeviceList: View {
     let editor: DashboardEditor
     let snapshot: HomeSnapshot
     var current: String?
+    var identifier: DeviceIdentifier?
     let choose: (String, String) -> Void
+
+    /// The devices behind a kind's candidates, or behind every device kind's.
+    static func devices(_ kind: String?, snapshot: HomeSnapshot) -> [Device] {
+        let ids = Set((kind.map { [$0] } ?? KindInfo.gallery[0].kinds).flatMap { candidates($0, snapshot: snapshot).map(\.id) })
+        return snapshot.devices.filter { ids.contains($0.id) }
+    }
 
     /// Ports the web's `candidates`: what a tile of `kind` can show.
     static func candidates(_ kind: String, snapshot: HomeSnapshot) -> [Candidate] {
@@ -173,24 +186,28 @@ struct DeviceList: View {
 
     var body: some View {
         let matching = matching
+        let found = identifier?.identified(matching) ?? []
         let order = snapshot.rooms
-        let grouped = Dictionary(grouping: matching) { $0.room ?? "No room" }.mapValues { $0.sorted { $0.name < $1.name } }
+        let grouped = Dictionary(grouping: matching.filter { item in !found.contains { $0.id == item.id } }) { $0.room ?? "No room" }.mapValues { $0.sorted { $0.name < $1.name } }
         let rooms = grouped.keys.sorted { (order.firstIndex(of: $0) ?? .max, $0) < (order.firstIndex(of: $1) ?? .max, $1) }
-        if rooms.isEmpty {
+        if matching.isEmpty {
             ContentUnavailableView.search(text: query)
         }
-        ForEach(rooms, id: \.self) { room in
-            let items = grouped[room, default: []]
-            VStack(alignment: .leading, spacing: 8) {
-                Text(room).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4)
-                VStack(spacing: 0) {
-                    ForEach(items) { candidate in
-                        row(candidate)
-                        if candidate.id != items.last?.id { Divider().padding(.leading, 58) }
-                    }
+        if !found.isEmpty { group("Identified", found) }
+        ForEach(rooms, id: \.self) { room in group(room, grouped[room, default: []]) }
+    }
+
+    private func group(_ title: String, _ items: [Candidate]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4)
+            VStack(spacing: 0) {
+                ForEach(items) { candidate in
+                    row(candidate)
+                    if candidate.id != items.last?.id { Divider().padding(.leading, 58) }
                 }
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
             }
+            .clipShape(.rect(cornerRadius: 20))
+            .glassEffect(.regular, in: .rect(cornerRadius: 20))
         }
     }
 
@@ -212,6 +229,7 @@ struct DeviceList: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+            .identifiedHighlight(identifier?.isFlashing(candidate.id) == true)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
