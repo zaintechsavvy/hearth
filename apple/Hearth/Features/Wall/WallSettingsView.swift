@@ -12,6 +12,7 @@ struct WallSettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.showHome) private var showHome
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var open: Part?
 
     private static let wakeClasses = ["motion": "Motion sensor", "occupancy": "Presence sensor", "door": "Door sensor", "opening": "Opening sensor", "garage": "Garage door sensor"]
@@ -103,12 +104,12 @@ struct WallSettingsView: View {
         let value = settings.wrappedValue
         let hands = value.clockFace == .analog || value.clockFace == .luxury
         StackedRow(title: "Face", meta: value.restOn == .photos ? "Shown at night, instead of photos." : nil) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: sizeClass == .regular ? 3 : 2), spacing: 16) {
                 ForEach(WallSettings.Face.allCases, id: \.self) { face in
                     let chosen = value.clockFace == face
                     Button { Haptics.tick(); settings.wrappedValue.clockFace = face } label: {
                         VStack(spacing: 8) {
-                            FacePreview(settings: value.showing(face), night: false, width: 132, chosen: chosen)
+                            FacePreview(settings: value.showing(face), night: false, chosen: chosen)
                             Text(face.rawValue.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? .primary : .secondary)
                         }
                         .contentShape(.rect)
@@ -385,7 +386,6 @@ private struct Swatch: View {
 struct FacePreview: View {
     let settings: WallSettings
     let night: Bool
-    var width: CGFloat?
     var chosen: Bool?
     @Environment(HomeStore.self) private var store
 
@@ -416,9 +416,8 @@ struct FacePreview: View {
             }
         }
         .aspectRatio(screen.width / screen.height, contentMode: .fit)
-        .frame(width: width, height: width.map { $0 * screen.height / screen.width })
         .padding(chosen == nil ? 0 : 3)
-        .frame(maxWidth: (width ?? 520) + (chosen == nil ? 0 : 6))
+        .frame(maxWidth: 520 + (chosen == nil ? 0 : 6))
         .frame(maxWidth: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
