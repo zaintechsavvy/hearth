@@ -169,6 +169,7 @@ private struct CameraEventDetail: View {
             guard event.clip, player == nil else { return }
             let (url, headers) = list.client.playable(APIClient.eventMedia(list.deviceId, event, "clip.mp4"))
             let player = AVPlayer(playerItem: AVPlayerItem(asset: AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])))
+            player.preventsDisplaySleepDuringVideoPlayback = false
             self.player = player
             DisplayHolds.track(player)
             player.play()

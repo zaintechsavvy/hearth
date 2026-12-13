@@ -46,10 +46,6 @@ final class CameraFeed {
     private(set) var attempt = 0
     /// Set when Picture in Picture asks for the full screen view back.
     var restore = false
-    /// Keeps the display from sleeping while live video plays, for a camera open full screen; a tile lets it sleep.
-    var keepsAwake = false {
-        didSet { player?.preventsDisplaySleepDuringVideoPlayback = keepsAwake }
-    }
     var listening = false {
         didSet {
             player?.isMuted = !listening
@@ -217,7 +213,7 @@ final class CameraFeed {
         item.preferredForwardBufferDuration = 2
         let player = AVPlayer(playerItem: item)
         player.isMuted = !listening
-        player.preventsDisplaySleepDuringVideoPlayback = keepsAwake
+        player.preventsDisplaySleepDuringVideoPlayback = false
         self.player = player
         DisplayHolds.track(player)
         player.play()
