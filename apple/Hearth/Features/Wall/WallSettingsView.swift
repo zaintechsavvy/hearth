@@ -14,12 +14,16 @@ struct WallSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var open: Part?
+    @State private var guidedAccess = UIAccessibility.isGuidedAccessEnabled
 
     private static let wakeClasses = ["motion": "Motion sensor", "occupancy": "Presence sensor", "door": "Door sensor", "opening": "Opening sensor", "garage": "Garage door sensor"]
 
     var body: some View {
         @Bindable var wall = wall
         main($wall.settings)
+            .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.guidedAccessStatusDidChangeNotification)) { _ in
+                guidedAccess = UIAccessibility.isGuidedAccessEnabled
+            }
     }
 
     // MARK: The section
@@ -175,9 +179,10 @@ struct WallSettingsView: View {
             return (device, words)
         }
         StackedRow(title: "Keep the screen awake",
-                   meta: value.keepAwake == .always ? "The screen stays on while Hearth is open. A touch, a door, lock, or garage changing, or a ring wakes it from rest."
+                   meta: (value.keepAwake == .always ? "The screen stays on while Hearth is open. A touch, a door, lock, or garage changing, or a ring wakes it from rest."
                    : value.keepAwake == .inUse ? "Stays on while in use and after the doorbell or a door, lock, or garage change, then the tablet's Auto-Lock takes over."
-                   : "The tablet's own Auto-Lock decides.") {
+                   : "The tablet's own Auto-Lock decides.")
+                   + (guidedAccess ? " Guided Access uses its own Display Auto-Lock in iOS Settings → Accessibility → Guided Access." : "")) {
             SegmentedChoice(options: [(WallSettings.KeepAwake.always, "Always"), (.inUse, "While in use"), (.never, "Never")], selection: settings.keepAwake)
             if value.keepAwake == .inUse {
                 SettingsSlider(title: "Stay awake for", value: "\(Int(value.awakeMinutes)) min", amount: settings.awakeMinutes, range: 1...30)
