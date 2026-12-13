@@ -15,7 +15,7 @@ struct HomeKitDeviceAwayTile: View {
         let name = tile.label ?? HomeKitDevices.name(tile.link) ?? "Apple Home device"
         let message = message
         VStack(spacing: 6) {
-            Image(systemName: "homekit").font(.system(size: tile.size.rows > 1 && tile.size.columns > 1 ? 30 : 22)).foregroundStyle(.secondary)
+            Image(systemName: "homekit").font(.system(size: tile.size.rows > 1 && tile.size.columns > 1 ? 30 : 22)).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(name).font(.system(size: 13, weight: .medium)).wordLines(name, 2).multilineTextAlignment(.center)
             if tile.size.columns > 1 {
                 Text(message).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
