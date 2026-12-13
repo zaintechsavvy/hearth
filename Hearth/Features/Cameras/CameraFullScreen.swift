@@ -52,6 +52,8 @@ struct CameraFullScreen: View {
             .statusBarHidden(!chrome)
             .persistentSystemOverlays(chrome ? .automatic : .hidden)
             .onChange(of: feed.pictureInPicture) { _, active in if active { dismiss() } }
+            .onAppear { feed.keepsAwake = true }
+            .onDisappear { feed.keepsAwake = false }
             .task {
                 guard case .device(let id) = feed.source.origin, let client = feed.client else { return }
                 let list = CameraEventList(deviceId: id, client: client)
