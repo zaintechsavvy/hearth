@@ -8,6 +8,7 @@ struct HeaderStatus: View {
     @Environment(MusicStore.self) private var music: MusicStore?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var playing: String?
+    @Namespace private var zoom
 
     var body: some View {
         HStack(spacing: 12) {
@@ -23,6 +24,7 @@ struct HeaderStatus: View {
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
+                .matchedTransitionSource(id: "now-playing", in: zoom)
                 .accessibilityLabel("Now playing \(title). Open the player")
                 .transition(.opacity)
             }
@@ -32,7 +34,7 @@ struct HeaderStatus: View {
         .animation(Motion.gentle, value: music?.nowPlaying?.title)
         .fullScreenCover(isPresented: Binding(get: { playing != nil }, set: { if !$0 { playing = nil } })) {
             if let music, let playing {
-                PlayerView(playerId: playing).environment(store).environment(music)
+                PlayerView(playerId: playing).environment(store).environment(music).navigationTransition(.zoom(sourceID: "now-playing", in: zoom))
             }
         }
     }
