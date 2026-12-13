@@ -3,8 +3,8 @@ import SwiftUI
 /// A camera on the dashboard: live or the latest still, with only its name and state on it. It starts streaming the first
 /// time it comes on screen and stays live while Home is showing in the foreground, and a camera kept on stills plays
 /// live for two minutes each time it comes on screen. One taking a still when the screen wakes takes it as Home appears,
-/// the app comes back to the front and a wall tablet wakes from resting. A tap opens it full
-/// screen, or plays a camera on stills live again; its sheet, with saving a snapshot, opens from its controls.
+/// the app comes back to the front and a wall tablet wakes from resting. A tap opens it full screen, playing a camera
+/// on stills live; its sheet, with saving a snapshot, opens from its controls.
 struct CameraTile: View {
     let tile: Tile
     let source: CameraSource?
@@ -82,14 +82,15 @@ private struct CameraTileContent: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(feed.source.name)
-            .accessibilityAction(named: "Show full screen") { fullScreen = true }
+            .accessibilityAction(named: "Show full screen") { tap() }
     }
 
     private var running: Bool { (started && phase != .background) || fullScreen || feed.pictureInPicture }
 
     private func tap() {
         Haptics.tap()
-        if feed.stills != nil, !feed.watching { feed.watch() } else { fullScreen = true }
+        feed.watch()
+        fullScreen = true
     }
 }
 
