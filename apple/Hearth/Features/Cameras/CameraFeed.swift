@@ -147,10 +147,18 @@ final class CameraFeed {
         attempt += 1
         watchTimer = Task { [weak self] in
             try? await Task.sleep(for: Self.watchFor)
-            guard !Task.isCancelled, let self, !self.pictureInPicture else { return }
-            self.watching = false
-            self.attempt += 1
+            guard !Task.isCancelled else { return }
+            self?.settle()
         }
+    }
+
+    /// A camera on stills playing live goes back to its stills, unless it is in Picture in Picture.
+    func settle() {
+        guard watching, !pictureInPicture else { return }
+        watchTimer?.cancel()
+        watching = false
+        status = still != nil || homeKit?.snapshot != nil ? .picture : .connecting
+        attempt += 1
     }
 
     private func pictures(_ client: APIClient, every: Duration, until: Date, once: Bool = false) async {
