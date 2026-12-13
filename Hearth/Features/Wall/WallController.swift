@@ -62,6 +62,7 @@ final class WallController {
     @ObservationIgnored private var seen: [String: String]?
     @ObservationIgnored private var savedBrightness: CGFloat?
     @ObservationIgnored private var dimmedTo: CGFloat?
+    @ObservationIgnored private var rearmed = false
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var holding: Task<Void, Never>?
     @ObservationIgnored private var ramp: Task<Void, Never>?
@@ -134,7 +135,15 @@ final class WallController {
         case .inUse: Date().timeIntervalSince(lastActive) < settings.awakeMinutes * 60
         case .never: false
         }
-        if UIApplication.shared.isIdleTimerDisabled != (on && awake) { UIApplication.shared.isIdleTimerDisabled = on && awake }
+        let hold = on && awake
+        let entering = on && resting && !rearmed
+        rearmed = on && resting
+        if entering && !hold {
+            UIApplication.shared.isIdleTimerDisabled = true
+            UIApplication.shared.isIdleTimerDisabled = false
+        } else if UIApplication.shared.isIdleTimerDisabled != hold {
+            UIApplication.shared.isIdleTimerDisabled = hold
+        }
         CameraFeed.resting = on && resting
         if on && resting { dim() } else { restoreBrightness() }
         if on && resting && settings.wakeOnApproach { approach.start() } else { approach.stop() }
