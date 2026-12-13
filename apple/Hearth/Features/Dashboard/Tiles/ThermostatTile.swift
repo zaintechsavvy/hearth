@@ -67,6 +67,7 @@ struct ThermostatTile: View {
     @Environment(\.openTile) private var open
     @Environment(\.tileNamespace) private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var setter = ThermostatSetter()
     @State private var size = CGSize(width: 300, height: 300)
     @State private var lastOn: String?
@@ -165,7 +166,7 @@ struct ThermostatTile: View {
     }
 
     private var readout: some View {
-        let reading = layout == .wide ? min(112, max(48, size.height * 0.3)) : min(60, max(34, size.width * 0.22))
+        let reading = (layout == .wide ? min(112, max(48, size.height * 0.3)) : min(60, max(34, size.width * 0.22))) * (sizeClass == .compact ? 0.87 : 1)
         return HStack(alignment: .center, spacing: layout == .wide ? 16 : 8) {
             VStack(alignment: .leading, spacing: layout == .wide ? 8 : 2) {
                 BigDegrees(value: target, size: reading)
@@ -194,7 +195,7 @@ struct ThermostatTile: View {
                     .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: device.status)
             }
         }
-        .font(.system(size: layout == .wide ? 16 : short ? 12 : size.width <= 200 ? 11 : 14))
+        .font(.system(size: layout == .wide ? sizeClass == .compact ? 14 : 16 : short ? 12 : size.width <= 200 ? 11 : 14))
         .lineLimit(1)
         .truncationMode(.tail)
     }
