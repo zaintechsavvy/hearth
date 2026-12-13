@@ -124,4 +124,40 @@ final class EditingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
         XCTAssertFalse(tile("tile-dining").exists)
     }
+
+    func testCreateSceneFromSceneTileLinksIt() {
+        edit()
+        tile("tile-scene:good-night").tap()
+        let create = app.buttons["create-scene"]
+        XCTAssertTrue(create.waitForExistence(timeout: 3))
+        create.tap()
+        let name = app.textFields["Movie night"]
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        name.tap()
+        name.typeText("Wind down")
+        app.buttons["scene-add-devices"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        search.typeText("Ceiling")
+        let fan = app.buttons["scene-pick-demo:bedroom-fan"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 3))
+        fan.tap()
+        let close = app.buttons["Close"]
+        close.tap()
+        for device in ["dining", "living-lamp", "thermostat"] {
+            let row = app.buttons["scene-pick-demo:\(device)"]
+            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+            row.tap()
+        }
+        snap("scene-devices")
+        app.buttons["scene-devices-done"].tap()
+        let off = app.segmentedControls["scene-power-demo:bedroom-fan"].buttons["Off"]
+        for _ in 0..<4 where !off.isHittable { app.swipeUp() }
+        off.tap()
+        snap("scene-editor")
+        app.buttons["Create"].tap()
+        XCTAssertTrue(app.staticTexts["Wind down"].waitForExistence(timeout: 5))
+        snap("scene-linked")
+    }
 }
