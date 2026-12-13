@@ -226,9 +226,9 @@ struct SplitLabels<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let line = reserve + (proxy.size.height - reserve) * (1 - fill)
-            ZStack {
-                content(top).mask(alignment: .top) { Rectangle().frame(height: max(0, line)) }
-                content(bottom).mask(alignment: .bottom) { Rectangle().frame(height: max(0, proxy.size.height - line)) }
+            VStack(spacing: 0) {
+                content(top).frame(height: proxy.size.height).frame(height: max(0, line), alignment: .top).clipped()
+                content(bottom).frame(height: proxy.size.height).frame(height: max(0, proxy.size.height - line), alignment: .bottom).clipped()
             }
             .animation(Tiles.spring, value: fill)
         }
