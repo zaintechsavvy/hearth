@@ -65,7 +65,7 @@ final class HomeKitCamera: NSObject, Identifiable {
 
     func watch() {
         watchers += 1
-        if watchers == 1 { profile?.streamControl?.startStream() }
+        if watchers == 1, !CameraFeed.resting { profile?.streamControl?.startStream() }
     }
 
     func unwatch() {
@@ -76,8 +76,19 @@ final class HomeKitCamera: NSObject, Identifiable {
         listening = false
     }
 
+    /// Stops the stream while the wall rests and starts it again for anyone still watching once it wakes.
+    func restChanged() {
+        guard watchers > 0, let control = profile?.streamControl else { return }
+        if CameraFeed.resting {
+            control.stopStream()
+            stream = nil
+        } else if stream == nil {
+            control.startStream()
+        }
+    }
+
     private func started(_ control: HMCameraStreamControl) {
-        guard watchers > 0 else { return control.stopStream() }
+        guard watchers > 0, !CameraFeed.resting else { return control.stopStream() }
         stream = control.cameraStream
         applyAudio()
     }
@@ -86,7 +97,7 @@ final class HomeKitCamera: NSObject, Identifiable {
         stream = nil
         Task {
             try? await Task.sleep(for: Self.restartAfter)
-            if watchers > 0, stream == nil, reachable { control.startStream() }
+            if watchers > 0, stream == nil, reachable, !CameraFeed.resting { control.startStream() }
         }
     }
 

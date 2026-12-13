@@ -34,6 +34,12 @@ final class CameraFeed {
     private static let pictureFailures = 3
     private static let watchFor: Duration = .seconds(120)
 
+    /// Set while the wall rests: live video pauses and Apple Home streams stop until it wakes.
+    static var resting = false {
+        didSet { if resting != oldValue { HomeKitCameras.shared.cameras.forEach { $0.restChanged() } } }
+    }
+    private static var audioActive = false
+
     let source: CameraSource
     let stills: Stills?
     let homeKit: HomeKitCamera?
@@ -190,7 +196,10 @@ final class CameraFeed {
             return
         }
         camera.watch()
-        defer { camera.unwatch() }
+        defer {
+            camera.unwatch()
+            Self.deactivateAudio()
+        }
         if camera.snapshot == nil { Task { _ = await camera.takeSnapshot() } }
         while !Task.isCancelled {
             status = camera.stream != nil ? .live : !camera.reachable ? .offline : camera.snapshot != nil ? .picture : .connecting
@@ -236,12 +245,16 @@ final class CameraFeed {
             if now != last {
                 last = now
                 moved = Date()
-            } else if UIApplication.shared.applicationState != .active || pictureInPicture {
+            } else if UIApplication.shared.applicationState != .active || pictureInPicture || Self.resting {
                 moved = Date()
             } else if Date().timeIntervalSince(moved) > Self.still {
                 return
             }
-            if player.timeControlStatus == .paused, UIApplication.shared.applicationState == .active, !pictureInPicture { player.play() }
+            if Self.resting {
+                if player.timeControlStatus != .paused { player.pause() }
+            } else if player.timeControlStatus == .paused, UIApplication.shared.applicationState == .active, !pictureInPicture {
+                player.play()
+            }
         }
     }
 
@@ -250,6 +263,7 @@ final class CameraFeed {
         pip = nil
         player?.pause()
         player = nil
+        Self.deactivateAudio()
     }
 
     // MARK: Saving
@@ -306,6 +320,13 @@ final class CameraFeed {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .moviePlayback, options: mixing ? [.mixWithOthers] : [])
         try? session.setActive(true)
+        audioActive = true
+    }
+
+    private static func deactivateAudio() {
+        guard audioActive else { return }
+        audioActive = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
 
