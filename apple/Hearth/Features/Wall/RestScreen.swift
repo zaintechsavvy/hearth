@@ -81,19 +81,13 @@ struct RestScreen: View {
 /// What plays now, small in the corner, so music left on is easy to notice from across the room.
 private struct RestNowPlaying: View {
     let player: Player
-    @State private var bouncing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 10) {
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(0..<3, id: \.self) { index in
-                    Capsule().frame(width: 2.5, height: 12)
-                        .scaleEffect(y: bouncing ? 1 : 0.3, anchor: .bottom)
-                        .animation(.easeInOut(duration: 1.1).repeatForever().delay(Double(index) * 0.35), value: bouncing)
-                }
-            }
-            .frame(height: 12)
+            Image(systemName: "waveform")
+                .font(.system(size: 12, weight: .semibold))
+                .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: !reduceMotion)
             ArtworkView(address: player.artwork, radius: 8).frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(player.title ?? "").font(.subheadline)
@@ -108,7 +102,6 @@ private struct RestNowPlaying: View {
         .frame(maxWidth: 340, alignment: .leading)
         .background(Capsule().fill(Color.white.opacity(0.07)).strokeBorder(Color.white.opacity(0.08)))
         .fixedSize(horizontal: true, vertical: false)
-        .onAppear { bouncing = !reduceMotion }
         .accessibilityLabel("Now playing \(player.title ?? "")")
     }
 }
