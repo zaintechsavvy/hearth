@@ -162,6 +162,7 @@ private struct SceneDevicePicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picked: Set<String>
     @State private var query = ""
+    @State private var identifier = DeviceIdentifier()
 
     init(devices: [Device], included: Set<String>, done: @escaping (Set<String>) -> Void) {
         self.devices = devices
@@ -169,37 +170,31 @@ private struct SceneDevicePicker: View {
         _picked = State(initialValue: included)
     }
 
-    private var rooms: [(String, [Device])] {
+    private var shown: [Device] {
         let words = query.trimmingCharacters(in: .whitespaces)
-        let shown = words.isEmpty ? devices : devices.filter { $0.name.localizedStandardContains(words) || ($0.room ?? "").localizedStandardContains(words) }
-        return Dictionary(grouping: shown) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
+        return words.isEmpty ? devices : devices.filter { $0.name.localizedStandardContains(words) || ($0.room ?? "").localizedStandardContains(words) }
     }
 
     var body: some View {
+        let shown = shown
+        let found = identifier.identified(shown)
+        let rooms = Dictionary(grouping: shown.filter { !identifier.found.contains($0.id) }) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
         NavigationStack {
             List {
+                Section { IdentifyControls(identifier: identifier) }
+                if !found.isEmpty {
+                    Section("Identified") {
+                        ForEach(found) { row($0) }
+                    }
+                }
                 ForEach(rooms, id: \.0) { room, devices in
                     Section(room) {
-                        ForEach(devices) { device in
-                            Button {
-                                Haptics.tick()
-                                if picked.remove(device.id) == nil { picked.insert(device.id) }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).foregroundStyle(.secondary).frame(width: 26).accessibilityHidden(true)
-                                    Text(device.name).foregroundStyle(.primary)
-                                    Spacer()
-                                    if picked.contains(device.id) { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint) }
-                                }
-                                .contentShape(.rect)
-                            }
-                            .accessibilityAddTraits(picked.contains(device.id) ? .isSelected : [])
-                            .accessibilityIdentifier("scene-pick-\(device.id)")
-                        }
+                        ForEach(devices) { row($0) }
                     }
                 }
             }
-            .overlay { if rooms.isEmpty { ContentUnavailableView.search(text: query) } }
+            .identifying(identifier, among: devices)
+            .overlay { if shown.isEmpty { ContentUnavailableView.search(text: query) } }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
             .navigationTitle("Add devices")
             .navigationBarTitleDisplayMode(.inline)
@@ -214,6 +209,24 @@ private struct SceneDevicePicker: View {
                 }
             }
         }
+    }
+
+    private func row(_ device: Device) -> some View {
+        Button {
+            Haptics.tick()
+            if picked.remove(device.id) == nil { picked.insert(device.id) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).foregroundStyle(.secondary).frame(width: 26).accessibilityHidden(true)
+                Text(device.name).foregroundStyle(.primary)
+                Spacer()
+                if picked.contains(device.id) { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint) }
+            }
+            .contentShape(.rect)
+        }
+        .identifiedRow(identifier.isFlashing(device.id))
+        .accessibilityAddTraits(picked.contains(device.id) ? .isSelected : [])
+        .accessibilityIdentifier("scene-pick-\(device.id)")
     }
 }
 
