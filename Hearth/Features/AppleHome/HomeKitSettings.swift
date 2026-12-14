@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings, Cameras, Apple Home: whether this device shows the cameras and devices in its Apple Account's homes, and what it found.
+/// Settings, Apple Home: whether this device shows the cameras and devices in its Apple Account's homes, and what it found.
 struct HomeKitSettings: View {
     private var cameras: HomeKitCameras { .shared }
     private var devices: HomeKitDevices { .shared }
@@ -9,20 +9,31 @@ struct HomeKitSettings: View {
     var body: some View {
         @Bindable var cameras = cameras
         @Bindable var devices = devices
-        Section {
-            Toggle("Show Apple Home cameras on this device", isOn: $cameras.enabled.animation(.smooth))
-                .accessibilityIdentifier("homeKitToggle")
-            Toggle("Apple Home devices", isOn: $devices.enabled.animation(.smooth))
-                .accessibilityIdentifier("homeKitDevicesToggle")
-            found
-            status
-            ForEach(cameras.cameras) { camera in
-                Label { TwoLine(title: camera.name, detail: detail(camera)) } icon: { Image(systemName: "video") }
+        GlassForm {
+            if access != .off, access != .allowed {
+                Section { status }
             }
-        } header: {
-            GlassHeader("Apple Home")
-        } footer: {
-            GlassFooter("Cameras from the Home app, streamed by your home hub straight to this device, and its lights, plugs, locks and sensors, controlled from here through Apple Home. Activity, automations and the web don't see them. Each iPhone or iPad sees the homes of its own Apple Account.")
+            Section {
+                Toggle("Show Apple Home Devices", isOn: $devices.enabled.animation(.smooth))
+                    .accessibilityIdentifier("homeKitDevicesToggle")
+                found
+            } header: {
+                GlassHeader("Devices")
+            } footer: {
+                GlassFooter("Lights, plugs, locks and sensors from the Home app.")
+            }
+            Section {
+                Toggle("Show Apple Home Cameras", isOn: $cameras.enabled.animation(.smooth))
+                    .accessibilityIdentifier("homeKitToggle")
+                cameraStatus
+                ForEach(cameras.cameras) { camera in
+                    Label { TwoLine(title: camera.name, detail: detail(camera)) } icon: { Image(systemName: "video") }
+                }
+            } header: {
+                GlassHeader("Cameras")
+            } footer: {
+                GlassFooter("Only this iPhone or iPad sees them, through its own Apple Account.")
+            }
         }
         .animation(.smooth, value: access)
         .animation(.smooth, value: devices.choices.isEmpty)
@@ -44,13 +55,20 @@ struct HomeKitSettings: View {
             }
         case .restricted:
             TwoLine(title: "Home access is restricted", detail: "Screen Time or a profile on this device keeps apps out of Home data.")
+        case .allowed:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var cameraStatus: some View {
+        switch cameras.access {
         case .allowed where !cameras.enabled:
             EmptyView()
         case .allowed where !cameras.loaded:
             Waiting(title: "Looking for cameras")
         case .allowed where cameras.cameras.isEmpty:
             TwoLine(title: "No Apple Home cameras", detail: "Cameras you add in the Home app show up here, ready to put on a page.")
-        case .allowed:
+        case .off, .asking, .denied, .restricted, .allowed:
             EmptyView()
         }
     }
