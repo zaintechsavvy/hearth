@@ -23,8 +23,8 @@ struct CameraPicture: View {
         .overlay {
             if let camera = feed.homeKit, camera.sample == nil {
                 ZStack {
-                    HomeKitPicture(feed: feed, source: camera.snapshot, current: feed.status != .live)
-                    HomeKitPicture(feed: feed, source: shown ? camera.stream : nil, current: feed.status == .live)
+                    HomeKitPicture(feed: feed, source: camera.snapshot, current: feed.status != .live, fill: fill)
+                    HomeKitPicture(feed: feed, source: shown ? camera.stream : nil, current: feed.status == .live, fill: fill)
                         .opacity(feed.status == .live ? 1 : 0)
                         .accessibilityLabel("Live view from \(feed.source.name)")
                 }
@@ -147,8 +147,25 @@ private struct CameraVideo: UIViewRepresentable {
     }
 }
 
-/// HomeKit's own view of a camera's snapshot or stream, the only way HomeKit shows either.
-private struct HomeKitPicture: UIViewRepresentable {
+/// HomeKit's own view of a camera's snapshot or stream, kept to the source's aspect ratio as `HMCameraView` stretches to its bounds.
+private struct HomeKitPicture: View {
+    let feed: CameraFeed
+    let source: HMCameraSource?
+    let current: Bool
+    let fill: Bool
+
+    private var ratio: CGFloat {
+        guard let ratio = source?.aspectRatio, ratio > 0 else { return 16 / 9 }
+        return ratio
+    }
+
+    var body: some View {
+        HomeKitCameraView(feed: feed, source: source, current: current)
+            .aspectRatio(ratio, contentMode: fill ? .fill : .fit)
+    }
+}
+
+private struct HomeKitCameraView: UIViewRepresentable {
     let feed: CameraFeed
     let source: HMCameraSource?
     let current: Bool
