@@ -314,6 +314,20 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH '· Off'")).firstMatch.waitForExistence(timeout: 20))
     }
 
+    func testAskHearthRemembersTheDevice() {
+        let app = launch("-demo", "YES")
+        XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
+        tab(app, "Ask Hearth").tap()
+        let field = app.textFields["Ask Hearth"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Turn on the ceiling fan\n")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Ceiling fan · '")).firstMatch.waitForExistence(timeout: 20))
+        field.tap()
+        field.typeText("Turn it off\n")
+        XCTAssertTrue(app.staticTexts["Ceiling fan · Off"].waitForExistence(timeout: 20))
+    }
+
     func testCreatingAnAutomation() {
         let app = launch("-demo", "YES", "-tab", "automations")
         let new = app.buttons["newAutomation"]

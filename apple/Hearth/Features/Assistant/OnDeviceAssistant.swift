@@ -59,8 +59,10 @@ final class OnDeviceAssistant {
 
     /// Streams Apple's on-device model's reply into `partial`. Each question gets a fresh session, so no earlier reply
     /// leaks into the next answer.
-    func think(_ question: String, partial: (String) -> Void) async throws -> Answer {
-        let context = recentDevices.isEmpty ? question : "\(question)\n(\"It\", \"them\" or \"that\" means \(ListFormatter.localizedString(byJoining: recentDevices.map(\.name))).)"
+    func think(_ question: String, earlier: [AssistantTurn] = [], partial: (String) -> Void) async throws -> Answer {
+        let said = earlier.map { "\($0.role == "user" ? "Person" : "Hearth"): \($0.text)" }
+        var context = said.isEmpty ? question : "Conversation so far:\n\(said.joined(separator: "\n"))\n\nNow: \(question)"
+        if !recentDevices.isEmpty { context += "\n(\"It\", \"them\" or \"that\" means \(ListFormatter.localizedString(byJoining: recentDevices.map(\.name))).)" }
         reset()
         let session = session ?? makeSession()
         defer {
@@ -73,9 +75,20 @@ final class OnDeviceAssistant {
         return Answer(text: text, actions: actions, confirmations: confirmations)
     }
 
+    /// A reply that turns the question down or has nothing in it, which the server's assistant may answer instead.
+    static func declines(_ text: String) -> Bool {
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return line.isEmpty || line.firstMatch(of: /\b(?:i can[’']?t|i cannot|i[’']?m (?:not able|unable)|i am (?:not able|unable)|i don[’']?t (?:know|have)|i[’']?m sorry|sorry)\b/) != nil
+    }
+
     /// The devices the server's assistant acted on, so a follow-up such as "turn it off" means them.
     func remember(_ actions: [AssistantReply.Action]) {
         recent = actions.compactMap { store.snapshot?.device($0.deviceId) }
+    }
+
+    /// The devices of the conversation's last change, for a follow-up when this assistant has none of its own.
+    func recall(_ actions: [AssistantReply.Action]) {
+        if recent.isEmpty { remember(actions) }
     }
 
     private var recentDevices: [Device] { recent.map { store.snapshot?.device($0.id) ?? $0 } }
@@ -161,15 +174,6 @@ final class OnDeviceAssistant {
     private static func unclear(_ question: String) -> Bool {
         let words = words(question).filter { !filler.contains($0) }
         return words.count <= 3 && words.allSatisfy { !intents.contains($0) }
-    }
-
-    /// Whether the question names an Apple Home device, which only this device can see and control.
-    func namesAppleHome(_ question: String) -> Bool {
-        let words = Self.words(question)
-        return (store.snapshot?.devices ?? []).contains { device in
-            let name = Self.words(device.name).filter { !Self.ignored.contains($0) }
-            return device.isHomeKit && !name.isEmpty && name.allSatisfy { part in words.contains { Self.similarity($0, part) >= 0.7 } }
-        }
     }
 
     private static func words(_ question: String) -> [String] {
@@ -453,7 +457,9 @@ final class OnDeviceAssistant {
             if known.isEmpty { pointless = true }
             return known
         }
-        let found = match(terms, kinds: kinds)
+        var found = match(terms, kinds: kinds)
+        let named = terms.filter { $0 != "the" }
+        if found.count > 1, named.count == 1, case let known = found.filter({ device in device.kind == named[0] && recent.contains { $0.id == device.id } }), !known.isEmpty { found = known }
         mentioned += found.filter { !mentioned.contains($0) }
         return found
     }
