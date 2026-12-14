@@ -59,8 +59,10 @@ final class OnDeviceAssistant {
 
     /// Streams Apple's on-device model's reply into `partial`. Each question gets a fresh session, so no earlier reply
     /// leaks into the next answer.
-    func think(_ question: String, partial: (String) -> Void) async throws -> Answer {
-        let context = recentDevices.isEmpty ? question : "\(question)\n(\"It\", \"them\" or \"that\" means \(ListFormatter.localizedString(byJoining: recentDevices.map(\.name))).)"
+    func think(_ question: String, earlier: [AssistantTurn] = [], partial: (String) -> Void) async throws -> Answer {
+        let said = earlier.map { "\($0.role == "user" ? "Person" : "Hearth"): \($0.text)" }
+        var context = said.isEmpty ? question : "Conversation so far:\n\(said.joined(separator: "\n"))\n\nNow: \(question)"
+        if !recentDevices.isEmpty { context += "\n(\"It\", \"them\" or \"that\" means \(ListFormatter.localizedString(byJoining: recentDevices.map(\.name))).)" }
         reset()
         let session = session ?? makeSession()
         defer {
@@ -71,6 +73,12 @@ final class OnDeviceAssistant {
         for try await snapshot in session.streamResponse(to: context) { text = snapshot.content; partial(text) }
         remember()
         return Answer(text: text, actions: actions, confirmations: confirmations)
+    }
+
+    /// A reply that turns the question down or has nothing in it, which the server's assistant may answer instead.
+    static func declines(_ text: String) -> Bool {
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return line.isEmpty || line.firstMatch(of: /\b(?:i can[’']?t|i cannot|i[’']?m (?:not able|unable)|i am (?:not able|unable)|i don[’']?t (?:know|have)|i[’']?m sorry|sorry)\b/) != nil
     }
 
     /// The devices the server's assistant acted on, so a follow-up such as "turn it off" means them.
@@ -161,15 +169,6 @@ final class OnDeviceAssistant {
     private static func unclear(_ question: String) -> Bool {
         let words = words(question).filter { !filler.contains($0) }
         return words.count <= 3 && words.allSatisfy { !intents.contains($0) }
-    }
-
-    /// Whether the question names an Apple Home device, which only this device can see and control.
-    func namesAppleHome(_ question: String) -> Bool {
-        let words = Self.words(question)
-        return (store.snapshot?.devices ?? []).contains { device in
-            let name = Self.words(device.name).filter { !Self.ignored.contains($0) }
-            return device.isHomeKit && !name.isEmpty && name.allSatisfy { part in words.contains { Self.similarity($0, part) >= 0.7 } }
-        }
     }
 
     private static func words(_ question: String) -> [String] {
