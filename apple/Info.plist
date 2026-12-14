@@ -26,6 +26,10 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>NotoSerif-Variable.ttf</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>With Wake on approach on, a resting wall tablet looks for someone walking up and wakes for them. Frames never leave the device.</string>
 	<key>UILaunchScreen</key>
