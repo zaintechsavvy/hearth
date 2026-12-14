@@ -330,6 +330,36 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Ceiling fan · ' AND NOT label ENDSWITH 'Off'")).firstMatch.waitForExistence(timeout: 20))
     }
 
+    func testAskHearthActsOnAFollowUpAfterSmallTalk() {
+        let app = launch("-demo", "YES")
+        XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
+        tab(app, "Ask Hearth").tap()
+        let field = app.textFields["Ask Hearth"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let off = app.staticTexts.matching(NSPredicate(format: "label == 'Ceiling fan · Off'"))
+        let on = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ceiling fan · ' AND NOT label ENDSWITH 'Off'"))
+        let ask = { (question: String) in
+            field.tap()
+            field.typeText(question + "\n")
+        }
+        let wait = { (query: XCUIElementQuery, count: Int) in
+            let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == \(count)"), object: query)
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 20), .completed)
+        }
+        ask("Turn off the ceiling fan")
+        wait(off, 1)
+        ask("Turn it back on")
+        wait(on, 1)
+        ask("Actually never mind, I'm getting cold")
+        XCTAssertTrue(app.staticTexts["Want me to turn off the ceiling fan?"].waitForExistence(timeout: 20))
+        ask("Turn it off, actually")
+        wait(off, 2)
+        ask("Is the ceiling fan on?")
+        XCTAssertTrue(app.staticTexts["No, the ceiling fan is off."].waitForExistence(timeout: 20))
+        ask("It's not. Now turn it on.")
+        wait(on, 2)
+    }
+
     func testCreatingAnAutomation() {
         let app = launch("-demo", "YES", "-tab", "automations")
         let new = app.buttons["newAutomation"]
