@@ -110,7 +110,7 @@ Connect Home Assistant or its Matter Server, not both, or each Matter device app
 
 Open Hearth in the browser and add it to the home screen. Phones only install it as an app, and only receive alerts, from an HTTPS address they trust; see [Reverse proxy and HTTPS](#reverse-proxy-and-https).
 
-If you use a native Hearth app for iPhone or iPad, it signs in to your own Hearth server with the same account. Give it the server's full address, and use one the phone can reach wherever it is, ideally HTTPS.
+The native app for iPhone and iPad lives in this repository's `apple/` folder, and [its README](../apple/README.md) covers building and installing it. It signs in to your own Hearth server with the same account. Give it the server's full address, and use one the phone can reach wherever it is, ideally HTTPS.
 
 ## Upgrading and pinning versions
 

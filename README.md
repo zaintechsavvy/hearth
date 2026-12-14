@@ -7,7 +7,7 @@
   </tr>
 </table>
 
-<p align="center"><b>Home controls, beautifully calm.</b><br>An Apple Home-style wall display for Home Assistant. A calm, self-hosted dashboard made for a tablet on the wall: tiles you arrange by dragging, a clock when nobody is looking, and the doorbell camera the moment someone rings.</p>
+<p align="center"><b>Home controls, beautifully calm.</b><br>An Apple Home-style wall display for Home Assistant, with a native app for iPhone and iPad. A calm, self-hosted dashboard made for a tablet on the wall: tiles you arrange by dragging, a clock when nobody is looking, and the doorbell camera the moment someone rings.</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f6f4e"></a>
@@ -15,6 +15,13 @@
   <img alt="Docker Compose" src="https://img.shields.io/badge/runs%20with-Docker%20Compose-2496ED">
   <a href="https://hearth-kappa-six.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/demo-try%20it-222"></a>
 </p>
+
+## What Hearth is
+
+This repository holds both halves of Hearth:
+
+- **The server and web dashboard**, a Next.js app at the root. It sits on top of the Home Assistant you already run, keeps the household's accounts, layouts and Activity in Postgres, and serves the dashboard to any browser. It runs in Docker, as a Home Assistant add-on, or on Vercel.
+- **The iPhone and iPad app** in [`apple/`](apple/), a native SwiftUI client that signs in to that server with the same account. See [iPhone & iPad app](#iphone--ipad-app).
 
 ## Why another dashboard?
 
@@ -40,9 +47,9 @@ Hearth sits on top of the Home Assistant you already run. It does not replace it
   </tr>
 </table>
 
-## Native iPhone & iPad app
+## iPhone & iPad app
 
-A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles, rooms, scenes and Activity, sending every command through the server so the household PIN and guest rules still apply. On an iPad on the wall it rests on the clock and wakes on a touch, the doorbell or someone walking by. It adds what only a native app can: Ask Hearth on device with Apple Intelligence, Apple Home devices, Control Center controls, Live Activities, and Siri and Shortcuts. See [Phones, tablets and the iOS app](docs/install.md#phones-tablets-and-the-ios-app) in the install guide.
+A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles, rooms, scenes and Activity, sending every command through the server so the household PIN and guest rules still apply. On an iPad on the wall it rests on the clock and wakes on a touch, the doorbell or someone walking by. It adds what only a native app can: Ask Hearth on device with Apple Intelligence, Apple Home devices, Control Center controls, Live Activities, and Siri and Shortcuts. [apple/README.md](apple/README.md) covers building it in Xcode and installing it on your iPhone or iPad.
 
 <table>
   <tr>
