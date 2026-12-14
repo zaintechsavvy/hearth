@@ -67,7 +67,7 @@ export default async function InstallPage() {
         <main className={base.main}>
           <div className={base.intro}>
             <h1 className={base.title}>Install Hearth</h1>
-            <p className={base.lede}>Run it at home with Docker, inside Home Assistant, or hosted on Vercel.</p>
+            <p className={base.lede}>Run it at home with Docker, inside Home Assistant, or hosted on Vercel, then open it in any browser or the iPhone and iPad app.</p>
             <nav className={guide.jump} aria-label="Ways to install">
               {STEPS.map((step, index) => <a key={step.id} href={`#${step.id}`} className={guide.jumpLink}><span className={guide.number}>{index + 1}</span>{step.title}</a>)}
             </nav>

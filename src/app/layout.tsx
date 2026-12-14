@@ -14,7 +14,7 @@ const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], wei
 const brand = localFont({ src: "./fonts/NotoSerif-Medium-Latin.woff2", variable: "--font-brand", weight: "500", display: "swap" });
 
 const SITE = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
-const DESCRIPTION = "A calm dashboard for your home: lights, locks, climate, and cameras from Home Assistant and Matter, on any screen.";
+const DESCRIPTION = "A calm dashboard for your home: lights, locks, climate, and cameras from Home Assistant and Matter, on any screen, with a native iPhone and iPad app.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

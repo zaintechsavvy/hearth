@@ -88,7 +88,7 @@ const FAQS: [string, string][] = [
   ["Why not the default Home Assistant dashboard, Mushroom, or Bubble Card?", "Those are great if you enjoy building cards in YAML. Hearth is for a screen the whole household uses: you arrange it by dragging, it rests as a clock, the doorbell takes over the screen, and nothing needs editing in a text file."],
   ["Does it replace Home Assistant?", "No. Hearth sits on top of the Home Assistant you already run and talks to it over its API. Your automations, devices and history stay where they are."],
   ["Does it need the cloud?", "No. It runs on your own server or a small machine at home. Nothing is sent anywhere except to your Home Assistant."],
-  ["What tablets work?", "Any recent browser. An iPad or Android tablet on the wall is the main target; add it to the home screen, turn on wall mode in Settings, and set the tablet to never lock."],
+  ["What tablets work?", "Any recent browser, or the native app on an iPad or iPhone. A tablet on the wall is the main target; turn on wall mode in Settings and set the tablet to never lock."],
   ["Is it free?", "Yes. Hearth is open source under the MIT license."],
 ];
 
@@ -119,7 +119,7 @@ export function Landing() {
           <motion.div className={styles.copy} data-on-wall {...rise()}>
             <h1 className={styles.title}>Home controls, <em className={styles.highlight}>beautifully calm.</em></h1>
             <p className={styles.lede}>
-              A self-hosted Home Assistant dashboard, made for a tablet on the wall.
+              A self-hosted Home Assistant dashboard, made for a tablet on the wall, with a native app for iPhone and iPad.
             </p>
             <div className={styles.actions}>
               <Button size="lg" onClick={() => router.push("/sign-up")}>Try the demo home</Button>
