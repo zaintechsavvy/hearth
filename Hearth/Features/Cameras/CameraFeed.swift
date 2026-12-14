@@ -96,7 +96,7 @@ final class CameraFeed {
             return
         }
         if isDemo {
-            still = source.demoSample.flatMap(UIImage.init(named:))
+            if still == nil { still = await Self.sample(source.demoSample) }
             status = still == nil ? .offline : .picture
             return
         }
@@ -126,6 +126,28 @@ final class CameraFeed {
             await pictures(client, every: Self.pictureEvery, until: Date().addingTimeInterval(Self.retryLive))
             guard status != .offline else { return }
         }
+    }
+
+    /// Loads a first picture, decoded off the main thread, before the tile first scrolls into view.
+    func prepare() async {
+        guard still == nil else { return }
+        if let homeKit {
+            if let sample = homeKit.sample {
+                still = await Self.sample(sample)
+            } else if homeKit.snapshot == nil {
+                _ = await homeKit.takeSnapshot()
+            }
+        } else if isDemo {
+            still = await Self.sample(source.demoSample)
+        } else if case .server(let client) = backend {
+            _ = await loadStill(client)
+        }
+        if status == .connecting, still != nil || homeKit?.snapshot != nil { status = .picture }
+    }
+
+    private static func sample(_ name: String?) async -> UIImage? {
+        guard let name else { return nil }
+        return await Task.detached { UIImage(named: name)?.preparingForDisplay() }.value
     }
 
     func retry() {
@@ -181,7 +203,7 @@ final class CameraFeed {
 
     private func runHomeKit(_ camera: HomeKitCamera) async {
         if let sample = camera.sample {
-            still = UIImage(named: sample)
+            if still == nil { still = await Self.sample(sample) }
             status = still == nil ? .offline : .picture
             return
         }

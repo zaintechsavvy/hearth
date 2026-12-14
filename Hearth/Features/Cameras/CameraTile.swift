@@ -75,6 +75,7 @@ private struct CameraTileContent: View {
             .task(id: "\(feed.attempt)|\(running)") {
                 if running { await feed.run() }
             }
+            .task { await feed.prepare() }
             .onAppear { feed.refresh() }
             .onChange(of: phase) { _, phase in if phase == .active { feed.refresh() } }
             .onChange(of: wall?.resting) { _, resting in if resting == false { feed.refresh() } }
