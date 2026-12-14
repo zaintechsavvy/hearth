@@ -1,0 +1,557 @@
+import SwiftUI
+
+private struct CalmChange<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func body(content: Content) -> some View { content.animation(reduced ? .easeInOut(duration: 0.2) : Motion.spring, value: value) }
+}
+
+extension View {
+    /// Rows that appear, go, or change with `value` do so calmly rather than cutting.
+    func calmChange(_ value: some Equatable) -> some View { modifier(CalmChange(value: value)) }
+}
+
+/// Every switch in the app: the system's, in system green whatever the accent, so on reads the same in light and dark and the
+/// white knob never sits on an ink track.
+struct SystemSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View { Switch(configuration: configuration) }
+
+    /// Ticks when flipped by hand, not when the value it shows changes underneath it.
+    private struct Switch: View {
+        let configuration: Configuration
+        @State private var flips = 0
+
+        var body: some View {
+            Toggle(isOn: Binding(get: { configuration.isOn }, set: { configuration.isOn = $0; flips += 1 })) { configuration.label }
+                .toggleStyle(.switch)
+                .tint(.green)
+                .haptic(.selection, trigger: flips)
+        }
+    }
+}
+
+/// A name over a quieter line, such as an address or an email.
+struct TwoLine: View {
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// Settings on the heavily blurred wallpaper: a native `Form` whose rows sit straight on it in one centred column.
+struct GlassForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form { content.glassRows() }.glassBackdrop()
+    }
+}
+
+extension View {
+    /// Rows of a `Form` or `List` straight on the backdrop, set apart by hairlines, unless a row sets its own background.
+    func glassRows() -> some View { listRowBackground(Color.clear) }
+
+    /// A `Form`, `List` or `ScrollView` on the blurred and veiled wallpaper, its content held to a readable column on a wide screen.
+    func glassBackdrop() -> some View { modifier(GlassBackdrop()) }
+}
+
+private struct GlassBackdrop: ViewModifier {
+    @Environment(AppModel.self) private var app
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, max(Space.m, (width - SettingsColumn.width) / 2), for: .scrollContent)
+            .contentMargins(.bottom, Space.xl, for: .scrollContent)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .environment(\.veiled, true)
+            .background { SettingsBackdrop().animation(Motion.gentle, value: app.background) }
+    }
+}
+
+/// The wallpaper blurred to a wash and veiled in the scheme's own ink, so rows read in plain label colours on any background.
+struct SettingsBackdrop: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Wallpaper(background: app.background, photo: app.photo, blur: Backdrop.settingsBlur)
+            .overlay((scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.6)).ignoresSafeArea())
+            .allowsHitTesting(false)
+    }
+}
+
+enum SettingsColumn {
+    static let width: CGFloat = 680
+}
+
+extension View {
+    /// A page's title in the bar, in the ink that reads on the wallpaper rather than the system's.
+    func glassTitle(_ title: String) -> some View { modifier(GlassTitle(title: title)) }
+}
+
+private struct GlassTitle: ViewModifier {
+    let title: String
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { Text(title).font(.body.weight(.medium)).lineLimit(1).accessibilityAddTraits(.isHeader) }
+            }
+    }
+}
+
+/// A group's name over its rows.
+struct GlassHeader: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).font(.title3.weight(.medium)).textCase(nil).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A short note under a group of rows.
+struct GlassFooter: View {
+    let text: String
+    var warning = false
+
+    init(_ text: String, warning: Bool = false) {
+        self.text = text
+        self.warning = warning
+    }
+
+    var body: some View {
+        if warning { Label(text, systemImage: "exclamationmark.circle").font(.footnote) } else { Text(text).font(.footnote).foregroundStyle(.secondary) }
+    }
+}
+
+/// How a connection is doing: live, still connecting, or not answering.
+enum ConnectionHealth: Equatable {
+    case live, connecting, down
+
+    @MainActor static func of(_ status: IntegrationStatus?, in store: HomeStore) -> ConnectionHealth {
+        guard let status else { return .connecting }
+        if !status.ok || store.loadError != nil { return .down }
+        return store.live ? .live : .connecting
+    }
+
+    var color: Color {
+        switch self {
+        case .live: Color(hex: "#34c37a")
+        case .connecting: Color(hex: "#f0a43c")
+        case .down: Color(hex: "#ec4b4b")
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .live: "Connected"
+        case .connecting: "Connecting"
+        case .down: "Not Responding"
+        }
+    }
+}
+
+/// A connection's health as a dot, softly pulsing while it is live.
+struct StatusDot: View {
+    let health: ConnectionHealth
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        Circle()
+            .fill(health.color)
+            .frame(width: 8, height: 8)
+            .background {
+                if health == .live, !reduced {
+                    Circle().fill(health.color.opacity(0.4)).scaleEffect(pulse ? 2.6 : 1).opacity(pulse ? 0 : 1)
+                }
+            }
+            .animation(Motion.fade, value: health)
+            .onAppear { withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true } }
+            .accessibilityLabel(health.label)
+    }
+}
+
+/// A row that unfolds more of its page beneath it, so no setting sits a page deeper.
+struct MoreRow: View {
+    let title: String
+    let symbol: String
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button {
+            Haptics.tick()
+            withAnimation(.smooth) { isOpen.toggle() }
+        } label: {
+            HStack {
+                Label(title, systemImage: symbol)
+                Spacer(minLength: Space.xs)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .contentShape(.rect)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityValue(isOpen ? "Shown" : "Hidden")
+    }
+}
+
+/// A button that asks first, with the confirm button named for what it does.
+struct DestructiveButton: View {
+    let title: String
+    let question: String
+    var message: String?
+    var confirm: String?
+    let action: () async -> Void
+    @State private var asking = false
+    @State private var busy = false
+
+    var body: some View {
+        Button(title) { Haptics.tap(); asking = true }
+            .foregroundStyle(.primary)
+            .disabled(busy)
+            .haptic(.warning, trigger: busy, when: { !$0 && $1 })
+            .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
+                Button(confirm ?? title, role: .destructive) {
+                    busy = true
+                    Task { await action(); busy = false }
+                }
+            } message: {
+                if let message { Text(message) }
+            }
+    }
+}
+
+/// One thing in a list, such as a connection or a camera: what is known about it, and a way to remove it.
+struct ItemPage: View {
+    let title: String
+    let facts: [(String, String)]
+    let remove: String
+    var message: String?
+    let action: () async -> Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        GlassForm {
+            Section {
+                ForEach(facts, id: \.0) { fact in LabeledContent(fact.0) { Text(fact.1).textSelection(.enabled) } }
+            }
+            Section {
+                DestructiveButton(title: remove, question: "\(remove.split(separator: " ").first ?? "Remove") \(title)?", message: message) {
+                    if await action() { dismiss() }
+                }
+            }
+            ErrorSection()
+        }
+        .glassTitle(title)
+    }
+}
+
+/// The model's last error, as a section of its own.
+struct ErrorSection: View {
+    @Environment(SettingsModel.self) private var model
+
+    var body: some View {
+        if let error = model.error {
+            Section { Label(error, systemImage: "exclamationmark.circle") }
+        }
+    }
+}
+
+/// A row that adds something, in the accent, as Mail's Add Account.
+struct AddRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Label(title, systemImage: "plus") }
+    }
+}
+
+/// A value as the JSON object a settings change sends.
+func jsonBody(_ value: some Encodable) -> [String: JSONValue] {
+    guard let data = try? JSONEncoder().encode(value), let body = try? JSONDecoder().decode([String: JSONValue].self, from: data) else { return [:] }
+    return body
+}
+
+enum SettingsInk {
+    static let hairline = Color.primary.opacity(0.08)
+    static let muted = Color.primary.opacity(0.58)
+    static let well = Color.primary.opacity(0.06)
+}
+
+/// A page of panels for a screen not built as a `Form`. The navigation bar carries its title, so only its line and action show.
+struct SettingsPage<Action: View, Content: View>: View {
+    let title: String
+    var description: String?
+    @ViewBuilder var action: Action
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                if let description { GlassFooter(description).fixedSize(horizontal: false, vertical: true) }
+                Spacer(minLength: 0)
+                action
+            }
+            .padding(.horizontal, 20)
+            VStack(alignment: .leading, spacing: 20) { content }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension SettingsPage where Action == EmptyView {
+    init(title: String, description: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, description: description, action: { EmptyView() }, content: content)
+    }
+}
+
+/// A group of rows on the backdrop, each after the first set off by a hairline.
+struct SettingsPanel<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { Rows { content } }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct Rows<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Group(subviews: content) { rows in
+            ForEach(rows) { row in
+                if row.id != rows.first?.id { SettingsInk.hairline.frame(height: 1) }
+                row
+            }
+        }
+    }
+}
+
+/// A row's padding, roomier on a wide screen, as `.row` is.
+struct RowInsets: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var size
+
+    func body(content: Content) -> some View {
+        let wide = size == .regular
+        content
+            .padding(.horizontal, wide ? 20 : 16)
+            .padding(.vertical, wide ? 16 : 12)
+            .frame(maxWidth: .infinity, minHeight: wide ? 72 : 64, alignment: .leading)
+    }
+}
+
+extension View {
+    func rowInsets() -> some View { modifier(RowInsets()) }
+}
+
+/// A row's title over a line on what it does.
+struct RowText: View {
+    let title: String
+    var meta: String?
+    var metaColor: Color?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.callout.weight(.medium))
+            if let meta { Text(meta).font(.subheadline).foregroundStyle(metaColor ?? .secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A setting as the web lays one out: an optional icon, the words, and its controls on the right.
+struct PanelRow<Actions: View>: View {
+    var icon: String?
+    let title: String
+    var meta: String?
+    var metaColor: Color?
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        HStack(spacing: 16) {
+            if let icon { Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(.secondary).frame(width: 22) }
+            RowText(title: title, meta: meta, metaColor: metaColor)
+            HStack(spacing: 8) { actions }.fixedSize()
+        }
+        .rowInsets()
+    }
+}
+
+extension PanelRow where Actions == EmptyView {
+    init(icon: String? = nil, title: String, meta: String? = nil) { self.init(icon: icon, title: title, meta: meta) { EmptyView() } }
+}
+
+/// A row whose controls sit under its words and span the row, as `.row.stacked` does.
+struct StackedRow<Content: View>: View {
+    var title: String?
+    var meta: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let title { RowText(title: title, meta: meta) }
+            content
+        }
+        .rowInsets()
+    }
+}
+
+/// The web's segmented control: a quiet track with a raised highlight that glides to the choice.
+struct SegmentedChoice<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    var fill = false
+    @Namespace private var glide
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.horizontalSizeClass) private var size
+
+    var body: some View {
+        let dark = scheme == .dark
+        let fill = fill || size == .compact
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { value, label in
+                let chosen = value == selection
+                Button {
+                    Haptics.tick()
+                    withAnimation(reduced ? .easeInOut(duration: 0.2) : Motion.snappy) { selection = value }
+                } label: {
+                    Text(label)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(chosen ? Color.primary : SettingsInk.muted)
+                        .padding(.horizontal, size == .compact ? 8 : 12)
+                        .frame(maxWidth: fill ? .infinity : nil, minHeight: 36)
+                        .background {
+                            if chosen {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(dark ? Color.white.opacity(0.14) : .white)
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(dark ? 0.1 : 0.08)))
+                                    .shadow(color: .black.opacity(dark ? 0.2 : 0.06), radius: 1.5, y: 1)
+                                    .matchedGeometryEffect(id: "chosen", in: glide)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(dark ? Color.white.opacity(0.07) : Color.white.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(dark ? 0.1 : 0.09)))
+        .opacity(enabled ? 1 : 0.55)
+    }
+}
+
+/// The web's buttons: primary ink, secondary on the glass, ghost for quiet actions, and danger.
+struct SettingsButton: ButtonStyle {
+    enum Kind { case primary, secondary, ghost, danger }
+    var kind = Kind.secondary
+    var small = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dark = scheme == .dark
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(foreground(dark))
+            .padding(.horizontal, small ? 12 : 16)
+            .frame(minHeight: small ? 36 : 44)
+            .background {
+                switch kind {
+                case .primary: shape.fill(Color.primary)
+                case .secondary, .danger:
+                    shape.fill(enabled ? (dark ? Color.white.opacity(0.08) : .white.opacity(0.85)) : SettingsInk.well)
+                        .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.12 : 0.1)))
+                case .ghost: shape.fill(configuration.isPressed ? SettingsInk.well : .clear)
+                }
+            }
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(Motion.reduced(Motion.snappy), value: configuration.isPressed)
+    }
+
+    private func foreground(_ dark: Bool) -> Color {
+        guard enabled else { return SettingsInk.muted }
+        switch kind {
+        case .primary: return dark ? .black : .white
+        case .secondary: return .primary
+        case .ghost: return .secondary
+        case .danger: return .primary
+        }
+    }
+}
+
+extension ButtonStyle where Self == SettingsButton {
+    static func settings(_ kind: SettingsButton.Kind = .secondary, small: Bool = false) -> SettingsButton { SettingsButton(kind: kind, small: small) }
+}
+
+/// A slider under its name, with what it is set to on the right.
+struct SettingsSlider: View {
+    let title: String
+    let value: String
+    @Binding var amount: Double
+    let range: ClosedRange<Double>
+    var step = 1.0
+    var onCommit: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.subheadline.weight(.medium))
+                Spacer()
+                Text(value).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
+            }
+            Slider(value: $amount, in: range, step: step) { if !$0 { onCommit() } }
+        }
+    }
+}
+
+/// A switch with its words on the left, as the web's labelled Switch.
+struct SettingsToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) { Text(title).font(.subheadline.weight(.medium)) }
+    }
+}
+
+/// A tickable item, as the web's Checkbox.
+struct CheckToggle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { Haptics.tick(); configuration.isOn.toggle() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    .font(.title3)
+                    .foregroundStyle(configuration.isOn ? Color.primary : SettingsInk.muted)
+                configuration.label.font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}

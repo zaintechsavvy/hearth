@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "backyard-wyze.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

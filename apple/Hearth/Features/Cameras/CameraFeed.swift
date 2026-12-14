@@ -1,0 +1,385 @@
+import AVFoundation
+import AVKit
+import HomeKit
+import Observation
+import Photos
+import UIKit
+
+/// One camera's picture, as `integration-camera-tile.tsx` plays it: live HLS relayed through Hearth once a frame has
+/// actually played, falling back to a fresh still every two seconds that tries live again every two minutes. On `stills`,
+/// it shows a still taken on a timer or each time `refresh()` is called instead, and plays live for two minutes after
+/// `watch()`. An Apple Home camera
+/// streams through HomeKit the same way, shown by `HMCameraView` rather than a player.
+@MainActor
+@Observable
+final class CameraFeed {
+    enum Status: Equatable {
+        case connecting, live, picture, offline
+    }
+
+    enum Stills: Equatable {
+        case onWake
+        case every(Double)
+    }
+
+    private struct Failure: LocalizedError {
+        var errorDescription: String?
+    }
+
+    private static let firstFrame: Duration = .seconds(45)
+    private static let still: TimeInterval = 10
+    private static let reconnects = 3
+    private static let pictureEvery: Duration = .seconds(2)
+    private static let retryLive: TimeInterval = 120
+    private static let pictureFailures = 3
+    private static let watchFor: Duration = .seconds(120)
+
+    /// Set while the wall rests: live video pauses and Apple Home streams stop until it wakes.
+    static var resting = false {
+        didSet { if resting != oldValue { HomeKitCameras.shared.cameras.forEach { $0.restChanged() } } }
+    }
+    private static var audioActive = false
+
+    let source: CameraSource
+    let stills: Stills?
+    let homeKit: HomeKitCamera?
+    private(set) var status: Status = .connecting
+    private(set) var still: UIImage?
+    private(set) var player: AVPlayer?
+    private(set) var watching = false
+    private(set) var pictureInPicture = false
+    /// Bumped to start over, which the view running `run()` keys its task on.
+    private(set) var attempt = 0
+    /// Set when Picture in Picture asks for the full screen view back.
+    var restore = false
+    var listening = false {
+        didSet {
+            player?.isMuted = !listening
+            homeKit?.listening = listening
+            if listening { Self.activateAudio(mixing: false) }
+        }
+    }
+
+    @ObservationIgnored private let backend: Backend
+    @ObservationIgnored private var pip: AVPictureInPictureController?
+    @ObservationIgnored private var pipDelegate: PictureInPictureDelegate?
+    @ObservationIgnored private var watchTimer: Task<Void, Never>?
+    /// The camera view showing what the feed shows now, which saving draws, as HomeKit hands out no image data.
+    @ObservationIgnored weak var homeKitView: HMCameraView?
+
+    init(source: CameraSource, backend: Backend, stills: Stills? = nil) {
+        self.source = source
+        self.backend = backend
+        self.stills = stills
+        homeKit = if case .homeKit(let id) = source.origin { HomeKitCameras.shared.camera(id) } else { nil }
+    }
+
+    var isDemo: Bool {
+        if let homeKit { return homeKit.sample != nil }
+        if case .demo = backend { return true }
+        return false
+    }
+
+    /// The server this feed's camera is on, or nil for the demo home and Apple Home.
+    var client: APIClient? {
+        if case .server(let client) = backend, !isDemo, homeKit == nil { client } else { nil }
+    }
+
+    var canListen: Bool { homeKit.map(\.canListen) ?? !isDemo }
+    var pictureInPicturePossible: Bool { player != nil && status == .live && AVPictureInPictureController.isPictureInPictureSupported() }
+
+    // MARK: Running
+
+    func run() async {
+        if let homeKit {
+            await runHomeKit(homeKit)
+            return
+        }
+        if isDemo {
+            if still == nil { still = await Self.sample(source.demoSample) }
+            status = still == nil ? .offline : .picture
+            return
+        }
+        guard case .server(let client) = backend else { return }
+        if let stills, !watching {
+            switch stills {
+            case .onWake: await pictures(client, every: Self.pictureEvery, until: .distantFuture, once: true)
+            case .every(let every): await pictures(client, every: .seconds(every), until: .distantFuture)
+            }
+            return
+        }
+        defer { if !pictureInPicture { end() } }
+        while !Task.isCancelled {
+            if status != .picture { status = .connecting }
+            _ = await loadStill(client)
+            var drops = 0
+            while drops <= Self.reconnects, !Task.isCancelled {
+                do {
+                    try await playLive(client)
+                    drops += 1
+                } catch {
+                    break
+                }
+            }
+            end()
+            guard !Task.isCancelled else { return }
+            await pictures(client, every: Self.pictureEvery, until: Date().addingTimeInterval(Self.retryLive))
+            guard status != .offline else { return }
+        }
+    }
+
+    /// Loads a first picture, decoded off the main thread, before the tile first scrolls into view.
+    func prepare() async {
+        guard still == nil else { return }
+        if let homeKit {
+            if let sample = homeKit.sample {
+                still = await Self.sample(sample)
+            } else if homeKit.snapshot == nil {
+                _ = await homeKit.takeSnapshot()
+            }
+        } else if isDemo {
+            still = await Self.sample(source.demoSample)
+        } else if case .server(let client) = backend {
+            _ = await loadStill(client)
+        }
+        if status == .connecting, still != nil || homeKit?.snapshot != nil { status = .picture }
+    }
+
+    private static func sample(_ name: String?) async -> UIImage? {
+        guard let name else { return nil }
+        return await Task.detached { UIImage(named: name)?.preparingForDisplay() }.value
+    }
+
+    func retry() {
+        status = .connecting
+        attempt += 1
+    }
+
+    /// A camera taking a still when the screen wakes takes a fresh one.
+    func refresh() {
+        guard stills == .onWake, !watching, status != .connecting else { return }
+        attempt += 1
+    }
+
+    /// A camera on stills plays live for two minutes, then settles back.
+    func watch() {
+        guard stills != nil, !watching else { return }
+        watching = true
+        status = .connecting
+        attempt += 1
+        watchTimer = Task { [weak self] in
+            try? await Task.sleep(for: Self.watchFor)
+            guard !Task.isCancelled else { return }
+            self?.settle()
+        }
+    }
+
+    /// A camera on stills playing live goes back to its stills, unless it is in Picture in Picture.
+    func settle() {
+        guard watching, !pictureInPicture else { return }
+        watchTimer?.cancel()
+        watching = false
+        status = still != nil || homeKit?.snapshot != nil ? .picture : .connecting
+        attempt += 1
+    }
+
+    private func pictures(_ client: APIClient, every: Duration, until: Date, once: Bool = false) async {
+        var failures = 0
+        while !Task.isCancelled, Date() < until {
+            if await loadStill(client) {
+                failures = 0
+                status = .picture
+                if once { return }
+            } else {
+                failures += 1
+                if failures >= Self.pictureFailures {
+                    status = .offline
+                    return
+                }
+            }
+            try? await Task.sleep(for: every)
+        }
+    }
+
+    private func runHomeKit(_ camera: HomeKitCamera) async {
+        if let sample = camera.sample {
+            if still == nil { still = await Self.sample(sample) }
+            status = still == nil ? .offline : .picture
+            return
+        }
+        if let stills, !watching {
+            var failures = 0
+            while !Task.isCancelled {
+                if await camera.takeSnapshot() {
+                    failures = 0
+                    status = .picture
+                    if stills == .onWake { return }
+                } else if camera.snapshot == nil || !camera.reachable {
+                    failures += 1
+                    guard failures < Self.pictureFailures else {
+                        status = .offline
+                        return
+                    }
+                }
+                if case .every(let every) = stills { try? await Task.sleep(for: .seconds(every)) } else { try? await Task.sleep(for: Self.pictureEvery) }
+            }
+            return
+        }
+        camera.watch()
+        defer {
+            camera.unwatch()
+            Self.deactivateAudio()
+        }
+        if camera.snapshot == nil { Task { _ = await camera.takeSnapshot() } }
+        while !Task.isCancelled {
+            status = camera.stream != nil ? .live : !camera.reachable ? .offline : camera.snapshot != nil ? .picture : .connecting
+            if status == .offline { return }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+    }
+
+    private func loadStill(_ client: APIClient) async -> Bool {
+        guard let path = source.snapshotPath, let data = try? await client.download(path),
+              let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value else { return false }
+        still = image
+        return true
+    }
+
+    /// Plays until the first painted frame, then returns once the video stops moving. Throws when it never starts.
+    private func playLive(_ client: APIClient) async throws {
+        let (url, headers) = client.playable(try await source.playlistPath(client))
+        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers]))
+        item.preferredForwardBufferDuration = 2
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = !listening
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        self.player = player
+        DisplayHolds.track(player)
+        player.play()
+
+        let started = ContinuousClock.now
+        while item.presentationSize == .zero || player.timeControlStatus != .playing {
+            try Task.checkCancellation()
+            if item.status == .failed { throw item.error ?? Failure(errorDescription: "The stream failed.") }
+            if ContinuousClock.now - started > Self.firstFrame { throw Failure(errorDescription: "No picture arrived.") }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        if item.duration.isNumeric, item.duration.seconds > 0 { throw Failure(errorDescription: "Hearth sent a recording, not live video.") }
+        status = .live
+
+        var last = item.currentTime(), moved = Date()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            if item.status == .failed { return }
+            let now = item.currentTime()
+            if now != last {
+                last = now
+                moved = Date()
+            } else if UIApplication.shared.applicationState != .active || pictureInPicture || Self.resting {
+                moved = Date()
+            } else if Date().timeIntervalSince(moved) > Self.still {
+                return
+            }
+            if Self.resting {
+                if player.timeControlStatus != .paused { player.pause() }
+            } else if player.timeControlStatus == .paused, UIApplication.shared.applicationState == .active, !pictureInPicture {
+                player.play()
+            }
+        }
+    }
+
+    private func end() {
+        pip?.stopPictureInPicture()
+        pip = nil
+        player?.pause()
+        player = nil
+        Self.deactivateAudio()
+    }
+
+    // MARK: Saving
+
+    /// Keeps a full-size picture from the camera in Photos, asking only to add to the library.
+    func saveSnapshot() async throws {
+        let data: Data
+        if homeKit != nil, !isDemo {
+            guard let view = homeKitView, view.cameraSource != nil, let jpeg = Self.render(view) else { throw Failure(errorDescription: "There is no picture to save.") }
+            data = jpeg
+        } else if case .server(let client) = backend, !isDemo, let path = source.snapshotPath {
+            data = try await client.download(path)
+        } else {
+            guard let jpeg = still?.jpegData(compressionQuality: 0.92) else { throw Failure(errorDescription: "There is no picture to save.") }
+            data = jpeg
+        }
+        let access = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard access == .authorized || access == .limited else { throw Failure(errorDescription: "Allow Hearth to add to Photos in Settings, then try again.") }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+        }
+    }
+
+    private static func render(_ view: UIView) -> Data? {
+        let format = UIGraphicsImageRendererFormat(for: view.traitCollection)
+        return UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }.jpegData(compressionQuality: 0.92)
+    }
+
+    // MARK: Picture in Picture
+
+    /// Picture in Picture follows the player layer of the view that offers it, kept here so it outlives that view.
+    func offerPictureInPicture(from layer: AVPlayerLayer) {
+        guard AVPictureInPictureController.isPictureInPictureSupported(), pip?.playerLayer !== layer else { return }
+        let controller = AVPictureInPictureController(playerLayer: layer)
+        let delegate = PictureInPictureDelegate(
+            changed: { [weak self] active in self?.pictureInPicture = active },
+            restore: { [weak self] in self?.restore = true }
+        )
+        controller?.delegate = delegate
+        controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        pip = controller
+        pipDelegate = delegate
+        Self.activateAudio(mixing: !listening)
+    }
+
+    func togglePictureInPicture() {
+        guard let pip else { return }
+        if pip.isPictureInPictureActive { pip.stopPictureInPicture() } else { pip.startPictureInPicture() }
+    }
+
+    private static func activateAudio(mixing: Bool) {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback, options: mixing ? [.mixWithOthers] : [])
+        try? session.setActive(true)
+        audioActive = true
+    }
+
+    private static func deactivateAudio() {
+        guard audioActive else { return }
+        audioActive = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+@MainActor
+private final class PictureInPictureDelegate: NSObject, AVPictureInPictureControllerDelegate {
+    let changed: @MainActor (Bool) -> Void
+    let restore: @MainActor () -> Void
+
+    init(changed: @escaping @MainActor (Bool) -> Void, restore: @escaping @MainActor () -> Void) {
+        self.changed = changed
+        self.restore = restore
+    }
+
+    func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        changed(true)
+    }
+
+    func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        changed(false)
+    }
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void) {
+        restore()
+        completion(true)
+    }
+}

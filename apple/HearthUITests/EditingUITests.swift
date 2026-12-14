@@ -1,0 +1,185 @@
+import XCTest
+
+/// Drives the dashboard's editing in the demo home: holding to edit, moving, customizing, adding, leaving, and dimming.
+@MainActor
+final class EditingUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    /// The night page keeps its lights above the fold on a phone, where the home page's thermostat would need scrolling past.
+    private func launch(page: String = "home") {
+        app.launchArguments = ["-demo", "YES", "-hearth-wall", #""{\"enabled\":false}""#, "-page", page, "-tile", ""]
+        app.launch()
+        XCTAssertTrue(tile(page == "home" ? "tile-dining" : "tile-bedside").waitForExistence(timeout: 15))
+    }
+
+    private func edit() {
+        launch()
+        tile("tile-porch").press(forDuration: 1.0)
+        XCTAssertTrue(done.waitForExistence(timeout: 3))
+    }
+
+    private func tile(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    private var done: XCUIElement { app.buttons["Done"] }
+
+    private func light(_ id: String, named name: String) -> XCUIElement {
+        tile(id).descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func snap(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testHoldEntersEditingWithoutSwitchingTheTile() {
+        launch()
+        let lamp = light("tile-dining", named: "Dining chandelier")
+        let before = lamp.label
+        tile("tile-dining").press(forDuration: 1.0)
+        XCTAssertTrue(done.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["remove-tile-dining"].exists)
+        XCTAssertEqual(light("tile-dining", named: "Dining chandelier").label, before)
+        snap("hold-to-edit")
+    }
+
+    func testHoldThenDragReordersInOneTouch() {
+        launch()
+        let moving = tile("tile-front-lock"), target = tile("tile-garage")
+        let start = moving.frame, destination = target.frame
+        let away = hypot(start.midX - destination.midX, start.midY - destination.midY)
+        moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.8, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(done.waitForExistence(timeout: 3))
+        let moved = expectation(for: NSPredicate { _, _ in hypot(moving.frame.midX - destination.midX, moving.frame.midY - destination.midY) < away / 2 }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 4)
+        snap("drag-to-reorder")
+    }
+
+    func testTapWhileEditingOpensSettings() {
+        edit()
+        tile("tile-kitchen-pendants").tap()
+        XCTAssertTrue(app.buttons["remove-tile"].waitForExistence(timeout: 3))
+        snap("tile-settings")
+        app.buttons["settings-done"].tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 3))
+    }
+
+    func testAddTile() {
+        edit()
+        let add = app.buttons["Add tile"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(app.buttons["kind-light"].waitForExistence(timeout: 3))
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        snap("add-tile")
+        search.tap()
+        search.typeText("Hallway")
+        let row = app.buttons["add-demo:hall-motion"]
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        snap("add-tile-search")
+        row.tap()
+        let added = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Hallway motion'")).firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 3))
+        snap("tile-added")
+    }
+
+    func testIdentifyingMovesTheSwitchedLightToTheTop() {
+        edit()
+        let add = app.buttons["Add tile"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let lights = app.buttons["kind-light"]
+        XCTAssertTrue(lights.waitForExistence(timeout: 3))
+        lights.tap()
+        let identify = app.buttons["identify"]
+        XCTAssertTrue(identify.waitForExistence(timeout: 3))
+        identify.tap()
+        XCTAssertTrue(tile("identify-hint").waitForExistence(timeout: 3))
+        XCTAssertEqual(identify.label, "Stop Identifying")
+        let identified = app.staticTexts["Identified"]
+        XCTAssertTrue(identified.waitForExistence(timeout: 6))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'add-'")).allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertLessThan(identified.frame.minY, rows.map(\.frame.minY).min() ?? 0)
+        snap("identified")
+        identify.tap()
+        XCTAssertTrue(app.buttons["Start Identifying"].waitForExistence(timeout: 3))
+        XCTAssertFalse(tile("identify-hint").exists)
+    }
+
+    func testDoneAndEmptySpaceLeaveEditing() {
+        edit()
+        snap("editing")
+        done.tap()
+        XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
+        tile("tile-dining").press(forDuration: 1.0)
+        XCTAssertTrue(done.waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 6, dy: tile("tile-dining").frame.midY)).tap()
+        XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
+    }
+
+    func testDragSidewaysDimsALight() {
+        launch(page: "night")
+        let lamp = tile("tile-bedside")
+        let before = light("tile-bedside", named: "Bedside lamp").label
+        lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: lamp.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)), withVelocity: .default, thenHoldForDuration: 0.1)
+        let changed = expectation(for: NSPredicate { _, _ in self.light("tile-bedside", named: "Bedside lamp").label != before }, evaluatedWith: nil)
+        wait(for: [changed], timeout: 4)
+        XCTAssertFalse(done.exists)
+        snap("drag-to-dim")
+    }
+
+    func testSelectAndDelete() {
+        edit()
+        app.buttons["Select"].tap()
+        tile("tile-dining").tap()
+        tile("tile-bedside").tap()
+        XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 3))
+        snap("select")
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+        XCTAssertFalse(tile("tile-dining").exists)
+    }
+
+    func testCreateSceneFromSceneTileLinksIt() {
+        edit()
+        tile("tile-scene:good-night").tap()
+        let create = app.buttons["create-scene"]
+        XCTAssertTrue(create.waitForExistence(timeout: 3))
+        create.tap()
+        let name = app.textFields["Movie night"]
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        name.tap()
+        name.typeText("Wind down")
+        app.buttons["scene-add-devices"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        search.typeText("Ceiling")
+        let fan = app.buttons["scene-pick-demo:bedroom-fan"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 3))
+        fan.tap()
+        app.buttons[UIDevice.current.userInterfaceIdiom == .pad ? "Clear text" : "Close"].tap()
+        for device in ["dining", "living-lamp", "thermostat"] {
+            let row = app.buttons["scene-pick-demo:\(device)"]
+            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+            row.tap()
+        }
+        snap("scene-devices")
+        app.buttons["scene-devices-done"].tap()
+        let off = app.segmentedControls["scene-power-demo:bedroom-fan"].buttons["Off"]
+        for _ in 0..<4 where !off.isHittable { app.swipeUp() }
+        off.tap()
+        snap("scene-editor")
+        app.buttons["Create"].tap()
+        XCTAssertTrue(app.staticTexts["Wind down"].waitForExistence(timeout: 5))
+        snap("scene-linked")
+    }
+}
