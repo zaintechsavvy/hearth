@@ -79,7 +79,7 @@ export default async function InstallPage() {
                 <h2 id={`${step.id}-title`} className={base.heading}>{step.title}</h2>
                 <p className={base.body}>{step.body}</p>
                 <ul className={guide.points}>{step.points.map(point => <li key={point}>{point}</li>)}</ul>
-                {step.link && <a href={step.link.href} className={guide.open} target="_blank" rel="noreferrer">{step.link.label}</a>}
+                {step.link && <a href={step.link.href} className={guide.button} target="_blank" rel="noreferrer">{step.link.label}</a>}
               </div>
               <div className={`${base.card} ${guide.figure}`}>
                 <pre className={guide.code}>{step.code.join("\n")}</pre>

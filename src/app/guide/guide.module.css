@@ -92,6 +92,24 @@
   text-underline-offset: 3px;
 }
 
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: oklch(50% 0 0 / .08);
+}
+
 .figure {
   padding: clamp(16px, 3vw, 28px);
   border-radius: var(--radius-panel);
