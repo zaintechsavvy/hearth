@@ -11,6 +11,12 @@ final class OnDeviceAssistant {
         let command: DeviceCommand
     }
 
+    private struct Offer {
+        let device: Device
+        let action: String
+        let value: Double?
+    }
+
     struct Answer {
         var text: String
         var actions: [AssistantReply.Action]
@@ -36,6 +42,7 @@ final class OnDeviceAssistant {
     @ObservationIgnored private var mentioned: [Device] = []
     @ObservationIgnored private var pointless = false
     @ObservationIgnored private var looked = false
+    @ObservationIgnored private var offer: Offer?
 
     init(store: HomeStore) { self.store = store }
 
@@ -52,8 +59,13 @@ final class OnDeviceAssistant {
     /// fragment with nothing to act on; nil for anything that needs a model.
     func quick(_ question: String) async -> Answer? {
         reset()
+        let pending = offer
+        offer = nil
         doing = guess(question)
-        guard let text = await command(question) ?? (Self.unclear(question) ? "Sorry, I didn't catch that." : nil) else { return nil }
+        var text: String?
+        if let pending { text = await settle(pending, question) }
+        if text == nil { text = await command(question) }
+        guard let text = text ?? (Self.unclear(question) ? "Sorry, I didn't catch that." : nil) else { return nil }
         remember()
         return Answer(text: text, actions: actions, confirmations: confirmations)
     }
@@ -176,6 +188,7 @@ final class OnDeviceAssistant {
         var line = Self.line(words)
         if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(line.split(separator: " ").map(String.init)) { return answer }
+        if let offered = comfort(line) { return offered }
         if let delay = Self.delay(in: &line) { return await later(line, after: delay) }
         let seconds = Self.duration(in: &line)
         var lines: [String]?
@@ -317,6 +330,43 @@ final class OnDeviceAssistant {
         if line.isEmpty || line.wholeMatch(of: /(?:hi|hello|hey|yo|good (?:morning|afternoon|evening))(?: there)?/) != nil { return "Hi. What can I do?" }
         if line.wholeMatch(of: /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*/) != nil { return "You're welcome." }
         if line.wholeMatch(of: /(?:ok|okay|k|great|perfect|nice|cool|awesome|good|got it|sounds good|never ?mind|that s all|that s it)(?: thanks| thank you)?/) != nil { return "Okay." }
+        return nil
+    }
+
+    /// "I'm getting cold" offers to turn off a fan that is on, the last one talked about first, or else to raise the
+    /// thermostat a degree; "I'm hot" mirrors it.
+    private func comfort(_ line: String) -> String? {
+        let feeling = /(?:^| )(?:i m|im|i am|i feel|feeling|getting|it s|its) (?:(?:getting|feeling|quite|so|really|very|a bit|a little|kind of|pretty|too|way too) )*(cold|chilly|freezing|hot|warm|boiling|roasting|sweating)(?: |$)/
+        guard let match = line.firstMatch(of: feeling) else { return nil }
+        let cold = ["cold", "chilly", "freezing"].contains(match.1)
+        let devices = recentDevices + (store.snapshot?.devices ?? [])
+        if let fan = devices.first(where: { $0.available && $0.isOn == cold && ($0.kind == "fan" || $0.kind == "switch" && Self.words($0.name).contains("fan")) }) {
+            return propose(Offer(device: fan, action: cold ? "off" : "on", value: nil), "Want me to turn \(cold ? "off" : "on") \(Self.the(fan))?")
+        }
+        let thermostats = devices.filter { if case .thermostat(let e) = $0 { $0.available && e.mode != "off" && e.target != nil } else { false } }
+        let preferred = thermostats.first { if case .thermostat(let e) = $0 { [cold ? "heat" : "cool", "auto", "heat_cool"].contains(e.mode) } else { false } } ?? thermostats.first
+        guard let thermostat = preferred, case .thermostat(let e) = thermostat, let target = e.target else { return nil }
+        let next = min(e.max, max(e.min, target + (cold ? 1 : -1)))
+        guard next != target else { return nil }
+        return propose(Offer(device: thermostat, action: "temperature", value: next), "Want me to \(cold ? "raise" : "lower") \(Self.the(thermostat)) to \(Temperature.format(next))°?")
+    }
+
+    private func propose(_ next: Offer, _ question: String) -> String {
+        offer = next
+        mentioned = [next.device]
+        return question
+    }
+
+    /// The reply to an offer: a yes carries it out and a no lets it go; anything else is a new question.
+    private func settle(_ pending: Offer, _ question: String) async -> String? {
+        let line = Self.words(question).joined(separator: " ")
+        if line.wholeMatch(of: /(?:yes|yeah|yep|yup|sure|ok|okay|please|do it|go ahead|sounds good|definitely|absolutely|alright|all right)(?: (?:yes|please|sure|thanks|thank you|do it|go ahead|that would be great))*/) != nil {
+            let device = store.snapshot?.device(pending.device.id) ?? pending.device
+            mentioned = [device]
+            doing = Self.doing(pending.action, device.name, value: pending.value, from: [device])
+            return outcome(await apply([device], pending.action, value: pending.value))
+        }
+        if line.wholeMatch(of: /(?:no|nope|nah|no thanks|no thank you|don t|leave it|it s fine|that s fine|never ?mind)/) != nil { return "Okay." }
         return nil
     }
 
