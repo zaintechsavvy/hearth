@@ -1,6 +1,6 @@
 import XCTest
 
-/// Settings, Cameras, Apple Home in the demo home: the switch, HomeKit's own permission prompt, the cameras it finds,
+/// Settings, Apple Home in the demo home: the switch, HomeKit's own permission prompt, the cameras it finds,
 /// the demo's sample Apple Home camera on a page, full screen, and in Add a tile, and a tile this device cannot see.
 @MainActor
 final class AppleHomeUITests: XCTestCase {
@@ -17,22 +17,22 @@ final class AppleHomeUITests: XCTestCase {
         return app
     }
 
-    /// Starts from Settings, Cameras with the switch off and HomeKit never asked.
+    /// Starts from Settings, Apple Home with the switch off and HomeKit never asked.
     private func settingsOff() -> XCUIApplication {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .homeKit)
-        app.launchArguments = ["-demo", "YES", "-tab", "settings", "-settings", "cameras"]
+        app.launchArguments = ["-demo", "YES", "-tab", "settings", "-settings", "appleHome"]
         app.launch()
         if !app.switches["homeKitToggle"].waitForExistence(timeout: 20) {
             let tab = app.tabBars.buttons["Settings"].exists ? app.tabBars.buttons["Settings"] : app.buttons["Settings"].firstMatch
             tab.tap()
-            let cameras = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cameras'")).firstMatch
-            if cameras.waitForExistence(timeout: 10) { cameras.tap() }
+            let appleHome = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Home'")).firstMatch
+            if appleHome.waitForExistence(timeout: 10) { appleHome.tap() }
         }
         let toggle = toggle(app)
         XCTAssertTrue(toggle.waitForExistence(timeout: 30))
         if toggle.value as? String == "1" { flip(toggle) }
-        XCTAssertTrue(toggle.label.contains("Show Apple Home cameras on this device"))
+        XCTAssertTrue(toggle.label.contains("Show Apple Home Cameras"))
         XCTAssertLessThanOrEqual(toggle.frame.maxX, app.windows.firstMatch.frame.maxX)
         XCTAssertFalse(app.staticTexts["Garden"].exists)
         snap(app, "apple-home-off")

@@ -240,16 +240,14 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testMutedLightLeavesTheHeaderCount() {
-        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "appearance")
-        openSection(app, "Appearance", showing: app.buttons["Photo or Gradient"])
-        app.buttons["headerLightsRow"].tap()
+        let app = launch("-demo", "YES", "-tab", "settings", "-settings", "headerLights")
         let pendants = app.switches["count-demo:kitchen-pendants"]
-        XCTAssertTrue(pendants.waitForExistence(timeout: 5))
+        openSection(app, "Header Light Count", showing: pendants)
         XCTAssertTrue(app.buttons["identify"].exists)
         XCTAssertEqual(pendants.value as? String, "1")
         pendants.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertEqual(pendants.value as? String, "0")
-        attach(app, "Lights in the Header Count")
+        attach(app, "Header Light Count")
         tab(app, "Home").tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 lights on'")).firstMatch.waitForExistence(timeout: 5))
         tab(app, "Settings").tap()

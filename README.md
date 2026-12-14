@@ -77,7 +77,7 @@ Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run 
 
 - **Home Assistant cameras** and **RTSP cameras** (through the server's go2rtc relay) play live over HLS that Hearth relays, with the bearer token on every request. When no frame plays, the tile shows a fresh still every two seconds and tries live again every two minutes.
 - **Frigate.** Connect a Frigate NVR on the server for its cameras and what they detected.
-- **Apple Home cameras.** Settings, Cameras, Apple Home lists every camera in the Apple Homes this device's Apple Account can see, streamed by your home hub straight to the device.
+- **Apple Home cameras.** Settings, Home, Apple Home lists every camera in the Apple Homes this device's Apple Account can see, streamed by your home hub straight to the device.
 - **Doorbell takeover.** A ring fills the screen with that doorbell's camera, including an Apple Home doorbell while the app is open. Picture in Picture and saving snapshots to Photos are offered for server cameras.
 
 ### Music
@@ -98,7 +98,7 @@ Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 
 ### Apple Home devices, direct
 
-Settings, Cameras, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server never sees them, so Activity, automations and the web do not include them. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
+Settings, Home, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server never sees them, so Activity, automations and the web do not include them. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
 
 ### Control Center, Live Activities, Siri and Shortcuts
 
@@ -317,7 +317,7 @@ Development builds use a provisioning profile that expires (after 7 days with a 
 3. Sign in with the account you made on the server.
 4. The getting-started card offers three steps, each skippable:
    1. **Connect Home Assistant or a Matter server**, if the home has no connection yet.
-   2. **Add Apple Home devices, if you have any.** This opens Settings, Cameras, Apple Home: turn on the switch, allow Home access, and Apple Home cameras and devices become available for tiles.
+   2. **Add Apple Home devices, if you have any.** This opens Settings, Home, Apple Home: turn on the switch, allow Home access, and Apple Home cameras and devices become available for tiles.
    3. **Pick a starting template**, filled with your own devices, or start with an empty page.
 5. Hold anywhere on Home to edit. Settings, Notifications explains what notifications bring and asks for permission; Settings, Setup Guide opens the server's guide.
 
@@ -370,7 +370,7 @@ Hearth is built so your home's data stays with you.
 
 ## Troubleshooting and FAQ
 
-**An Apple Home camera or device shows a stand-in on one iPhone or iPad.** HomeKit gives each device its own identifiers for the same accessory, so a tile linked on one device is matched on another by the name, room and home it carries (or the tile's label), and the match is remembered. The other device needs Settings, Cameras, Apple Home turned on, Home access allowed, and an Apple Account that can see that home (invite it in the Home app). If the accessory was renamed before the match was made, relink the tile there. On the web, Apple Home tiles always show a stand-in.
+**An Apple Home camera or device shows a stand-in on one iPhone or iPad.** HomeKit gives each device its own identifiers for the same accessory, so a tile linked on one device is matched on another by the name, room and home it carries (or the tile's label), and the match is remembered. The other device needs Settings, Home, Apple Home turned on, Home access allowed, and an Apple Account that can see that home (invite it in the Home app). If the accessory was renamed before the match was made, relink the tile there. On the web, Apple Home tiles always show a stand-in.
 
 **Apple Home asks for nothing, or says access is denied.** The switch is per device and makes the Home permission request the first time it is turned on. If you declined, allow Hearth in iOS Settings, Privacy & Security, **HomeKit**. "Restricted" means Screen Time or a device profile blocks HomeKit. On your own signing team, the App ID needs the HomeKit capability.
 
@@ -489,7 +489,7 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-automation <id\|new\|scene>` | Open the automation or scene editor |
 | `-player <tile id>`, `-playerPanel library\|queue\|speakers`, `-playerCover NO` | Open a music tile's full player, one of its panels, or start it without the cover |
 | `-libraryOpen <id>`, `-librarySearch <text>` | With the library open, open a demo album or playlist (`demo:album:2`, `demo:playlist:1`) or start a search |
-| `-settings <section>` | Open a Settings section (`connections`, `cameras`, `wall`, `alerts`, `appearance`, and the rest) |
+| `-settings <section>` | Open a Settings section: `connections`, `appleHome`, `rooms`, `cameras`, `calendars`, `household`, `automations`, `security`, `bedtime`, `alerts`, `appearance`, `headerLights`, `wall`, `backup`, `spotify` or `account` |
 | `-ask YES` | Open Ask Hearth |
 | `-edit YES` | Start editing |
 | `-welcome YES\|template\|signin` | Show the first run's connect step over any home, its template step, or, signed out, open on signing in |
@@ -520,4 +520,4 @@ Live Activities start locally from the stream. Push updates and push-to-start wo
 
 Cameras play live over HLS that Hearth relays, so AVPlayer sends the bearer token with every playlist and segment: Home Assistant cameras through `/api/devices/<id>/camera/hls`, and RTSP cameras through go2rtc's HLS at `/api/v1/cameras/<id>/hls/stream.m3u8`. When no frame plays, the tile shows a fresh still every two seconds and tries live again every two minutes, as the web does. iOS has no WebRTC without a package, so the doorbell's Talk is web only.
 
-**Apple Home.** Settings, Cameras, Apple Home has one switch per device, kept in `UserDefaults`, because HomeKit belongs to the device's Apple Account rather than the household. Turning it on makes the `HMHomeManager`, which asks for Home access; `Features/Cameras/HomeKit` lists every home's camera profiles with their room and reachability, streams with `HMCameraStreamControl` and takes stills with `HMCameraSnapshotControl`, both shown in `HMCameraView`. `Features/AppleHome` does the same for the other accessories, as devices with ids `homekit:<accessory>:<service>`. Both live under `Features` because HomeKit is not available to the extensions that share `Core`. Tiles link a camera as `homekit:<accessory UUID>` with its name, room and home, so other devices can match it; on the web, and on a device that cannot see that home, the tile is a quiet stand-in rather than an error. An Apple Home doorbell rings the doorbell takeover while the app is open. HomeKit draws its video itself, so Picture in Picture is not offered for these cameras, and a saved snapshot is a drawing of the view. Signing needs the HomeKit capability on the App ID (`com.apple.developer.homekit` in `Config/Hearth.entitlements`).
+**Apple Home.** Settings, Home, Apple Home has one switch per device, kept in `UserDefaults`, because HomeKit belongs to the device's Apple Account rather than the household. Turning it on makes the `HMHomeManager`, which asks for Home access; `Features/Cameras/HomeKit` lists every home's camera profiles with their room and reachability, streams with `HMCameraStreamControl` and takes stills with `HMCameraSnapshotControl`, both shown in `HMCameraView`. `Features/AppleHome` does the same for the other accessories, as devices with ids `homekit:<accessory>:<service>`. Both live under `Features` because HomeKit is not available to the extensions that share `Core`. Tiles link a camera as `homekit:<accessory UUID>` with its name, room and home, so other devices can match it; on the web, and on a device that cannot see that home, the tile is a quiet stand-in rather than an error. An Apple Home doorbell rings the doorbell takeover while the app is open. HomeKit draws its video itself, so Picture in Picture is not offered for these cameras, and a saved snapshot is a drawing of the view. Signing needs the HomeKit capability on the App ID (`com.apple.developer.homekit` in `Config/Hearth.entitlements`).
