@@ -116,6 +116,8 @@ struct ToggleTile: View {
                     symbol(22, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
                         .padding(.bottom, 6)
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
+                        .foregroundStyle(iconInk(lit).primary)
+                        .transaction { $0.animation = nil }
                 }
                 .foregroundStyle(ink.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
