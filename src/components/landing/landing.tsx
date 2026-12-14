@@ -27,7 +27,7 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
     body: "Start empty and add what you reach for. Drag tiles into any cell, gaps and all, and pick a size from 1×1 to 4×3. No YAML.",
     points: ["Lights, locks, garage doors, cameras, climate, scenes", "Each screen width keeps its own layout", "Swipe between rooms on a tablet"],
     device: "tablet",
-    shots: [{ src: "/landing/ipad-wall-home.webp", width: 1736, height: 1324, alt: "Hearth on an iPad in wall tablet mode: the clock, the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" }],
+    shots: [{ src: "/landing/ipad-home.webp", ...IPAD, alt: "Hearth on an iPad: rooms to pick from, the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" }],
   },
   {
     title: "Customize any tile",
@@ -123,7 +123,7 @@ export function Landing() {
           </motion.div>
 
           <motion.div className={styles.tablet} {...rise(0.1)}>
-            <Image unoptimized src="/landing/ipad-home.webp" {...IPAD} alt="The Hearth app on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.tabletShot} loading="eager" fetchPriority="high" />
+            <Image unoptimized src="/landing/ipad-wall-home.webp" {...IPAD} alt="The Hearth app on an iPad in wall tablet mode: the clock, the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.tabletShot} loading="eager" fetchPriority="high" />
             <div className={styles.phone}>
               <Image unoptimized src="/landing/iphone-home.webp" {...IPHONE} alt="The Hearth app on an iPhone: the same lock, garage door and thermostat tiles, with the music that is playing" className={styles.phoneShot} loading="eager" />
               {!reduce && <Loop name="iphone-thermostat-turn" className={styles.phoneLoop} />}
