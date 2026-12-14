@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.svg" alt="Hearth" width="900"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png"><img src="docs/images/banner-light.png" alt="Hearth" width="640"></picture></p>
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ipad-home-dark.webp"><img src="docs/images/ipad-home-light.webp" alt="Hearth on an iPad on the wall: the front door lock, thermostat and garage door, lights, fans, scenes and recent activity" width="680"></picture>
@@ -42,7 +42,18 @@ Hearth sits on top of the Home Assistant you already run. It does not replace it
 
 ## Native iPhone & iPad app
 
-A native app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles. On an iPad on the wall it rests on the clock like the web does. See [Phones, tablets and the iOS app](docs/install.md#phones-tablets-and-the-ios-app) in the install guide.
+A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles, rooms, scenes and Activity, sending every command through the server so the household PIN and guest rules still apply. On an iPad on the wall it rests on the clock and wakes on a touch, the doorbell or someone walking by. It adds what only a native app can: Ask Hearth on device with Apple Intelligence, Apple Home devices, Control Center controls, Live Activities, and Siri and Shortcuts. See [Phones, tablets and the iOS app](docs/install.md#phones-tablets-and-the-ios-app) in the install guide.
+
+<table>
+  <tr>
+    <td width="70%"><img src="docs/images/preview-wall.gif" alt="An iPad wall tablet resting on its clock, waking to the dashboard at a touch, and switching the dining chandelier on and off"></td>
+    <td width="30%"><img src="docs/images/preview-thermostat.gif" alt="An iPhone opening the living room thermostat full screen and turning it up to 25 degrees, then down to 23"></td>
+  </tr>
+  <tr>
+    <td align="center">The wall tablet waking</td>
+    <td align="center">Turning the thermostat</td>
+  </tr>
+</table>
 
 <table>
   <tr>
