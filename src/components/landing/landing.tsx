@@ -1,27 +1,26 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react";
 import { Button } from "@/components/arc/button/button";
 import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { Logo } from "@/components/brand/logo";
 import { useRouter } from "next/navigation";
-import customize from "./shots/customize.webp";
 import { ConnectsDiagram } from "@/app/how-it-works/diagrams";
 import styles from "./landing.module.css";
 
 const GITHUB = "https://github.com/zaintechsavvy/hearth";
 
-type Shot = { src: string | StaticImageData; alt: string; width?: number; height?: number };
+type Shot = { src: string; alt: string; width: number; height: number };
 
 /** The app's captures, framed as the device they were taken on: dark, with Frosted tiles at 15%, in either site theme. */
 const IPAD = { width: 2315, height: 1765 };
 const IPHONE = { width: 723, height: 1502 };
 const WALL = { width: 1447, height: 1103 };
 
-/** A feature shows framed captures of the app, or a plain screenshot of the web dashboard when `device` is off. */
-const FEATURES: { title: string; body: string; points: string[]; device: "tablet" | "phone" | false; shots: Shot[] }[] = [
+/** A feature shows framed captures of the app on a tablet or a phone. */
+const FEATURES: { title: string; body: string; points: string[]; device: "tablet" | "phone"; shots: Shot[] }[] = [
   {
     title: "A grid you arrange yourself",
     body: "Start empty and add what you reach for. Drag tiles into any cell, gaps and all, and pick a size from 1×1 to 4×3. No YAML.",
@@ -33,8 +32,8 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
     title: "Customize any tile",
     body: "Every tile opens its own settings, so a lamp, a lock and a scene can each look and act the way you want.",
     points: ["Size, icon and colour", "What a press and a hold do"],
-    device: false,
-    shots: [{ src: customize, alt: "The customize dialog for a tile, with size, icon, colour and press actions" }],
+    device: "phone",
+    shots: [{ src: "/landing/iphone-customize.webp", ...IPHONE, alt: "Customize for the kitchen pendants on an iPhone: the tile as it will look, the device it shows, its template and its icon" }],
   },
   {
     title: "Climate you can feel",
@@ -155,8 +154,8 @@ export function Landing() {
                 <p className={styles.body}>{f.body}</p>
                 <ul className={styles.points}>{f.points.map(p => <li key={p}>{p}</li>)}</ul>
               </div>
-              <div className={f.device ? `${styles.featureDevices} ${f.device === "phone" ? styles.featurePhones : ""}` : styles.featureShot}>
-                {f.shots.map(shot => <Image key={shot.alt} unoptimized src={shot.src} width={shot.width} height={shot.height} alt={shot.alt} className={f.device ? styles.deviceShot : styles.shot} sizes="(min-width: 900px) 760px, 92vw" />)}
+              <div className={`${styles.featureDevices} ${f.device === "phone" ? styles.featurePhones : ""}`}>
+                {f.shots.map(shot => <Image key={shot.alt} unoptimized src={shot.src} width={shot.width} height={shot.height} alt={shot.alt} className={styles.deviceShot} sizes="(min-width: 900px) 760px, 92vw" />)}
               </div>
             </motion.article>
           ))}
