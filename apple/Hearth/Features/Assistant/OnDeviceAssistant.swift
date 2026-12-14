@@ -465,7 +465,7 @@ final class OnDeviceAssistant {
     }
 
     private static let pointers: Set<String> = ["it", "them", "that", "those", "this", "these", "same", "both"]
-    private static let pointerFiller: Set<String> = ["the", "all", "one", "ones", "device", "devices", "of", "too", "as", "well"]
+    private static let pointerFiller: Set<String> = ["the", "all", "one", "ones", "device", "devices", "of", "too", "as", "well", "back", "again", "up", "down"]
 
     /// "It", "them", "that one" or "the same": words that mean the devices of the last command or answer.
     private static func pointing(_ terms: [String]) -> Bool {
@@ -491,7 +491,7 @@ final class OnDeviceAssistant {
         return named.isEmpty ? closest(words, in: pool) : named
     }
 
-    private static let ignored: Set<String> = ["the", "a", "an", "my", "our", "all", "every", "s", "please", "to", "of"]
+    private static let ignored: Set<String> = ["the", "a", "an", "my", "our", "all", "every", "s", "please", "to", "of", "back"]
 
     /// The one device whose name and room best fit words misheard or misspelt, such as "Zane's standing thin"; none when
     /// nothing fits well enough, and none but `unsure` set when two fit about as well.

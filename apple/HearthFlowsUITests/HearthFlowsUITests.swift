@@ -326,6 +326,10 @@ final class HearthFlowsUITests: XCTestCase {
         field.tap()
         field.typeText("Turn it off\n")
         XCTAssertTrue(app.staticTexts["Ceiling fan · Off"].waitForExistence(timeout: 20))
+        field.tap()
+        field.typeText("Turn it back on\n")
+        XCTAssertFalse(app.staticTexts["Which device?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Ceiling fan · ' AND NOT label ENDSWITH 'Off'")).firstMatch.waitForExistence(timeout: 20))
     }
 
     func testCreatingAnAutomation() {
