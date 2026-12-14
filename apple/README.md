@@ -3,12 +3,10 @@
 <p align="center"><b>Home controls, beautifully calm, on iPhone and iPad.</b><br>A native SwiftUI app for a self-hosted Hearth server: the tiles you arrange, the whole household's Activity, Ask Hearth on device, and a wall tablet that rests like a clock.</p>
 
 <p align="center">
-  <img src="docs/images/iphone-home.webp" alt="Hearth's Home dashboard on iPhone" width="260">
+  <img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="260">
   <img src="docs/images/iphone-thermostat.webp" alt="A thermostat open full screen on iPhone" width="260">
   <img src="docs/images/iphone-ask.webp" alt="Ask Hearth on iPhone" width="260">
 </p>
-
-<p align="center"><img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="260"><br>Turning the thermostat</p>
 
 ## Contents
 
@@ -85,7 +83,7 @@ Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run 
 - **Spotify**, **Music Assistant** (through Home Assistant) and each **Jellyfin** server, one at a time behind a switcher in the library: search, playlists, albums, and for Spotify what played lately.
 - **Speakers and groups.** The speaker picker lists every speaker the player can reach: its own outputs, speakers it groups with, and the rest, which take the music over or, for Spotify, have Spotify Connect moved to them (an idle Google speaker is woken first). A group's volume moves all its speakers at once, keeping their balance, with each speaker below. Star the speakers you listen on, and music tiles show only what plays on them.
 
-<p align="center"><img src="docs/images/iphone-player.webp" alt="The music player on iPhone, playing on the living room speaker" width="260"></p>
+<p align="center"><img src="docs/images/iphone-player.webp" alt="The music player on iPhone, playing The Kid LAROI on the living room speaker" width="260"></p>
 
 ### Wall tablet mode
 
