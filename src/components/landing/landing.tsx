@@ -74,6 +74,16 @@ function ThemedShot({ name, width, height, alt, className, eager = false }: { na
   );
 }
 
+/** A silent screen recording over its screenshot, which shows until the first frame loads and stays in its place for reduced motion. */
+function Loop({ name, className }: { name: string; className: string }) {
+  return (
+    <video className={`${className} ${styles.loop}`} autoPlay muted loop playsInline aria-hidden="true">
+      <source src={`/landing/${name}.webm`} type="video/webm" />
+      <source src={`/landing/${name}.mp4`} type="video/mp4" />
+    </video>
+  );
+}
+
 const FAQS: [string, string][] = [
   ["Why not the default Home Assistant dashboard, Mushroom, or Bubble Card?", "Those are great if you enjoy building cards in YAML. Hearth is for a screen the whole household uses: you arrange it by dragging, it rests as a clock, the doorbell takes over the screen, and nothing needs editing in a text file."],
   ["Does it replace Home Assistant?", "No. Hearth sits on top of the Home Assistant you already run and talks to it over its API. Your automations, devices and history stay where they are."],
@@ -120,10 +130,16 @@ export function Landing() {
 
           <motion.div className={styles.tablet} {...rise(0.1)}>
             <div className={styles.bezel}>
-              <ThemedShot name="ipad-home" width={2200} height={1650} alt="The Hearth app on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.screen} eager />
+              <div className={styles.screenBox}>
+                <ThemedShot name="ipad-home" width={2200} height={1650} alt="The Hearth app on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.screen} eager />
+                {!reduce && <Loop name="ipad-wall-wake" className={styles.screen} />}
+              </div>
             </div>
             <div className={styles.phone}>
-              <ThemedShot name="iphone-home" width={640} height={1392} alt="The Hearth app on an iPhone: the same lock, garage door and thermostat tiles, with the music that is playing" className={styles.phoneScreen} eager />
+              <div className={styles.screenBox}>
+                <ThemedShot name="iphone-home" width={640} height={1392} alt="The Hearth app on an iPhone: the same lock, garage door and thermostat tiles, with the music that is playing" className={styles.phoneScreen} eager />
+                {!reduce && <Loop name="iphone-thermostat-turn" className={styles.phoneScreen} />}
+              </div>
             </div>
           </motion.div>
         </section>

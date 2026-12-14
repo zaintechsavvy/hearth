@@ -166,6 +166,21 @@ img.darkShot,
   box-shadow: 0 0 0 1px oklch(72% 0.11 245 / .3), 0 0 90px 0 oklch(62% 0.15 250 / .32), 0 0 240px 40px oklch(58% 0.13 252 / .18), inset 0 0 0 1px oklch(100% 0 0 / .08);
 }
 
+.screenBox {
+  position: relative;
+}
+
+.loop {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loop { display: none; }
+}
+
 .screen {
   display: block;
   width: 100%;
