@@ -38,6 +38,7 @@
 .moments,
 .how,
 .features,
+.native,
 .host,
 .faq,
 .final {
@@ -117,6 +118,37 @@
   isolation: isolate;
   margin-inline: auto;
   width: min(1100px, 100%);
+  padding: 0 9% 7% 0;
+}
+
+/* The iPhone leans on the iPad's lower right corner. */
+.phone {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: 21%;
+  padding: clamp(4px, .6vw, 8px);
+  border-radius: clamp(20px, 3.4vw, 44px);
+  background: oklch(17% .004 260);
+  box-shadow: 0 0 0 1px oklch(72% 0.11 245 / .3), 0 30px 60px -20px oklch(0% 0 0 / .55), inset 0 0 0 1px oklch(100% 0 0 / .08);
+}
+
+.phoneScreen {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(16px, 2.9vw, 38px);
+}
+
+/* Each screenshot comes in light and dark; the one that does not match the theme stays hidden and, being lazy, unfetched. */
+img.darkShot,
+:global(:root[data-theme="dark"]) img.lightShot {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) img.darkShot {
+  display: block;
 }
 
 @media (max-width: 860px) {
@@ -378,6 +410,57 @@
   .flip .featureCopy { order: 0; }
 
   .headerNav { gap: var(--space-4); }
+}
+
+.native {
+  display: grid;
+  gap: clamp(32px, 5vw, 56px);
+  padding-top: clamp(80px, 12vw, 160px);
+}
+
+.nativeCopy {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* Phones and the tablet share one height: a phone is 0.46 as wide as it is tall, the tablet 1.33. */
+.nativeShots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.9fr);
+  align-items: end;
+  gap: clamp(12px, 2vw, 24px);
+}
+
+.nativePhone,
+.nativeTablet {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+
+.nativeShot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 48px -32px oklch(0% 0 0 / .35);
+}
+
+.nativePhone .nativeShot { border-radius: 14%/6.5%; }
+.nativeTablet .nativeShot { border-radius: var(--radius-panel); }
+
+.nativeCaption {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 860px) {
+  .nativeShots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nativeTablet { grid-column: 1 / -1; }
 }
 
 /* The moments the wall tablet plays, to try one at a time. */

@@ -10,7 +10,6 @@ import { Logo } from "@/components/brand/logo";
 import { LiveThermostat } from "./live-thermostat";
 import { MomentDemo } from "./moment-demo";
 import { useRouter } from "next/navigation";
-import ipad from "./shots/ipad.webp";
 import analog from "./shots/wall-analog.webp";
 import luxury from "./shots/wall-luxury.webp";
 import activity from "./shots/activity.webp";
@@ -54,6 +53,26 @@ const FEATURES: ({ title: string; body: string; points: string[]; small?: boolea
     small: true,
   },
 ];
+
+const NATIVE_SHOTS: { name: string; alt: string; caption: string; tablet?: boolean }[] = [
+  { name: "iphone-thermostat", alt: "The living room thermostat full screen on an iPhone, heating to 22 degrees", caption: "Thermostat" },
+  { name: "iphone-ask", alt: "Ask Hearth on an iPhone, turning the ceiling fan on, off and back on", caption: "Ask Hearth" },
+  { name: "iphone-player", alt: "The music player on an iPhone, playing on the living room speaker", caption: "Music" },
+  { name: "ipad-wall", alt: "An iPad on the wall resting on the digital clock, with the date and the weather", caption: "Wall clock", tablet: true },
+];
+
+/**
+ * A screen captured in light and dark. CSS shows the one that matches the page's theme; the other stays lazy, and a
+ * hidden lazy image is never fetched. `eager` is for the hero, whose light copy matches the default theme.
+ */
+function ThemedShot({ name, width, height, alt, className, eager = false }: { name: string; width: number; height: number; alt: string; className: string; eager?: boolean }) {
+  return (
+    <>
+      <Image unoptimized src={`/landing/${name}-light.webp`} width={width} height={height} alt={alt} className={`${className} ${styles.lightShot}`} {...(eager ? { loading: "eager", fetchPriority: "high" } as const : {})} />
+      <Image unoptimized src={`/landing/${name}-dark.webp`} width={width} height={height} alt={alt} className={`${className} ${styles.darkShot}`} />
+    </>
+  );
+}
 
 const FAQS: [string, string][] = [
   ["Why not the default Home Assistant dashboard, Mushroom, or Bubble Card?", "Those are great if you enjoy building cards in YAML. Hearth is for a screen the whole household uses: you arrange it by dragging, it rests as a clock, the doorbell takes over the screen, and nothing needs editing in a text file."],
@@ -101,7 +120,10 @@ export function Landing() {
 
           <motion.div className={styles.tablet} {...rise(0.1)}>
             <div className={styles.bezel}>
-              <Image unoptimized src={ipad} alt="Hearth on a wall tablet: the front door lock, thermostat and garage door, lights and fans, recent activity and two cameras" priority className={styles.screen} sizes="(min-width: 1200px) 1100px, 92vw" />
+              <ThemedShot name="ipad-home" width={2200} height={1650} alt="The Hearth app on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.screen} eager />
+            </div>
+            <div className={styles.phone}>
+              <ThemedShot name="iphone-home" width={640} height={1392} alt="The Hearth app on an iPhone: the same lock, garage door and thermostat tiles, with the music that is playing" className={styles.phoneScreen} eager />
             </div>
           </motion.div>
         </section>
@@ -148,6 +170,24 @@ export function Landing() {
               </div>
             </motion.article>
           ))}
+        </section>
+
+        <section className={styles.native}>
+          <motion.div className={styles.nativeCopy} {...rise()}>
+            <h2 className={styles.heading}>Also on iPhone and iPad</h2>
+            <p className={styles.body}>A native app signs in to your own Hearth server with the same account and the same tiles, and an iPad on the wall rests on the clock.</p>
+            <Link href="/install" className={styles.ghost}>Read the install guide</Link>
+          </motion.div>
+          <motion.div className={styles.nativeShots} {...rise(0.08)}>
+            {NATIVE_SHOTS.map(s => (
+              <figure key={s.name} className={s.tablet ? styles.nativeTablet : styles.nativePhone}>
+                {s.tablet
+                  ? <Image unoptimized src={`/landing/${s.name}.webp`} width={1400} height={1050} alt={s.alt} className={styles.nativeShot} />
+                  : <ThemedShot name={s.name} width={640} height={1392} alt={s.alt} className={styles.nativeShot} />}
+                <figcaption className={styles.nativeCaption}>{s.caption}</figcaption>
+              </figure>
+            ))}
+          </motion.div>
         </section>
 
         <section className={styles.how}>
