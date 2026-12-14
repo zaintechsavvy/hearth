@@ -5,6 +5,7 @@ struct AssistantSheet: View {
     let local: OnDeviceAssistant
     let onClose: () -> Void
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
     @State private var server = false
@@ -51,6 +52,7 @@ struct AssistantSheet: View {
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
             local.prewarm()
+            if wall.settings.enabled { listen() }
             if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
             do {
                 let remote = try await store.assistantStatus()
