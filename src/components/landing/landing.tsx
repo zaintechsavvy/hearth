@@ -230,7 +230,7 @@ docker compose up -d`}
 
       <footer className={styles.footer}>
         <Logo />
-        <span>MIT license · <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">Source on GitHub</a></span>
+        <span>MIT license · <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">Source on GitHub</a> · <Link href="/privacy" className={styles.textLink}>Privacy</Link> · <a href="/support" className={styles.textLink}>Support</a></span>
       </footer>
     </div>
   );
