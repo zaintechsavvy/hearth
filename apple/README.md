@@ -10,6 +10,17 @@
   <img src="docs/images/iphone-ask.png" alt="Ask Hearth on iPhone" width="260">
 </p>
 
+<table>
+  <tr>
+    <td width="70%"><img src="docs/images/preview-wall.gif" alt="An iPad wall tablet resting on its clock, waking to the dashboard at a touch, and switching the dining chandelier on and off"></td>
+    <td width="30%"><img src="docs/images/preview-thermostat.gif" alt="An iPhone opening the living room thermostat full screen and turning it up to 25 degrees, then down to 23"></td>
+  </tr>
+  <tr>
+    <td align="center">The wall tablet waking</td>
+    <td align="center">Turning the thermostat</td>
+  </tr>
+</table>
+
 ## Contents
 
 - [What Hearth is](#what-hearth-is)
@@ -499,7 +510,7 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-signInServer`, `-signInEmail`, `-signInPassword` | Debug builds: sign in on launch |
 | `-gallery activity`, `-activity garage,fan,doorbell,timer` | Debug builds: draw the Live Activities in the app for screenshots, or start sample Live Activities |
 
-The screenshots in this README were taken on the demo home with `-demo YES` plus, for example, `-tile tile-thermostat`, `-ask YES`, `-tab settings`, or `-wallRest YES -wallTime 09:41`.
+The screenshots in this README were taken on the demo home with `-demo YES` plus, for example, `-tile tile-thermostat`, `-ask YES`, `-tab settings`, or `-wallRest YES -wallTime 09:41`; the animated previews were recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
 
 ### Notifications and push
 
