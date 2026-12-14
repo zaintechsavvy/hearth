@@ -112,7 +112,7 @@ struct MainTabs: View {
         .onChange(of: tab) { old, new in
             guard new == .ask else { if old != .ask { asking = false }; return }
             tab = old
-            openAsk()
+            if asking { asking = false } else { openAsk() }
         }
         .onChange(of: wall.resting) { _, resting in if resting { Task { await homeWhileDark() } } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
