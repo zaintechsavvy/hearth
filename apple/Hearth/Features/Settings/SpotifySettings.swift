@@ -11,6 +11,7 @@ struct SpotifySettings: View {
     @State private var busy = false
     @State private var outcome: (ok: Bool, text: String)?
     @State private var copied = false
+    @State private var showsApp = false
 
     private static let outcomes = [
         "connected": "Find your playlists in the music player's library.",
@@ -49,7 +50,8 @@ struct SpotifySettings: View {
                             outcome = nil
                         }
                     }
-                    Section { NavigationLink { GlassForm { setup(spotify) }.glassTitle("Spotify App") } label: { Label("Spotify App", systemImage: "app.badge") } }
+                    Section { MoreRow(title: "Spotify App", symbol: "app.badge", isOpen: $showsApp) }
+                    if showsApp { setup(spotify) }
                 } else {
                     setup(spotify)
                 }
