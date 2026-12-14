@@ -123,7 +123,7 @@ extension OnDeviceAssistant {
     }
 
     /// "the garage door", but "Zain's standing fan" as it is named.
-    private static func the(_ device: Device) -> String {
+    static func the(_ device: Device) -> String {
         device.name.contains(/['’]s\b/) ? device.name : "the \(device.name.lowercased())"
     }
 }

@@ -35,6 +35,7 @@ final class OnDeviceAssistant {
     @ObservationIgnored private var recent: [Device] = []
     @ObservationIgnored private var mentioned: [Device] = []
     @ObservationIgnored private var pointless = false
+    @ObservationIgnored private var looked = false
 
     init(store: HomeStore) { self.store = store }
 
@@ -70,9 +71,46 @@ final class OnDeviceAssistant {
             prewarm()
         }
         var text = ""
-        for try await snapshot in session.streamResponse(to: context) { text = snapshot.content; partial(text) }
+        for try await snapshot in session.streamResponse(to: context) {
+            text = snapshot.content
+            if !actions.isEmpty || !confirmations.isEmpty || !Self.claims(text) { partial(text) }
+        }
         remember()
+        if actions.isEmpty, confirmations.isEmpty, Self.claims(text), !looked || Self.commanding(question) { return await correct(question) }
         return Answer(text: text, actions: actions, confirmations: confirmations)
+    }
+
+    /// A reply that says what a device is doing, such as "The fan is off." or "Done.", rather than turning the question down.
+    static func claims(_ text: String) -> Bool {
+        !declines(text) && !Set(words(text)).isDisjoint(with: ["on", "off", "open", "opened", "closed", "locked", "unlocked", "done", "running", "stopped", "turned", "switched"])
+    }
+
+    private static func commanding(_ question: String) -> Bool {
+        words(clause(question)).contains(where: verbs.contains)
+    }
+
+    /// What to say instead of a reply that claims a change nothing made: the command read loosely and carried out, or
+    /// how the devices it was about really are.
+    func correct(_ question: String) async -> Answer {
+        reset()
+        let line = Self.line(Self.words(Self.clause(question)))
+        let parsed = line.firstMatch(of: /(?:turn|switch|put) (on|off) (.+)/).map { (String($0.2), String($0.1)) }
+            ?? line.firstMatch(of: /(?:turn|switch|put) (.+?) (on|off)(?= |$)/).map { (String($0.1), String($0.2)) }
+        if let (target, action) = parsed, let lines = await run(target, action, value: nil) {
+            remember()
+            return Answer(text: outcome(lines), actions: actions, confirmations: confirmations)
+        }
+        let devices = mentioned.isEmpty ? recentDevices : mentioned
+        mentioned = devices
+        remember()
+        guard !devices.isEmpty else { return Answer(text: "I didn't change anything.", actions: [], confirmations: []) }
+        let text = devices.map { "\(Self.the($0).capitalizedFirst) is still \(Self.condition($0))." }.joined(separator: " ")
+        return Answer(text: text, actions: [], confirmations: [])
+    }
+
+    private static func condition(_ device: Device) -> String {
+        guard device.available else { return "not responding" }
+        return ["light", "switch", "fan"].contains(device.kind) ? device.isOn ? "on" : "off" : device.state.text.lowercased()
     }
 
     /// A reply that turns the question down or has nothing in it, which the server's assistant may answer instead.
@@ -99,6 +137,7 @@ final class OnDeviceAssistant {
         unsure = []
         mentioned = []
         pointless = false
+        looked = false
     }
 
     private func remember() {
@@ -114,9 +153,10 @@ final class OnDeviceAssistant {
         return LanguageModelSession(
             tools: [ControlTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)],
             instructions: """
-            You are Hearth, a smart home assistant. Act at once; never ask permission. Change devices with controlDevice, \
-            run scenes with runScene, and call getHomeState, filtered to what the question is about, before saying what \
-            anything is doing. Answer only what was asked, in one short sentence of a few words from what the tools return; \
+            You are Hearth, a smart home assistant. Act at once; never ask permission. Every request to change a device \
+            calls controlDevice, even when it was asked before or seems done already; run scenes with runScene, and call \
+            getHomeState, filtered to what the question is about, before saying what anything is doing. Never say a device \
+            changed, or is on, off, open, closed, locked or unlocked, unless a tool said so for this request. Answer only what was asked, in one short sentence of a few words from what the tools return; \
             never explain errors, give instructions or mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
             If a tool says to confirm, reply only: Confirm below to proceed.
             Devices by room:
@@ -156,6 +196,10 @@ final class OnDeviceAssistant {
             lines = [await self.scene(line)]
         }
         guard let lines else { return whichOne() }
+        return outcome(lines, for: seconds)
+    }
+
+    private func outcome(_ lines: [String], for seconds: Int? = nil) -> String {
         if !confirmations.isEmpty { return "Confirm below to proceed." }
         let failed = actions.filter { !$0.ok }.map(\.name)
         guard actions.count == lines.count, failed.isEmpty else { return lines.count == 1 || failed.isEmpty ? lines[0] : "\(ListFormatter.localizedString(byJoining: failed)) didn't change." }
@@ -447,6 +491,7 @@ final class OnDeviceAssistant {
     }
 
     fileprivate func state(_ filter: String?) -> String {
+        looked = true
         doing = filter.map { "Checking the \(Self.bare($0.lowercased()))…" } ?? "Checking the home…"
         let devices = relevant(filter)
         guard !devices.isEmpty else { return "Nothing in the home matches \(filter ?? "that")." }

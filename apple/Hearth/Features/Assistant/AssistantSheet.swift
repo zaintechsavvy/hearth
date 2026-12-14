@@ -283,8 +283,12 @@ struct AssistantSheet: View {
             } else if server {
                 do {
                     let reply = try await store.ask(history)
-                    local.remember(reply.actions)
-                    turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                    if reply.actions.isEmpty, OnDeviceAssistant.claims(reply.reply) {
+                        show(await local.correct(question))
+                    } else {
+                        local.remember(reply.actions)
+                        turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                    }
                 } catch {
                     Haptics.error()
                     self.error = error.localizedDescription
