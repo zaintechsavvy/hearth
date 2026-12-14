@@ -86,6 +86,11 @@ final class OnDeviceAssistant {
         recent = actions.compactMap { store.snapshot?.device($0.deviceId) }
     }
 
+    /// The devices of the conversation's last change, for a follow-up when this assistant has none of its own.
+    func recall(_ actions: [AssistantReply.Action]) {
+        if recent.isEmpty { remember(actions) }
+    }
+
     private var recentDevices: [Device] { recent.map { store.snapshot?.device($0.id) ?? $0 } }
 
     private func reset() {
@@ -452,7 +457,9 @@ final class OnDeviceAssistant {
             if known.isEmpty { pointless = true }
             return known
         }
-        let found = match(terms, kinds: kinds)
+        var found = match(terms, kinds: kinds)
+        let named = terms.filter { $0 != "the" }
+        if found.count > 1, named.count == 1, case let known = found.filter({ device in device.kind == named[0] && recent.contains { $0.id == device.id } }), !known.isEmpty { found = known }
         mentioned += found.filter { !mentioned.contains($0) }
         return found
     }

@@ -268,6 +268,7 @@ struct AssistantSheet: View {
         error = nil
         Haptics.tap()
         let earlier = turns.suffix(12).map { AssistantTurn(role: $0.role, text: $0.text) }
+        local.recall(turns.last { $0.role == "assistant" && !$0.actions.isEmpty }?.actions ?? [])
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
         thinking = true
         let history = turns.suffix(20).map { AssistantTurn(role: $0.role, text: $0.text) }
