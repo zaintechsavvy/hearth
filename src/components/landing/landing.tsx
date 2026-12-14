@@ -41,10 +41,7 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
     body: "The thermostat glows warm from the top when you raise it and cool from the bottom when you lower it, and stays softly lit while the system runs.",
     points: ["Heat, cool and auto with one tap", "History chart one press away", "Celsius or Fahrenheit"],
     device: "phone",
-    shots: [
-      { src: "/landing/iphone-thermostat.webp", ...IPHONE, alt: "The living room thermostat full screen on an iPhone, heating to 22 degrees" },
-      { src: "/landing/iphone-thermostat-cool.webp", ...IPHONE, alt: "The same thermostat switched to cool, its ring turned blue" },
-    ],
+    shots: [{ src: "/landing/iphone-thermostat.webp", ...IPHONE, alt: "The living room thermostat full screen on an iPhone, heating to 22 degrees" }],
   },
   {
     title: "What happened, and who did it",
