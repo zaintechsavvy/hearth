@@ -35,6 +35,10 @@
   color-scheme: dark;
 }
 
+/* The brand mark's gradient (`LogoMark`): slate on light grounds, pale wherever the text turns light. */
+:root, :root[data-photo] [data-on-wall][data-ink="dark"] { --mark-top: #2c3f5c; --mark-mid: #6383a3; --mark-bottom: #4c5964; }
+:root[data-theme="dark"] { --mark-top: #f7fafc; --mark-mid: #e3ebf2; --mark-bottom: #c3d1dc; }
+
 /*
  * The one surface every resting tile shares, devices and widgets alike, so a lock, the Wi-Fi card, and the weather
  * sit together. Lit lights, a wet leak sensor, and camera video set their own.
@@ -132,6 +136,7 @@
   --border-subtle: oklch(100% 0 0 / .14);
   --border-strong: oklch(100% 0 0 / .32);
   --focus-outline: oklch(98.5% 0 0 / .85);
+  --mark-top: #f7fafc; --mark-mid: #e3ebf2; --mark-bottom: #c3d1dc;
   color: var(--foreground);
   text-shadow: 0 1px 14px oklch(0% 0 0 / .22);
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
 import { Geist, Inter, Source_Serif_4 } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import { ServiceWorker } from "@/components/shell/service-worker";
 import { BUILT_IN_PHOTOS, THEME_BOOTSTRAP } from "@/lib/theme";
@@ -9,6 +10,8 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], weight: ["400", "500"], style: ["normal", "italic"] });
+/** Noto Serif Medium, Latin only, for the "Hearth" wordmark and nothing else. */
+const brand = localFont({ src: "./fonts/NotoSerif-Medium-Latin.woff2", variable: "--font-brand", weight: "500", display: "swap" });
 
 const SITE = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 const DESCRIPTION = "A calm dashboard for your home: lights, locks, climate, and cameras from Home Assistant and Matter, on any screen.";
@@ -37,7 +40,7 @@ const LAKE_STYLE = { "--photo": `url(${BUILT_IN_PHOTOS.lake.src})`, "--photo-blu
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="light" data-accent="neutral" data-wallpaper="lake" data-photo="" data-backdrop="dark" style={LAKE_STYLE} className={`${geist.variable} ${inter.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-accent="neutral" data-wallpaper="lake" data-photo="" data-backdrop="dark" style={LAKE_STYLE} className={`${geist.variable} ${inter.variable} ${serif.variable} ${brand.variable}`} suppressHydrationWarning>
       <body>
         <Script id="theme-bootstrap" strategy="beforeInteractive">{THEME_BOOTSTRAP}</Script>
         {children}

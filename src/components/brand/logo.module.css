@@ -9,9 +9,18 @@
   flex: none;
 }
 
+.top { stop-color: var(--mark-top); }
+.mid { stop-color: var(--mark-mid); }
+.bottom { stop-color: var(--mark-bottom); }
+
 .word {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
+  font-family: var(--font-brand);
+  font-size: var(--text-xl);
   font-weight: 500;
-  letter-spacing: var(--tracking-display);
+  line-height: 1;
+  background: linear-gradient(180deg, var(--mark-top), var(--mark-mid) 55%, var(--mark-bottom));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
 }
