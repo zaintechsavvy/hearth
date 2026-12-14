@@ -21,6 +21,7 @@ struct HearthApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
+    @State private var splashVisible = true
 
     var body: some View {
         Group {
@@ -37,6 +38,13 @@ struct RootView: View {
             }
         }
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
+        .overlay {
+            if splashVisible {
+                HearthSplashView { splashVisible = false }
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+        }
         .onChange(of: phase) { _, phase in
             guard let store = app.store else { return }
             switch phase {
