@@ -13,13 +13,15 @@
 			</array>
 		</dict>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSHomeKitUsageDescription</key>
-	<string>Hearth shows the cameras from your Apple Home on your dashboard, streamed straight from your home hub to this device.</string>
+	<string>Hearth shows and controls the cameras, lights, locks and other accessories in your Apple Home, talking to your home hub straight from this device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Hearth saves camera snapshots to your photo library.</string>
 	<key>UIBackgroundModes</key>
