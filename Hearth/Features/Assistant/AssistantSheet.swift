@@ -107,7 +107,7 @@ struct AssistantSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if status?.configured == false {
-                        ContentUnavailableView("No assistant yet", systemImage: "sparkles", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
+                        ContentUnavailableView("No assistant yet", systemImage: "apple.intelligence", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
                     }
                     ForEach(turns) { turn in bubble(turn).id(turn.id).transition(turn.role == "user" ? Motion.arrive : .opacity) }
                     if thinking, turns.last?.role == "user" {

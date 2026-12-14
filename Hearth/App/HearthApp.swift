@@ -94,7 +94,7 @@ struct MainTabs: View {
             Tab(value: AppTab.home) { ask(HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar)) } label: { Label("Home", systemImage: "house") }
             Tab(value: AppTab.activity) { ask(place(ActivityView())).id(rests) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
             Tab(value: AppTab.settings) { ask(place(SettingsView())).id(rests) } label: { Label("Settings", systemImage: "gearshape") }
-            if !pad { Tab("Ask Hearth", systemImage: "sparkles", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
+            if !pad { Tab("Ask Hearth", systemImage: "apple.intelligence", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
         }
         .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
