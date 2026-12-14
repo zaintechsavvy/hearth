@@ -27,7 +27,7 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
     body: "Start empty and add what you reach for. Drag tiles into any cell, gaps and all, and pick a size from 1×1 to 4×3. No YAML.",
     points: ["Lights, locks, garage doors, cameras, climate, scenes", "Each screen width keeps its own layout", "Swipe between rooms on a tablet"],
     device: "tablet",
-    shots: [{ src: "/landing/ipad-home.webp", ...IPAD, alt: "Hearth on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" }],
+    shots: [{ src: "/landing/ipad-wall-home.webp", width: 1736, height: 1324, alt: "Hearth on an iPad in wall tablet mode: the clock, the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" }],
   },
   {
     title: "Customize any tile",

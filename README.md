@@ -123,7 +123,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 
 **The dashboard**, built from tiles you choose and arrange yourself.
 
-<p align="center"><img src="docs/images/ipad-home.webp" alt="The dashboard on an iPad" width="680"></p>
+<p align="center"><img src="docs/images/ipad-wall-home.webp" alt="The dashboard on an iPad in wall tablet mode" width="680"></p>
 
 **The thermostat** glows warm from the top when you raise it and cool from the bottom when you lower it.
 
