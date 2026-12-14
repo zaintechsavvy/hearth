@@ -1,9 +1,11 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png"><img src="docs/images/banner-light.png" alt="Hearth" width="640"></picture></p>
 
-<p align="center">
-  <img src="docs/images/ipad-home.webp" alt="Hearth on an iPad on the wall: the front door lock, thermostat and garage door, lights, fans, scenes and recent activity" width="680">
-  <img src="docs/images/iphone-home.webp" alt="Hearth on an iPhone with the same tiles" width="250">
-</p>
+<table align="center">
+  <tr>
+    <td width="73%"><img src="docs/images/ipad-home.webp" alt="Hearth on an iPad on the wall: the front door lock, thermostat and garage door, lights, fans, scenes and recent activity"></td>
+    <td width="27%"><img src="docs/images/iphone-home.webp" alt="Hearth on an iPhone with the same tiles"></td>
+  </tr>
+</table>
 
 <p align="center"><b>Home controls, beautifully calm.</b><br>An Apple Home-style wall display for Home Assistant. A calm, self-hosted dashboard made for a tablet on the wall: tiles you arrange by dragging, a clock when nobody is looking, and the doorbell camera the moment someone rings.</p>
 
@@ -46,7 +48,7 @@ A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with
   <tr>
     <td><img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="220"></td>
     <td><img src="docs/images/iphone-ask.webp" alt="Ask Hearth on an iPhone, turning the ceiling fan on and off" width="220"></td>
-    <td><img src="docs/images/iphone-player.webp" alt="The music player on an iPhone" width="220"></td>
+    <td><img src="docs/images/iphone-player.webp" alt="The music player on an iPhone, playing The Kid LAROI" width="220"></td>
   </tr>
   <tr>
     <td align="center">Turning the thermostat</td>
