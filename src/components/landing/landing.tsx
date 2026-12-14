@@ -50,6 +50,20 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
     shots: [{ src: "/landing/iphone-activity.webp", ...IPHONE, alt: "Activity on an iPhone, grouping the day's changes and who made them" }],
   },
   {
+    title: "Music in every room",
+    body: "Play from Spotify, Jellyfin or Music Assistant on any speaker in the house, from the wall or your phone.",
+    points: ["Group speakers to play the same thing everywhere", "Browse your library and queue what plays next"],
+    device: "phone",
+    shots: [{ src: "/landing/iphone-player.webp", ...IPHONE, alt: "The music player on an iPhone, playing The Kid LAROI on the living room speaker" }],
+  },
+  {
+    title: "Ask Hearth",
+    body: "Type or speak what you want and Ask Hearth does it on your devices. In the iPhone app it runs on device with Apple Intelligence.",
+    points: ["Follows along: turn it off, then back on", "Never unlocks or opens a door on its own"],
+    device: "phone",
+    shots: [{ src: "/landing/iphone-ask.webp", ...IPHONE, alt: "Ask Hearth on an iPhone, turning the ceiling fan on, off and back on" }],
+  },
+  {
     title: "Fits in your pocket too",
     body: "The same home on your phone, with the same tiles, in the browser or the iPhone app.",
     points: ["Pages and rooms you can swipe", "Ask by typing or speaking", "Guests can be invited with a code"],
@@ -61,7 +75,7 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
 const NATIVE_SHOTS: { name: string; alt: string; caption: string; tablet?: boolean }[] = [
   { name: "iphone-thermostat", alt: "The living room thermostat full screen on an iPhone, heating to 22 degrees", caption: "Thermostat" },
   { name: "iphone-ask", alt: "Ask Hearth on an iPhone, turning the ceiling fan on, off and back on", caption: "Ask Hearth" },
-  { name: "iphone-player", alt: "The music player on an iPhone, playing on the living room speaker", caption: "Music" },
+  { name: "iphone-player", alt: "The music player on an iPhone, playing The Kid LAROI on the living room speaker", caption: "Music" },
   { name: "ipad-wall", alt: "An iPad on the wall resting on the digital clock, with the date and the weather", caption: "Wall clock", tablet: true },
 ];
 
