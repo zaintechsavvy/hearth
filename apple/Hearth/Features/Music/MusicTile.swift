@@ -111,7 +111,7 @@ struct MusicTile: View {
         ZStack(alignment: .bottom) {
             if shown.artwork != nil {
                 ArtworkView(address: shown.artwork, radius: 0)
-                LinearGradient(colors: [.clear, .black.opacity(0.15), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.45), location: 0.6), .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom)
             } else {
                 Image(systemName: "music.note")
                     .font(.system(size: 28, weight: .medium))
@@ -126,6 +126,7 @@ struct MusicTile: View {
             }
             .padding(14)
             .foregroundStyle(shown.artwork == nil ? Color.primary : .white)
+            .shadow(color: shown.artwork == nil ? .clear : .black.opacity(0.35), radius: 3, y: 1)
             .environment(\.colorScheme, shown.artwork == nil ? scheme : .dark)
         }
     }
