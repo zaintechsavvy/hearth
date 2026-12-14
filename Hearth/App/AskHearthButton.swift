@@ -9,7 +9,7 @@ struct AskHearthButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "sparkles").font(size > 50 ? .title3 : .body).frame(width: size, height: size).contentShape(.circle)
+            Image(systemName: "apple.intelligence").font(size > 50 ? .title3 : .body).frame(width: size, height: size).contentShape(.circle)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
