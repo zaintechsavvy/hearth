@@ -8,15 +8,21 @@ struct CameraFullScreen: View {
     let feed: CameraFeed
     @Environment(\.dismiss) private var dismiss
     @State private var chrome = true
+    @State private var fill = false
     @State private var notice: CameraNotice?
     @State private var events: CameraEventList?
     @State private var showingEvents = false
 
     var body: some View {
-        CameraPicture(feed: feed, fill: false, offersPictureInPicture: true)
+        CameraPicture(feed: feed, fill: fill, offersPictureInPicture: true)
             .ignoresSafeArea()
             .contentShape(.rect)
+            .onTapGesture(count: 2) { withAnimation(.smooth) { fill.toggle() } }
             .onTapGesture { withAnimation(.smooth) { chrome.toggle() } }
+            .gesture(MagnifyGesture().onEnded { value in
+                withAnimation(.smooth) { fill = value.magnification > 1 }
+            })
+            .accessibilityAction(named: fill ? "Fit to screen" : "Fill screen") { fill.toggle() }
             .overlay(alignment: .top) {
                 HStack {
                     CameraChip(feed: feed)
