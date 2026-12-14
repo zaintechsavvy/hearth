@@ -1,6 +1,9 @@
 <p align="center"><img src="docs/banner.svg" alt="Hearth" width="900"></p>
 
-<p align="center"><img src="docs/screenshots/ipad.png" alt="Hearth on a wall tablet" width="900"></p>
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ipad-home-dark.webp"><img src="docs/images/ipad-home-light.webp" alt="Hearth on an iPad on the wall: the front door lock, thermostat and garage door, lights, fans, scenes and recent activity" width="680"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-home-dark.webp"><img src="docs/images/iphone-home-light.webp" alt="Hearth on an iPhone with the same tiles" width="236"></picture>
+</p>
 
 <p align="center"><b>Home controls, beautifully calm.</b><br>An Apple Home-style wall display for Home Assistant. A calm, self-hosted dashboard made for a tablet on the wall: tiles you arrange by dragging, a clock when nobody is looking, and the doorbell camera the moment someone rings.</p>
 
@@ -36,6 +39,25 @@ Hearth sits on top of the Home Assistant you already run. It does not replace it
     <td align="center">Dark mode</td>
   </tr>
 </table>
+
+## Native iPhone & iPad app
+
+A native app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles. On an iPad on the wall it rests on the clock like the web does. See [Phones, tablets and the iOS app](docs/install.md#phones-tablets-and-the-ios-app) in the install guide.
+
+<table>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-thermostat-dark.webp"><img src="docs/images/iphone-thermostat-light.webp" alt="The thermostat full screen on an iPhone" width="220"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-ask-dark.webp"><img src="docs/images/iphone-ask-light.webp" alt="Ask Hearth on an iPhone, turning the ceiling fan on and off" width="220"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-player-dark.webp"><img src="docs/images/iphone-player-light.webp" alt="The music player on an iPhone" width="220"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">Thermostat</td>
+    <td align="center">Ask Hearth</td>
+    <td align="center">Music</td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/images/ipad-wall.webp" alt="An iPad on the wall resting on the digital clock" width="680"><br>Wall clock on iPad</p>
 
 ## Quick start
 
