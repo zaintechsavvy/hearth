@@ -9,8 +9,8 @@ struct SceneTile: View {
     @State private var status: String?
 
     private var symbol: String { TileIcons.symbol(tile.icon ?? scene.icon ?? "clapperboard") }
-    private var tint: Color { Color.tile(tile.color) }
-    private var tone: TileTone { running || status == "Done" ? .lit(tint) : .rest }
+    private var tint: Color { Color.tile(tile.color ?? "violet") }
+    private var tone: TileTone { running || status == "Done" ? .on : .rest }
     private var count: Int { Set(scene.actions.map(\.deviceId)).count }
     private var meta: String { running ? "Running" : status ?? "\(count) \(count == 1 ? "device" : "devices")" }
 
@@ -18,7 +18,7 @@ struct SceneTile: View {
         Group {
             if tile.size == TileSize(1, 1) {
                 VStack(spacing: 8) {
-                    Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(tone == .rest ? Color.secondary : tone.primary)
+                    Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(tone == .rest ? Color.secondary : tint)
                     Text(tile.label ?? scene.name).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center).wordLines(tile.label ?? scene.name, 2)
                 }
                 .padding(8)
