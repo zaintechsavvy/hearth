@@ -208,7 +208,7 @@ private struct TileLook: View {
     var body: some View {
         let shown = style.shown(opacity)
         Section {
-            Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
+            Picker("Style", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
                 ForEach(TileStyle.allCases) { Text($0.title).tag($0) }
             }
             VStack(spacing: 6) {
