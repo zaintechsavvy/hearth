@@ -1,6 +1,6 @@
 import Foundation
 
-/// The demo home's music: three speakers, one a Google speaker asleep until Spotify wakes it, a small library drawn with the web demo's covers, and playback that runs on the device.
+/// The demo home's music: three speakers, one a Google speaker asleep until Spotify wakes it, a small library with abstract gradient covers, and playback that runs on the device.
 enum DemoMusic {
     struct Track: Sendable {
         var id: String
