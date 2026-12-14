@@ -132,7 +132,7 @@ final class OnDeviceAssistant {
     /// night", "is the front door locked", "in 5 minutes turn off the fan": when the words name something in the home, it acts or answers without a
     /// round trip to the model.
     private func command(_ question: String) async -> String? {
-        let words = Self.words(question)
+        let words = Self.words(Self.clause(question))
         var line = Self.line(words)
         if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(line.split(separator: " ").map(String.init)) { return answer }
@@ -182,8 +182,30 @@ final class OnDeviceAssistant {
             .filter { !$0.isEmpty }
     }
 
+    private static let verbs: Set<String> = ["turn", "switch", "set", "dim", "brighten", "lock", "unlock", "open", "close", "run", "start", "activate", "keep", "make"]
+
+    private static let asides: Set<String> = ["actually", "just", "please", "okay", "ok", "hey", "hearth", "again"]
+
+    /// The last sentence that asks for a change, so "It's not. It's turned on. Now turn it off." is "Now turn it off.", or all of it when none does.
+    static func clause(_ question: String) -> String {
+        let sentences = question.split(separator: /[.!?;]+(?=\s|$)|\n/).map(String.init)
+        return sentences.last { words($0).contains(where: verbs.contains) } ?? question
+    }
+
+    /// The words without asides such as "actually", "never mind", "can you" or "now", wherever they are; a line of nothing
+    /// else keeps them, so "okay" and "never mind" still get their small talk.
     private static func line(_ words: [String]) -> String {
         var words = Array(words.drop { filler.contains($0) })
+        let phrased = words.joined(separator: " ").replacing(/(?:^| )(?:never ?mind|go ahead and|can you|could you|would you)(?= |$)/, with: "")
+        var kept: [String] = []
+        for word in phrased.split(separator: " ").map(String.init) {
+            if word == "now", kept.last != "from" {
+                if kept.last == "right" { kept.removeLast() }
+            } else if !asides.contains(word) {
+                kept.append(word)
+            }
+        }
+        if !kept.isEmpty { return kept.joined(separator: " ") }
         while let last = words.last, ["please", "again"].contains(last) || last == "now" && words.dropLast().last != "from" {
             words.removeLast()
             if last == "now", words.last == "right" { words.removeLast() }
@@ -194,7 +216,7 @@ final class OnDeviceAssistant {
     /// What it is about to do for `question`, from the words alone, until a command or tool names the devices: the
     /// status the server's and the demo's assistants show throughout.
     private func guess(_ question: String) -> String? {
-        let words = Self.words(question)
+        let words = Self.words(Self.clause(question))
         var line = Self.line(words)
         if Self.delay(in: &line) != nil { return "Setting a timer…" }
         let seconds = Self.duration(in: &line)
