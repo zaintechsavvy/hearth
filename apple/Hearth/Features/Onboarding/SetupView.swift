@@ -87,7 +87,7 @@ private struct GuideStep: View {
         SetupCard(title: "Connect your home", detail: "Three steps to get started. Skip any you don't need.") {
             VStack(spacing: Space.m) {
                 row(1, "Connect Home Assistant or a Matter server", button: "Connect", done: connected, id: "setupConnections") { open = .connections }
-                row(2, "Add Apple Home devices, if you have any", button: "Add", done: appleHome, id: "setupAppleHome") { open = .cameras }
+                row(2, "Add Apple Home devices, if you have any", button: "Add", done: appleHome, id: "setupAppleHome") { open = .appleHome }
                 row(3, "Pick a starting template", button: "Choose", done: laidOut, id: "setupTemplate", action: template)
             }
             Button { Haptics.tap(); done() } label: {

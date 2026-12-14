@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings, Cameras, Apple Home, Choose Devices: which of the devices found in Apple Home Hearth shows, by room.
+/// Settings, Apple Home, Choose Devices: which of the devices found in Apple Home Hearth shows, by room.
 struct HomeKitDeviceChooser: View {
     private var devices: HomeKitDevices { .shared }
     @State private var identifier = DeviceIdentifier()
