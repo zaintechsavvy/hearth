@@ -151,14 +151,11 @@ struct AssistantSheet: View {
                     .onChange(of: text) { _, value in if value.contains("\n") { send() } }
                     .opacity(voice.listening ? 0 : 1)
                 if voice.listening {
-                    HStack(alignment: .top, spacing: 8) {
-                        ListeningOrb(size: 22) { voice.level }
-                        ZStack(alignment: .topLeading) {
-                            Text("Listening…").foregroundStyle(.secondary).opacity(voice.transcript.isEmpty ? 1 : 0)
-                            RevealText(text: voice.transcript)
-                        }
-                        .animation(Motion.fade, value: voice.transcript.isEmpty)
+                    ZStack(alignment: .topLeading) {
+                        Text("Listening…").foregroundStyle(.secondary).opacity(voice.transcript.isEmpty ? 1 : 0)
+                        RevealText(text: voice.transcript)
                     }
+                    .animation(Motion.fade, value: voice.transcript.isEmpty)
                     .lineLimit(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)

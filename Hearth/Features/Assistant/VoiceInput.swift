@@ -1,7 +1,5 @@
-import Accelerate
 import AVFoundation
 import Speech
-import Synchronization
 
 /// Ask Hearth's microphone: transcribes on this device as the person speaks, and hands over the recognizer's final
 /// transcript once they have been quiet for two seconds after saying something.
@@ -25,8 +23,6 @@ final class VoiceInput {
 
     private(set) var transcript = ""
     private(set) var listening = false
-    /// The microphone's loudness while listening, 0…1, gated and smoothed; unobserved, so a view reads it per frame.
-    var level: Double { recorder?.level ?? 0 }
     @ObservationIgnored private var recorder: Recorder?
     @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var watching: Task<Void, Never>?
@@ -143,7 +139,6 @@ final class VoiceInput {
 /// the whole transcript so far.
 private final class Recorder: @unchecked Sendable {
     private let engine = AVAudioEngine()
-    private let meter = Mutex(0.0)
     private var endInput: (() -> Void)?
     private var abandon: (() -> Void)?
 
@@ -174,21 +169,9 @@ private final class Recorder: @unchecked Sendable {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    var level: Double { meter.withLock { $0 } }
-
     private func silence() {
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
-        meter.withLock { $0 = 0 }
-    }
-
-    private func measure(_ buffer: AVAudioPCMBuffer) {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
-        let rms = Double(vDSP.rootMeanSquare(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength))))
-        let loud = min(1, rms * 4.25)
-        let target = loud > 0.04 ? (1 - exp(-3 * (loud - 0.04) / 0.96)) / (1 - exp(-3)) : 0
-        let dt = Double(buffer.frameLength) / buffer.format.sampleRate
-        meter.withLock { $0 += (target - $0) * (1 - exp(-dt / (target > $0 ? 0.06 : 0.32))) }
     }
 
     private func analyze(_ locale: Locale) async throws -> AsyncThrowingStream<String, any Error> {
@@ -199,7 +182,6 @@ private final class Recorder: @unchecked Sendable {
         let converter = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: natural).flatMap { AVAudioConverter(from: natural, to: $0) }.map(Converter.init)
         let (audio, input) = AsyncStream<AnalyzerInput>.makeStream()
         engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: natural) { buffer, _ in
-            self.measure(buffer)
             if let buffer = converter.map({ $0.convert(buffer) }) ?? buffer { input.yield(AnalyzerInput(buffer: buffer)) }
         }
         endInput = {
@@ -243,10 +225,7 @@ private final class Recorder: @unchecked Sendable {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
-        engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: engine.inputNode.outputFormat(forBus: 0)) { buffer, _ in
-            self.measure(buffer)
-            request.append(buffer)
-        }
+        engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: engine.inputNode.outputFormat(forBus: 0)) { buffer, _ in request.append(buffer) }
         engine.prepare()
         try engine.start()
         return AsyncThrowingStream { continuation in
