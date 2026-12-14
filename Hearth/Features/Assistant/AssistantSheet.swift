@@ -7,7 +7,7 @@ struct AssistantSheet: View {
     @Environment(HomeStore.self) private var store
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var status: AssistantStatus?
-    @State private var serverFirst = false
+    @State private var server = false
     @State private var turns: [Turn] = []
     @State private var text = ""
     @State private var thinking = false
@@ -53,9 +53,9 @@ struct AssistantSheet: View {
             local.prewarm()
             if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
             do {
-                let server = try await store.assistantStatus()
-                serverFirst = server.configured && !store.isDemo
-                if !OnDeviceAssistant.available { status = server }
+                let remote = try await store.assistantStatus()
+                server = remote.configured
+                if !OnDeviceAssistant.available { status = remote }
             } catch {
                 if !OnDeviceAssistant.available { self.error = error.localizedDescription }
             }
@@ -260,45 +260,52 @@ struct AssistantSheet: View {
     }
 
     /// Sends what was typed, or `spoken`. Plain commands and questions about the home's state are answered on this
-    /// device; anything open-ended goes to the server's assistant when it has one, since it runs a larger model, unless
-    /// it names an Apple Home device the server cannot see. Apple's on-device model answers otherwise, or when the server cannot.
+    /// device, then Apple's on-device model tries; the server's assistant answers only what the device could not.
     private func send(_ spoken: String? = nil) {
         let question = (spoken ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !thinking else { return }
         clear()
         error = nil
         Haptics.tap()
+        let earlier = turns.suffix(12).map { AssistantTurn(role: $0.role, text: $0.text) }
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
         thinking = true
         let history = turns.suffix(20).map { AssistantTurn(role: $0.role, text: $0.text) }
         Task {
             defer { thinking = false }
-            do {
-                if let answer = await local.quick(question) {
-                    show(answer)
-                } else if serverFirst && !local.namesAppleHome(question) || !OnDeviceAssistant.available {
-                    do {
-                        let reply = try await store.ask(history)
-                        local.remember(reply.actions)
-                        turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
-                    } catch where OnDeviceAssistant.available {
-                        try await think(question)
-                    }
-                } else {
-                    try await think(question)
+            if let answer = await local.quick(question) {
+                show(answer)
+            } else if let answer = await think(question, earlier: earlier) {
+                show(answer)
+            } else if server {
+                do {
+                    let reply = try await store.ask(history)
+                    local.remember(reply.actions)
+                    turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
+                } catch {
+                    Haptics.error()
+                    self.error = error.localizedDescription
+                    return
                 }
-                Haptics.success()
-            } catch {
-                Haptics.error()
-                self.error = error.localizedDescription
+            } else {
+                turns.append(Turn(role: "assistant", text: "Sorry, I can't help with that."))
             }
+            Haptics.success()
         }
     }
 
-    private func think(_ question: String) async throws {
-        show(try await local.think(question) { partial in
-            if turns.last?.role == "assistant" { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
-        })
+    /// The on-device model's answer, or nil when it is unavailable, fails, declines or gives nothing to show.
+    private func think(_ question: String, earlier: [AssistantTurn]) async -> OnDeviceAssistant.Answer? {
+        guard OnDeviceAssistant.available else { return nil }
+        let start = turns.count
+        let answer = try? await local.think(question, earlier: earlier) { partial in
+            if turns.count > start { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
+        }
+        guard let answer, !answer.actions.isEmpty || !answer.confirmations.isEmpty || !OnDeviceAssistant.declines(answer.text) else {
+            if turns.count > start { turns.removeLast(turns.count - start) }
+            return nil
+        }
+        return answer
     }
 
     private func show(_ answer: OnDeviceAssistant.Answer) {
