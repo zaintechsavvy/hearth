@@ -32,8 +32,6 @@ struct ToggleTile: View {
         return tile.options.flag("glow") || slider ? TileTone.lit(tint) : TileTone.on
     }
 
-    private var litIcon: Bool { on && device.available && device.kind == "light" }
-
     private var fill: Double? {
         let sliding = tile.size == TileSize(1, 2) && adjustable
         let small = (tile.size == TileSize(1, 1) || wide) && adjustable && device.kind == "light"
@@ -97,14 +95,13 @@ struct ToggleTile: View {
                     if !tile.options.flag("hideStatus") || draft != nil {
                         Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
                             .font(.system(size: 11))
-                            .foregroundStyle(error == nil ? (litIcon ? Color.white.opacity(0.8) : tone.secondary) : .red)
+                            .foregroundStyle(error == nil ? tone.secondary : .red)
                             .lineLimit(1)
                     }
                 }
                 .multilineTextAlignment(.center)
             }
-            .foregroundStyle(litIcon ? Color.white : tone.primary)
-            .shadow(color: litIcon ? .black.opacity(0.25) : .clear, radius: 2, y: 1)
+            .foregroundStyle(tone.primary)
             .padding(8)
         case (1, 2) where adjustable:
             SplitLabels(fill: level / 100, reserve: reserve, top: .rest, bottom: tone) { ink in
@@ -187,7 +184,7 @@ struct ToggleTile: View {
         let ink = ink ?? tone
         return Image(systemName: TileIcons.symbol(icon))
             .font(.system(size: size, weight: .regular))
-            .foregroundStyle(litIcon && tile.size == TileSize(1, 1) ? Color.white : !on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
+            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
             .contentTransition(.symbolEffect(.replace))
             .symbolVariant(on ? .fill : .none)
             .symbolEffect(.bounce, value: bounce)
