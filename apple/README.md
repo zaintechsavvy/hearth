@@ -1,25 +1,14 @@
-<p align="center"><img src="docs/images/app-icon.png" alt="" width="128"></p>
-
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png"><img src="docs/images/banner-light.png" alt="Hearth" width="480"></picture></p>
 
 <p align="center"><b>Home controls, beautifully calm, on iPhone and iPad.</b><br>A native SwiftUI app for a self-hosted Hearth server: the tiles you arrange, the whole household's Activity, Ask Hearth on device, and a wall tablet that rests like a clock.</p>
 
 <p align="center">
-  <img src="docs/images/iphone-home.png" alt="Hearth's Home dashboard on iPhone" width="260">
-  <img src="docs/images/iphone-thermostat.png" alt="A thermostat open full screen on iPhone" width="260">
-  <img src="docs/images/iphone-ask.png" alt="Ask Hearth on iPhone" width="260">
+  <img src="docs/images/iphone-home.webp" alt="Hearth's Home dashboard on iPhone" width="260">
+  <img src="docs/images/iphone-thermostat.webp" alt="A thermostat open full screen on iPhone" width="260">
+  <img src="docs/images/iphone-ask.webp" alt="Ask Hearth on iPhone" width="260">
 </p>
 
-<table>
-  <tr>
-    <td width="70%"><img src="docs/images/preview-wall.gif" alt="An iPad wall tablet resting on its clock, waking to the dashboard at a touch, and switching the dining chandelier on and off"></td>
-    <td width="30%"><img src="docs/images/preview-thermostat.gif" alt="An iPhone opening the living room thermostat full screen and turning it up to 25 degrees, then down to 23"></td>
-  </tr>
-  <tr>
-    <td align="center">The wall tablet waking</td>
-    <td align="center">Turning the thermostat</td>
-  </tr>
-</table>
+<p align="center"><img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="260"><br>Turning the thermostat</p>
 
 ## Contents
 
@@ -50,11 +39,11 @@ The app has no third-party packages. You can try all of it without a server: the
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/ipad-home.png" alt="Hearth's Home dashboard on iPad"></td>
-    <td width="38%"><img src="docs/images/iphone-settings.png" alt="Settings on iPhone"></td>
+    <td width="73%"><img src="docs/images/ipad-wall-home.webp" alt="Hearth's Home dashboard on an iPad in wall tablet mode"></td>
+    <td width="27%"><img src="docs/images/iphone-settings.webp" alt="Settings on iPhone"></td>
   </tr>
   <tr>
-    <td align="center">Home on iPad</td>
+    <td align="center">Home on a wall iPad</td>
     <td align="center">Settings on iPhone</td>
   </tr>
 </table>
@@ -96,6 +85,8 @@ Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run 
 - **Spotify**, **Music Assistant** (through Home Assistant) and each **Jellyfin** server, one at a time behind a switcher in the library: search, playlists, albums, and for Spotify what played lately.
 - **Speakers and groups.** The speaker picker lists every speaker the player can reach: its own outputs, speakers it groups with, and the rest, which take the music over or, for Spotify, have Spotify Connect moved to them (an idle Google speaker is woken first). A group's volume moves all its speakers at once, keeping their balance, with each speaker below. Star the speakers you listen on, and music tiles show only what plays on them.
 
+<p align="center"><img src="docs/images/iphone-player.webp" alt="The music player on iPhone, playing on the living room speaker" width="260"></p>
+
 ### Wall tablet mode
 
 Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
@@ -104,8 +95,6 @@ Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 - **Moments.** When someone switches a light or a fan, or opens a door, window, the lock or the garage from elsewhere, the tablet plays it full screen.
 - **Wakes** on a touch, a ring, a door, lock or garage change, the motion sensors you tick, or, with **Wake on approach**, the front camera noticing someone in front of it.
 - **Keep the screen awake** Always, While in use, or Never, with a live **Auto-Lock** row showing what is keeping the screen on.
-
-<p align="center"><img src="docs/images/ipad-wall-clock.png" alt="An iPad wall tablet resting on the clock" width="640"></p>
 
 ### Apple Home devices, direct
 
@@ -510,7 +499,7 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-signInServer`, `-signInEmail`, `-signInPassword` | Debug builds: sign in on launch |
 | `-gallery activity`, `-activity garage,fan,doorbell,timer` | Debug builds: draw the Live Activities in the app for screenshots, or start sample Live Activities |
 
-The screenshots in this README were taken on the demo home with `-demo YES` plus, for example, `-tile tile-thermostat`, `-ask YES`, `-tab settings`, or `-wallRest YES -wallTime 09:41`; the animated previews were recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
+The screenshots in this README were taken on the demo home in dark mode with Frosted tiles at 15%, `-demo YES -theme dark -tileStyle frosted -tileOpacity '<real>0.15</real>'`, plus, for example, `-tile tile-thermostat`, `-ask YES` or `-tab settings`, and drawn in an iPhone or iPad frame; the animated preview was recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
 
 ### Notifications and push
 
