@@ -5,7 +5,6 @@ import SwiftUI
 /// saved for every screen this person uses; theme, accent, tiles and page times are this device's.
 struct AppearanceSettings: View {
     @Environment(AppModel.self) private var app
-    @Environment(SettingsModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
@@ -58,12 +57,8 @@ struct AppearanceSettings: View {
                 }
                 .padding(.vertical, Space.xxs)
             }
-            Section {
-                NavigationLink { HeaderLightsSettings().glassTitle("Lights in the Header Count") } label: { Label("Lights in the Header Count", systemImage: "lightbulb") }
-                    .accessibilityIdentifier("headerLightsRow")
-                if !model.demo { NavigationLink { BackupSettings().glassTitle("Back Up & Restore") } label: { Label("Back Up & Restore", systemImage: "externaldrive") } }
-                MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced)
-            }
+            TileLook()
+            Section { MoreRow(title: "Advanced", symbol: "slider.horizontal.3", isOpen: $advanced) }
             if advanced { AppearanceAdvanced() }
         }
         .listSectionSpacing(Space.l)
@@ -205,35 +200,40 @@ extension AppModel {
     }
 }
 
-/// Haptics, tiles and pages by time of day, which most screens never change, as sections of Appearance.
-private struct AppearanceAdvanced: View {
+/// How tiles that are off let the background through, as a section of Appearance.
+private struct TileLook: View {
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
-    @AppStorage(Haptics.key) private var haptics = true
 
     var body: some View {
         let shown = style.shown(opacity)
-        Group {
-            Section {
-                Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
-                    ForEach(TileStyle.allCases) { Text($0.title).tag($0) }
-                }
-                VStack(spacing: 6) {
-                    LabeledContent("Opacity") { Text("\(Int((shown * 100).rounded()))%").monospacedDigit().contentTransition(.numericText()) }
-                    Slider(value: Binding(get: { shown }, set: { opacity = $0 }), in: 0.05...1, step: 0.05)
-                        .accessibilityLabel("Tile opacity")
-                }
-            } header: {
-                GlassHeader("Tiles")
-            } footer: {
-                GlassFooter("How much background shows through tiles that are off.")
+        Section {
+            Picker("Tiles", selection: Binding(get: { style }, set: { style = $0; opacity = 0 })) {
+                ForEach(TileStyle.allCases) { Text($0.title).tag($0) }
             }
-            if UIDevice.current.userInterfaceIdiom == .phone {
-                Section { Toggle("Haptics", isOn: $haptics) }
+            VStack(spacing: 6) {
+                LabeledContent("Opacity") { Text("\(Int((shown * 100).rounded()))%").monospacedDigit().contentTransition(.numericText()) }
+                Slider(value: Binding(get: { shown }, set: { opacity = $0 }), in: 0.05...1, step: 0.05)
+                    .accessibilityLabel("Tile opacity")
             }
-            PageTimes()
+        } header: {
+            GlassHeader("Tiles")
+        } footer: {
+            GlassFooter("How much background shows through tiles that are off.")
         }
         .calmChange(style)
+    }
+}
+
+/// Haptics and pages by time of day, which most screens never change, as sections of Appearance.
+private struct AppearanceAdvanced: View {
+    @AppStorage(Haptics.key) private var haptics = true
+
+    var body: some View {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            Section { Toggle("Haptics", isOn: $haptics) }
+        }
+        PageTimes()
     }
 }
 
