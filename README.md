@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/app-icon.png" alt="" width="128"></p>
 
-<p align="center"><img src="docs/images/wordmark.png" alt="Hearth" width="320"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png"><img src="docs/images/banner-light.png" alt="Hearth" width="480"></picture></p>
 
 <p align="center"><b>Home controls, beautifully calm, on iPhone and iPad.</b><br>A native SwiftUI app for a self-hosted Hearth server: the tiles you arrange, the whole household's Activity, Ask Hearth on device, and a wall tablet that rests like a clock.</p>
 
@@ -94,7 +94,7 @@ Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 - **Wakes** on a touch, a ring, a door, lock or garage change, the motion sensors you tick, or, with **Wake on approach**, the front camera noticing someone in front of it.
 - **Keep the screen awake** Always, While in use, or Never, with a live **Auto-Lock** row showing what is keeping the screen on.
 
-<p align="center"><img src="docs/images/ipad-wall-clock.png" alt="An iPad wall tablet resting on the clock" width="480"></p>
+<p align="center"><img src="docs/images/ipad-wall-clock.png" alt="An iPad wall tablet resting on the clock" width="640"></p>
 
 ### Apple Home devices, direct
 
