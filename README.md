@@ -1,8 +1,8 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png"><img src="docs/images/banner-light.png" alt="Hearth" width="640"></picture></p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ipad-home-dark.webp"><img src="docs/images/ipad-home-light.webp" alt="Hearth on an iPad on the wall: the front door lock, thermostat and garage door, lights, fans, scenes and recent activity" width="680"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-home-dark.webp"><img src="docs/images/iphone-home-light.webp" alt="Hearth on an iPhone with the same tiles" width="236"></picture>
+  <img src="docs/images/ipad-home.webp" alt="Hearth on an iPad on the wall: the front door lock, thermostat and garage door, lights, fans, scenes and recent activity" width="680">
+  <img src="docs/images/iphone-home.webp" alt="Hearth on an iPhone with the same tiles" width="250">
 </p>
 
 <p align="center"><b>Home controls, beautifully calm.</b><br>An Apple Home-style wall display for Home Assistant. A calm, self-hosted dashboard made for a tablet on the wall: tiles you arrange by dragging, a clock when nobody is looking, and the doorbell camera the moment someone rings.</p>
@@ -29,14 +29,12 @@ Hearth sits on top of the Home Assistant you already run. It does not replace it
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/wall-analog.png" alt="The wall tablet resting on the analog clock face"></td>
-    <td><img src="docs/screenshots/wall-luxury.png" alt="The wall tablet resting on the luxury dial"></td>
-    <td><img src="docs/screenshots/dashboard-dark.png" alt="The dashboard in dark mode"></td>
+    <td><img src="docs/images/ipad-analog.webp" alt="An iPad on the wall resting on the analog clock face"></td>
+    <td><img src="docs/images/ipad-luxury.webp" alt="An iPad on the wall resting on the luxury dial"></td>
   </tr>
   <tr>
     <td align="center">At rest</td>
     <td align="center">Luxury dial</td>
-    <td align="center">Dark mode</td>
   </tr>
 </table>
 
@@ -46,23 +44,12 @@ A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with
 
 <table>
   <tr>
-    <td width="70%"><img src="docs/images/preview-wall.gif" alt="An iPad wall tablet resting on its clock, waking to the dashboard at a touch, and switching the dining chandelier on and off"></td>
-    <td width="30%"><img src="docs/images/preview-thermostat.gif" alt="An iPhone opening the living room thermostat full screen and turning it up to 25 degrees, then down to 23"></td>
+    <td><img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="220"></td>
+    <td><img src="docs/images/iphone-ask.webp" alt="Ask Hearth on an iPhone, turning the ceiling fan on and off" width="220"></td>
+    <td><img src="docs/images/iphone-player.webp" alt="The music player on an iPhone" width="220"></td>
   </tr>
   <tr>
-    <td align="center">The wall tablet waking</td>
     <td align="center">Turning the thermostat</td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-thermostat-dark.webp"><img src="docs/images/iphone-thermostat-light.webp" alt="The thermostat full screen on an iPhone" width="220"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-ask-dark.webp"><img src="docs/images/iphone-ask-light.webp" alt="Ask Hearth on an iPhone, turning the ceiling fan on and off" width="220"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-player-dark.webp"><img src="docs/images/iphone-player-light.webp" alt="The music player on an iPhone" width="220"></picture></td>
-  </tr>
-  <tr>
-    <td align="center">Thermostat</td>
     <td align="center">Ask Hearth</td>
     <td align="center">Music</td>
   </tr>
@@ -136,13 +123,11 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 
 **The dashboard**, built from tiles you choose and arrange yourself.
 
-![The dashboard](docs/screenshots/dashboard.png)
+<p align="center"><img src="docs/images/ipad-home.webp" alt="The dashboard on an iPad" width="680"></p>
 
 **The thermostat** glows warm from the top when you raise it and cool from the bottom when you lower it.
 
-| Light | Dark |
-| --- | --- |
-| ![Thermostat cooling](docs/screenshots/thermostat-cool.png) | ![Thermostat cooling in dark mode](docs/screenshots/thermostat-cool-dark.png) |
+<p align="center"><img src="docs/images/iphone-thermostat.webp" alt="The thermostat heating, full screen on an iPhone" width="260"> <img src="docs/images/iphone-thermostat-cool.webp" alt="The thermostat switched to cool" width="260"></p>
 
 **Customize any tile**: its size, icon, colour, and what press and hold does.
 
@@ -150,7 +135,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 
 **Activity**: everything that happened, from Hearth and Home Assistant alike, and who did it.
 
-![Activity](docs/screenshots/activity.png)
+<p align="center"><img src="docs/images/iphone-activity.webp" alt="Activity on an iPhone" width="300"></p>
 
 **Automations** you can pause or snooze, and **Settings** in four short groups.
 
@@ -158,7 +143,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 
 **On a phone.**
 
-<p align="center"><img src="docs/screenshots/phone.png" alt="The dashboard on a phone" width="360"></p>
+<p align="center"><img src="docs/images/iphone-home.webp" alt="The dashboard on an iPhone" width="300"></p>
 
 [docs/guide.md](docs/guide.md) walks through every screen.
 
