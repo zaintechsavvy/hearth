@@ -39,6 +39,16 @@ struct ConnectionsSettings: View {
             } footer: {
                 if model.demo { GlassFooter(SettingsModel.demoNote) } else if model.settings?.integrations.isEmpty == true { GlassFooter("Connect Home Assistant, a Matter server, or Jellyfin.") }
             }
+            Section {
+                NavigationLink { SettingsDetail(section: .spotify) } label: {
+                    LabeledContent {
+                        Text(model.settings.map { $0.spotify.linked ? $0.spotify.account ?? "On" : "Off" } ?? "")
+                    } label: {
+                        Label("Spotify", systemImage: SettingsSection.spotify.symbol)
+                    }
+                }
+                .accessibilityIdentifier("spotifyRow")
+            }
             ErrorSection()
         }
         .calmChange(model.settings)
