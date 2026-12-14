@@ -147,6 +147,13 @@ struct TileView: View, Equatable {
     var body: some View {
         content.zoomSource(tile.id, device?.kind == "thermostat" ? nil : namespace)
             .task(id: device?.isHomeKit == true ? device?.id : nil) { if let id = device?.id, device?.isHomeKit == true { HomeKitDevices.shared.refresh(id) } }
+            .overlay {
+                if device?.available == false {
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                        .allowsHitTesting(false)
+                }
+            }
     }
 
     @ViewBuilder private var content: some View {
