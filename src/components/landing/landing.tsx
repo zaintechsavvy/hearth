@@ -2,55 +2,63 @@
 
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react";
 import { Button } from "@/components/arc/button/button";
 import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { Logo } from "@/components/brand/logo";
-import { LiveThermostat } from "./live-thermostat";
-import { MomentDemo } from "./moment-demo";
 import { useRouter } from "next/navigation";
-import analog from "./shots/wall-analog.webp";
-import luxury from "./shots/wall-luxury.webp";
-import activity from "./shots/activity.webp";
 import customize from "./shots/customize.webp";
-import phone from "./shots/phone.webp";
 import { ConnectsDiagram } from "@/app/how-it-works/diagrams";
 import styles from "./landing.module.css";
 
 const GITHUB = "https://github.com/zaintechsavvy/hearth";
 
-/** A feature shows a screenshot, or `live`, the real thermostat to try. */
-const FEATURES: ({ title: string; body: string; points: string[]; small?: boolean; radius?: string } & ({ live?: false; shot: StaticImageData; alt: string } | { live: true }))[] = [
+type Shot = { src: string | StaticImageData; alt: string; width?: number; height?: number };
+
+/** The app's captures, framed as the device they were taken on: dark, with Frosted tiles at 15%, in either site theme. */
+const IPAD = { width: 2315, height: 1765 };
+const IPHONE = { width: 723, height: 1502 };
+const WALL = { width: 1447, height: 1103 };
+
+/** A feature shows framed captures of the app, or a plain screenshot of the web dashboard when `device` is off. */
+const FEATURES: { title: string; body: string; points: string[]; device: "tablet" | "phone" | false; shots: Shot[] }[] = [
   {
     title: "A grid you arrange yourself",
     body: "Start empty and add what you reach for. Drag tiles into any cell, gaps and all, and pick a size from 1×1 to 4×3. No YAML.",
     points: ["Lights, locks, garage doors, cameras, climate, scenes", "Each screen width keeps its own layout", "Swipe between rooms on a tablet"],
-    shot: customize,
-    alt: "The customize dialog for a tile, with size, icon, colour and press actions",
+    device: "tablet",
+    shots: [{ src: "/landing/ipad-home.webp", ...IPAD, alt: "Hearth on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" }],
+  },
+  {
+    title: "Customize any tile",
+    body: "Every tile opens its own settings, so a lamp, a lock and a scene can each look and act the way you want.",
+    points: ["Size, icon and colour", "What a press and a hold do"],
+    device: false,
+    shots: [{ src: customize, alt: "The customize dialog for a tile, with size, icon, colour and press actions" }],
   },
   {
     title: "Climate you can feel",
     body: "The thermostat glows warm from the top when you raise it and cool from the bottom when you lower it, and stays softly lit while the system runs.",
     points: ["Heat, cool and auto with one tap", "History chart one press away", "Celsius or Fahrenheit"],
-    live: true,
-    small: true,
-    radius: "12.06%",
+    device: "phone",
+    shots: [
+      { src: "/landing/iphone-thermostat.webp", ...IPHONE, alt: "The living room thermostat full screen on an iPhone, heating to 22 degrees" },
+      { src: "/landing/iphone-thermostat-cool.webp", ...IPHONE, alt: "The same thermostat switched to cool, its ring turned blue" },
+    ],
   },
   {
     title: "What happened, and who did it",
     body: "Activity lists every change from Hearth and Home Assistant alike, even while no screen was open. Noisy devices fold into one line you can open.",
     points: ["Credits the person, scene or automation", "Doorbell rings come with a picture", "Mute a device that talks too much"],
-    shot: activity,
-    alt: "The Activity page grouping changes by day",
+    device: "phone",
+    shots: [{ src: "/landing/iphone-activity.webp", ...IPHONE, alt: "Activity on an iPhone, grouping the day's changes and who made them" }],
   },
   {
     title: "Fits in your pocket too",
-    body: "The same home on your phone, with the same tiles. Add it to your home screen and it opens like an app.",
+    body: "The same home on your phone, with the same tiles, in the browser or the iPhone app.",
     points: ["Pages and rooms you can swipe", "Ask by typing or speaking", "Guests can be invited with a code"],
-    shot: phone,
-    alt: "Hearth on a phone showing rooms and tiles",
-    small: true,
+    device: "phone",
+    shots: [{ src: "/landing/iphone-home.webp", ...IPHONE, alt: "Hearth on an iPhone showing rooms and tiles" }],
   },
 ];
 
@@ -61,24 +69,10 @@ const NATIVE_SHOTS: { name: string; alt: string; caption: string; tablet?: boole
   { name: "ipad-wall", alt: "An iPad on the wall resting on the digital clock, with the date and the weather", caption: "Wall clock", tablet: true },
 ];
 
-/**
- * A screen captured in light and dark. CSS shows the one that matches the page's theme; the other stays lazy, and a
- * hidden lazy image is never fetched. `eager` is for the hero, whose light copy matches the default theme.
- */
-function ThemedShot({ name, width, height, alt, className, eager = false }: { name: string; width: number; height: number; alt: string; className: string; eager?: boolean }) {
-  return (
-    <>
-      <Image unoptimized src={`/landing/${name}-light.webp`} width={width} height={height} alt={alt} className={`${className} ${styles.lightShot}`} {...(eager ? { loading: "eager", fetchPriority: "high" } as const : {})} />
-      <Image unoptimized src={`/landing/${name}-dark.webp`} width={width} height={height} alt={alt} className={`${className} ${styles.darkShot}`} />
-    </>
-  );
-}
-
-/** A silent screen recording over its screenshot, which shows until the first frame loads and stays in its place for reduced motion. */
+/** A silent screen recording laid over its framed screenshot's screen, which shows until the first frame loads and stays alone for reduced motion. */
 function Loop({ name, className }: { name: string; className: string }) {
   return (
-    <video className={`${className} ${styles.loop}`} autoPlay muted loop playsInline aria-hidden="true">
-      <source src={`/landing/${name}.webm`} type="video/webm" />
+    <video className={className} autoPlay muted loop playsInline aria-hidden="true">
       <source src={`/landing/${name}.mp4`} type="video/mp4" />
     </video>
   );
@@ -129,17 +123,10 @@ export function Landing() {
           </motion.div>
 
           <motion.div className={styles.tablet} {...rise(0.1)}>
-            <div className={styles.bezel}>
-              <div className={styles.screenBox}>
-                <ThemedShot name="ipad-home" width={2200} height={1650} alt="The Hearth app on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.screen} eager />
-                {!reduce && <Loop name="ipad-wall-wake" className={styles.screen} />}
-              </div>
-            </div>
+            <Image unoptimized src="/landing/ipad-home.webp" {...IPAD} alt="The Hearth app on an iPad on the wall: the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" className={styles.tabletShot} loading="eager" fetchPriority="high" />
             <div className={styles.phone}>
-              <div className={styles.screenBox}>
-                <ThemedShot name="iphone-home" width={640} height={1392} alt="The Hearth app on an iPhone: the same lock, garage door and thermostat tiles, with the music that is playing" className={styles.phoneScreen} eager />
-                {!reduce && <Loop name="iphone-thermostat-turn" className={styles.phoneScreen} />}
-              </div>
+              <Image unoptimized src="/landing/iphone-home.webp" {...IPHONE} alt="The Hearth app on an iPhone: the same lock, garage door and thermostat tiles, with the music that is playing" className={styles.phoneShot} loading="eager" />
+              {!reduce && <Loop name="iphone-thermostat-turn" className={styles.phoneLoop} />}
             </div>
           </motion.div>
         </section>
@@ -158,19 +145,9 @@ export function Landing() {
             </ul>
           </motion.div>
           <motion.div className={styles.restShots} {...rise(0.1)}>
-            <Image unoptimized src={analog} alt="The wall tablet resting on an analog face: large overlapping numerals behind white hands" className={styles.restShot} sizes="(min-width: 900px) 560px, 92vw" />
-            <Image unoptimized src={luxury} alt="The wall tablet resting on the luxury dial: Roman numerals and sword hands on a deep green face" className={`${styles.restShot} ${styles.restShotBack}`} sizes="(min-width: 900px) 420px, 70vw" />
+            <Image unoptimized src="/landing/ipad-analog.webp" {...WALL} alt="An iPad on the wall resting on an analog face: large overlapping numerals behind white hands" className={styles.restShot} />
+            <Image unoptimized src="/landing/ipad-luxury.webp" {...WALL} alt="An iPad on the wall resting on the luxury dial: Roman numerals and sword hands on a deep green face" className={`${styles.restShot} ${styles.restShotBack}`} />
           </motion.div>
-        </section>
-
-        <section className={styles.moments}>
-          <motion.div className={styles.momentsCopy} {...rise()}>
-            <h2 className={styles.heading}>When something changes</h2>
-            <p className={styles.body}>
-              When someone switches a light, a fan, or a lock from another room, the wall tablet shows it happening, full screen, then goes back to what it was showing. Pick one and try it.
-            </p>
-          </motion.div>
-          <motion.div {...rise(0.1)}><MomentDemo /></motion.div>
         </section>
 
         <section className={styles.features} aria-label="Features">
@@ -181,8 +158,8 @@ export function Landing() {
                 <p className={styles.body}>{f.body}</p>
                 <ul className={styles.points}>{f.points.map(p => <li key={p}>{p}</li>)}</ul>
               </div>
-              <div className={`${styles.featureShot} ${f.small ? styles.featureShotSmall : ""} ${f.radius ? styles.featureShotRound : ""}`} style={f.radius ? { "--shot-radius": f.radius } as CSSProperties : undefined}>
-                {f.live ? <LiveThermostat /> : <Image unoptimized src={f.shot} alt={f.alt} className={styles.shot} sizes="(min-width: 900px) 760px, 92vw" />}
+              <div className={f.device ? `${styles.featureDevices} ${f.device === "phone" ? styles.featurePhones : ""}` : styles.featureShot}>
+                {f.shots.map(shot => <Image key={shot.alt} unoptimized src={shot.src} width={shot.width} height={shot.height} alt={shot.alt} className={f.device ? styles.deviceShot : styles.shot} sizes="(min-width: 900px) 760px, 92vw" />)}
               </div>
             </motion.article>
           ))}
@@ -197,9 +174,7 @@ export function Landing() {
           <motion.div className={styles.nativeShots} {...rise(0.08)}>
             {NATIVE_SHOTS.map(s => (
               <figure key={s.name} className={s.tablet ? styles.nativeTablet : styles.nativePhone}>
-                {s.tablet
-                  ? <Image unoptimized src={`/landing/${s.name}.webp`} width={1400} height={1050} alt={s.alt} className={styles.nativeShot} />
-                  : <ThemedShot name={s.name} width={640} height={1392} alt={s.alt} className={styles.nativeShot} />}
+                <Image unoptimized src={`/landing/${s.name}.webp`} {...(s.tablet ? WALL : IPHONE)} alt={s.alt} className={styles.nativeShot} />
                 <figcaption className={styles.nativeCaption}>{s.caption}</figcaption>
               </figure>
             ))}
