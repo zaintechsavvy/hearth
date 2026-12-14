@@ -30,8 +30,8 @@
 
 Hearth has two halves:
 
-- **The Hearth server**, a self-hosted Next.js app ([zaintechsavvy/hearth](https://github.com/zaintechsavvy/hearth), MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
-- **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Control Center controls, Live Activities, Siri and Shortcuts, and notifications.
+- **The Hearth server**, a self-hosted Next.js app at the [root of this repository](../README.md) (MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
+- **This app**, in the `apple/` folder of this repository, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Control Center controls, Live Activities, Siri and Shortcuts, and notifications.
 
 The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo home**, a sample home that runs entirely on the device.
 
@@ -112,7 +112,7 @@ While the app is open or in its short background time, it turns the home stream 
 
 ### Backup and restore
 
-Settings, Appearance, Back Up & Restore exports your pages, their tiles and your background as one file, and imports one to replace everything or add as new pages. Connections, passwords and people never go in the file. The server's own data is backed up on the server; see [Backup and restore](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md#backup-and-restore).
+Settings, Appearance, Back Up & Restore exports your pages, their tiles and your background as one file, and imports one to replace everything or add as new pages. Connections, passwords and people never go in the file. The server's own data is backed up on the server; see [Backup and restore](../docs/install.md#backup-and-restore).
 
 ### Onboarding and the demo home
 
@@ -137,7 +137,7 @@ Signed out, the app opens on a short tour (tiles, Activity, the wall tablet, hol
 
 ### 1. Run the Hearth server
 
-Pick one. The server's [install guide](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md) covers every option, upgrades, backups and HTTPS in more depth, and every running server has the same guide at `/install`.
+Pick one. The server's [install guide](../docs/install.md) covers every option, upgrades, backups and HTTPS in more depth, and every running server has the same guide at `/install`.
 
 #### Docker Compose (recommended)
 
@@ -257,19 +257,19 @@ Save that secret, and stop it with `docker stop`, never `docker kill`, so the em
 2. Add `https://github.com/zaintechsavvy/hearth`.
 3. Install **Hearth**, start it, and choose **Open web UI** (or open `http://homeassistant.local:3000`).
 
-The add-on makes its own secret, keeps its database inside the add-on, and is included in Home Assistant backups. It runs on port 3000 rather than in the sidebar. Its options are `url`, `trusted_origins`, `secret`, `database_url`, `stream_relay_url` and `disable_signup`; see its [documentation](https://github.com/zaintechsavvy/hearth/blob/main/homeassistant-addon/hearth/DOCS.md).
+The add-on makes its own secret, keeps its database inside the add-on, and is included in Home Assistant backups. It runs on port 3000 rather than in the sidebar. Its options are `url`, `trusted_origins`, `secret`, `database_url`, `stream_relay_url` and `disable_signup`; see its [documentation](../homeassistant-addon/hearth/DOCS.md).
 
 #### Vercel
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth&project-name=hearth&repository-name=hearth&env=BETTER_AUTH_SECRET,BETTER_AUTH_URL&envDescription=BETTER_AUTH_SECRET%20is%20a%20long%20random%20value%20%28openssl%20rand%20-base64%2032%29%20that%20you%20keep%20forever.%20BETTER_AUTH_URL%20is%20the%20address%20you%20will%20open%20Hearth%20at%2C%20such%20as%20https%3A%2F%2F%3Cproject%3E.vercel.app%3B%20you%20can%20correct%20it%20after%20the%20first%20deploy.&envLink=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth%2Fblob%2Fmain%2Fdocs%2Fvercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-The button copies Hearth into your GitHub account, creates a Neon Postgres database (`DATABASE_URL`), and asks for `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (correct it under **Settings**, **Environment Variables** if Vercel's address differs, then redeploy). Vercel gives you HTTPS, but Home Assistant then needs a public address (Home Assistant Cloud or a Tailscale Funnel), and alerts, automations and sensor history, which need a server that stays on, are limited. See [docs/vercel.md](https://github.com/zaintechsavvy/hearth/blob/main/docs/vercel.md).
+The button copies Hearth into your GitHub account, creates a Neon Postgres database (`DATABASE_URL`), and asks for `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (correct it under **Settings**, **Environment Variables** if Vercel's address differs, then redeploy). Vercel gives you HTTPS, but Home Assistant then needs a public address (Home Assistant Cloud or a Tailscale Funnel), and alerts, automations and sensor history, which need a server that stays on, are limited. See [docs/vercel.md](../docs/vercel.md).
 
 #### Then
 
 1. Open the server in a browser and **create your account**. Everyone in the household gets their own account (or an invite as a member or guest); once everyone has one, set `DISABLE_SIGNUP=true`.
 2. If you open Hearth by IP or another name, put that in `BETTER_AUTH_URL` or `TRUSTED_ORIGINS` and restart.
-3. For use away from home, give the server HTTPS: Caddy, nginx, Traefik or `tailscale serve --bg 3000` (see [Reverse proxy and HTTPS](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md#reverse-proxy-and-https)).
+3. For use away from home, give the server HTTPS: Caddy, nginx, Traefik or `tailscale serve --bg 3000` (see [Reverse proxy and HTTPS](../docs/install.md#reverse-proxy-and-https)).
 
 ### 2. Connect your home
 
@@ -295,14 +295,14 @@ Connections are made once, by the household's owner, and every screen picks them
 
 ### 3. Build and install the app
 
-1. Clone this repository and open `Hearth.xcodeproj` in Xcode 26 or later.
+1. Clone this repository and open `apple/Hearth.xcodeproj` in Xcode 26 or later.
 2. **Signing.** Select the project, then for each target (**Hearth**, **HearthWidgets**, **HearthNotificationService**, and the two UI test targets if you run them) open **Signing & Capabilities** and choose your **Team**.
 3. **Bundle identifiers and the App Group.** Bundle IDs are unique across Apple accounts, so on your own team replace the `com.zaintechsavvy.hearth` prefix with your own (for example `com.example.hearth`) on every target, keeping the suffixes: `.widgets`, `.notification-service`, `.uitests`, `.flows-uitests`. The app and both extensions share the App Group `group.com.zaintechsavvy.hearth` for the server address, the Keychain session and the controls' snapshot; change it to your own (`group.com.example.hearth`) in all three `.entitlements` files under `Config/` and in `AppGroup.id` (`Hearth/Core/Networking/AppGroup.swift`), and register it on your App IDs. Keep the HomeKit, Push Notifications and Time Sensitive Notifications capabilities.
 4. **Run on a device.** Connect the iPhone or iPad (turn on **Developer Mode** in Settings, Privacy & Security the first time), choose it as the destination, and run the **Hearth** scheme. The first install may ask you to trust the developer in Settings, General, VPN & Device Management.
 5. **Simulator.** Choose any iOS 26 or later simulator and run; simulator builds need no team. From the command line:
 
    ```bash
-   xcodebuild -project Hearth.xcodeproj -scheme Hearth \
+   xcodebuild -project apple/Hearth.xcodeproj -scheme Hearth \
      -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' build
    ```
 
@@ -398,7 +398,7 @@ Hearth is built so your home's data stays with you.
 
 ### Build and run
 
-Open `Hearth.xcodeproj` and run the **Hearth** scheme, or:
+From the `apple/` folder, open `Hearth.xcodeproj` and run the **Hearth** scheme, or:
 
 ```bash
 xcodebuild -project Hearth.xcodeproj -scheme Hearth \
