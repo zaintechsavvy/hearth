@@ -10,6 +10,7 @@ struct ToggleTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft: Double?
     @State private var error: String?
+    @State private var iconCenter: CGPoint?
 
     private var style: (icon: String, color: String) { TileIcons.defaultStyle(device) }
     private var icon: String { tile.icon ?? style.icon }
@@ -86,31 +87,33 @@ struct ToggleTile: View {
     @ViewBuilder private var content: some View {
         switch (tile.size.columns, tile.size.rows) {
         case (1, 1):
-            VStack(spacing: 6) {
-                symbol(28)
-                VStack(spacing: 1) {
-                    Text(tile.label ?? device.name)
-                        .font(.system(size: 12, weight: .semibold))
-                        .wordLines(tile.label ?? device.name, 2)
-                    if !tile.options.flag("hideStatus") || draft != nil {
-                        Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
-                            .font(.system(size: 11))
-                            .foregroundStyle(error == nil ? tone.secondary : .red)
-                            .lineLimit(1)
+            SplitLabels(fill: fill ?? 1, empty: .rest, filled: tone) { ink, lit in
+                VStack(spacing: 6) {
+                    symbol(28, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
+                    VStack(spacing: 1) {
+                        Text(tile.label ?? device.name)
+                            .font(.system(size: 12, weight: .semibold))
+                            .wordLines(tile.label ?? device.name, 2)
+                        if !tile.options.flag("hideStatus") || draft != nil {
+                            Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
+                                .font(.system(size: 11))
+                                .foregroundStyle(error == nil ? ink.secondary : .red)
+                                .lineLimit(1)
+                        }
                     }
+                    .multilineTextAlignment(.center)
                 }
-                .multilineTextAlignment(.center)
+                .foregroundStyle(ink.primary)
+                .padding(8)
             }
-            .foregroundStyle(tone.primary)
-            .padding(8)
         case (1, 2) where adjustable:
-            SplitLabels(fill: level / 100, reserve: reserve, top: .rest, bottom: tone) { ink in
+            SplitLabels(fill: level / 100, reserve: reserve, empty: .rest, filled: tone) { ink, lit in
                 VStack(alignment: .leading) {
                     Text(level == 0 ? "Off" : "\(Int(level))%")
                         .font(.title2.weight(.medium))
                         .contentTransition(.numericText(value: level))
                     Spacer()
-                    symbol(22, ink: ink)
+                    symbol(22, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
                         .padding(.bottom, 6)
                     Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
                 }
@@ -138,29 +141,41 @@ struct ToggleTile: View {
             .foregroundStyle(tone.primary)
             .padding(12)
         default:
-            HStack(spacing: 12) {
-                badge
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                    if let error {
-                        Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                    } else if room != nil || status != nil {
-                        HStack(spacing: 0) {
-                            if let room { Text(room) }
-                            if let status { Text(room == nil ? status : " · \(status)").layoutPriority(1) }
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(tone.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    }
-                }
-                Spacer(minLength: 0)
+            SplitLabels(fill: fill ?? 1, across: true, empty: .rest, filled: tone) { ink, lit in
+                wideContent(ink: ink, badge: iconInk(lit))
             }
-            .foregroundStyle(tone.primary)
-            .padding(.leading, 14)
-            .padding(.trailing, colored ? 52 : 14)
         }
+    }
+
+    private func wideContent(ink: TileTone, badge badgeInk: TileTone) -> some View {
+        HStack(spacing: 12) {
+            badge(badgeInk).reportsCenter(to: $iconCenter)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
+                if let error {
+                    Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                } else if room != nil || status != nil {
+                    HStack(spacing: 0) {
+                        if let room { Text(room) }
+                        if let status { Text(room == nil ? status : " · \(status)").layoutPriority(1) }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(ink.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(ink.primary)
+        .padding(.leading, 14)
+        .padding(.trailing, colored ? 52 : 14)
+    }
+
+    /// The icon takes one ink, the fill's when its centre sits on the fill, rather than being cut at the line.
+    private func iconInk(_ lit: (CGPoint) -> Bool) -> TileTone {
+        guard let iconCenter else { return tone }
+        return lit(iconCenter) ? tone : .rest
     }
 
     /// A coloured or tunable light carries a dot of its colour, a rainbow while it has none, which opens its controls.
@@ -191,8 +206,8 @@ struct ToggleTile: View {
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
-    private var badge: some View {
-        TileBadge(symbol: TileIcons.symbol(icon), tone: tone, tint: tint)
+    private func badge(_ ink: TileTone) -> some View {
+        TileBadge(symbol: TileIcons.symbol(icon), tone: ink, tint: tint)
             .symbolVariant(on ? .fill : .none)
             .symbolEffect(.bounce, value: bounce)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
@@ -224,23 +239,52 @@ struct ToggleTile: View {
     }
 }
 
-/// A level's words drawn twice and cut at the fill line, so they read over the empty part and the fill alike.
+enum SplitLabelsSpace {
+    static let name = "splitLabels"
+}
+
+private extension View {
+    func reportsCenter(to center: Binding<CGPoint?>) -> some View {
+        onGeometryChange(for: CGPoint.self) { proxy in
+            let frame = proxy.frame(in: .named(SplitLabelsSpace.name))
+            return CGPoint(x: frame.midX, y: frame.midY)
+        } action: { center.wrappedValue = $0 }
+    }
+}
+
+/// A level's words drawn twice and cut at the fill line, so they read over the empty part and the fill alike. The content
+/// also gets whether a point in the tile sits on the fill, to ink something that should not be cut.
 struct SplitLabels<Content: View>: View {
     var fill: Double
     var reserve: CGFloat = 0
-    var top: TileTone
-    var bottom: TileTone
-    @ViewBuilder var content: (TileTone) -> Content
+    /// Fills from the leading edge instead of the bottom, as `tileSurface(across:)` does.
+    var across = false
+    var empty: TileTone
+    var filled: TileTone
+    @ViewBuilder var content: (TileTone, (CGPoint) -> Bool) -> Content
 
     var body: some View {
         GeometryReader { proxy in
-            let line = reserve + (proxy.size.height - reserve) * (1 - fill)
-            VStack(spacing: 0) {
-                content(top).frame(height: proxy.size.height).frame(height: max(0, line), alignment: .top).clipped()
-                content(bottom).frame(height: proxy.size.height).frame(height: max(0, proxy.size.height - line), alignment: .bottom).clipped()
+            let size = proxy.size
+            if across {
+                let line = size.width * fill
+                let lit = { (point: CGPoint) in point.x <= line }
+                HStack(spacing: 0) {
+                    content(filled, lit).frame(width: size.width, height: size.height).frame(width: max(0, line), alignment: .leading).clipped()
+                    content(empty, lit).frame(width: size.width, height: size.height).frame(width: max(0, size.width - line), alignment: .trailing).clipped()
+                }
+                .animation(Tiles.spring, value: fill)
+            } else {
+                let line = reserve + (size.height - reserve) * (1 - fill)
+                let lit = { (point: CGPoint) in point.y >= line }
+                VStack(spacing: 0) {
+                    content(empty, lit).frame(width: size.width, height: size.height).frame(height: max(0, line), alignment: .top).clipped()
+                    content(filled, lit).frame(width: size.width, height: size.height).frame(height: max(0, size.height - line), alignment: .bottom).clipped()
+                }
+                .animation(Tiles.spring, value: fill)
             }
-            .animation(Tiles.spring, value: fill)
         }
+        .coordinateSpace(.named(SplitLabelsSpace.name))
     }
 }
 
