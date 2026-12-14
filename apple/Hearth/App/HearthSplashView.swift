@@ -3,7 +3,6 @@ import SwiftUI
 struct HearthSplashView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @State private var markVisible = false
     @State private var glowVisible = false
     @State private var wordmarkReveal = 0.0
     let onFinish: () -> Void
@@ -24,25 +23,23 @@ struct HearthSplashView: View {
                 .blur(radius: 14)
                 .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
 
-                VStack(spacing: 18) {
-                    Image(dark ? "HearthBrandMarkLight" : "HearthBrandMark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 96, height: 96)
-                        .offset(y: markVisible ? 0 : -10)
-                        .opacity(markVisible ? 1 : 0)
-
-                    Text("Hearth")
-                        .font(.custom("NotoSerif-Regular", size: 48, relativeTo: .largeTitle).weight(.medium))
-                        .foregroundStyle(wordmarkGradient)
-                        .fixedSize()
-                        .mask(alignment: .leading) {
-                            GeometryReader { proxy in
-                                Rectangle().frame(width: proxy.size.width * wordmarkReveal)
+                Image(dark ? "HearthBrandMarkLight" : "HearthBrandMark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 96, height: 96)
+                    .overlay(alignment: .bottom) {
+                        Text("Hearth")
+                            .font(.custom("NotoSerif-Regular", size: 48, relativeTo: .largeTitle).weight(.medium))
+                            .foregroundStyle(wordmarkGradient)
+                            .fixedSize()
+                            .mask(alignment: .leading) {
+                                GeometryReader { proxy in
+                                    Rectangle().frame(width: proxy.size.width * wordmarkReveal)
+                                }
                             }
-                        }
-                }
-                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                            .alignmentGuide(.bottom) { $0[.top] - 18 }
+                    }
+                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
             }
         }
         .ignoresSafeArea()
@@ -53,14 +50,11 @@ struct HearthSplashView: View {
                 onFinish()
                 return
             }
-            withAnimation(.easeOut(duration: 0.28)) {
+            withAnimation(.easeOut(duration: 0.4)) {
                 glowVisible = true
-                markVisible = true
+                wordmarkReveal = 1
             }
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.3)) { wordmarkReveal = 1 }
-            try? await Task.sleep(for: .milliseconds(1100))
+            try? await Task.sleep(for: .milliseconds(1250))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.18)) { onFinish() }
         }
