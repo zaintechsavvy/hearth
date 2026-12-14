@@ -15,7 +15,7 @@ struct LeakTile: View {
     var body: some View {
         content
             .foregroundStyle(wet ? Color.white : .primary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: tile.size == TileSize(1, 1) ? .center : .leading)
             .background(wet ? AnyShapeStyle(LinearGradient(colors: [Self.alert.mix(with: .white, by: 0.12), Self.alert], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.clear))
             .tileSurface(.rest)
             .opacity(sensor.available ? 1 : 0.55)
