@@ -24,6 +24,7 @@ struct CameraPicture: View {
             if let camera = feed.homeKit, camera.sample == nil {
                 ZStack {
                     HomeKitPicture(feed: feed, source: camera.snapshot, current: feed.status != .live, fill: fill)
+                        .opacity(feed.frozen ? 0 : 1)
                     HomeKitPicture(feed: feed, source: shown ? camera.stream : nil, current: feed.status == .live, fill: fill)
                         .opacity(feed.status == .live ? 1 : 0)
                         .accessibilityLabel("Live view from \(feed.source.name)")
