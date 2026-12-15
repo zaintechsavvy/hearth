@@ -54,6 +54,7 @@ final class CameraFeed {
     private(set) var pictureInPicture = false
     /// Bumped to start over, which the view running `run()` keys its task on.
     private(set) var attempt = 0
+    private(set) var retrieving = false
     /// Set when Picture in Picture asks for the full screen view back.
     var restore = false
     var listening = false {
@@ -163,9 +164,9 @@ final class CameraFeed {
         attempt += 1
     }
 
-    /// A camera taking a still when the screen wakes takes a fresh one.
+    /// A camera on stills takes a fresh one whenever the screen wakes, whatever its interval.
     func refresh() {
-        guard stills == .onWake, !watching, status != .connecting else { return }
+        guard stills != nil, !watching else { return }
         frozen = false
         attempt += 1
     }
@@ -200,7 +201,10 @@ final class CameraFeed {
         var failures = 0
         while !Task.isCancelled, Date() < until {
             await Self.untilAwake()
-            if await loadStill(client) {
+            retrieving = true
+            let loaded = await loadStill(client)
+            retrieving = false
+            if loaded {
                 failures = 0
                 status = .picture
                 if once { return }
@@ -229,9 +233,14 @@ final class CameraFeed {
         }
         if let stills, !watching {
             var failures = 0
+            var quick = 0
             while !Task.isCancelled {
                 await Self.untilAwake()
-                if await camera.takeSnapshot() {
+                retrieving = true
+                let took = await camera.takeSnapshot()
+                retrieving = false
+                if took {
+                    quick = 0
                     frozen = false
                     failures = 0
                     status = .picture
@@ -243,6 +252,12 @@ final class CameraFeed {
                         return
                     }
                 }
+                if !took, quick < 3 {
+                    quick += 1
+                    try? await Task.sleep(for: .seconds(2))
+                    continue
+                }
+                quick = 0
                 if case .every(let every) = stills { try? await Task.sleep(for: .seconds(every)) } else { try? await Task.sleep(for: Self.pictureEvery) }
             }
             return

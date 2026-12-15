@@ -29,7 +29,7 @@ private struct CameraTileFeed: View {
 
     var body: some View {
         CameraTileContent(tile: tile, feed: CameraFeed(source: source, backend: store.backend, stills: stills))
-            .id(source)
+            .id("\(String(describing: source))|\(String(describing: stills))")
     }
 
     private var stills: CameraFeed.Stills? {
