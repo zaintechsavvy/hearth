@@ -1,7 +1,7 @@
 import Foundation
 
 /// How this screen behaves as a wall tablet, kept on the device under the web's `hearth-wall` key and shape, since each
-/// tablet hangs somewhere different. `wakeOnApproach` is the app's own.
+/// tablet hangs somewhere different. `wakeOnApproach` and `dimAtNight` are the app's own.
 struct WallSettings: Codable, Hashable, Sendable {
     enum KeepAwake: String, Codable, CaseIterable, Sendable { case always, inUse = "in-use", never }
     enum Face: String, Codable, CaseIterable, Sendable { case digital, analog, luxury, words, daylight }
@@ -13,6 +13,7 @@ struct WallSettings: Codable, Hashable, Sendable {
 
     var enabled = false
     var idleMinutes: Double = 5
+    var dimAtNight = true
     var dimFrom = "22:30"
     var dimTo = "07:00"
     var dimLevel = 0.55
@@ -65,8 +66,9 @@ struct WallSettings: Codable, Hashable, Sendable {
         var title: String { self == .dark ? "Dark screen" : rawValue.capitalized }
     }
 
-    /// Whether `date` falls in the night window, which may run past midnight.
+    /// Whether `date` falls in the night window, which may run past midnight. There is none while night dimming is off.
     func isNight(_ date: Date) -> Bool {
+        guard dimAtNight else { return false }
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         let now = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
         let from = Self.minutes(dimFrom), to = Self.minutes(dimTo)
@@ -101,6 +103,7 @@ extension WallSettings {
         let d = WallSettings()
         enabled = value(.enabled, d.enabled)
         idleMinutes = value(.idleMinutes, d.idleMinutes)
+        dimAtNight = value(.dimAtNight, d.dimAtNight)
         dimFrom = value(.dimFrom, d.dimFrom)
         dimTo = value(.dimTo, d.dimTo)
         dimLevel = value(.dimLevel, d.dimLevel)

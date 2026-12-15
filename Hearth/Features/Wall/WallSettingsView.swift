@@ -57,7 +57,7 @@ struct WallSettingsView: View {
                         row(.photos, "Photos", "Every \(Int(value.frameSeconds)) s")
                         if open == .photos { photos(settings) }
                     }
-                    row(.night, "At night", "\(Self.time(value.dimFrom)) to \(Self.time(value.dimTo))")
+                    row(.night, "At night", value.dimAtNight ? "\(Self.time(value.dimFrom)) to \(Self.time(value.dimTo))" : "Off")
                     if open == .night { night(settings) }
                     row(.waking, "Waking", value.keepAwake == .always ? "Always on" : value.keepAwake == .inUse ? "While in use" : "Auto-Lock")
                     if open == .waking { waking(settings) }
@@ -94,7 +94,7 @@ struct WallSettingsView: View {
     @ViewBuilder private func clock(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
         let hands = value.clockFace == .analog || value.clockFace == .luxury
-        StackedRow(title: "Face", meta: value.restOn == .photos ? "Shown at night, instead of photos." : nil) {
+        StackedRow(title: "Face", meta: value.restOn == .photos && value.dimAtNight ? "Shown at night, instead of photos." : nil) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: sizeClass == .regular ? 3 : 2), spacing: 16) {
                 ForEach(WallSettings.Face.allCases, id: \.self) { face in
                     let chosen = value.clockFace == face
@@ -132,23 +132,28 @@ struct WallSettingsView: View {
             SettingsSlider(title: "Each photo", value: "\(Int(value.frameSeconds)) s", amount: settings.frameSeconds, range: 10...120, step: 5)
             Text("Clock over photos").font(.subheadline.weight(.medium))
             SegmentedChoice(options: [(WallSettings.FrameClock.corner, "Lower left"), (.center, "Centre")], selection: settings.frameClock)
-            SettingsToggle(title: "Photos at night too", isOn: settings.frameAtNight)
+            if value.dimAtNight { SettingsToggle(title: "Photos at night too", isOn: settings.frameAtNight) }
         }
     }
 
     private func night(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
-        return StackedRow(title: "Night", meta: value.nightRed ? "The dashboard dims and the clock turns a dim red, to light the room as little as possible." : "The dashboard and the clock dim.") {
-            HStack(spacing: 40) {
-                time("From", settings.dimFrom)
-                time("Until", settings.dimTo)
+        let meta = !value.dimAtNight ? "The dashboard and the clock stay as they are by day, all night."
+            : value.nightRed ? "The dashboard dims and the clock turns a dim red, to light the room as little as possible." : "The dashboard and the clock dim."
+        return StackedRow(title: "Night", meta: meta) {
+            SettingsToggle(title: "Dim at night", isOn: settings.dimAtNight.animation(.calm))
+            if value.dimAtNight {
+                HStack(spacing: 40) {
+                    time("From", settings.dimFrom)
+                    time("Until", settings.dimTo)
+                }
+                FacePreview(settings: value.showing(value.clockFace), night: true)
+                SettingsToggle(title: "Red at night", isOn: settings.nightRed.animation(WallMotion.night))
+                if value.nightRed {
+                    SettingsSlider(title: "Red brightness", value: "\(Int((value.redBrightness * 100).rounded()))%", amount: settings.redBrightness, range: 0.05...0.6, step: 0.05)
+                }
+                SettingsSlider(title: "Dim the dashboard", value: "\(Int((value.dimLevel * 100).rounded()))%", amount: settings.dimLevel, range: 0...0.85, step: 0.05)
             }
-            FacePreview(settings: value.showing(value.clockFace), night: true)
-            SettingsToggle(title: "Red at night", isOn: settings.nightRed.animation(WallMotion.night))
-            if value.nightRed {
-                SettingsSlider(title: "Red brightness", value: "\(Int((value.redBrightness * 100).rounded()))%", amount: settings.redBrightness, range: 0.05...0.6, step: 0.05)
-            }
-            SettingsSlider(title: "Dim the dashboard", value: "\(Int((value.dimLevel * 100).rounded()))%", amount: settings.dimLevel, range: 0...0.85, step: 0.05)
         }
     }
 
