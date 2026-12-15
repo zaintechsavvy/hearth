@@ -113,6 +113,7 @@ export function Landing() {
         <nav className={styles.headerNav} aria-label="Site">
           <Link href="/how-it-works" className={styles.textLink}>How it works</Link>
           <Link href="/install" className={styles.textLink}>Install</Link>
+          <Link href="/integrations" className={styles.textLink}>Integrations</Link>
           <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">GitHub</a>
           <Link href="/sign-in" className={styles.textLink}>Sign in</Link>
         </nav>
@@ -240,7 +241,7 @@ docker compose up -d`}
 
       <footer className={styles.footer}>
         <Logo />
-        <span>MIT license · <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">Source on GitHub</a> · <Link href="/privacy" className={styles.textLink}>Privacy</Link> · <a href="/support" className={styles.textLink}>Support</a></span>
+        <span>MIT license · <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">Source on GitHub</a> · <Link href="/integrations" className={styles.textLink}>Integrations</Link> · <Link href="/privacy" className={styles.textLink}>Privacy</Link> · <a href="/support" className={styles.textLink}>Support</a></span>
       </footer>
     </div>
   );
