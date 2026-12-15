@@ -199,6 +199,7 @@ final class CameraFeed {
     private func pictures(_ client: APIClient, every: Duration, until: Date, once: Bool = false) async {
         var failures = 0
         while !Task.isCancelled, Date() < until {
+            await Self.untilAwake()
             if await loadStill(client) {
                 failures = 0
                 status = .picture
@@ -214,6 +215,12 @@ final class CameraFeed {
         }
     }
 
+    private static func untilAwake() async {
+        while !Task.isCancelled, resting || UIApplication.shared.applicationState != .active {
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
     private func runHomeKit(_ camera: HomeKitCamera) async {
         if let sample = camera.sample {
             if still == nil { still = await Self.sample(sample) }
@@ -223,6 +230,7 @@ final class CameraFeed {
         if let stills, !watching {
             var failures = 0
             while !Task.isCancelled {
+                await Self.untilAwake()
                 if await camera.takeSnapshot() {
                     frozen = false
                     failures = 0
