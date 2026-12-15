@@ -32,6 +32,7 @@ struct RestScreen: View {
                             .animation(.easeInOut(duration: 6), value: Int(minute))
                     }
                 }
+                .compositingGroup()
                 .opacity(photos && !frameEmpty ? 1 : settings.restBrightness(night: night))
                 Text("Touch to wake")
                     .font(.caption)

@@ -407,6 +407,7 @@ struct FacePreview: View {
                 Color.black.opacity(night ? 1 : 0)
                 if !settings.darkRest {
                     RestFace(settings: settings, night: night, sun: store.snapshot?.sun, size: screen)
+                        .compositingGroup()
                         .opacity(settings.restBrightness(night: night))
                 }
             }
