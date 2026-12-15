@@ -118,6 +118,7 @@ struct HomeView: View {
                 }
             }
             .scrollDisabled(lock.locked)
+            .onScrollPhaseChange { _, phase in lock.scrolling = phase.isScrolling }
             .modifier(ScrollPositioned(scroll: scroll))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scroll.y = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
