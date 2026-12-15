@@ -18,8 +18,8 @@ struct AnalogFace: View {
         let red = night && settings.nightRed
         let (fill, lightFill) = WallPalette.pick(WallPalette.face, settings)
         let face = night ? OKLCH(0.09, 0.004, 260).color : fill
-        let ink = red ? OKLCH(0.40, 0.12, 25).color : night ? OKLCH(0.62, 0.01, 260, 0.7).color : lightFill ? OKLCH(0.18, 0.04, 255).color : OKLCH(0.95, 0.01, 255).color
-        let hand = red ? OKLCH(0.58, 0.15, 25).color : night ? OKLCH(0.80, 0, 0, 0.8).color : settings.handColor.map(Color.init(hex:)) ?? OKLCH(0.99, 0, 0).color
+        let ink = red ? OKLCH(0.40, 0.12, 25).color : night ? OKLCH(0.46, 0.008, 260).color : lightFill ? OKLCH(0.18, 0.04, 255).color : OKLCH(0.95, 0.01, 255).color
+        let hand = red ? OKLCH(0.58, 0.15, 25).color : night ? OKLCH(0.66, 0, 0).color : settings.handColor.map(Color.init(hex:)) ?? OKLCH(0.99, 0, 0).color
         let seconds = settings.secondHand
 
         GeometryReader { proxy in
