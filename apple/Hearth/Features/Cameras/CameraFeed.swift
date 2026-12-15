@@ -54,6 +54,7 @@ final class CameraFeed {
     private(set) var pictureInPicture = false
     /// Bumped to start over, which the view running `run()` keys its task on.
     private(set) var attempt = 0
+    private(set) var retrieving = false
     /// Set when Picture in Picture asks for the full screen view back.
     var restore = false
     var listening = false {
@@ -200,7 +201,10 @@ final class CameraFeed {
         var failures = 0
         while !Task.isCancelled, Date() < until {
             await Self.untilAwake()
-            if await loadStill(client) {
+            retrieving = true
+            let loaded = await loadStill(client)
+            retrieving = false
+            if loaded {
                 failures = 0
                 status = .picture
                 if once { return }
@@ -232,7 +236,9 @@ final class CameraFeed {
             var quick = 0
             while !Task.isCancelled {
                 await Self.untilAwake()
+                retrieving = true
                 let took = await camera.takeSnapshot()
+                retrieving = false
                 if took {
                     quick = 0
                     frozen = false
