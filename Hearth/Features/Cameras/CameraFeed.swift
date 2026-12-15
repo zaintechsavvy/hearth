@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import CoreImage
 import HomeKit
 import Observation
 import Photos
@@ -33,6 +34,7 @@ final class CameraFeed {
     private static let retryLive: TimeInterval = 120
     private static let pictureFailures = 3
     private static let watchFor: Duration = .seconds(120)
+    private static let frameContext = CIContext()
 
     /// Set while the wall rests: live video pauses and Apple Home streams stop until it wakes.
     static var resting = false {
@@ -47,6 +49,8 @@ final class CameraFeed {
     private(set) var still: UIImage?
     private(set) var player: AVPlayer?
     private(set) var watching = false
+    /// Set while `still` is the last live frame from stopping, kept until the next scheduled still replaces it.
+    private(set) var frozen = false
     private(set) var pictureInPicture = false
     /// Bumped to start over, which the view running `run()` keys its task on.
     private(set) var attempt = 0
@@ -64,6 +68,7 @@ final class CameraFeed {
     @ObservationIgnored private var pip: AVPictureInPictureController?
     @ObservationIgnored private var pipDelegate: PictureInPictureDelegate?
     @ObservationIgnored private var watchTimer: Task<Void, Never>?
+    @ObservationIgnored private var frames: AVPlayerItemVideoOutput?
     /// The camera view showing what the feed shows now, which saving draws, as HomeKit hands out no image data.
     @ObservationIgnored weak var homeKitView: HMCameraView?
 
@@ -103,8 +108,11 @@ final class CameraFeed {
         guard case .server(let client) = backend else { return }
         if let stills, !watching {
             switch stills {
-            case .onWake: await pictures(client, every: Self.pictureEvery, until: .distantFuture, once: true)
-            case .every(let every): await pictures(client, every: .seconds(every), until: .distantFuture)
+            case .onWake:
+                if !frozen { await pictures(client, every: Self.pictureEvery, until: .distantFuture, once: true) }
+            case .every(let every):
+                if frozen { try? await Task.sleep(for: .seconds(every)) }
+                await pictures(client, every: .seconds(every), until: .distantFuture)
             }
             return
         }
@@ -158,6 +166,7 @@ final class CameraFeed {
     /// A camera taking a still when the screen wakes takes a fresh one.
     func refresh() {
         guard stills == .onWake, !watching, status != .connecting else { return }
+        frozen = false
         attempt += 1
     }
 
@@ -174,11 +183,15 @@ final class CameraFeed {
         }
     }
 
-    /// A camera on stills playing live goes back to its stills, unless it is in Picture in Picture.
+    /// A camera on stills playing live goes back to its stills, holding the last live frame, unless it is in Picture in Picture.
     func settle() {
         guard watching, !pictureInPicture else { return }
         watchTimer?.cancel()
         watching = false
+        if status == .live, let frame = liveFrame() {
+            still = frame
+            frozen = true
+        }
         status = still != nil || homeKit?.snapshot != nil ? .picture : .connecting
         attempt += 1
     }
@@ -211,6 +224,7 @@ final class CameraFeed {
             var failures = 0
             while !Task.isCancelled {
                 if await camera.takeSnapshot() {
+                    frozen = false
                     failures = 0
                     status = .picture
                     if stills == .onWake { return }
@@ -242,6 +256,7 @@ final class CameraFeed {
         guard let path = source.snapshotPath, let data = try? await client.download(path),
               let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value else { return false }
         still = image
+        frozen = false
         return true
     }
 
@@ -253,6 +268,11 @@ final class CameraFeed {
         let player = AVPlayer(playerItem: item)
         player.isMuted = !listening
         player.preventsDisplaySleepDuringVideoPlayback = false
+        if stills != nil {
+            let frames = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            item.add(frames)
+            self.frames = frames
+        }
         self.player = player
         DisplayHolds.track(player)
         player.play()
@@ -293,7 +313,18 @@ final class CameraFeed {
         pip = nil
         player?.pause()
         player = nil
+        frames = nil
         Self.deactivateAudio()
+    }
+
+    private func liveFrame() -> UIImage? {
+        if homeKit != nil {
+            guard let view = homeKitView, view.cameraSource is HMCameraStream else { return nil }
+            return Self.image(view)
+        }
+        guard let frames, let buffer = frames.copyPixelBuffer(forItemTime: frames.itemTime(forHostTime: CACurrentMediaTime()), itemTimeForDisplay: nil) else { return nil }
+        let image = CIImage(cvPixelBuffer: buffer)
+        return Self.frameContext.createCGImage(image, from: image.extent).map { UIImage(cgImage: $0) }
     }
 
     // MARK: Saving
@@ -302,7 +333,7 @@ final class CameraFeed {
     func saveSnapshot() async throws {
         let data: Data
         if homeKit != nil, !isDemo {
-            guard let view = homeKitView, view.cameraSource != nil, let jpeg = Self.render(view) else { throw Failure(errorDescription: "There is no picture to save.") }
+            guard let view = homeKitView, view.cameraSource != nil, let jpeg = Self.image(view)?.jpegData(compressionQuality: 0.92) else { throw Failure(errorDescription: "There is no picture to save.") }
             data = jpeg
         } else if case .server(let client) = backend, !isDemo, let path = source.snapshotPath {
             data = try await client.download(path)
@@ -317,11 +348,12 @@ final class CameraFeed {
         }
     }
 
-    private static func render(_ view: UIView) -> Data? {
+    private static func image(_ view: UIView) -> UIImage? {
+        guard !view.bounds.isEmpty else { return nil }
         let format = UIGraphicsImageRendererFormat(for: view.traitCollection)
         return UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
-        }.jpegData(compressionQuality: 0.92)
+        }
     }
 
     // MARK: Picture in Picture
