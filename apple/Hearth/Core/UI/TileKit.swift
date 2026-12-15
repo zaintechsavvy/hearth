@@ -110,13 +110,15 @@ struct Frost<S: Shape>: View {
 }
 
 /// Set while a finger drags a level or a tile, so the dashboard holds still under it. `dimming` marks a level drag and
-/// `holding` a press and hold to open the home, which the dashboard's hold to edit then leaves alone.
+/// `holding` a press and hold to open the home, which the dashboard's hold to edit then leaves alone. `scrolling` is set
+/// while the dashboard moves, which camera tiles wait out before starting live video.
 @MainActor
 @Observable
 final class ScrollLock {
     var locked = false
     var dimming = false
     var holding = false
+    var scrolling = false
 }
 
 /// A closure in the environment that compares equal to any other, so setting it never re-renders the views that read it.

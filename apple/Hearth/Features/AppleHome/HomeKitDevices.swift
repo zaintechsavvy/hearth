@@ -123,11 +123,12 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         }
     }
 
-    /// Rebuilds once for a burst of reads and changes.
+    /// Rebuilds once for a burst of reads and changes, such as every tile reading its device at launch.
     private func soon() {
         guard !rebuilding else { return }
         rebuilding = true
         Task {
+            try? await Task.sleep(for: .milliseconds(200))
             rebuilding = false
             rebuild()
         }

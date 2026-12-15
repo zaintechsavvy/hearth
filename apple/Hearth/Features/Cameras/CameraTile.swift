@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A camera on the dashboard: live or the latest still, with only its name and state on it. It starts streaming the first
-/// time it comes on screen and stays live while Home is showing in the foreground and a wall tablet is awake, showing a
-/// fresh still while live comes back, and a camera kept on stills keeps to its stills until tapped. One taking a still
+/// time it rests on screen with the dashboard still, and stays live while Home is showing in the foreground and a wall
+/// tablet is awake, showing a fresh still while live comes back, and a camera kept on stills keeps to its stills until tapped. One taking a still
 /// when the screen wakes takes it as Home appears, the app comes back to the front and a wall tablet wakes from resting.
 /// A tap plays a camera on stills live in the tile for two minutes, until its stop button or until it scrolls away, and
 /// opens any other camera full screen; its sheet, with saving a snapshot and full screen, opens on a long press.
@@ -43,10 +43,12 @@ private struct CameraTileContent: View {
     @State var feed: CameraFeed
     @State private var fullScreen = false
     @State private var started = false
+    @State private var visible = false
     @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
     @Environment(\.openTile) private var open
     @Environment(WallController.self) private var wall: WallController?
+    @Environment(\.scrollLock) private var scroll
 
     var body: some View {
         CameraPicture(feed: feed)
@@ -70,7 +72,13 @@ private struct CameraTileContent: View {
                 }
             }
             .onScrollVisibilityChange(threshold: 0.2) { shown in
-                if shown { started = true } else if !fullScreen { feed.settle() }
+                visible = shown
+                if !shown, !fullScreen { feed.settle() }
+            }
+            .task(id: !started && visible && scroll?.scrolling != true) {
+                guard !started, visible, scroll?.scrolling != true else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                if !Task.isCancelled { started = true }
             }
             .task(id: "\(feed.attempt)|\(running)") {
                 if running { await feed.run() }

@@ -283,6 +283,7 @@ struct PlayerView: View {
         switch panel {
         case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, zooms: beside, onClose: close)
         case .queue: UpNextView(player: player, onClose: close)
+                .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
         case .speakers:
             NavigationStack {
                 ScrollView { SpeakerPicker(player: player).padding(.horizontal, 20).padding(.vertical, 12) }
@@ -291,6 +292,7 @@ struct PlayerView: View {
                     .toolbar { ToolbarItem(placement: .topBarLeading) { Button(role: .close, action: close) } }
                     .containerBackground(.clear, for: .navigation)
             }
+            .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
         }
     }
 
