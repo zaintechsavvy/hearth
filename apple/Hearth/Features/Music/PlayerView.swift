@@ -106,7 +106,7 @@ struct PlayerView: View {
                 .id(panel)
                 .transition(UIAccessibility.isReduceMotionEnabled ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))))
         }
-        .background(.thinMaterial, in: shape)
+        .background { panelBackground }
         .clipShape(shape)
         .overlay { shape.strokeBorder(Color.primary.opacity(0.08)) }
         .shadow(color: .black.opacity(0.12), radius: 24, y: 10)
@@ -283,7 +283,6 @@ struct PlayerView: View {
         switch panel {
         case .library: LibraryView(player: player, onSpeakers: beside ? { withAnimation(Motion.reduced(Motion.drawer)) { self.panel = .speakers } } : nil, zooms: beside, onClose: close)
         case .queue: UpNextView(player: player, onClose: close)
-                .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
         case .speakers:
             NavigationStack {
                 ScrollView { SpeakerPicker(player: player).padding(.horizontal, 20).padding(.vertical, 12) }
@@ -292,7 +291,6 @@ struct PlayerView: View {
                     .toolbar { ToolbarItem(placement: .topBarLeading) { Button(role: .close, action: close) } }
                     .containerBackground(.clear, for: .navigation)
             }
-            .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
         }
     }
 
@@ -302,6 +300,7 @@ struct PlayerView: View {
             .environment(music)
             .presentationDetents([.medium, .large], selection: $detent)
             .presentationDragIndicator(.visible)
+            .presentationBackground { panelBackground }
     }
 
     // MARK: Backdrop
@@ -324,6 +323,14 @@ struct PlayerView: View {
             }
             .clipped()
             .ignoresSafeArea()
+    }
+
+    /// Library, Up next, and the speakers sit on the same frosted backdrop in a sheet and beside the player, so the cover's
+    /// colour shows through every panel alike.
+    private var panelBackground: some View {
+        backdrop
+            .overlay { Rectangle().fill(.regularMaterial).ignoresSafeArea() }
+            .overlay { (scheme == .dark ? Color.black : .white).opacity(0.3).ignoresSafeArea() }
     }
 }
 
