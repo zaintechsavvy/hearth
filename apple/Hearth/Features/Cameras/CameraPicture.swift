@@ -170,16 +170,54 @@ private struct HomeKitCameraView: UIViewRepresentable {
     let source: HMCameraSource?
     let current: Bool
 
-    func makeUIView(context: Context) -> HMCameraView {
-        let view = HMCameraView()
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        DisplayHolds.track(view)
-        return view
+    func makeUIView(context: Context) -> HomeKitCameraHost {
+        let host = HomeKitCameraHost()
+        DisplayHolds.track(host.camera)
+        return host
     }
 
-    func updateUIView(_ view: HMCameraView, context: Context) {
-        if view.cameraSource !== source { view.cameraSource = source }
-        if current { feed.homeKitView = view }
+    func updateUIView(_ host: HomeKitCameraHost, context: Context) {
+        host.source = source
+        if current { feed.homeKitView = host.camera }
+    }
+}
+
+/// Holds an `HMCameraView` and hands it its source only once it has a size, handing a snapshot over again whenever the
+/// size changes, as `HMCameraView` lays a snapshot out at its native size in the corner when given it before layout.
+private final class HomeKitCameraHost: UIView {
+    let camera = HMCameraView()
+    private var laidOut: CGSize = .zero
+
+    var source: HMCameraSource? {
+        didSet { if source !== oldValue { show() } }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        camera.isUserInteractionEnabled = false
+        camera.backgroundColor = .clear
+        addSubview(camera)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        camera.frame = bounds
+        if bounds.size != laidOut { show() }
+    }
+
+    private func show() {
+        guard source != nil else { return camera.cameraSource = nil }
+        guard !bounds.isEmpty else { return }
+        let resized = bounds.size != laidOut
+        laidOut = bounds.size
+        guard camera.cameraSource !== source || (resized && source is HMCameraSnapshot) else { return }
+        camera.cameraSource = nil
+        camera.cameraSource = source
+        camera.setNeedsLayout()
+        camera.layoutIfNeeded()
     }
 }
