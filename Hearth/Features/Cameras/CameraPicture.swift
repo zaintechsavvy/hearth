@@ -148,28 +148,12 @@ private struct CameraVideo: UIViewRepresentable {
     }
 }
 
-/// HomeKit's own view of a camera's snapshot or stream, kept to the source's aspect ratio as `HMCameraView` stretches to its bounds.
-private struct HomeKitPicture: View {
+/// HomeKit's own view of a camera's snapshot or stream.
+private struct HomeKitPicture: UIViewRepresentable {
     let feed: CameraFeed
     let source: HMCameraSource?
     let current: Bool
     let fill: Bool
-
-    private var ratio: CGFloat {
-        guard let ratio = source?.aspectRatio, ratio > 0 else { return 16 / 9 }
-        return ratio
-    }
-
-    var body: some View {
-        HomeKitCameraView(feed: feed, source: source, current: current)
-            .aspectRatio(ratio, contentMode: fill ? .fill : .fit)
-    }
-}
-
-private struct HomeKitCameraView: UIViewRepresentable {
-    let feed: CameraFeed
-    let source: HMCameraSource?
-    let current: Bool
 
     func makeUIView(context: Context) -> HomeKitCameraHost {
         let host = HomeKitCameraHost()
@@ -178,27 +162,39 @@ private struct HomeKitCameraView: UIViewRepresentable {
     }
 
     func updateUIView(_ host: HomeKitCameraHost, context: Context) {
+        host.fill = fill
         host.source = source
         if current { feed.homeKitView = host.camera }
     }
 }
 
-/// Holds an `HMCameraView` and hands it its source only once it has a size, handing a snapshot over again whenever the
-/// size changes, as `HMCameraView` lays a snapshot out at its native size in the corner when given it before layout.
+/// Clips an `HMCameraView` it frames itself, centred at the source's aspect ratio, and hands it a snapshot only once it
+/// has a size, again on the next turn and whenever the size changes, as `HMCameraView` otherwise lays a snapshot out at its
+/// native size in the top-left corner.
 private final class HomeKitCameraHost: UIView {
     let camera = HMCameraView()
     private var laidOut: CGSize = .zero
 
+    var fill = true {
+        didSet { if fill != oldValue { setNeedsLayout() } }
+    }
+
     var source: HMCameraSource? {
-        didSet { if source !== oldValue { show() } }
+        didSet {
+            guard source !== oldValue else { return }
+            setNeedsLayout()
+            show()
+        }
     }
 
     init() {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         backgroundColor = .clear
+        clipsToBounds = true
         camera.isUserInteractionEnabled = false
         camera.backgroundColor = .clear
+        camera.contentMode = .scaleAspectFill
         addSubview(camera)
     }
 
@@ -206,19 +202,59 @@ private final class HomeKitCameraHost: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        camera.frame = bounds
+        place()
         if bounds.size != laidOut { show() }
     }
 
+    private var cameraFrame: CGRect {
+        let ratio = source.map { CGFloat($0.aspectRatio) }.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 16 / 9
+        let fillsWidth = (bounds.width / bounds.height > ratio) == fill
+        let size = fillsWidth
+            ? CGSize(width: bounds.width, height: bounds.width / ratio)
+            : CGSize(width: bounds.height * ratio, height: bounds.height)
+        return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
+    private func place() {
+        guard !bounds.isEmpty else { return }
+        let frame = cameraFrame
+        if camera.frame != frame { camera.frame = frame }
+        guard camera.cameraSource is HMCameraSnapshot else { return }
+        camera.layoutIfNeeded()
+        for view in camera.subviews where view.frame != camera.bounds {
+            view.frame = camera.bounds
+        }
+        fillContents(of: camera)
+    }
+
+    private func fillContents(of view: UIView) {
+        view.contentMode = .scaleAspectFill
+        view.layer.sublayers?.forEach { if $0.contents != nil { $0.contentsGravity = .resizeAspectFill } }
+        view.subviews.forEach(fillContents)
+    }
+
     private func show() {
-        guard source != nil else { return camera.cameraSource = nil }
+        guard let source else { return camera.cameraSource = nil }
         guard !bounds.isEmpty else { return }
         let resized = bounds.size != laidOut
         laidOut = bounds.size
-        guard camera.cameraSource !== source || (resized && source is HMCameraSnapshot) else { return }
+        let snapshot = source is HMCameraSnapshot
+        guard camera.cameraSource !== source || (resized && snapshot) else { return }
+        assign(source)
+        guard snapshot else { return }
+        let shown = ObjectIdentifier(source)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let source = self.source, ObjectIdentifier(source) == shown, self.camera.cameraSource === source else { return }
+            self.assign(source)
+        }
+    }
+
+    private func assign(_ source: HMCameraSource) {
+        place()
         camera.cameraSource = nil
         camera.cameraSource = source
         camera.setNeedsLayout()
         camera.layoutIfNeeded()
+        place()
     }
 }
