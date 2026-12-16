@@ -5,6 +5,7 @@ struct ServerStep: View {
     let back: () -> Void
     let next: (URL) -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
     @State private var address = ""
     @State private var busy = false
     @State private var error: String?
@@ -18,7 +19,8 @@ struct ServerStep: View {
             title: "Your Hearth",
             subtitle: "The server that runs your home.",
             back: back,
-            primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check)
+            primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check),
+            secondary: OnboardingAction(title: "What's my Hearth address?", id: "serverHelp") { openURL(Self.help) }
         ) {
             VStack(spacing: Space.xs) {
                 OnboardingGroup {
@@ -39,6 +41,9 @@ struct ServerStep: View {
         }
         .onAppear { if address.isEmpty { address = app.server } }
     }
+
+    /// The Install guide's section on which address to enter for each way of running Hearth.
+    private static let help = URL(string: "https://hearth-kappa-six.vercel.app/install#address")!
 
     private func check() {
         guard let url, !busy else { return }

@@ -110,12 +110,16 @@ private struct PasswordRules: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Self.checks(password), id: \.0) { rule, met in
-                Label(rule, systemImage: met ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(met ? Color.primary : .secondary)
-                    .contentTransition(.symbolEffect(.replace))
+                Label {
+                    Text(rule).foregroundStyle(.primary.opacity(met ? 1 : 0.85))
+                } icon: {
+                    Image(systemName: met ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(met ? Color.green : .primary.opacity(0.85))
+                        .contentTransition(.symbolEffect(.replace))
+                }
             }
         }
-        .font(.footnote)
+        .font(.subheadline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.m)
         .animation(.smooth(duration: 0.2), value: password)
