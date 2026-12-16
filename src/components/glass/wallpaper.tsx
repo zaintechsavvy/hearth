@@ -23,14 +23,15 @@ const MeshBackdrop = dynamic(() => import("./mesh-backdrop"), { ssr: false });
  * the shader loads or with reduced motion turned on. Photos are the person's uploads or a built-in photo preset, and
  * both mark `<html>` with `data-photo`. The preset comes from `data-wallpaper` on `<html>`.
  */
-export function Wallpaper({ plain = false }: { plain?: boolean }) {
+export function Wallpaper({ plain = false, preset }: { plain?: boolean; preset?: WallpaperName }) {
   const [stored] = useHtmlPreference<WallpaperName>(WALLPAPER_KEY, "wallpaper", DEFAULT_WALLPAPER);
   const [gradient] = useStoredJson<CustomGradient>(GRADIENT_KEY, DEFAULT_GRADIENT);
   const [storedPhoto] = useStoredJson<PhotoBackground | null>(PHOTO_KEY, null);
   // Signed-out pages, the landing and sign-in, wear the default backdrop: a photo of someone's own cannot load there.
   const theme = useResolvedTheme();
-  const wallpaper = plain ? PLAIN_WALLPAPER : shownWallpaper(stored, theme);
-  const photo = useMemo(() => shownPhoto(wallpaper, plain ? null : storedPhoto, theme), [wallpaper, plain, storedPhoto, theme]);
+  const wallpaper = preset ?? (plain ? PLAIN_WALLPAPER : shownWallpaper(stored, theme));
+  const own = !plain && !preset;
+  const photo = useMemo(() => shownPhoto(wallpaper, own ? storedPhoto : null, theme), [wallpaper, own, storedPhoto, theme]);
   const still = usePrefersReducedMotion();
   usePhotoInk(photo, theme);
   useEffect(() => {

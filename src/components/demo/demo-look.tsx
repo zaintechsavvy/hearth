@@ -4,7 +4,7 @@ import { useLayoutEffect } from "react";
 
 const DEMO_TILE_OPACITY = "0.15";
 
-/** Dresses the demo dark with 15% frosted tiles whatever the visitor has saved, and puts their look back on the way out. */
+/** Dresses the demo dark with 15% frosted tiles over the blurred Lake whatever the visitor has saved, and puts their look back on the way out. */
 export function DemoLook() {
   useLayoutEffect(() => {
     const root = document.documentElement;

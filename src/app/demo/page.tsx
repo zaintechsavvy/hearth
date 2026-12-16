@@ -15,7 +15,7 @@ export default function DemoPage() {
   return (
     <>
       <DemoLook />
-      <Wallpaper plain />
+      <Wallpaper preset="lake" />
       <DemoHomeProvider>
         <header className={styles.header}>
           <Link href="/" className={styles.brand} aria-label="Hearth"><Logo /></Link>
