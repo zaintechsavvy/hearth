@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { Glass, glassClass } from "@/components/glass/glass";
-import { addDemoHome, deleteScene, saveLayout, updateDevice } from "@/lib/actions";
+import { addDemoHome } from "@/lib/actions";
 import { usePhone } from "@/components/shell/use-phone";
 import { useStoredJson } from "@/components/shell/use-stored-json";
 import { useTick } from "./household/use-tick";
@@ -41,6 +41,7 @@ import { SnapshotCamera } from "./camera-snapshots";
 import { CameraSheet } from "./camera-sheet";
 import { hasControls, LightControls } from "./light-controls";
 import { HistorySheet } from "./history-sheet";
+import { demoCameraStill, useDemoHome, useHomeActions } from "./home-source";
 import { SceneEditor } from "./scene-editor";
 import { Thermostat, formatTemperature } from "./thermostat";
 import { TemplateGrid, TemplatePicker, UndoBar, type TemplateChoice } from "./template-picker";
@@ -123,7 +124,7 @@ type Linked =
 /** The wall tablet is shared by the household, so it drops the name and keeps only the greeting. */
 function Greeting({ hour, name }: { hour: number | null; name: string }) {
   const words = hour === null ? "Welcome home" : hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  return <>{words}<span data-wall-hide>, {name.split(" ")[0]}</span></>;
+  return <>{words}{name && <span data-wall-hide>, {name.split(" ")[0]}</span>}</>;
 }
 
 /** Ends editing like Done on a tap on an empty part of the page. The tap must start there too, so closing a sheet over the page does not count. */
@@ -169,6 +170,8 @@ function summarize(devices: Device[]) {
 
 export function DashboardView({ userName, canEdit = true }: { userName: string; canEdit?: boolean }) {
   const { home, error, isLoading, live, refresh, send, runScene } = useHome();
+  const { saveLayout, updateDevice, deleteScene } = useHomeActions();
+  const demo = useDemoHome() !== null;
   const [sceneEditing, setSceneEditing] = useState<HearthScene | "new" | null>(null);
   const hour = useSyncExternalStore(subscribeNever, () => new Date().getHours(), () => null);
   const minute = useTick(60_000);
@@ -558,6 +561,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
     if (device.kind === "thermostat") return <Thermostat device={device} size={tile.size} preview={preview} onCommand={command => send(device, command)} onOpenHistory={interactive ? () => setCharting(device.id) : undefined} />;
     if (device.kind === "camera") {
       if (preview) return <CameraPreview name={device.name} />;
+      if (demo) return <SnapshotCamera name={device.name} every={tile.options?.every ?? DEFAULT_SNAPSHOT_SECONDS} still={() => demoCameraStill(device.id)} />;
       const live = <IntegrationCameraTile camera={device} />;
       return staged(tile, tile.options?.video === "snapshots"
         ? <SnapshotCamera name={device.name} every={tile.options.every ?? DEFAULT_SNAPSHOT_SECONDS} still={frame => `/api/devices/${encodeURIComponent(device.id)}/camera?mode=snapshot&frame=${frame}`} live={live} />
@@ -602,7 +606,11 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
       <CameraSheet name={viewing ? cameraChoices.find(choice => choice.value === viewing)?.name ?? "Camera" : null} onClose={() => setViewing(null)} controls={viewing ? controlsFor(viewing) : []}>
         {viewing && (cameras.get(viewing)
           ? <CameraTile camera={cameras.get(viewing)!} fill />
-          : (() => { const device = devices.get(viewing); return device?.kind === "camera" ? <IntegrationCameraTile camera={device} /> : null; })())}
+          : (() => {
+            const device = devices.get(viewing);
+            if (device?.kind !== "camera") return null;
+            return demo ? <SnapshotCamera name={device.name} every={DEFAULT_SNAPSHOT_SECONDS} still={() => demoCameraStill(device.id)} /> : <IntegrationCameraTile camera={device} />;
+          })())}
       </CameraSheet>
       <WidgetEditor state={managing} items={home.widgets} onOpenChange={open => !open && setManaging(null)}
         onLink={(tileId, itemId) => change(tiles.map(tile => tile.id === tileId ? { ...tile, options: { ...tile.options, itemId } } : tile))} />
@@ -703,7 +711,7 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
               {canEdit && (
                 <DropdownMenu label="Add" icon={<Plus size={16} strokeWidth={1.75} aria-hidden="true" />} items={[
                   { label: "A tile", icon: <LayoutGrid size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ mode: "add" }) },
-                  { label: "A scene", icon: <Clapperboard size={16} strokeWidth={1.75} />, onSelect: () => setSceneEditing("new") },
+                  ...(demo ? [] : [{ label: "A scene", icon: <Clapperboard size={16} strokeWidth={1.75} />, onSelect: () => setSceneEditing("new") }]),
                   { label: "A template", icon: <LayoutTemplate size={16} strokeWidth={1.75} />, onSelect: () => setTemplating(true) },
                 ]} />
               )}

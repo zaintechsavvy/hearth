@@ -127,7 +127,7 @@ export function Landing() {
               A self-hosted Home Assistant dashboard, made for a tablet on the wall, with a native app for iPhone and iPad.
             </p>
             <div className={styles.actions}>
-              <Button size="lg" onClick={() => router.push("/sign-up")}>Try the demo home</Button>
+              <Button size="lg" onClick={() => router.push("/demo")}>Try the demo home</Button>
               <a href={GITHUB} className={styles.ghost} target="_blank" rel="noreferrer">View on GitHub</a>
             </div>
             <p className={styles.meta}>Free and open source · MIT · Runs on your own server</p>
@@ -233,7 +233,7 @@ docker compose up -d`}
         <section className={styles.final} data-on-wall>
           <h2 className={styles.finalTitle}>Make the wall the calmest screen in the house.</h2>
           <div className={styles.actions}>
-            <Button size="lg" onClick={() => router.push("/sign-up")}>Try the demo home</Button>
+            <Button size="lg" onClick={() => router.push("/demo")}>Try the demo home</Button>
             <a href={GITHUB} className={styles.ghost} target="_blank" rel="noreferrer">View on GitHub</a>
           </div>
         </section>

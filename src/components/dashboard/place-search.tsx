@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { SearchField } from "@/components/arc/search-field/search-field";
 import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer";
 import type { WeatherPlace } from "@/lib/dashboard/layout";
+import { demoPlaces } from "@/lib/demo/demo-responses";
+import { useDemoHome } from "./home-source";
 import styles from "./place-search.module.css";
 
 interface Found extends WeatherPlace {
@@ -17,10 +19,11 @@ export function PlaceSearch({ onChoose }: { onChoose: (place: WeatherPlace) => v
   const [places, setPlaces] = useState<Found[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const demo = useDemoHome() !== null;
 
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2) return;
+    if (term.length < 2 || demo) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearching(true);
@@ -40,9 +43,9 @@ export function PlaceSearch({ onChoose }: { onChoose: (place: WeatherPlace) => v
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, demo]);
 
-  const shown = query.trim().length < 2 ? [] : places;
+  const shown = query.trim().length < 2 ? [] : demo ? demoPlaces(query) : places;
   return (
     <div className={styles.search}>
       <SearchField label="City" value={query} onValueChange={setQuery} placeholder="Toronto, London, Tokyo" autoFocus />

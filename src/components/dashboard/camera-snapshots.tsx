@@ -14,8 +14,8 @@ interface SnapshotCameraProps {
   still: (frame: number) => string;
   /** Seconds between stills. */
   every: number;
-  /** The live view, shown for a while after a tap. */
-  live: ReactNode;
+  /** The live view, shown for a while after a tap; without one the camera only shows stills. */
+  live?: ReactNode;
   fill?: boolean;
 }
 
@@ -49,9 +49,11 @@ export function SnapshotCamera({ name, still, every, live, fill = true }: Snapsh
         // eslint-disable-next-line @next/next/no-img-element -- an authenticated, refreshing JPEG that must bypass the image optimiser
         <img className={styles.media} src={still(frame)} alt={`Latest picture from ${name}`} onLoad={() => setFailed(false)} onError={() => setFailed(true)} />
       )}
-      <button type="button" className={styles.playLive} onClick={() => setPlaying(true)} aria-label={`Watch ${name} live for two minutes`}>
-        <span className={`${glassClass("pill")} ${styles.playBadge}`}><Play size={14} strokeWidth={2} aria-hidden="true" /> Live</span>
-      </button>
+      {live && (
+        <button type="button" className={styles.playLive} onClick={() => setPlaying(true)} aria-label={`Watch ${name} live for two minutes`}>
+          <span className={`${glassClass("pill")} ${styles.playBadge}`}><Play size={14} strokeWidth={2} aria-hidden="true" /> Live</span>
+        </button>
+      )}
       <figcaption className={`${glassClass("pill")} ${styles.caption}`}>
         <span className={styles.dot} aria-hidden="true" />
         <span className={styles.name}>{name}</span>

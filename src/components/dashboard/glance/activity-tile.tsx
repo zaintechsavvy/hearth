@@ -9,6 +9,7 @@ import { glassClass } from "@/components/glass/glass";
 import type { ActivityEntry } from "@/lib/activity-types";
 import type { TileConfig } from "@/lib/dashboard/layout";
 import type { Device } from "@/lib/devices/types";
+import { useDemoHome } from "../home-source";
 import styles from "./glance.module.css";
 
 const fetchPage = async (url: string): Promise<{ entries: ActivityEntry[] }> => {
@@ -29,16 +30,18 @@ function when(at: string) {
 /** The latest changes at home, as Activity lists them, newest first; it reads again whenever the home changes. A tap anywhere opens Activity. */
 export function ActivityTile({ tile, devices, interactive = true }: { tile: TileConfig; devices: Device[]; interactive?: boolean }) {
   const router = useRouter();
+  const demo = useDemoHome() !== null;
+  const opens = interactive && !demo;
   const { data, error, mutate } = useSWR("/api/activity", fetchPage, { refreshInterval: 60_000 });
   useEffect(() => { void mutate(); }, [devices, mutate]);
   const known = new Map(devices.map(device => [device.id, device]));
   const entries = data?.entries ?? [];
   return (
-    <section className={`${glassClass("panel")} ${styles.tile} ${styles.activityTile} ${interactive ? styles.opens : ""}`} data-size={tile.size} aria-label="Activity"
-      onClick={interactive ? event => { if (!(event.target as Element).closest("a")) router.push("/activity"); } : undefined}>
+    <section className={`${glassClass("panel")} ${styles.tile} ${styles.activityTile} ${opens ? styles.opens : ""}`} data-size={tile.size} aria-label="Activity"
+      onClick={opens ? event => { if (!(event.target as Element).closest("a")) router.push("/activity"); } : undefined}>
       <header className={styles.header}>
         <span className={styles.title}>Activity</span>
-        <Link href="/activity" className={styles.meta}>See all</Link>
+        {!demo && <Link href="/activity" className={styles.meta}>See all</Link>}
       </header>
       {error ? <p className={styles.meta}>{error.message}</p>
         : data && entries.length === 0 ? <p className={styles.meta}>Nothing yet today.</p>

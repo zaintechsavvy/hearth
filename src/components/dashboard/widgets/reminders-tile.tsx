@@ -9,6 +9,7 @@ import { glassClass } from "@/components/glass/glass";
 import { addReminder, removeReminder, setReminderDone } from "@/lib/actions";
 import type { TileConfig } from "@/lib/dashboard/layout";
 import type { Reminder } from "@/lib/widgets/reminders";
+import { useDemoHome } from "../home-source";
 import styles from "./reminders-tile.module.css";
 
 const KEY = "/api/reminders";
@@ -31,10 +32,13 @@ export function RemindersTile({ tile, interactive = true }: { tile: TileConfig; 
   const { data, error, mutate } = useSWR<Reminder[]>(KEY, fetchReminders);
   const [title, setTitle] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const demo = useDemoHome() !== null;
 
-  const run = async (action: Promise<{ ok: boolean; error?: string }>, optimistic: Reminder[]) => {
+  /** The demo keeps its list in the browser, so a change there only shows. */
+  const run = async (action: () => Promise<{ ok: boolean; error?: string }>, optimistic: Reminder[]) => {
+    if (demo) return void mutate(optimistic.map(item => item.id.startsWith("pending-") ? { ...item, id: crypto.randomUUID() } : item), { revalidate: false });
     await mutate(async () => {
-      const result = await action;
+      const result = await action();
       setProblem(result.ok ? null : result.error ?? null);
       return fetchReminders(KEY);
     }, { optimisticData: optimistic, rollbackOnError: true });
@@ -45,7 +49,7 @@ export function RemindersTile({ tile, interactive = true }: { tile: TileConfig; 
     const text = title.trim();
     if (!text || !data) return;
     setTitle("");
-    await run(addReminder({ title: text }), [{ id: `pending-${text}`, title: text, dueAt: null, doneAt: null }, ...data]);
+    await run(() => addReminder({ title: text }), [{ id: `pending-${text}`, title: text, dueAt: null, doneAt: null }, ...data]);
   };
 
   const open = data?.filter(item => !item.doneAt).length ?? 0;
@@ -62,13 +66,13 @@ export function RemindersTile({ tile, interactive = true }: { tile: TileConfig; 
             return (
               <li key={item.id} className={styles.item} data-done={item.doneAt ? true : undefined}>
                 <Checkbox checked={Boolean(item.doneAt)} disabled={!interactive || item.id.startsWith("pending-")} aria-label={item.title}
-                  onCheckedChange={checked => run(setReminderDone(item.id, checked === true), data.map(entry => entry.id === item.id ? { ...entry, doneAt: checked === true ? new Date().toISOString() : null } : entry))} />
+                  onCheckedChange={checked => run(() => setReminderDone(item.id, checked === true), data.map(entry => entry.id === item.id ? { ...entry, doneAt: checked === true ? new Date().toISOString() : null } : entry))} />
                 <span className={styles.text}>
                   <span className={styles.title}>{item.title}</span>
                   {due && !item.doneAt && <span className={styles.due} data-overdue={due.overdue || undefined}>{due.text}</span>}
                 </span>
                 {interactive && (
-                  <button type="button" className={styles.remove} aria-label={`Remove ${item.title}`} onClick={() => run(removeReminder(item.id), data.filter(entry => entry.id !== item.id))}>
+                  <button type="button" className={styles.remove} aria-label={`Remove ${item.title}`} onClick={() => run(() => removeReminder(item.id), data.filter(entry => entry.id !== item.id))}>
                     <X size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}

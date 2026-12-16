@@ -10,6 +10,7 @@ import { markSent } from "@/lib/sent-here";
 import type { HomeSnapshot, SceneRun } from "@/lib/home";
 import { applyScene, type HearthScene } from "@/lib/scenes/types";
 import { commandCue, cue } from "@/lib/sound";
+import { useDemoHome, useDemoHomeState } from "./home-source";
 
 const KEY = "/api/home";
 const STREAM = "/api/home/stream";
@@ -234,15 +235,23 @@ function settle() {
   }
 }
 
-/** The home, kept current by Server-Sent Events, with polling only as a fallback. Commands and widget edits apply at once and roll back if they fail. */
+/** The home: the signed-in person's, or the in-memory demo home inside `/demo`. */
 export function useHome() {
+  const demo = useDemoHome();
+  const real = useLiveHome(!demo);
+  const shown = useDemoHomeState(demo);
+  return demo ? shown : real;
+}
+
+/** The home, kept current by Server-Sent Events, with polling only as a fallback. Commands and widget edits apply at once and roll back if they fail. */
+function useLiveHome(enabled: boolean) {
   const live = useSyncExternalStore(listener => { shared.listeners.add(listener); return () => shared.listeners.delete(listener); }, () => shared.live, () => false);
-  const { data, error, isLoading, mutate } = useSWR<HomeSnapshot>(KEY, fetchHome, { refreshInterval: live ? LIVE_POLL_MS : FALLBACK_POLL_MS, revalidateOnFocus: false, keepPreviousData: true });
+  const { data, error, isLoading, mutate } = useSWR<HomeSnapshot>(enabled ? KEY : null, fetchHome, { refreshInterval: live ? LIVE_POLL_MS : FALLBACK_POLL_MS, revalidateOnFocus: false, keepPreviousData: true });
   // Read so a change to the pending commands renders every reader again, which lays them over the home below.
   useSyncExternalStore(listener => { pending.listeners.add(listener); return () => pending.listeners.delete(listener); }, () => pending.version, () => 0);
   const home = data && withPending(data);
 
-  useEffect(() => connect(), []);
+  useEffect(() => enabled ? connect() : undefined, [enabled]);
 
   /** Adds or edits a widget item, showing it straight away; the saved id replaces the stand-in once the server has it. */
   const saveItem = useCallback(async (kind: ItemKind, data: unknown, id?: string) => {
