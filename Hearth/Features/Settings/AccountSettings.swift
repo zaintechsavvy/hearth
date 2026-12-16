@@ -8,6 +8,7 @@ struct AccountSettings: View {
     @State private var deleting = false
     @State private var leaving = false
     @State private var signingOut = false
+    @State private var away = ""
     @ScaledMetric(relativeTo: .largeTitle) private var side = 76.0
 
     private var server: String {
@@ -39,6 +40,20 @@ struct AccountSettings: View {
                     .contextMenu {
                         if !store.isDemo { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = app.server } }
                     }
+                if !store.isDemo {
+                    LabeledContent("Away") {
+                        TextField("Away", text: $away, prompt: Text("Optional"))
+                            .multilineTextAlignment(.trailing)
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .onSubmit(saveAway)
+                    }
+                }
+            } footer: {
+                if !store.isDemo { GlassFooter("Used when home is out of reach: a Tailscale, Nabu Casa or your own domain address.") }
             }
             Section {
                 if !store.isDemo { Button("Change Password") { changing = true } }
@@ -60,8 +75,17 @@ struct AccountSettings: View {
             .listRowInsets(.vertical, Space.xxs)
         }
         .calmChange(app.account)
+        .onAppear { away = app.away }
+        .onDisappear(perform: saveAway)
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
         .sheet(isPresented: $deleting) { PasswordSheet(mode: .delete) }
+    }
+
+    private func saveAway() {
+        let url = APIClient.normalize(away)
+        guard url?.absoluteString ?? "" != app.away else { return }
+        app.remember(away: url)
+        away = url?.absoluteString ?? ""
     }
 }
 

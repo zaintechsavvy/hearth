@@ -16,7 +16,7 @@ extension APIClient {
         return AsyncThrowingStream { continuation in
             let task = Task.detached(priority: .userInitiated) {
                 do {
-                    let (bytes, response) = try await APIClient.streamSession.bytes(for: urlRequest)
+                    let (bytes, response) = try await APIClient.streamSession.bytes(for: await routed(urlRequest))
                     guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                         throw APIError(status: (response as? HTTPURLResponse)?.statusCode ?? 0, message: "The live connection was refused.")
                     }
@@ -36,6 +36,7 @@ extension APIClient {
                     }
                     continuation.finish()
                 } catch {
+                    if let error = error as? URLError, ServerRoute.connectionErrors.contains(error.code) { ServerRoute.shared.forget() }
                     continuation.finish(throwing: error)
                 }
             }

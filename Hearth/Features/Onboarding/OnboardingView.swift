@@ -29,6 +29,7 @@ struct OnboardingView: View {
             .transition(.onboarding(forward: forward))
         }
         .environment(\.veiled, true)
+        .onChange(of: app.offeredServer, initial: true) { if app.offeredServer != nil, step != .server { go(.server) } }
         .background { OnboardingBackdrop() }
     }
 
