@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
   if (pathname !== SETUP && setupProblems().length) {
     return api ? NextResponse.json({ error: "Hearth is not set up yet. Open /setup to see what is missing." }, { status: 503 }) : NextResponse.rewrite(new URL(SETUP, request.url));
   }
-  if (api || pathname === SETUP || PUBLIC.includes(pathname) || getSessionCookie(request)) return NextResponse.next();
+  if (api || pathname === SETUP || PUBLIC.includes(pathname) || pathname.startsWith("/integrations/") || getSessionCookie(request)) return NextResponse.next();
   const target = new URL("/sign-in", request.url);
   if (pathname !== "/dashboard") target.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(target);
