@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Logo } from "@/components/brand/logo";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
+import docs from "@/components/docs/docs.module.css";
 import { CATALOG, findIntegration, worksOn } from "@/lib/integrations-catalog";
-import base from "../../how-it-works/page.module.css";
-import guide from "../../guide/guide.module.css";
-import list from "../page.module.css";
 import styles from "./page.module.css";
 
 export const dynamicParams = false;
+
+const SOURCE = "https://github.com/zaintechsavvy/hearth/blob/main/src/lib/integrations-catalog.ts";
 
 export function generateStaticParams() {
   return CATALOG.map(({ slug }) => ({ slug }));
@@ -21,56 +20,74 @@ export async function generateMetadata({ params }: PageProps<"/integrations/[slu
   return integration ? { title: `${integration.name} integration`, description: integration.summary } : {};
 }
 
-/** One integration: what it does in Hearth and how to connect it, on the same plain backdrop as the list. */
 export default async function IntegrationPage({ params }: PageProps<"/integrations/[slug]">) {
   const integration = findIntegration((await params).slug);
   if (!integration) notFound();
-  const { name, summary, does, connect, site, guide: steps, shot } = integration;
+  const { name, group, summary, does, connect, site, guide, shot } = integration;
+  const index = CATALOG.indexOf(integration);
+  const [previous, next] = [CATALOG[index - 1], CATALOG[index + 1]];
+  const outline = [
+    { id: "features", label: "Features" },
+    { id: "setup", label: "Setup" },
+    ...(shot ? [{ id: "preview", label: "Preview" }] : []),
+    ...(site || guide ? [{ id: "resources", label: "Resources" }] : []),
+  ];
   return (
-    <>
-      <div className={base.backdrop} aria-hidden="true">
-        <span className={base.edgeTop} />
-        <span className={base.edgeBottom} />
-      </div>
-      <div className={base.page}>
-        <header className={`${base.header} ${base.card}`}>
-          <Link href="/" aria-label="Hearth home"><Logo /></Link>
-          <Link href="/dashboard" className={base.signIn}>Open Hearth</Link>
-        </header>
-        <main className={base.main}>
-          <div className={styles.layout}>
-            <div className={styles.content}>
-              <Link href="/integrations" className={styles.back}>All integrations</Link>
-              <div className={styles.intro}>
-                <IntegrationLogo integration={integration} size={56} />
-                <h1 className={base.title}>{name}</h1>
-                <p className={base.lede}>{summary}</p>
-                <p className={styles.meta}>Works on {worksOn(integration)}</p>
-              </div>
-              <section className={styles.section} aria-labelledby="does">
-                <h2 id="does" className={base.heading}>What you can do</h2>
-                <ul className={styles.points}>
-                  {does.map(point => <li key={point} className={base.body}>{point}</li>)}
-                </ul>
-              </section>
-              <section className={styles.section} aria-labelledby="connect">
-                <h2 id="connect" className={base.heading}>How to connect</h2>
-                <ol className={styles.steps}>
-                  {connect.map(step => <li key={step} className={base.body}>{step}</li>)}
-                </ol>
-                {(site || steps) && (
-                  <p className={styles.links}>
-                    {steps && <Link href={steps.href} className={guide.open}>{steps.label}</Link>}
-                    {site && <a href={site} className={guide.open} target="_blank" rel="noreferrer">{name} website</a>}
-                  </p>
-                )}
-              </section>
-            </div>
-            {shot && <Image unoptimized src={shot.src} width={723} height={1502} alt={shot.alt} className={styles.shot} />}
+    <div className={styles.layout}>
+      <article className={styles.article}>
+        <header className={styles.intro}>
+          <ol className={docs.crumbs}>
+            <li><Link href="/integrations">Integrations</Link></li>
+            <li><Link href={`/integrations#${group}`}>{group}</Link></li>
+            <li aria-current="page">{name}</li>
+          </ol>
+          <div className={styles.titleRow}>
+            <IntegrationLogo integration={integration} size={44} />
+            <h1 className={docs.title}>{name}</h1>
           </div>
-          <p className={list.trademarks}>Product names and logos are trademarks of their respective owners; Hearth is not affiliated with them.</p>
-        </main>
-      </div>
-    </>
+          <p className={docs.lede}>{summary}</p>
+          <dl className={styles.facts}>
+            <div><dt>Category</dt><dd>{group}</dd></div>
+            <div><dt>Works on</dt><dd>{worksOn(integration)}</dd></div>
+          </dl>
+        </header>
+        <section id="features" className={styles.section}>
+          <h2 className={styles.heading}>Features</h2>
+          <ul className={styles.points}>{does.map(point => <li key={point}>{point}</li>)}</ul>
+        </section>
+        <section id="setup" className={styles.section}>
+          <h2 className={styles.heading}>Setup</h2>
+          <ol className={styles.steps}>{connect.map(step => <li key={step}>{step}</li>)}</ol>
+        </section>
+        {shot && (
+          <section id="preview" className={styles.section}>
+            <h2 className={styles.heading}>Preview</h2>
+            <figure className={styles.figure}>
+              <Image unoptimized src={shot.src} width={723} height={1502} alt={shot.alt} className={styles.shot} />
+              <figcaption className={docs.fine}>{shot.alt}</figcaption>
+            </figure>
+          </section>
+        )}
+        {(site || guide) && (
+          <section id="resources" className={styles.section}>
+            <h2 className={styles.heading}>Resources</h2>
+            <ul className={styles.resources}>
+              {guide && <li><Link href={guide.href}>{guide.label}</Link></li>}
+              {site && <li><a href={site} target="_blank" rel="noreferrer">{name} website ↗</a></li>}
+            </ul>
+          </section>
+        )}
+        <nav className={styles.pager} aria-label="More integrations">
+          {previous ? <Link href={`/integrations/${previous.slug}`} className={styles.pagerLink}><span>Previous</span>{previous.name}</Link> : <span />}
+          {next && <Link href={`/integrations/${next.slug}`} className={`${styles.pagerLink} ${styles.pagerNext}`}><span>Next</span>{next.name}</Link>}
+        </nav>
+        <p className={docs.fine}>Product names and logos are trademarks of their respective owners; Hearth is not affiliated with them.</p>
+      </article>
+      <aside className={styles.toc} aria-label="On this page">
+        <p className={styles.tocHeading}>On this page</p>
+        <ul>{outline.map(({ id, label }) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul>
+        <a href={SOURCE} className={styles.edit} target="_blank" rel="noreferrer">Edit this page on GitHub</a>
+      </aside>
+    </div>
   );
 }
