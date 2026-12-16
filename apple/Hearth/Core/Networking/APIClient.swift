@@ -69,8 +69,29 @@ struct APIClient: Sendable {
         return request
     }
 
+    /// The request sent to whichever of the home and away addresses answers from here.
+    func routed(_ request: URLRequest) async -> URLRequest {
+        let base = await ServerRoute.shared.resolve(server)
+        guard base != server, let url = request.url?.absoluteString, url.hasPrefix(server.absoluteString) else { return request }
+        var request = request
+        request.url = URL(string: base.absoluteString + url.dropFirst(server.absoluteString.count))
+        return request
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let sent = await routed(request)
+        do {
+            return try await Self.session.data(for: sent)
+        } catch let error as URLError where ServerRoute.connectionErrors.contains(error.code) && ServerRoute.away != nil {
+            ServerRoute.shared.forget()
+            let retry = await routed(request)
+            guard retry.url != sent.url else { throw error }
+            return try await Self.session.data(for: retry)
+        }
+    }
+
     private func data(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await Self.session.data(for: request)
+        let (data, response) = try await send(request)
         guard let http = response as? HTTPURLResponse else { throw APIError(status: 0, message: "Hearth did not answer.") }
         guard (200..<300).contains(http.statusCode) else {
             let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
@@ -132,7 +153,7 @@ struct APIClient: Sendable {
 
     /// The address and headers for a player that fetches on its own, such as AVPlayer reading an HLS playlist.
     func playable(_ path: String) -> (url: URL, headers: [String: String]) {
-        (URL(string: server.absoluteString + path)!, token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
+        (URL(string: ServerRoute.shared.base(for: server).absoluteString + path)!, token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
     }
 
     /// Starts an integration camera's HLS and returns the playlist's path, which Hearth relays.
@@ -260,6 +281,16 @@ struct APIClient: Sendable {
 
     func deleteAccount(password: String) async throws {
         _ = try await data(request("/api/auth/delete-user", method: "POST", body: try Self.encoder.encode(["password": password])))
+    }
+
+    func acceptInvite(_ token: String) async throws {
+        try await post("/api/v1/household/invites/accept", ["token": token])
+    }
+
+    /// A two-minute link that starts Home Assistant sign-in for this account and ends at `hearth://ha-connected`.
+    func homeAssistantSignIn(address: String) async throws -> URL {
+        struct Reply: Decodable { var url: URL }
+        return try Self.decoder.decode(Reply.self, from: try await post("/api/v1/integrations/home-assistant", ["url": address])).url
     }
 
     func signOut() async {

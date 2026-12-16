@@ -38,6 +38,12 @@ struct RootView: View {
             }
         }
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
+        .onOpenURL { url in if url.scheme == "hearth", let link = HearthLink(url.absoluteString) { app.open(link) } }
+        .alert(app.joinOutcome?.joined == true ? "Joined" : "Couldn't join", isPresented: Binding { app.joinOutcome != nil } set: { if !$0 { app.joinOutcome = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(app.joinOutcome?.message ?? "")
+        }
         .overlay {
             if splashVisible {
                 HearthSplashView { splashVisible = false }

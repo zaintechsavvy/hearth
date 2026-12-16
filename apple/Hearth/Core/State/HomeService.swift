@@ -1,6 +1,6 @@
 import Foundation
 
-/// The home as an intent or control reaches it: through the app's live store while the app runs, otherwise
+/// The home as an intent, widget or control reaches it: through the app's live store while the app runs, otherwise
 /// straight to the server with the shared token, or to the demo home's last saved snapshot.
 @MainActor
 enum HomeService {
@@ -68,7 +68,7 @@ enum HomeService {
         }
     }
 
-    /// Saves the change for the control that asked, which reloads as soon as the intent returns, before the
+    /// Saves the change for the widget or control that asked, which reloads as soon as the intent returns, before the
     /// app's own debounced save, and while the app is in the background.
     private static func share(_ store: HomeStore) {
         if let snapshot = store.snapshot { AppGroup.cache(snapshot) }

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import WidgetKit
 
 /// Who is signed in, to which Hearth, and the home and background that go with it.
 @MainActor
@@ -24,9 +25,15 @@ final class AppModel {
     private(set) var background: SyncedBackground = .lake
     private(set) var photo: UIImage?
     private(set) var arrival: Arrival?
+    /// A Hearth a link or QR code offered, for the server step to fill in.
+    var offeredServer: URL?
+    /// What became of joining a home through an invite, shown once.
+    var joinOutcome: (joined: Bool, message: String)?
+    private var invite: String?
     private var picks = 0
     private var setUps = Set(UserDefaults.standard.stringArray(forKey: AppModel.setUpKey) ?? [])
     var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
+    var away: String { ServerRoute.away?.absoluteString ?? "" }
 
     init() {
         let defaults = UserDefaults.standard
@@ -54,8 +61,36 @@ final class AppModel {
     }
 
     /// Keeps the address of a Hearth that answered, so the next sign in starts from it.
-    func remember(server url: URL) {
+    func remember(server url: URL, away: URL?) {
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
+        remember(away: away)
+    }
+
+    func remember(away: URL?) {
+        ServerRoute.away = away
+        ServerRoute.shared.forget()
+    }
+
+    /// Takes a `hearth://` link: one to a Hearth fills in the server step, and an invite is accepted once someone is signed in.
+    func open(_ link: HearthLink) {
+        if case .join(_, let token) = link { invite = token }
+        guard case .signedIn = phase else {
+            offeredServer = link.server
+            return
+        }
+        Task { await acceptInvite() }
+    }
+
+    private func acceptInvite() async {
+        guard let token = invite, let client else { return }
+        invite = nil
+        do {
+            try await client.acceptInvite(token)
+            await store?.refresh()
+            joinOutcome = (true, "You joined the home.")
+        } catch {
+            joinOutcome = (false, error.localizedDescription)
+        }
     }
 
     /// Signs in, or makes a new account first with no name, which the first run then asks for.
@@ -133,6 +168,8 @@ final class AppModel {
         arrival = nil
         phase = .signedOut
         AppGroup.publish(.signedOut)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
     }
 
     /// Drops the home on screen and everything it left on the device, so the next home, demo or real, starts from nothing of it.
@@ -154,6 +191,7 @@ final class AppModel {
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
         self.store = store
         Task { await refreshAccount(client) }
+        if invite != nil { Task { await acceptInvite() } }
     }
 
     private func refreshAccount(_ client: APIClient) async {

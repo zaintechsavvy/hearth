@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// The session token, readable after first unlock so a wall iPad reconnects after a reboot before anyone unlocks it.
-/// It is kept under the app group so the controls and extensions send it too.
+/// It is kept under the app group so the widgets, controls and extensions send it too.
 enum Keychain {
     private static let service = "com.zaintechsavvy.hearth"
     private static let account = "session"
