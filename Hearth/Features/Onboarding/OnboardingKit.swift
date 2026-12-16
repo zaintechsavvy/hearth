@@ -7,7 +7,7 @@ struct OnboardingBackdrop: View {
 
     var body: some View {
         Wallpaper(background: app.background, photo: app.photo, blur: Backdrop.settingsBlur)
-            .overlay((scheme == .dark ? Color.black.opacity(0.16) : Color.white.opacity(0.3)).ignoresSafeArea())
+            .overlay((scheme == .dark ? Color.black.opacity(0.16) : Color.white.opacity(0.15)).ignoresSafeArea())
             .animation(Motion.gentle, value: app.background)
             .allowsHitTesting(false)
     }
