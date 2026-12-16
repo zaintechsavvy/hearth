@@ -24,9 +24,24 @@ struct ExtensionBridge: ViewModifier {
                 #endif
             }
             .task(id: ObjectIdentifier(store)) { await HomeAlerts(store: store).watch() }
-            .onChange(of: phase) { _, phase in if phase == .active { collect() } }
+            .onChange(of: phase) { _, phase in
+                if phase == .active { collect() } else if phase == .background { activities.leave() }
+            }
+            .task(id: phase) {
+                guard phase == .active, !store.isDemo else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(5))
+                    if let snapshot = store.snapshot, store.isCurrent {
+                        activities.update(snapshot)
+                        activities.confirm()
+                    }
+                    try? await Task.sleep(for: .seconds(25))
+                }
+            }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
-            .onChange(of: store.snapshot, initial: true) { _, snapshot in if store.isDemo { LiveActivityCenter.endAll() } else if let snapshot { activities.update(snapshot) } }
+            .onChange(of: store.snapshot, initial: true) { _, snapshot in
+                if store.isDemo { LiveActivityCenter.endAll() } else if let snapshot, store.isCurrent { activities.update(snapshot) }
+            }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))

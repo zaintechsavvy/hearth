@@ -46,6 +46,7 @@ final class HomeStore {
     @ObservationIgnored private var stream: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var heardAt = Date.distantPast
+    @ObservationIgnored private var messageAt = Date.distantPast
     @ObservationIgnored private var refreshedAt = Date.distantPast
 
     init(backend: Backend) {
@@ -55,6 +56,9 @@ final class HomeStore {
         reported = snapshot
         loaded = snapshot != nil
     }
+
+    /// Whether the stream spoke lately, so the home shown is as it is now, not cached at launch or left from before a suspension.
+    var isCurrent: Bool { isDemo || (stream != nil && Date().timeIntervalSince(messageAt) < Self.stale) }
 
     var isDemo: Bool { if case .demo = backend { true } else { false } }
 
@@ -106,6 +110,7 @@ final class HomeStore {
                 heardAt = Date()
                 for try await message in client.homeStream() {
                     heardAt = Date()
+                    messageAt = heardAt
                     attempt = 0
                     live = true
                     if case .snapshot(let snapshot) = message { receive(snapshot) }
