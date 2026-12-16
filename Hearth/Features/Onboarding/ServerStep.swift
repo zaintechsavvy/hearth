@@ -13,36 +13,26 @@ struct ServerStep: View {
     private var url: URL? { APIClient.normalize(address) }
 
     var body: some View {
-        OnboardingPage(back: back) {
-            OnboardingCard(title: "Your Hearth", detail: "The address of the Hearth server that runs your home.") {
-                VStack(alignment: .leading, spacing: 6) {
+        OnboardingPage(
+            symbol: .system("server.rack"),
+            title: "Your Hearth",
+            subtitle: "The server that runs your home.",
+            back: back,
+            primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check)
+        ) {
+            VStack(spacing: Space.xs) {
+                OnboardingGroup {
                     OnboardingField(title: "Hearth address", text: $address, content: .URL, keyboard: .URL)
                         .focused($focused)
                         .submitLabel(.continue)
                         .onSubmit(check)
                         .onChange(of: address) { error = nil }
-                    if let url, Self.local(url) {
-                        Text("Hearth will ask to find devices on your local network to reach this address.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                    }
                 }
                 if let error {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity)
+                    OnboardingNote(error, error: true)
+                } else if let url, Self.local(url) {
+                    OnboardingNote("Hearth will ask to find devices on your local network to reach this address.")
                 }
-                Button(action: check) {
-                    Text(busy ? "Connecting" : "Continue").contentTransition(.opacity).onboardingButton()
-                }
-                .buttonStyle(.plain)
-                .opacity(url == nil || busy ? 0.4 : 1)
-                .disabled(url == nil || busy)
-                .accessibilityIdentifier("serverContinue")
             }
             .animation(Motion.fade, value: error)
             .animation(Motion.fade, value: url.map(Self.local))

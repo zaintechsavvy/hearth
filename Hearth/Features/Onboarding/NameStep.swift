@@ -10,6 +10,7 @@ enum Greeting {
 
 /// The one question the first run asks: a name for Home's greeting, previewed as it is typed and saved to the account.
 struct NameStep: View {
+    let back: (() -> Void)?
     let done: () -> Void
     @Environment(AppModel.self) private var app
     @State private var name = ""
@@ -18,33 +19,34 @@ struct NameStep: View {
     @FocusState private var focused: Bool
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    private var greeting: String {
+        trimmed.isEmpty ? Greeting.words() : "\(Greeting.words()), \(trimmed.split(separator: " ").first.map(String.init) ?? trimmed)"
+    }
 
     var body: some View {
-        OnboardingPage {
-            OnboardingCard(title: "What should we call you?", detail: "Hearth greets you by name on Home.") {
-                Text(trimmed.isEmpty ? Greeting.words() : "\(Greeting.words()), \(trimmed.split(separator: " ").first.map(String.init) ?? trimmed)")
-                    .font(.title3)
-                    .foregroundStyle(trimmed.isEmpty ? .secondary : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .contentTransition(.interpolate)
-                    .animation(Motion.fade, value: trimmed)
-                    .accessibilityLabel("Preview")
-                    .accessibilityValue(trimmed.isEmpty ? Greeting.words() : "\(Greeting.words()), \(trimmed)")
-                OnboardingField(title: "Name", text: $name, content: .givenName, capitalization: .words)
-                    .focused($focused)
-                    .submitLabel(.done)
-                    .onSubmit(save)
-                if let error {
-                    Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).transition(.opacity)
+        OnboardingPage(
+            symbol: .system("hand.wave"),
+            title: "What should we call you?",
+            subtitle: "Hearth greets you by name on Home.",
+            back: back,
+            primary: OnboardingAction(title: busy ? "Saving" : "Continue", id: "nameContinue", enabled: !trimmed.isEmpty && !busy, action: save),
+            secondary: OnboardingAction(title: "Not now", id: "onboardingLater", enabled: !busy, action: done)
+        ) {
+            VStack(spacing: Space.xs) {
+                OnboardingGroup {
+                    OnboardingField(title: "Name", text: $name, content: .givenName, capitalization: .words)
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit(save)
                 }
-                VStack(spacing: Space.xxs) {
-                    Button(action: save) { Text(busy ? "Saving" : "Continue").contentTransition(.opacity).onboardingButton() }
-                        .buttonStyle(.plain)
-                        .opacity(trimmed.isEmpty || busy ? 0.4 : 1)
-                        .disabled(trimmed.isEmpty || busy)
-                        .accessibilityIdentifier("nameContinue")
-                    OnboardingLater(action: done).disabled(busy)
+                if let error {
+                    OnboardingNote(error, error: true)
+                } else {
+                    OnboardingNote("Home will say \u{201C}\(greeting).\u{201D}")
+                        .contentTransition(.interpolate)
+                        .animation(Motion.fade, value: trimmed)
+                        .accessibilityLabel("Preview")
+                        .accessibilityValue(trimmed.isEmpty ? Greeting.words() : "\(Greeting.words()), \(trimmed)")
                 }
             }
             .animation(Motion.fade, value: error)
