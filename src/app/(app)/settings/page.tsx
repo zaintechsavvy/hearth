@@ -15,6 +15,7 @@ import { SettingsShell } from "@/components/connections/settings-shell";
 import { SpotifySection, type SpotifySettings } from "@/components/connections/spotify-section";
 import { WallSection } from "@/components/connections/wall-section";
 import styles from "@/components/connections/connections.module.css";
+import { webhookToken } from "@/lib/crypto";
 import { requireHome } from "@/lib/session";
 import { settingsData } from "@/lib/settings-data";
 
@@ -35,9 +36,11 @@ async function openedAt() {
 export default async function ConnectionsPage({ searchParams }: PageProps<"/settings">) {
   const home = await requireHome("member");
   const { user } = home;
-  const [data, query] = await Promise.all([openedAt().then(opened => settingsData(home, opened)), searchParams]);
+  const opened = await openedAt();
+  const [data, query] = await Promise.all([settingsData(home, opened), searchParams]);
   const { integrations, cameras, relayUrl, homeAssistants, calendars, members, invites, pages, security, alerts, shareBackground, spotify } = data;
   const owner = data.role === "owner";
+  const webhook = owner && homeAssistants.length ? { url: `${opened}/api/v1/hooks/state`, token: webhookToken(home.homeId) } : null;
   const outcome = typeof query.spotify === "string" ? OUTCOMES[query.spotify] ?? { tone: "danger" as const, title: "Spotify did not connect", text: typeof query.reason === "string" ? query.reason : "Spotify did not finish signing in. Try again." } : null;
   const spotifySettings: SpotifySettings = { ...spotify, outcome };
 
@@ -66,7 +69,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
           { id: "account", label: "Account", summary: user.email },
         ] },
       ]}>
-      {owner && <IntegrationsSection integrations={integrations} />}
+      {owner && <IntegrationsSection integrations={integrations} webhook={webhook} />}
       <HouseholdSection role={owner ? "owner" : "member"} ownerName={home.ownerName} members={members} invites={invites} pages={pages} />
       <RoomsSection />
       <AlertsSection alerts={alerts} />

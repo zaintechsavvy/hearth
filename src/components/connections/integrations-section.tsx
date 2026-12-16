@@ -1,6 +1,6 @@
 "use client";
 
-import { Cctv, Cpu, House, Library, Plus, Radio, Sparkles } from "lucide-react";
+import { BellRing, Cctv, Copy, Cpu, House, Library, Plus, Radio, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/arc/badge/badge";
@@ -25,11 +25,27 @@ export interface IntegrationSummary {
 
 const ICONS: Record<IntegrationKind, typeof House> = { "home-assistant": House, matter: Radio, frigate: Cctv, demo: Sparkles, jellyfin: Library };
 
-export function IntegrationsSection({ integrations }: { integrations: IntegrationSummary[] }) {
+/** Where Home Assistant sends state changes, and the bearer token that names this home. */
+export interface StateWebhook {
+  url: string;
+  token: string;
+}
+
+export function IntegrationsSection({ integrations, webhook }: { integrations: IntegrationSummary[]; webhook: StateWebhook | null }) {
   const router = useRouter();
   const { home, refresh } = useHome();
   const [adding, setAdding] = useState(false);
   const [pairing, setPairing] = useState<IntegrationSummary | null>(null);
+  const [copied, setCopied] = useState<"url" | "token" | "blocked" | null>(null);
+
+  const copy = async (what: "url" | "token", text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+    } catch {
+      setCopied("blocked");
+    }
+  };
 
   const changed = () => {
     router.refresh();
@@ -79,6 +95,23 @@ export function IntegrationsSection({ integrations }: { integrations: Integratio
           );
         })}
       </Glass>
+
+      {webhook && (
+        <Glass shape="panel" className={styles.group}>
+          <div className={styles.row}>
+            <BellRing className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+            <div className={styles.rowText}>
+              <span className={styles.rowTitle}>Instant updates</span>
+              <span className={styles.rowMeta}>Home Assistant tells Hearth when a door, lock, or sensor changes, so alerts and Live Activities reach the iPhone app while it is closed. Paste the address and token into the automation in docs/push.md.</span>
+              {copied === "blocked" && <span className={styles.rowNote}>Copying was blocked here. Try again from another browser.</span>}
+            </div>
+            <div className={styles.rowActions}>
+              <Button variant="ghost" size="sm" onClick={() => copy("url", webhook.url)}><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied === "url" ? "Copied" : "Address"}</Button>
+              <Button variant="secondary" size="sm" onClick={() => copy("token", webhook.token)}><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied === "token" ? "Copied" : "Token"}</Button>
+            </div>
+          </div>
+        </Glass>
+      )}
 
       <AddIntegrationDialog open={adding} onOpenChange={setAdding} onAdded={() => { refresh(); router.push("/"); }} />
       <PairMatterDialog integration={pairing} onOpenChange={open => !open && setPairing(null)} onPaired={changed} />
