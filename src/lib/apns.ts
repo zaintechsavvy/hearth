@@ -5,7 +5,7 @@ import type { LiveActivityState } from "@/lib/db/schema";
 type Env = Record<string, string | undefined>;
 export type ApnsEnvironment = "sandbox" | "production";
 
-export interface ApnsConfig {
+export interface ApnsKeyConfig {
   key: string;
   keyId: string;
   teamId: string;
@@ -14,8 +14,25 @@ export interface ApnsConfig {
   environment: ApnsEnvironment | null;
 }
 
-/** Apple's token auth key and the app it signs for, or null when the server has none and the app keeps its activities itself. */
+/** A Hearth deployment holding Apple's key that sends pushes on behalf of servers without one. */
+export interface ApnsRelayConfig {
+  relay: string;
+}
+
+export type ApnsConfig = ApnsKeyConfig | ApnsRelayConfig;
+
+export const DEFAULT_PUSH_RELAY = "https://hearth-kappa-six.vercel.app";
+
+/** Apple's key, or the relay when the server has none; null only when `HEARTH_PUSH_RELAY=off`, so the app keeps its activities itself. */
 export function apnsConfig(env: Env = process.env): ApnsConfig | null {
+  const key = apnsKeyConfig(env);
+  if (key) return key;
+  const relay = env.HEARTH_PUSH_RELAY || DEFAULT_PUSH_RELAY;
+  return relay === "off" ? null : { relay: relay.replace(/\/+$/, "") };
+}
+
+/** Apple's token auth key and the app it signs for, or null when the server has none. */
+export function apnsKeyConfig(env: Env = process.env): ApnsKeyConfig | null {
   const { APNS_KEY: key, APNS_KEY_ID: keyId, APNS_TEAM_ID: teamId } = env;
   if (!key || !keyId || !teamId) return null;
   const environment = env.APNS_ENV === "sandbox" || env.APNS_ENV === "production" ? env.APNS_ENV : null;
@@ -33,14 +50,14 @@ const registry = globalThis as unknown as { hearthApns?: ApnsState };
 const state: ApnsState = registry.hearthApns ??= { sessions: new Map() };
 
 /** The provider token: an ES256 JWT over the team and issue time, signed with the .p8 key. */
-export function signJwt(config: Pick<ApnsConfig, "key" | "keyId" | "teamId">, now = Date.now()) {
+export function signJwt(config: Pick<ApnsKeyConfig, "key" | "keyId" | "teamId">, now = Date.now()) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const unsigned = `${encode({ alg: "ES256", kid: config.keyId })}.${encode({ iss: config.teamId, iat: Math.floor(now / 1000) })}`;
   const signature = sign("sha256", Buffer.from(unsigned), { key: config.key, dsaEncoding: "ieee-p1363" });
   return `${unsigned}.${signature.toString("base64url")}`;
 }
 
-function providerToken(config: ApnsConfig, now = Date.now()) {
+function providerToken(config: ApnsKeyConfig, now = Date.now()) {
   const kept = state.jwt;
   if (kept && kept.keyId === config.keyId && now - kept.at < JWT_TTL_MS) return kept.value;
   const value = signJwt(config, now);
@@ -79,8 +96,27 @@ export const isGone = (result: ApnsResult) => result.status === 410 || (result.s
 
 const TIMEOUT_MS = 10_000;
 
-/** Sends one push over HTTP/2 and answers with APNs' status and reason; it never throws for a refusal. */
+/** Sends one push, directly or through the relay, and answers with APNs' status and reason; it never throws for a refusal. */
 export function sendApns(config: ApnsConfig, message: ApnsMessage): Promise<ApnsResult> {
+  return "relay" in config ? relayApns(config.relay, message) : sendDirect(config, message);
+}
+
+async function relayApns(relay: string, message: ApnsMessage): Promise<ApnsResult> {
+  try {
+    const response = await fetch(`${relay}/api/v1/relay/apns`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: message.token, environment: message.environment, type: message.type, payload: message.payload, collapseId: message.collapseId }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const body = await response.json().catch(() => null) as { reason?: string } | null;
+    return { status: response.status, reason: body?.reason };
+  } catch (error) {
+    return { status: 0, reason: error instanceof Error ? error.message : "Could not reach the push relay" };
+  }
+}
+
+function sendDirect(config: ApnsKeyConfig, message: ApnsMessage): Promise<ApnsResult> {
   const topic = message.type === "liveactivity" ? `${config.bundleId}.push-type.liveactivity` : config.bundleId;
   const headers: http2.OutgoingHttpHeaders = {
     ":method": "POST",

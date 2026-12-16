@@ -42,7 +42,7 @@ export function HouseholdSection({ role, ownerName, members, invites, pages }: H
   const router = useRouter();
   const [inviteRole, setInviteRole] = useState<"member" | "guest">("member");
   const [guestPages, setGuestPagesDraft] = useState<string[]>(pages.slice(0, 1).map(page => page.id));
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ web: string; app: string } | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -50,7 +50,7 @@ export function HouseholdSection({ role, ownerName, members, invites, pages }: H
   useEffect(() => {
     if (!link) return;
     let cancelled = false;
-    void import("qrcode").then(({ toDataURL }) => toDataURL(link, { margin: 0, width: 480, errorCorrectionLevel: "M" })).then(url => { if (!cancelled) setQr(url); });
+    void import("qrcode").then(({ toDataURL }) => toDataURL(link.app, { margin: 0, width: 480, errorCorrectionLevel: "M" })).then(url => { if (!cancelled) setQr(url); });
     return () => { cancelled = true; };
   }, [link]);
 
@@ -78,7 +78,8 @@ export function HouseholdSection({ role, ownerName, members, invites, pages }: H
     const result = await createInvite({ role: inviteRole, pages: inviteRole === "guest" ? guestPages : undefined });
     if (!result.ok) return setError(result.error);
     setCopied(false);
-    setLink(`${window.location.origin}/join/${result.code}`);
+    const server = window.location.origin;
+    setLink({ web: `${server}/join/${result.code}`, app: `hearth://join?${new URLSearchParams({ server, invite: result.code })}` });
     router.refresh();
   };
 
@@ -102,7 +103,7 @@ export function HouseholdSection({ role, ownerName, members, invites, pages }: H
         <div className={`${styles.row} ${styles.stacked}`}>
           <div className={styles.rowText}>
             <span className={styles.rowTitle}>Invite someone</span>
-            <span className={styles.rowMeta}>The link works once and lasts a week.</span>
+            <span className={styles.rowMeta}>The link works once and lasts a week. The QR code opens it in the Hearth app.</span>
           </div>
           <SegmentedControl label="As" value={inviteRole} onValueChange={value => setInviteRole(value as "member" | "guest")} options={[{ value: "member", label: "Member" }, { value: "guest", label: "Guest" }]} />
           {inviteRole === "guest" && <PageChoice pages={pages} value={guestPages} onChange={setGuestPagesDraft} />}
@@ -112,11 +113,11 @@ export function HouseholdSection({ role, ownerName, members, invites, pages }: H
             <div className={styles.inviteLink}>
               {qr && (
                 // eslint-disable-next-line @next/next/no-img-element -- a generated inline SVG data URL
-                <img src={qr} alt="QR code for the invite link" className={styles.inviteQr} />
+                <img src={qr} alt="QR code that opens the invite in the Hearth app" className={styles.inviteQr} />
               )}
               <div className={styles.inviteText}>
-                <code className={styles.inviteCode}>{link}</code>
-                <Button variant="secondary" size="sm" onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); }}><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied ? "Copied" : "Copy link"}</Button>
+                <code className={styles.inviteCode}>{link.web}</code>
+                <Button variant="secondary" size="sm" onClick={async () => { await navigator.clipboard.writeText(link.web); setCopied(true); }}><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied ? "Copied" : "Copy link"}</Button>
               </div>
             </div>
           )}

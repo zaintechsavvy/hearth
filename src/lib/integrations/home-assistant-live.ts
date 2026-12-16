@@ -100,7 +100,7 @@ export class HomeAssistantLive {
   unit: TemperatureUnit = "C";
   error: string | null = null;
 
-  constructor(private readonly baseUrl: string, private readonly token: string) {}
+  constructor(private readonly baseUrl: string, private readonly token: string | (() => Promise<string>)) {}
 
   /** The latest states, or null until the first full load has arrived, or while the connection may have gone. */
   snapshot(): HassState[] | null {
@@ -268,7 +268,10 @@ export class HomeAssistantLive {
       const message = JSON.parse(String(event.data)) as Message;
       switch (message.type) {
         case "auth_required":
-          socket.send(JSON.stringify({ type: "auth", access_token: this.token }));
+          void (typeof this.token === "string" ? Promise.resolve(this.token) : this.token()).then(
+            token => { if (this.socket === socket) socket.send(JSON.stringify({ type: "auth", access_token: token })); },
+            (error: unknown) => { this.error = error instanceof Error ? error.message : "Could not sign in to Home Assistant."; socket.close(); },
+          );
           return;
         case "auth_invalid":
           this.error = "Home Assistant rejected the access token.";
@@ -384,7 +387,7 @@ export class HomeAssistantLive {
 const registry = globalThis as unknown as { hearthHassLive?: Map<string, HomeAssistantLive> };
 const clients: Map<string, HomeAssistantLive> = registry.hearthHassLive ??= new Map();
 
-export function homeAssistantLive(baseUrl: string, token: string, integrationId: string): HomeAssistantLive {
+export function homeAssistantLive(baseUrl: string, token: () => Promise<string>, integrationId: string): HomeAssistantLive {
   let client = clients.get(integrationId);
   if (!client) clients.set(integrationId, client = new HomeAssistantLive(baseUrl, token));
   return client;

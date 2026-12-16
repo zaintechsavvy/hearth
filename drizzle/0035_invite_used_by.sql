@@ -1,0 +1,2 @@
+ALTER TABLE "invite" ADD COLUMN "used_by" text;--> statement-breakpoint
+ALTER TABLE "invite" ADD CONSTRAINT "invite_used_by_user_id_fk" FOREIGN KEY ("used_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;

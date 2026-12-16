@@ -348,6 +348,8 @@ export const invite = pgTable("invite", {
   role: text("role", { enum: ["member", "guest"] }).notNull(),
   pages: jsonb("pages").$type<string[]>(),
   expiresAt: timestamp("expires_at").notNull(),
+  /** Who accepted it. A used invite is kept so accepting it again answers clearly. */
+  usedBy: text("used_by").references(() => user.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
 }, t => [index("invite_owner_idx").on(t.ownerId)]);
 

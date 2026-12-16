@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import type { CameraSource } from "@/lib/cameras/stream-relay";
 import { unseal } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -32,7 +32,7 @@ export async function settingsData(home: HomeAccess, opened: string) {
   ]);
   const [members, invites] = owner ? await Promise.all([
     db.select({ id: membership.memberId, role: membership.role, pages: membership.pages, name: users.name, email: users.email }).from(membership).innerJoin(users, eq(users.id, membership.memberId)).where(eq(membership.ownerId, homeId)),
-    db.select({ code: invite.code, role: invite.role, expiresAt: invite.expiresAt }).from(invite).where(and(eq(invite.ownerId, homeId), gt(invite.expiresAt, new Date()))),
+    db.select({ code: invite.code, role: invite.role, expiresAt: invite.expiresAt }).from(invite).where(and(eq(invite.ownerId, homeId), isNull(invite.usedBy), gt(invite.expiresAt, new Date()))),
   ]) : [[], []];
   return {
     role: owner ? "owner" as const : "member" as const,

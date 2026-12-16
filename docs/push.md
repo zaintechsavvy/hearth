@@ -5,7 +5,7 @@ iOS suspends Hearth's app soon after it leaves the screen, so on its own the app
 - **Live Activities.** The app sends each garage Live Activity's push token to the server, which updates it as the door moves and ends it once the door is closed.
 - **Alerts.** The doorbell, leaks and smoke, jammed locks, and (on servers with a monitor) doors left open reach the iPhone as notifications, following Settings, Alerts.
 
-Without a key, nothing changes: the app keeps its activities itself, marks them as last seen after a few minutes, and ends garage activities a few minutes after it leaves the screen.
+Apple only delivers pushes signed with the key of the developer who ships the App Store app, so a self-hosted server cannot sign its own. Without a key, the server sends each push through the relay instead: `HEARTH_PUSH_RELAY`, by default `https://hearth-kappa-six.vercel.app`, which holds the key. The relay sends only to the Hearth app's topics, refuses payloads over 4 KB, limits each address and device token, and never logs what a push says. Set `HEARTH_PUSH_RELAY=off` to keep pushes on your server; then the app keeps its activities itself, marks them as last seen after a few minutes, and ends garage activities a few minutes after it leaves the screen.
 
 The server has to hear about a change to push it. A self-hosted server with its monitor running hears about every change from Home Assistant already, so it needs only the key. A serverless host such as Vercel runs no monitor, so Home Assistant has to call it: add the [automation below](#home-assistant).
 
@@ -25,6 +25,7 @@ The server has to hear about a change to push it. A self-hosted server with its 
 | `APNS_KEY_ID` | The Key ID, 10 characters. |
 | `APNS_TEAM_ID` | The Team ID, 10 characters. |
 | `APNS_BUNDLE_ID` | Optional. The app's bundle ID; defaults to `com.zaintechsavvy.hearth`. |
+| `HEARTH_PUSH_RELAY` | Optional, and only read without `APNS_KEY`. The Hearth that sends pushes for this one, or `off`. |
 | `APNS_ENV` | Optional. `sandbox` or `production` sends every push to that APNs host. Leave it unset and each phone's token goes to the host its build registered with: Xcode debug builds use sandbox, TestFlight and the App Store use production. |
 
 **On Vercel:** open the project, then **Settings**, **Environment Variables**. Add each variable for **Production** (and **Preview** if you use it), pasting the `.p8` contents into `APNS_KEY` as is. Mark them **Sensitive**. Then open **Deployments** and **Redeploy** the latest one, because variables apply only to new deployments.
@@ -93,5 +94,6 @@ To check it, open the garage and look at the automation's trace: the call should
 - **Live Activity updates** go to topic `<bundle id>.push-type.liveactivity` with `apns-push-type: liveactivity`. `content-state` matches `HearthActivity.ContentState` (`state`, `since`, `endsAt`, `moving`; dates in seconds since 2001, as ActivityKit decodes them), with a `stale-date` an hour out. A closed garage gets an `end` with a `dismissal-date` ten seconds later.
 - **Alerts** go to the app's device tokens with `apns-push-type: alert`, carrying `deviceId`, `cameraId` and the notification category, so Close, View camera and the camera still work as they do for the app's own notifications.
 - A token APNs reports as gone (`410`, `BadDeviceToken`) is forgotten.
+- **Relayed pushes** go to `POST <relay>/api/v1/relay/apns` with `{ token, environment, type: "alert" | "liveactivity", payload, collapseId? }`. A deployment with `APNS_KEY` sends them with its own key and answers with APNs' status and `{ reason }`; one without answers `404`.
 
-The code is in `src/lib/apns.ts`, `src/lib/live-activities.ts`, `src/app/api/v1/push/live-activity/route.ts` and `src/app/api/v1/hooks/state/route.ts`.
+The code is in `src/lib/apns.ts`, `src/lib/apns-relay.ts`, `src/app/api/v1/relay/apns/route.ts`, `src/lib/live-activities.ts`, `src/app/api/v1/push/live-activity/route.ts` and `src/app/api/v1/hooks/state/route.ts`.

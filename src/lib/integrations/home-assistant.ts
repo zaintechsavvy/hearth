@@ -2,6 +2,7 @@ import {
   clamp, deviceId, fanRest, fanTimeable, type ThermostatDevice, type BinarySensorClass, type CoverClass, type CoverState, type Device, type DeviceCommand, type EventClass, type Press, type LockState, type SceneVariant, type SensorClass, type TemperatureUnit, type ThermostatAction, type ThermostatMode, type MediaPlayerDevice, type MediaState, type RepeatMode, parseDeviceId, type AlarmState, type ArmMode, type TodoItem, type VacuumState,
 } from "@/lib/devices/types";
 import { ASSISTANT_TYPES, assistantLibrary, assistantSearch } from "@/lib/music/assistant";
+import { homeAssistantToken, type HomeAssistantTokens } from "./home-assistant-auth";
 import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
 import { unreachableMessage } from "./reach";
 import { spotcastCall, wakeMethodOf } from "./spotcast";
@@ -488,13 +489,13 @@ function logbookWords(row: HassLogbookRow) {
 
 export class HomeAssistantProvider implements Provider {
   private readonly base: URL;
-  private readonly token: string;
+  private readonly token: () => Promise<string>;
   private readonly live: HomeAssistantLive;
   private static readonly areaCache = new Map<string, { at: number; areas: Map<string, string> }>();
 
-  constructor(private readonly integrationId: string, config: { url: string; token: string }) {
+  constructor(private readonly integrationId: string, config: { url: string; token: string } & Partial<HomeAssistantTokens>) {
     this.base = new URL(config.url.endsWith("/") ? config.url : `${config.url}/`);
-    this.token = config.token;
+    this.token = homeAssistantToken(config);
     this.live = homeAssistantLive(this.base.toString(), this.token, integrationId);
   }
 
@@ -512,13 +513,14 @@ export class HomeAssistantProvider implements Provider {
   }
 
   private async request<T>(path: string, init?: RequestInit, parse: "json" | "text" = "json"): Promise<T> {
+    const token = await this.token();
     let response: Response;
     try {
       response = await fetch(new URL(path, this.base), {
         ...init,
         cache: "no-store",
         signal: init?.signal ?? AbortSignal.timeout(8000),
-        headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       });
     } catch {
       throw new IntegrationError(unreachableMessage("Home Assistant", this.base));
@@ -561,9 +563,10 @@ export class HomeAssistantProvider implements Provider {
   /** Home Assistant already turns every camera it knows into MJPEG and JPEG, whatever the camera speaks. */
   async camera(entityId: string, mode: "stream" | "snapshot", signal: AbortSignal) {
     if (!entityId.startsWith("camera.")) throw new IntegrationError("That device is not a camera.");
+    const token = await this.token();
     try {
       return await fetch(new URL(`api/${mode === "stream" ? "camera_proxy_stream" : "camera_proxy"}/${entityId}`, this.base), {
-        headers: { Authorization: `Bearer ${this.token}` },
+        headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
         signal,
       });
@@ -736,9 +739,10 @@ export class HomeAssistantProvider implements Provider {
     const picture = str((await this.request<HassState>(`api/states/${entityId}`)).attributes.entity_picture);
     if (!picture) throw new IntegrationError("Nothing is playing.");
     const remote = /^https?:\/\//i.test(picture);
+    const token = remote ? null : await this.token();
     try {
       return await fetch(remote ? picture : new URL(picture.replace(/^\//, ""), this.base), {
-        headers: remote ? undefined : { Authorization: `Bearer ${this.token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         cache: "no-store",
         signal,
       });

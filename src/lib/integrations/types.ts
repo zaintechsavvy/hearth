@@ -4,7 +4,7 @@ import type { Device, DeviceCommand } from "@/lib/devices/types";
 export type IntegrationKind = "home-assistant" | "matter" | "frigate" | "demo" | "jellyfin";
 
 export type IntegrationConfig =
-  | { kind: "home-assistant"; url: string; token: string }
+  | { kind: "home-assistant"; url: string; token: string; refreshToken?: string; clientId?: string; expiresAt?: number }
   | { kind: "matter"; url: string }
   | { kind: "frigate"; url: string; username?: string; password?: string; token?: string }
   | { kind: "demo" }

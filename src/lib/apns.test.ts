@@ -30,7 +30,7 @@ vi.mock("node:http2", () => {
   return { default: { connect, constants: { NGHTTP2_CANCEL: 8 } } };
 });
 
-const { alertPayload, apnsConfig, contentState, isGone, liveActivityPayload, sendApns, signJwt } = await import("./apns");
+const { alertPayload, apnsConfig, apnsKeyConfig, contentState, isGone, liveActivityPayload, sendApns, signJwt } = await import("./apns");
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -42,13 +42,15 @@ beforeEach(() => {
 });
 
 describe("apnsConfig", () => {
-  it("needs the key, its id and the team", () => {
-    expect(apnsConfig({ APNS_KEY: pem, APNS_KEY_ID: "K" })).toBeNull();
+  it("needs the key, its id and the team, and otherwise uses the relay unless it is off", () => {
+    expect(apnsConfig({ APNS_KEY: pem, APNS_KEY_ID: "K" })).toEqual({ relay: "https://hearth-kappa-six.vercel.app" });
+    expect(apnsConfig({ HEARTH_PUSH_RELAY: "https://relay.example.com/" })).toEqual({ relay: "https://relay.example.com" });
+    expect(apnsConfig({ HEARTH_PUSH_RELAY: "off" })).toBeNull();
     expect(apnsConfig({ APNS_KEY: pem, APNS_KEY_ID: "K", APNS_TEAM_ID: "T" })).toMatchObject({ bundleId: "com.zaintechsavvy.hearth", environment: null });
   });
 
   it("restores newlines a host kept escaped and reads the environment", () => {
-    const parsed = apnsConfig({ APNS_KEY: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----", APNS_KEY_ID: "K", APNS_TEAM_ID: "T", APNS_ENV: "production", APNS_BUNDLE_ID: "com.example.app" });
+    const parsed = apnsKeyConfig({ APNS_KEY: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----", APNS_KEY_ID: "K", APNS_TEAM_ID: "T", APNS_ENV: "production", APNS_BUNDLE_ID: "com.example.app" });
     expect(parsed?.key).toBe("-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----");
     expect(parsed).toMatchObject({ environment: "production", bundleId: "com.example.app" });
   });
@@ -114,5 +116,16 @@ describe("sendApns", () => {
     expect(isGone(gone)).toBe(true);
     expect(isGone({ status: 400, reason: "BadDeviceToken" })).toBe(true);
     expect(isGone({ status: 429, reason: "TooManyRequests" })).toBe(false);
+  });
+
+  it("forwards to the relay without a key, passing on its status so a gone token is still forgotten", async () => {
+    const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ reason: "Unregistered" }, { status: 410 }));
+    vi.stubGlobal("fetch", fetched);
+    const result = await sendApns({ relay: "https://relay.example.com" }, { token: "ab12", environment: "production", type: "alert", payload: { aps: {} }, collapseId: "c" });
+    vi.unstubAllGlobals();
+    expect(result).toEqual({ status: 410, reason: "Unregistered" });
+    expect(requests).toHaveLength(0);
+    expect(fetched.mock.calls[0][0]).toBe("https://relay.example.com/api/v1/relay/apns");
+    expect(JSON.parse(String(fetched.mock.calls[0][1].body))).toEqual({ token: "ab12", environment: "production", type: "alert", payload: { aps: {} }, collapseId: "c" });
   });
 });

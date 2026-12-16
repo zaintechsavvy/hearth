@@ -15,7 +15,7 @@ import styles from "./auth-card.module.css";
 const MIN_LEVEL = 2;
 const rules = createPasswordRules({ minLength: MIN_PASSWORD_LENGTH });
 
-export function SignUpForm({ next = null }: { next?: string | null }) {
+export function SignUpForm({ next = null, invite = null, closed = false }: { next?: string | null; invite?: string | null; closed?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
     setPending(true);
     setError(null);
     const email = String(form.get("email")).trim();
-    const { error } = await authClient.signUp.email({ name: nameFromEmail(email), email, password: String(form.get("password")) });
+    const { error } = await authClient.signUp.email({ name: nameFromEmail(email), email, password: String(form.get("password")), ...(invite ? { invite } : {}) });
     if (error) {
       setError(error.message ?? "We could not create your account. Try again.");
       setPending(false);
@@ -37,11 +37,19 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
     router.refresh();
   }
 
+  if (closed) {
+    return (
+      <AuthCard next={next} title="Ask for an invite" description="This Hearth already has an owner. Ask them for an invite link from Settings, Household, then open it here." footer={{ prompt: "Already have an account?", href: "/sign-in", label: "Sign in" }}>
+        {null}
+      </AuthCard>
+    );
+  }
+
   return (
     <AuthCard
       next={next}
-      title="Make yourself at home"
-      description="Create an account to start connecting your devices."
+      title={invite ? "Join the household" : "Make yourself at home"}
+      description={invite ? "Create an account to accept your invite." : "Create an account to start connecting your devices."}
       footer={{ prompt: "Already have an account?", href: "/sign-in", label: "Sign in" }}
     >
       <form className={styles.form} onSubmit={submit}>

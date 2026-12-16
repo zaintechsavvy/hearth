@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/arc/alert/alert";
 import { RadioCards } from "@/components/arc/radio-cards/radio-cards";
 import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer";
-import { HomeAssistantFields, MatterFields } from "@/components/connections/integration-fields";
+import { HomeAssistantFields, MatterFields, homeAssistantSignIn } from "@/components/connections/integration-fields";
 import { addIntegration } from "@/lib/actions";
 import type { HomeSnapshot } from "@/lib/home";
 import { INTEGRATION_LABELS, type IntegrationKind } from "@/lib/integrations/types";
@@ -41,6 +41,7 @@ export function ConnectStep({ connections, onConnected, onBack, onSkip, onNext }
     if (choice === "later") return onSkip();
     const fields = new FormData(event.currentTarget);
     setStatus({ kind: "connecting" });
+    if (choice === "home-assistant" && homeAssistantSignIn(fields, "/welcome")) return;
     const result = await addIntegration({ kind: choice, name: "", url: fields.get("url") ?? undefined, token: fields.get("token") ?? undefined });
     if (!result.ok) return setStatus({ kind: "failed", error: result.error });
     setMade(current => [...current, { id: result.id, name: INTEGRATION_LABELS[choice], devices: null }]);
@@ -76,7 +77,7 @@ export function ConnectStep({ connections, onConnected, onBack, onSkip, onNext }
       {choice === "home-assistant" && (
         <div className={styles.fields}>
           <HomeAssistantFields />
-          <a href="/integrations/home-assistant" target="_blank" rel="noreferrer" className={styles.help}>How to get a token</a>
+          <a href="/integrations/home-assistant" target="_blank" rel="noreferrer" className={styles.help}>How to connect Home Assistant</a>
         </div>
       )}
       {choice === "matter" && <div className={styles.fields}><MatterFields /></div>}

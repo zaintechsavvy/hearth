@@ -12,7 +12,7 @@ import { addIntegration } from "@/lib/actions";
 import type { IntegrationKind } from "@/lib/integrations/types";
 import { glassSheetClass } from "@/components/glass/glass";
 import styles from "./connections.module.css";
-import { HomeAssistantFields, MatterFields } from "./integration-fields";
+import { HomeAssistantFields, MatterFields, homeAssistantSignIn } from "./integration-fields";
 
 const KINDS = [
   { value: "home-assistant", label: "Home Assistant", description: "Lights, switches, fans, and climate through the REST API." },
@@ -39,6 +39,7 @@ export function AddIntegrationDialog({ open, onOpenChange, onAdded }: AddIntegra
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
+    if (kind === "home-assistant" && homeAssistantSignIn(form, "/settings#connections")) return;
     const field = (name: string) => form.get(name) ?? undefined;
     const result = await addIntegration({ kind, name: String(form.get("name") ?? ""), url: field("url"), token: field("token"), apiKey: field("apiKey"), username: field("username"), password: field("password") });
     setPending(false);

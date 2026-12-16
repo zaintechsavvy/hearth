@@ -1,13 +1,13 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authed, OK, type ActionResult } from "@/lib/action-helpers";
 import { db } from "@/lib/db";
 import { invite, membership } from "@/lib/db/schema";
-import { IntegrationError } from "@/lib/integrations/types";
+import { joinHome } from "@/lib/invites";
 import { publish, userTopic } from "@/lib/live/bus";
 import { getUser } from "@/lib/session";
 
@@ -60,21 +60,10 @@ export async function setGuestPages(memberId: string, pages: unknown): Promise<A
 export async function acceptInvite(value: string): Promise<ActionResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Sign in first." };
-  try {
-    const row = await db.query.invite.findFirst({ where: and(eq(invite.code, value), gt(invite.expiresAt, new Date())) });
-    if (!row) throw new IntegrationError("This invite has expired or was already used. Ask for a new one.");
-    if (row.ownerId === user.id) throw new IntegrationError("This is your own home.");
-    const members = await db.select({ id: membership.memberId }).from(membership).where(eq(membership.ownerId, user.id)).limit(1);
-    if (members.length) throw new IntegrationError("People share your home, so you cannot join another one.");
-    await db.insert(membership).values({ memberId: user.id, ownerId: row.ownerId, role: row.role, pages: row.pages })
-      .onConflictDoUpdate({ target: membership.memberId, set: { ownerId: row.ownerId, role: row.role, pages: row.pages } });
-    await db.delete(invite).where(eq(invite.code, value));
-    publish(userTopic(row.ownerId));
-    revalidatePath("/", "layout");
-    return OK;
-  } catch (error) {
-    return { ok: false, error: error instanceof IntegrationError ? error.message : "Could not join that home." };
-  }
+  const result = await joinHome(user.id, String(value));
+  if (!result.ok) return { ok: false, error: result.error };
+  revalidatePath("/", "layout");
+  return OK;
 }
 
 export async function leaveHome(): Promise<ActionResult> {
