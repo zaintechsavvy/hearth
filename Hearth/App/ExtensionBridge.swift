@@ -49,6 +49,7 @@ struct ExtensionBridge: ViewModifier {
                 await Task.detached(priority: .utility) { AppGroup.cache(snapshot) }.value
                 guard !Task.isCancelled else { return }
                 ControlCenter.shared.reloadAllControls()
+                WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in
@@ -62,7 +63,9 @@ struct ExtensionBridge: ViewModifier {
                 }
             }
             #if DEBUG
-            .fullScreenCover(isPresented: .constant(UserDefaults.standard.string(forKey: "gallery") == "activity")) { ActivityGallery() }
+            .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
+                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
+            }
             #endif
     }
 
