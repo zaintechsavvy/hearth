@@ -71,6 +71,7 @@ struct OnboardingPage<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .top, spacing: 0) { topBar }
         .safeAreaBar(edge: .bottom, spacing: 0) { footer }
+        .environment(\.colorScheme, .dark)
     }
 
     private var topBar: some View {
@@ -108,9 +109,7 @@ struct OnboardingPage<Content: View>: View {
             Group {
                 switch symbol {
                 case .mark:
-                    HearthMark()
-                        .stroke(.primary, style: StrokeStyle(lineWidth: regular ? 5 : 4.2, lineJoin: .round))
-                        .frame(width: regular ? 46 : 40, height: regular ? 48 : 42)
+                    Image("HearthBrandMarkLight").resizable().scaledToFit().frame(width: 56, height: 56)
                 case .system(let name):
                     Image(systemName: name).font(.system(size: regular ? 48 : 42, weight: .light))
                 }
@@ -118,10 +117,18 @@ struct OnboardingPage<Content: View>: View {
             .frame(width: 64, height: 56)
             .accessibilityHidden(true)
             VStack(spacing: Space.xs) {
-                Text(title)
-                    .font(regular ? .title.weight(.semibold) : .title2.weight(.semibold))
-                    .contentTransition(.opacity)
-                    .accessibilityAddTraits(.isHeader)
+                Group {
+                    if case .mark = symbol {
+                        Image("HearthWordmark").renderingMode(.template).resizable().scaledToFit()
+                            .frame(height: regular ? 40 : 34)
+                            .accessibilityLabel(title)
+                    } else {
+                        Text(title)
+                            .font(regular ? .title.weight(.semibold) : .title2.weight(.semibold))
+                            .contentTransition(.opacity)
+                    }
+                }
+                .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
                     .font(regular ? .title3 : .body)
                     .foregroundStyle(.primary.opacity(0.7))
@@ -146,7 +153,7 @@ struct OnboardingPage<Content: View>: View {
                 if let secondary {
                     Button(secondary.title) { Haptics.tap(); secondary.action() }
                         .font(regular ? .title3 : .body)
-                        .foregroundStyle(Color(uiColor: .systemBackground).opacity(0.9))
+                        .foregroundStyle(.primary.opacity(0.85))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(.rect)
                         .disabled(!secondary.enabled)
@@ -179,9 +186,9 @@ private struct OnboardingButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(sizeClass == .regular ? .title3.weight(.semibold) : .body.weight(.semibold))
-            .foregroundStyle(Color(uiColor: .label))
+            .foregroundStyle(Color(uiColor: .systemBackground))
             .frame(maxWidth: .infinity, minHeight: sizeClass == .regular ? 60 : 52)
-            .background(Capsule().fill(Color(uiColor: .systemBackground)))
+            .background(Capsule().fill(Color(uiColor: .label)))
             .contentShape(.capsule)
     }
 }
