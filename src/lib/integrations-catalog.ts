@@ -31,6 +31,8 @@ export interface Shot {
   alt: string;
   width: number;
   height: number;
+  /** Already inside a device frame with see-through corners, so it gets no card border. */
+  framed?: true;
 }
 
 /** A setup step, with a picture of the Hearth screen it happens on when there is one. */
@@ -185,7 +187,7 @@ export const CATALOG: CatalogIntegration[] = [
   },
   {
     slug: "apple-home-cameras", name: "Apple Home cameras", group: "Cameras", logo: APPLE_LOGO, platforms: APPLE,
-    shot: { src: "/integrations/shots/apple-home-cameras.webp", alt: "An Apple Home camera full screen on an iPad", width: 1600, height: 1226 },
+    shot: { src: "/integrations/shots/apple-home-cameras.webp", alt: "An Apple Home camera full screen on an iPad", width: 1600, height: 1226, framed: true },
     resources: [{ label: "Home app user guide", href: "https://support.apple.com/guide/iphone/intro-to-home-iph2bbd4efc0/ios" }, { label: "Apple Home", href: "https://www.apple.com/home-app/" }],
     summary: "Live views of the cameras in your Apple Homes, in the iPhone and iPad app.",
     does: [
@@ -218,7 +220,7 @@ export const CATALOG: CatalogIntegration[] = [
   },
   {
     slug: "spotify", name: "Spotify", group: "Music", logo: { kind: "icon", slug: "spotify", hex: "1ED760" }, platforms: BOTH,
-    shot: { src: "/integrations/shots/spotify.webp", alt: "The music player playing an album, with its artwork filling the panel", width: 2560, height: 1720 },
+    shot: { src: "/integrations/shots/spotify.webp", alt: "The music player on an iPad wall tablet, playing Me + You by The Kid LAROI on the living room speaker", width: 1600, height: 1226, framed: true },
     resources: [{ label: "Spotify developer dashboard", href: "https://developer.spotify.com/dashboard" }, { label: "Spotify Web API", href: "https://developer.spotify.com/documentation/web-api" }, { label: "Spotify Connect", href: "https://support.spotify.com/us/article/spotify-connect/" }],
     summary: "Your Spotify library in the music player, on any Spotify Connect speaker.",
     does: [

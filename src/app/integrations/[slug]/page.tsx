@@ -21,7 +21,7 @@ function Picture({ shot }: { shot: Shot }) {
         width={shot.width}
         height={shot.height}
         alt={shot.alt}
-        className={shot.src.startsWith("/landing/") ? styles.phone : styles.screen}
+        className={shot.src.startsWith("/landing/") ? styles.phone : shot.framed ? styles.device : styles.screen}
         style={{ "--natural": `${shot.width / 2}px` } as CSSProperties}
       />
       <figcaption className={docs.fine}>{shot.alt}</figcaption>
