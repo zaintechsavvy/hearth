@@ -1,0 +1,40 @@
+.tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(var(--size) * .28);
+  background: oklch(100% 0 0 / .7);
+}
+
+:root[data-theme="dark"] .tile {
+  background: oklch(100% 0 0 / .08);
+}
+
+.mark {
+  width: 62%;
+  height: 62%;
+  background-color: var(--brand);
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* Near-black marks follow the text colour, so they turn light in dark mode. */
+.ink {
+  background-color: var(--foreground);
+}
+
+/* Deep brand colours are lifted a little in dark mode so they stay legible on the dark tile. */
+:root[data-theme="dark"] .deep {
+  background-color: color-mix(in oklch, var(--brand), white 30%);
+}
+
+.letters {
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: calc(var(--size) * .42);
+  font-weight: 500;
+  line-height: 1;
+}
