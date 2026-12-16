@@ -25,8 +25,12 @@ export function apnsConfig(env: Env = process.env): ApnsConfig | null {
 
 /** APNs refuses a token older than an hour and throttles one renewed more often than every 20 minutes. */
 const JWT_TTL_MS = 50 * 60_000;
-const registry = globalThis as unknown as { hearthApns?: { jwt?: { value: string; at: number; keyId: string }; sessions: Map<string, http2.ClientHttp2Session> } };
-const state = registry.hearthApns ??= { sessions: new Map() };
+interface ApnsState {
+  jwt?: { value: string; at: number; keyId: string };
+  sessions: Map<string, http2.ClientHttp2Session>;
+}
+const registry = globalThis as unknown as { hearthApns?: ApnsState };
+const state: ApnsState = registry.hearthApns ??= { sessions: new Map() };
 
 /** The provider token: an ES256 JWT over the team and issue time, signed with the .p8 key. */
 export function signJwt(config: Pick<ApnsConfig, "key" | "keyId" | "teamId">, now = Date.now()) {

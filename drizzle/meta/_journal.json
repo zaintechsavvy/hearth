@@ -232,6 +232,13 @@
       "when": 1797438879443,
       "tag": "0032_live_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797439097963,
+      "tag": "0033_home_watch_hooked",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "home_watch" ADD COLUMN "hooked_at" timestamp with time zone;

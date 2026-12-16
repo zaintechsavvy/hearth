@@ -58,6 +58,9 @@ export function onTick(handler: TickHandler) {
   if (!state.tickHandlers.includes(handler)) state.tickHandlers.push(handler);
 }
 
+/** Whether this process watches every home itself, so changes reach its handlers without a webhook. */
+export const monitorRunning = () => state.started;
+
 export const latestDevices = (userId: string) => state.watches.get(userId)?.devices ?? null;
 
 /** Every home as of its last look, for jobs that run on the clock rather than on a change. */

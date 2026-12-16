@@ -354,6 +354,8 @@ export const homeWatch = pgTable("home_watch", {
   userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
   devices: jsonb("devices").$type<Device[]>().notNull(),
   checkedAt: timestamp("checked_at").notNull(),
+  /** When Home Assistant last told Hearth about a change through `/api/v1/hooks/state`. */
+  hookedAt: timestamp("hooked_at"),
 });
 
 /** A home's own Spotify sign in, made with PKCE so no client secret is kept. Tokens are sealed. */
