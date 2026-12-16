@@ -1,6 +1,19 @@
+import { BellRing, CalendarDays, Cctv, CloudSun, type LucideIcon, Megaphone, Mic, Speaker, TrainFront } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties } from "react";
-import type { CatalogIntegration } from "@/lib/integrations-catalog";
+import type { CatalogIntegration, Glyph } from "@/lib/integrations-catalog";
 import styles from "./integration-logo.module.css";
+
+const GLYPHS: Record<Glyph, LucideIcon> = {
+  camera: Cctv,
+  doorbell: BellRing,
+  announce: Megaphone,
+  speakers: Speaker,
+  calendar: CalendarDays,
+  weather: CloudSun,
+  transit: TrainFront,
+  voice: Mic,
+};
 
 /** WCAG relative luminance of a six digit hex colour. */
 function luminance(hex: string) {
@@ -11,15 +24,27 @@ function luminance(hex: string) {
   return .2126 * r + .7152 * g + .0722 * b;
 }
 
-/** A Simple Icons mark in its brand colour on a neutral tile, or a lettermark for brands Simple Icons does not carry. */
+function Mark({ integration: { logo } }: { integration: CatalogIntegration }) {
+  switch (logo.kind) {
+    case "icon": {
+      const tone = luminance(logo.hex);
+      const style = { "--brand": `#${logo.hex}`, "--icon": `url(/integrations/${logo.file ?? `${logo.slug}.svg`})` } as CSSProperties;
+      return <span className={`${styles.mark} ${tone < .03 ? styles.ink : tone < .2 ? styles.deep : ""}`} style={style} />;
+    }
+    case "image":
+      return <Image unoptimized src={logo.src} width={128} height={128} alt="" className={styles.image} />;
+    case "glyph": {
+      const Icon = GLYPHS[logo.glyph];
+      return <Icon className={styles.glyph} strokeWidth={1.75} />;
+    }
+  }
+}
+
+/** A brand mark on a neutral tile, or an icon for entries that are not a brand. */
 export function IntegrationLogo({ integration, size }: { integration: CatalogIntegration; size: number }) {
-  const { logo, name } = integration;
-  const tone = logo.kind === "icon" ? luminance(logo.hex) : 1;
   return (
     <span className={styles.tile} style={{ "--size": `${size}px` } as CSSProperties} aria-hidden="true">
-      {logo.kind === "icon"
-        ? <span className={`${styles.mark} ${tone < .03 ? styles.ink : tone < .2 ? styles.deep : ""}`} style={{ "--brand": `#${logo.hex}`, "--icon": `url(/integrations/${logo.slug}.svg)` } as CSSProperties} />
-        : <span className={styles.letters}>{logo.letters ?? name.slice(0, 1)}</span>}
+      <Mark integration={integration} />
     </span>
   );
 }

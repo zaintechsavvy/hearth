@@ -99,23 +99,54 @@
 
 .figure {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   justify-items: start;
+  margin-top: var(--space-3);
 }
 
-.shot {
+.phone {
   width: min(100%, 280px);
   height: auto;
 }
 
-.resources {
-  display: grid;
-  gap: var(--space-2);
+.screen {
+  width: min(100%, var(--natural), 640px);
+  height: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
 }
 
-.resources a {
+.resources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+
+.resource {
+  display: grid;
+  gap: 2px;
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
   color: var(--foreground);
-  text-underline-offset: 3px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.resource:hover {
+  border-color: var(--border-strong);
+}
+
+.resource span {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.resource span::after {
+  content: " ↗";
 }
 
 .pager {

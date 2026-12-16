@@ -31,10 +31,14 @@
   background-color: color-mix(in oklch, var(--brand), white 30%);
 }
 
-.letters {
-  color: var(--text-secondary);
-  font-family: var(--font-display);
-  font-size: calc(var(--size) * .42);
-  font-weight: 500;
-  line-height: 1;
+.image {
+  width: 66%;
+  height: 66%;
+  object-fit: contain;
+}
+
+.glyph {
+  width: 58%;
+  height: 58%;
+  color: var(--foreground);
 }
