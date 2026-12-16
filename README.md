@@ -81,7 +81,7 @@ docker compose pull && docker compose up -d
 
 Open `http://<that machine>:3000`, create an account, and either connect Home Assistant (a long-lived access token from your HA profile) or choose **Open the demo home** to look around first. Compose starts Hearth from the prebuilt image (`ghcr.io/zaintechsavvy/hearth`, for amd64 and arm64), a Postgres database and the go2rtc camera relay.
 
-If you open Hearth from other devices by IP (for example `http://192.168.1.10:3000`), set that as `BETTER_AUTH_URL` or add it to `TRUSTED_ORIGINS`. Once everyone in your household has an account, set `DISABLE_SIGNUP=true`.
+If you open Hearth from other devices by IP (for example `http://192.168.1.10:3000`), set that as `BETTER_AUTH_URL` or add it to `TRUSTED_ORIGINS`. The first account owns the Hearth; after that, people sign up with an invite from Settings, Household.
 
 **On the wall:** open Hearth on the tablet, add it to the home screen, turn on **Wall tablet** in Settings, and set the tablet to never auto-lock.
 
@@ -115,7 +115,8 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 | `TRUSTED_ORIGINS` | Other addresses Hearth is opened at, comma separated. |
 | `DATABASE_URL` | Optional Postgres (Neon, Supabase, your own). Empty means the bundled database. |
 | `STREAM_RELAY_URL` | The go2rtc relay for cameras. |
-| `DISABLE_SIGNUP` | `true` closes sign up. |
+| `HEARTH_OPEN_SIGNUP` | Optional. `true` lets anyone sign up without an invite; `false` keeps it invite only. |
+| `DISABLE_SIGNUP` | `true` closes sign up completely, invites included. |
 | `SPOTIFY_CLIENT_ID` | Optional. Your Spotify app's Client ID, instead of pasting it in Settings, Spotify. |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Optional, for Vercel. Upstash QStash ends device timers there; see [docs/vercel.md](docs/vercel.md). |
 | `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` | Optional. An Apple push key, so alerts and Live Activities reach the iPhone app while it is closed; see [docs/push.md](docs/push.md). `APNS_BUNDLE_ID` and `APNS_ENV` are optional too. |

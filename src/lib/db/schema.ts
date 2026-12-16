@@ -316,6 +316,13 @@ export const serverSecret = pgTable("server_secret", {
   createdAt: createdAt(),
 });
 
+/** Plain server-wide settings, such as whether anyone may sign up. */
+export const serverSetting = pgTable("server_setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  createdAt: createdAt(),
+});
+
 /** When, if, then rules the home monitor runs. Unlocking and opening are refused when saved and when run. */
 export const automation = pgTable("automation", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),

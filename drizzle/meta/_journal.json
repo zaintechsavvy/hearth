@@ -253,6 +253,13 @@
       "when": 1797454852227,
       "tag": "0035_invite_used_by",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797459659723,
+      "tag": "0036_server_setting",
+      "breakpoints": true
     }
   ]
 }

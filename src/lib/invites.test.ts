@@ -51,7 +51,9 @@ describe("signUpDecision", () => {
   it("lets later accounts in with a working invite, or when sign up is left open", () => {
     expect(signUpDecision({ hasUsers: true, open: false, code: "abc", row, now })).toEqual({ ok: true });
     expect(signUpDecision({ hasUsers: true, open: true, code: null, row: undefined, now })).toEqual({ ok: true });
-    expect(openSignUp({ HEARTH_OPEN_SIGNUP: "true" })).toBe(true);
-    expect(openSignUp({})).toBe(false);
+    expect(openSignUp(false, { HEARTH_OPEN_SIGNUP: "true" })).toBe(true);
+    expect(openSignUp(false, {})).toBe(false);
+    expect(openSignUp(true, {})).toBe(true);
+    expect(openSignUp(true, { HEARTH_OPEN_SIGNUP: "false" })).toBe(false);
   });
 });

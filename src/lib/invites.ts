@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { invite, membership, user } from "@/lib/db/schema";
+import { invite, membership, serverSetting, user } from "@/lib/db/schema";
 import { publish, userTopic } from "@/lib/live/bus";
 
 type InviteRow = Pick<typeof invite.$inferSelect, "ownerId" | "role" | "expiresAt" | "usedBy">;
@@ -49,7 +49,11 @@ export function signUpDecision(input: { hasUsers: boolean; open: boolean; code: 
   return decision.kind === "join" ? { ok: true } : { ok: false, problem: decision.kind === "refuse" ? decision.problem : "used" };
 }
 
-export const openSignUp = (env: Record<string, string | undefined> = process.env) => env.HEARTH_OPEN_SIGNUP === "true";
+/** `HEARTH_OPEN_SIGNUP` decides when set; otherwise installs that already had separate homes when sign up was locked stay open. */
+export const openSignUp = (stored: boolean, env: Record<string, string | undefined> = process.env) =>
+  env.HEARTH_OPEN_SIGNUP === "true" || (env.HEARTH_OPEN_SIGNUP !== "false" && stored);
+
+const storedOpen = async () => (await db.query.serverSetting.findFirst({ where: eq(serverSetting.key, "open_signup") }))?.value === true;
 
 const findInvite = (code: string) => code.length > 0 && code.length <= 64 ? db.query.invite.findFirst({ where: eq(invite.code, code) }) : Promise.resolve(undefined);
 
@@ -57,12 +61,12 @@ const hasUsers = async () => (await db.select({ id: user.id }).from(user).limit(
 
 /** Whether the sign up page can make an account with no invite. */
 export async function signUpOpen() {
-  return openSignUp() || !(await hasUsers());
+  return openSignUp(await storedOpen()) || !(await hasUsers());
 }
 
 export async function checkSignUp(code: string | null) {
-  const [users, row] = await Promise.all([hasUsers(), code ? findInvite(code) : undefined]);
-  return signUpDecision({ hasUsers: users, open: openSignUp(), code, row });
+  const [users, stored, row] = await Promise.all([hasUsers(), storedOpen(), code ? findInvite(code) : undefined]);
+  return signUpDecision({ hasUsers: users, open: openSignUp(stored), code, row });
 }
 
 export type JoinResult = { ok: true; homeId: string; role: Role; joined: boolean } | { ok: false; problem: InviteProblem; error: string };
