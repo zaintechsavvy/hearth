@@ -35,6 +35,8 @@ export class DemoHome {
   private widgets: WidgetItem[] = [];
   private renames = new Map<string, Rename>();
   private activity: ActivityEntry[];
+  /** Ids for what the demo makes, counted rather than random: `crypto.randomUUID` is missing on a plain http address. */
+  private made = 0;
   private snapshot: HomeSnapshot;
   private listeners = new Set<() => void>();
 
@@ -85,7 +87,7 @@ export class DemoHome {
     this.changed();
   }
 
-  saveItem(kind: ItemKind, data: unknown, id = crypto.randomUUID()) {
+  saveItem(kind: ItemKind, data: unknown, id = `item-${++this.made}`) {
     const exists = this.widgets.some(item => item.id === id);
     this.widgets = exists ? this.widgets.map(item => item.id === id ? { ...item, data: data as WidgetItem["data"] } : item)
       : [...this.widgets, { id, kind, data: data as WidgetItem["data"], position: this.widgets.length, createdAt: new Date().toISOString() } as WidgetItem];
@@ -115,7 +117,7 @@ export class DemoHome {
       if (previous === after || JSON.stringify(previous) === JSON.stringify(after)) continue;
       any = true;
       const change = previous && describeChange(previous, after);
-      if (change) this.activity = [{ id: crypto.randomUUID(), at: new Date(now).toISOString(), deviceId: id, name: after.name, room: after.room, by, ...change }, ...this.activity].slice(0, ACTIVITY_KEPT);
+      if (change) this.activity = [{ id: `change-${++this.made}`, at: new Date(now).toISOString(), deviceId: id, name: after.name, room: after.room, by, ...change }, ...this.activity].slice(0, ACTIVITY_KEPT);
     }
     return any;
   }

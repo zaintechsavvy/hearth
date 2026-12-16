@@ -36,7 +36,7 @@ export function RemindersTile({ tile, interactive = true }: { tile: TileConfig; 
 
   /** The demo keeps its list in the browser, so a change there only shows. */
   const run = async (action: () => Promise<{ ok: boolean; error?: string }>, optimistic: Reminder[]) => {
-    if (demo) return void mutate(optimistic.map(item => item.id.startsWith("pending-") ? { ...item, id: crypto.randomUUID() } : item), { revalidate: false });
+    if (demo) return void mutate(optimistic.map(item => item.id.startsWith("pending-") ? { ...item, id: `${item.id.slice("pending-".length)}-${Date.now()}` } : item), { revalidate: false });
     await mutate(async () => {
       const result = await action();
       setProblem(result.ok ? null : result.error ?? null);

@@ -142,7 +142,7 @@ export function runDemoCommand(home: DemoState, integrationId: string, nativeId:
   if (command.type === "alarm" && device.kind === "alarm" && command.action === "disarm" && command.code !== DEMO_ALARM_CODE) throw new IntegrationError(`That code is not right. The demo alarm's code is ${DEMO_ALARM_CODE}.`);
   if (command.type === "todo") {
     const items: TodoItem[] = home.lists.get(id) ?? [];
-    const next: TodoItem[] = command.action === "add" ? [{ uid: crypto.randomUUID(), summary: command.item, done: false }, ...items]
+    const next: TodoItem[] = command.action === "add" ? [{ uid: `${now.toString(36)}-${items.length}`, summary: command.item, done: false }, ...items]
       : command.action === "remove" ? items.filter(item => item.uid !== command.item)
       : items.map(item => item.uid === command.item ? { ...item, done: command.action === "check" } : item);
     home.lists.set(id, next);

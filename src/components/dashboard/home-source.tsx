@@ -90,5 +90,5 @@ export function useDemoHomeState(demo: DemoHome | null) {
     demo?.changeItem(item.id, data => change(data as ItemData<K>) as WidgetItem["data"]);
     return OK_RESULT;
   }, [demo]);
-  return { home, error: undefined, isLoading: false, live: true, refresh, send, runScene, saveItem, removeItem, changeItem };
+  return { home, error: undefined, isLoading: home === undefined, live: true, refresh, send, runScene, saveItem, removeItem, changeItem };
 }
