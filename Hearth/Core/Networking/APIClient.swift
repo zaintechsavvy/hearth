@@ -287,11 +287,10 @@ struct APIClient: Sendable {
         try await post("/api/v1/household/invites/accept", ["token": token])
     }
 
-    /// Where Hearth starts signing in to Home Assistant for the app, which ends at `hearth://ha-connected`.
-    func homeAssistantSignIn(address: String) -> URL {
-        var components = URLComponents(url: ServerRoute.shared.base(for: server).appending(path: "api/v1/ha/oauth/start"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "app", value: "1")] + (address.isEmpty ? [] : [URLQueryItem(name: "url", value: address)])
-        return components.url!
+    /// A two-minute link that starts Home Assistant sign-in for this account and ends at `hearth://ha-connected`.
+    func homeAssistantSignIn(address: String) async throws -> URL {
+        struct Reply: Decodable { var url: URL }
+        return try Self.decoder.decode(Reply.self, from: try await post("/api/v1/integrations/home-assistant", ["url": address])).url
     }
 
     func signOut() async {

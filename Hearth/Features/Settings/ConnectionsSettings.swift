@@ -203,8 +203,8 @@ struct AddConnectionSheet: View {
         Task {
             defer { busy = false }
             do {
-                let start = client.homeAssistantSignIn(address: url.trimmingCharacters(in: .whitespaces))
-                let back = try await browser.authenticate(using: start, callback: .customScheme("hearth"), preferredBrowserSession: .ephemeral, additionalHeaderFields: client.token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
+                let start = try await client.homeAssistantSignIn(address: url.trimmingCharacters(in: .whitespaces))
+                let back = try await browser.authenticate(using: start, callback: .customScheme("hearth"), preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
                 if let problem = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "error" })?.value {
                     error = problem
                     Haptics.error()
