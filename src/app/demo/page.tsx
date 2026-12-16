@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DemoLook } from "@/components/demo/demo-look";
 import { DemoPill } from "@/components/demo/demo-pill";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { DemoHomeProvider } from "@/components/dashboard/home-source";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Demo home", description: "Try Hearth
 export default function DemoPage() {
   return (
     <>
+      <DemoLook />
       <Wallpaper plain />
       <DemoHomeProvider>
         <header className={styles.header}>
