@@ -10,6 +10,20 @@ struct APIError: LocalizedError, Sendable {
     var unauthorized: Bool { status == 401 }
 }
 
+enum ServerProblem: LocalizedError {
+    case unreachable, notHearth, certificate
+
+    static let certificateCodes: Set<URLError.Code> = [.serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid]
+
+    var errorDescription: String? {
+        switch self {
+        case .unreachable: "Can't reach this address. Check it, and that this device is on the same network as your Hearth."
+        case .notHearth: "Something answered at this address, but it isn't a Hearth."
+        case .certificate: "This device doesn't trust this Hearth's certificate. Open hearth-ca.crt from it in Safari and trust it, then try again."
+        }
+    }
+}
+
 /// Talks to a Hearth server with a better-auth bearer token. Cookies are off, so the server's origin check never applies.
 struct APIClient: Sendable {
     let server: URL
@@ -146,6 +160,25 @@ struct APIClient: Sendable {
             throw APIError(status: 0, message: "This Hearth server is too old for the app. Update it, then sign in again.")
         }
         return (token, try Self.decoder.decode(Reply.self, from: body).user)
+    }
+
+    /// Sets the signed-in person's display name through better-auth's `update-user`.
+    func updateName(_ name: String) async throws {
+        _ = try await data(request("/api/auth/update-user", method: "POST", body: try Self.encoder.encode(["name": name])))
+    }
+
+    /// Whether `server` answers as a Hearth, which its web manifest says without an account.
+    static func check(_ server: URL) async throws(ServerProblem) {
+        struct Manifest: Decodable { var name: String }
+        let reply: (Data, URLResponse)
+        do {
+            reply = try await session.data(from: server.appending(path: "manifest.webmanifest"))
+        } catch let error as URLError where ServerProblem.certificateCodes.contains(error.code) {
+            throw .certificate
+        } catch {
+            throw .unreachable
+        }
+        guard (reply.1 as? HTTPURLResponse)?.statusCode == 200, (try? decoder.decode(Manifest.self, from: reply.0))?.name == "Hearth" else { throw .notHearth }
     }
 
     func saveLayout(pageId: String, tiles: [SavedTile]) async throws {
