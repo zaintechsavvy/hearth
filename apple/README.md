@@ -33,7 +33,7 @@ Hearth has two halves:
 - **The Hearth server**, a self-hosted Next.js app ([zaintechsavvy/hearth](https://github.com/zaintechsavvy/hearth), MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
 - **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Control Center controls, Live Activities, Siri and Shortcuts, and notifications.
 
-The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo home**, a sample home that runs entirely on the device.
+The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo**, a sample home that runs entirely on the device.
 
 ## Features
 
@@ -116,7 +116,7 @@ Settings, Appearance, Back Up & Restore exports your pages, their tiles and your
 
 ### Onboarding and the demo home
 
-Signed out, the app opens on a short tour (tiles, Activity, the wall tablet, holding to unlock), then **Sign in** or **Try the demo home**. After sign-in, a getting-started card walks through three skippable steps: connect Home Assistant or a Matter server, add Apple Home devices, and pick a starting template. The demo home has lights, thermostats, locks, a garage, cameras, a doorbell, music and household tiles, runs with no network, and is how every screenshot here was taken.
+Signed out, the app opens on a welcome with **Connect to your Hearth** or **Try the demo**. Connecting asks for the Hearth's address, checks it, then signs in. After sign-in, a short first run asks for a name if there is none, shows what brings the home in, asks an iPad whether it lives on a wall, and offers a template; an empty Home then shows a card that opens Connections. The demo home has lights, thermostats, locks, a garage, cameras, a doorbell, music and household tiles, runs with no network, and is how every screenshot here was taken.
 
 ## Requirements
 
@@ -312,13 +312,14 @@ Development builds use a provisioning profile that expires (after 7 days with a 
 
 ### 4. Sign in and get started
 
-1. Open Hearth, read or skip the tour, and choose **Sign in**.
-2. Choose **Use another Hearth** and enter your server's full address, such as `https://hearth.example.com` or `http://192.168.1.10:3000`. For a local address the app explains first that iOS will ask for local network access; allow it.
-3. Sign in with the account you made on the server.
-4. The getting-started card offers three steps, each skippable:
-   1. **Connect Home Assistant or a Matter server**, if the home has no connection yet.
-   2. **Add Apple Home devices, if you have any.** This opens Settings, Home, Apple Home: turn on the switch, allow Home access, and Apple Home cameras and devices become available for tiles.
-   3. **Pick a starting template**, filled with your own devices, or start with an empty page.
+1. Open Hearth and choose **Connect to your Hearth**.
+2. Enter your server's full address, such as `https://hearth.example.com` or `http://192.168.1.10:3000`. The app checks that a Hearth answers there, and for a local address says that iOS will ask for local network access; allow it.
+3. Sign in with the account you made on the server, or create one.
+4. The first run, shown once per account on each Hearth:
+   1. **What should we call you?**, if the account has no name yet.
+   2. **Bring your home in**: what the server already connects, or Connect Home Assistant, and Add Apple Home from this device, which explains itself before iOS asks for Home access.
+   3. On iPad, **Will this iPad live on a wall?** Wall display turns on wall tablet mode.
+   4. **Start from a template**, filled with your own devices, once there are devices and the dashboard is empty.
 5. Hold anywhere on Home to edit. Settings, Notifications explains what notifications bring and asks for permission; Settings, Setup Guide opens the server's guide.
 
 Settings, Account has **Sign Out**. The session token stays in the Keychain; cookies are never stored.
@@ -414,7 +415,7 @@ No third-party packages. The project uses Xcode's synchronized folders, so a fil
 | `Hearth` | The app |
 | `HearthWidgets` | The widget extension, which holds only the Control Center controls and the Live Activity UI. There are no Home Screen or Lock Screen widgets for now |
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
-| `HearthFlowsUITests` | UI tests for the tour, the welcome, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's connect and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side (nothing under the corner menu, no tiles overlapping, its settings unfolding in place, waking and closing a moment) |
+| `HearthFlowsUITests` | UI tests for the welcome, choosing a Hearth, signing in without a name, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's home, Apple Home primer, name, wall and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side (nothing under the corner menu, no tiles overlapping, its settings unfolding in place, waking and closing a moment) |
 | `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, identifying a light while adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door (a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad) |
 
 ### Tests
@@ -492,7 +493,7 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-settings <section>` | Open a Settings section: `connections`, `appleHome`, `rooms`, `cameras`, `calendars`, `household`, `automations`, `security`, `bedtime`, `alerts`, `appearance`, `headerLights`, `wall`, `backup`, `spotify` or `account` |
 | `-ask YES` | Open Ask Hearth |
 | `-edit YES` | Start editing |
-| `-welcome YES\|template\|signin` | Show the first run's connect step over any home, its template step, or, signed out, open on signing in |
+| `-welcome YES\|name\|home\|appleHome\|wall\|template\|server\|signin` | Run the first run over any home or open one of its steps, or, signed out, open on choosing a Hearth or on signing in |
 | `-ring YES` | Ring the demo doorbell just after launch |
 | `-wallRest YES`, `-wallNight YES\|NO`, `-wallTime HH:mm`, `-wallMoment light\|fan\|lock\|garage\|door\|window\|leak\|doorbell` | Wall tablet: start resting, pin the night window, set the clock, play a moment |
 | `-holdHint <seconds>` | Keep the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests |
