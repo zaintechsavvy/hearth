@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import WidgetKit
 
 /// Who is signed in, to which Hearth, and the home and background that go with it.
 @MainActor
@@ -133,6 +134,8 @@ final class AppModel {
         arrival = nil
         phase = .signedOut
         AppGroup.publish(.signedOut)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
     }
 
     /// Drops the home on screen and everything it left on the device, so the next home, demo or real, starts from nothing of it.

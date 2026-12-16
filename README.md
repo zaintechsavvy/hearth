@@ -413,7 +413,7 @@ No third-party packages. The project uses Xcode's synchronized folders, so a fil
 | Target | What it is |
 | --- | --- |
 | `Hearth` | The app |
-| `HearthWidgets` | The widget extension, which holds only the Control Center controls and the Live Activity UI. There are no Home Screen or Lock Screen widgets for now |
+| `HearthWidgets` | The widget extension: the Hearth widget, Control Center controls and the Live Activity UI |
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
 | `HearthFlowsUITests` | UI tests for the welcome, choosing a Hearth, signing in without a name, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's home, Apple Home primer, name, wall and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side (nothing under the corner menu, no tiles overlapping, its settings unfolding in place, waking and closing a moment) |
 | `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, identifying a light while adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door (a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad) |
@@ -436,9 +436,9 @@ runs both UI test targets against the demo home and attaches a screenshot at eac
 | `Hearth/Core/Networking` | `APIClient` (every server call), the `/api/home/stream` reader, the Keychain and the App Group |
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
 | `Hearth/Core/UI` | Shared styling, the tile surface and gestures, the wallpaper |
-| `Hearth/Core/Intents`, `Core/LiveActivities` | App Intents (devices, scenes, rooms, and the controls' two-tap `ArmedAction`), and Live Activity attributes and views, shared with the extensions |
+| `Hearth/Core/Intents`, `Core/Widgets`, `Core/LiveActivities` | App Intents (devices, scenes, rooms), widget tiles and views with the two-tap `ArmedAction`, and Live Activity attributes and views, shared with the extensions |
 | `Hearth/Features/<Feature>` | One folder per screen or area: Dashboard, Editing, Activity, Automations, Scenes, Assistant, Cameras, AppleHome, Music, Wall, Settings, Onboarding, Everyday, Household, Gadgets, Intents, Notifications |
-| `HearthWidgets` | The widget extension |
+| `HearthWidgets` | The widget extension: the Hearth widget, Control Center controls, and the Live Activity UI |
 | `HearthNotificationService` | The notification service extension |
 | `Config` | Entitlements and the extensions' Info.plists |
 
@@ -452,15 +452,28 @@ Signing in asks for an email and a password, against `https://hearth-kappa-six.v
 
 `Hearth/Core` is compiled into the app and into both extensions (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extensions build with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error. The demo home's cameras and music live under `Features`, so `DemoCameras.swift`, `DemoMusic.swift` and `SpotifyAPI.swift` are added to the extensions one by one in the `Hearth` folder's exceptions; a model `Core` needs belongs in `Core/Models` rather than beside a view in `Features`.
 
-They reach the home through `HomeService`: the app's live `HomeStore` while the app runs, otherwise the server address in the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group. The app writes its latest snapshot to the group as `home.json` and reloads the controls whenever the home changes.
+They reach the home through `HomeService`: the app's live `HomeStore` while the app runs, otherwise the server address in the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group. The app writes its latest snapshot to the group as `home.json` and reloads widgets and controls whenever the home changes.
 
-The demo home lives in the app's memory. A control that runs while the app is closed changes `home.json` at once and queues the command in the group, and the app replays the queue as it comes to the front, so both agree. Siri and Shortcuts actions (`Features/Intents`) are compiled into the app alone: the system runs an App Shortcut in a bundle that declares its intent and needs the `AppShortcutsProvider` there, so the widget extension declares only what its controls run (`ConfirmedActionIntent`, `SetPowerIntent` and `SceneButtonIntent`), and the notification service extension leaves out `Core/Intents` and `Core/LiveActivities` (its exceptions in the `Core (shared)` group).
+The demo home lives in the app's memory. A widget or control that runs while the app is closed changes `home.json` at once and queues the command in the group, and the app replays the queue as it comes to the front, so both agree. Siri and Shortcuts actions (`Features/Intents`) are compiled into the app alone: the system runs an App Shortcut in a bundle that declares its intent and needs the `AppShortcutsProvider` there, so the widget extension declares only what its buttons and controls run (`DeviceActionIntent`, `ConfirmedActionIntent`, `SetPowerIntent`, `SceneButtonIntent` and `ThermostatStepIntent`), and the notification service extension leaves out `Core/Intents`, `Core/Widgets` and `Core/LiveActivities` (its exceptions in the `Core (shared)` group).
 
 ### Confirming what opens the home
 
-In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. Siri asks out loud when the household holds to confirm; with the PIN method, or from a control, the intent continues in the app and opens that device's controls, to be held or given the PIN.
+In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. Siri asks out loud when the household holds to confirm; with the PIN method, or from a widget or control, the intent continues in the app and opens that device's controls, to be held or given the PIN.
 
-Controls only get taps, so opening a garage, door or gate and unlocking take two: the first tap arms the button, which reads "Tap to open" for four seconds (`ArmedAction`, kept in the app group so every control showing the device agrees), and a second tap inside that window sends it. A control reverts the next time Control Center asks for its value, and a tap after it lapsed arms it again rather than acting. `ConfirmedActionIntent` requires an unlocked device. With the PIN method the second tap continues in the app's PIN pad. Locking and closing take one tap. The server enforces the PIN and the guest rules either way.
+Widgets and controls only get taps, so opening a garage, door or gate and unlocking take two: the first tap arms the button, which reads "Tap to open" for four seconds (`ArmedAction`, kept in the app group so every widget and control showing the device agrees), and a second tap inside that window sends it. A widget's timeline has an entry at the moment it lapses, so its button reverts on its own; a control reverts the next time Control Center asks for its value, and a tap after it lapsed arms it again rather than acting. `ConfirmedActionIntent` requires an unlocked device. With the PIN method the second tap continues in the app's PIN pad. Locking and closing take one tap. The server enforces the PIN and the guest rules either way.
+
+### Widget
+
+There is one widget, **Hearth**, on the Home Screen (small, medium, large), in StandBy and on the Lock Screen (circular, rectangular, inline). Edit Widget has one setting, an ordered list of accessories: any light, switch, fan, blind, lock, garage door or gate, thermostat or scene, up to four on a small widget, six on a medium, eight on a large, one on the Lock Screen and two in its rectangle. Left empty, it shows the top of the first dashboard page (two, four or eight tiles). It keeps the Favourites widget's kind and identifiers, so a placed Favourites widget becomes Hearth with its picks.
+
+The grid follows what is chosen and the size, like a small dashboard. One fills the widget; two stack on a small or large widget and sit side by side on a medium; three or four make a two by two grid, and a medium's five or six three columns; a short last row stretches across. The widget turns off the system's content margins and insets its tiles by Apple's tighter 11 point margin for grouped shapes (less where the system's own margins are smaller, as in StandBy), with 6 points between tiles, whose corners follow the widget's (`ContainerRelativeShape`). Each tile is the whole button and lays itself out for its cell, roomy, a short strip or a small square:
+
+| Accessory | Tile |
+| --- | --- |
+| Light, switch, fan, blind | Lit when on, with its level; a tap toggles it, or opens or closes a blind |
+| Lock, garage door, gate | Its state, such as Open 12 min, beside or above a large action area; two taps to unlock or open, one to lock or close |
+| Thermostat | The dashboard's tile without the dial: the target in large digits, tinted warm or cool by its mode, with minus and plus |
+| Scene | A tap runs it |
 
 ### Controls
 
@@ -472,6 +485,7 @@ Simulator builds embed the entitlements, so the app group works without a team o
 
 What works in the simulator, checked with XCUITest driving SpringBoard (`XCUIApplication(bundleIdentifier: "com.apple.springboard")`):
 
+- **Widgets**: the Home Screen gallery shows Hearth in its three sizes, and the Lock Screen gallery in its circle, rectangle and line. Touch and hold it, Edit Widget, picks its accessories, in order. Tapping a tile toggles the device; with the app closed the system launches it in the background to run the intent, and the app shows the change when opened. Open and Unlock arm on the first tap and act on the second; the simulator redraws a widget a second or two after the tap, so the ring shows about two of its four seconds. Customize on the Home Screen switches to Dark, Clear and Tinted, and `xcrun simctl ui <udid> appearance dark` switches the app's own light and dark.
 - **Controls**: Control Center, touch and hold, Add a Control lists Accessory, Door or garage and Scene. Accessory switches a light with no prompt; Door or garage locks and closes with one tap and unlocks and opens with two, the first showing a tapping hand (in a large control, "Tap to unlock").
 - **Live Activities**: Lock Screen and Dynamic Island on an iPhone with an island. The garage's Close button closes the demo garage.
 - **Notifications**: local notifications show the snapshot and actions. View camera opens that camera full screen; Open garage opens the garage's controls. `xcrun simctl push <udid> com.zaintechsavvy.hearth payload.apns` delivers a payload with the same actions, but the simulator does not run the notification service extension for it, so no snapshot is attached.
@@ -498,7 +512,7 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-wallRest YES`, `-wallNight YES\|NO`, `-wallTime HH:mm`, `-wallMoment light\|fan\|lock\|garage\|door\|window\|leak\|doorbell` | Wall tablet: start resting, pin the night window, set the clock, play a moment |
 | `-holdHint <seconds>` | Keep the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests |
 | `-signInServer`, `-signInEmail`, `-signInPassword` | Debug builds: sign in on launch |
-| `-gallery activity`, `-activity garage,fan,doorbell,timer` | Debug builds: draw the Live Activities in the app for screenshots, or start sample Live Activities |
+| `-gallery widgets`, `-gallery activity`, `-activity garage,fan,doorbell,timer` | Debug builds: draw the Hearth widget with one, two and four accessories or the Live Activities in the app for screenshots, or start sample Live Activities |
 
 The screenshots in this README were taken on the demo home in dark mode with Frosted tiles at 15%, `-demo YES -theme dark -tileStyle frosted -tileOpacity '<real>0.15</real>'`, plus, for example, `-tile tile-thermostat`, `-ask YES` or `-tab settings`, and drawn in an iPhone or iPad frame; the animated preview was recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
 
