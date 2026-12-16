@@ -118,6 +118,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 | `DISABLE_SIGNUP` | `true` closes sign up. |
 | `SPOTIFY_CLIENT_ID` | Optional. Your Spotify app's Client ID, instead of pasting it in Settings, Spotify. |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Optional, for Vercel. Upstash QStash ends device timers there; see [docs/vercel.md](docs/vercel.md). |
+| `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` | Optional. An Apple push key, so alerts and Live Activities reach the iPhone app while it is closed; see [docs/push.md](docs/push.md). `APNS_BUNDLE_ID` and `APNS_ENV` are optional too. |
 
 [docs/install.md](docs/install.md#environment-variables) lists every variable with an example value.
 
