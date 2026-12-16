@@ -88,6 +88,7 @@ struct TemplateSheet: View {
 struct TemplateCard: View {
     let template: LayoutTemplate
     let snapshot: HomeSnapshot
+    var selected = false
     let choose: () -> Void
 
     var body: some View {
@@ -105,8 +106,10 @@ struct TemplateCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Tiles.radius))
+            .overlay { if selected { RoundedRectangle(cornerRadius: Tiles.radius, style: .continuous).strokeBorder(.primary, lineWidth: 2) } }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(!template.usable)
         .opacity(template.usable ? 1 : 0.5)
     }

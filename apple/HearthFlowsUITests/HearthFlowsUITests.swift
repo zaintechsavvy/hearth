@@ -79,6 +79,7 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(minimal.waitForExistence(timeout: 10))
         attach(app, "Templates")
         minimal.tap()
+        app.buttons["templateUse"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "tile-front-lock").firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Start from a template"].exists)
     }

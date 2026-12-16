@@ -5,6 +5,7 @@ struct ServerStep: View {
     let back: () -> Void
     let next: (URL) -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
     @State private var address = ""
     @State private var busy = false
     @State private var error: String?
@@ -13,42 +14,36 @@ struct ServerStep: View {
     private var url: URL? { APIClient.normalize(address) }
 
     var body: some View {
-        OnboardingPage(back: back) {
-            OnboardingCard(title: "Your Hearth", detail: "The address of the Hearth server that runs your home.") {
-                VStack(alignment: .leading, spacing: 6) {
+        OnboardingPage(
+            symbol: .system("server.rack"),
+            title: "Your Hearth",
+            subtitle: "The server that runs your home.",
+            back: back,
+            primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check),
+            secondary: OnboardingAction(title: "What's my Hearth address?", id: "serverHelp") { openURL(Self.help) }
+        ) {
+            VStack(spacing: Space.xs) {
+                OnboardingGroup {
                     OnboardingField(title: "Hearth address", text: $address, content: .URL, keyboard: .URL)
                         .focused($focused)
                         .submitLabel(.continue)
                         .onSubmit(check)
                         .onChange(of: address) { error = nil }
-                    if let url, Self.local(url) {
-                        Text("Hearth will ask to find devices on your local network to reach this address.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                    }
                 }
                 if let error {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity)
+                    OnboardingNote(error, error: true)
+                } else if let url, Self.local(url) {
+                    OnboardingNote("Hearth will ask to find devices on your local network to reach this address.")
                 }
-                Button(action: check) {
-                    Text(busy ? "Connecting" : "Continue").contentTransition(.opacity).onboardingButton()
-                }
-                .buttonStyle(.plain)
-                .opacity(url == nil || busy ? 0.4 : 1)
-                .disabled(url == nil || busy)
-                .accessibilityIdentifier("serverContinue")
             }
             .animation(Motion.fade, value: error)
             .animation(Motion.fade, value: url.map(Self.local))
         }
         .onAppear { if address.isEmpty { address = app.server } }
     }
+
+    /// The Install guide's section on which address to enter for each way of running Hearth.
+    private static let help = URL(string: "https://hearth-kappa-six.vercel.app/install#address")!
 
     private func check() {
         guard let url, !busy else { return }
