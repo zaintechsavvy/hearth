@@ -289,6 +289,7 @@ The best way to learn this codebase is to follow one request end to end. Here is
 | The home monitor (history, activity, alerts, automations) | `src/lib/monitor`, started by `src/instrumentation.ts` |
 | Automations | `src/lib/automations` (types, logic, sun times), UI in `src/components/automations` |
 | Web Push alerts | `src/lib/push.ts`, `public/sw.js`, Settings in `src/components/connections/alerts-section.tsx` |
+| iPhone push and Live Activities (APNs, Home Assistant webhook) | `src/lib/apns.ts`, `src/lib/live-activities.ts`, `src/app/api/v1/hooks/state/route.ts`; setup in `docs/push.md` |
 | Households, members, and guests | `src/lib/household.ts`, `src/lib/household-actions.ts`, `getHome` in `src/lib/session.ts` |
 | Wall tablet and the installable app | `src/components/shell/wall-mode.tsx`, `src/app/manifest.ts`, `src/app/icons` |
 | Full-screen moments (bulb, lamp, chandelier, fans, lock, garage, door, window) | `src/components/shell/device-moment.tsx`, `hanging-bulb.tsx`, `desk-lamp.tsx`, notices in `state-notice.tsx` |
