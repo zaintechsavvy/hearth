@@ -119,6 +119,8 @@ export const preference = pgTable("preference", {
   background: jsonb("background").$type<SyncedBackground | null>(),
   /** The owner's background reaches everyone in the home, unless they have picked one of their own since. */
   shareBackground: boolean("share_background").notNull().default(false),
+  /** When this person finished or skipped first-run setup at /welcome. Null for anyone set up before it existed. */
+  onboardedAt: timestamp("onboarded_at"),
   updatedAt: updatedAt(),
 });
 

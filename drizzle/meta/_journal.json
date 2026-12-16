@@ -239,6 +239,13 @@
       "when": 1797439097963,
       "tag": "0033_home_watch_hooked",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797445234974,
+      "tag": "0034_preference_onboarded",
+      "breakpoints": true
     }
   ]
 }
