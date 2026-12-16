@@ -43,6 +43,12 @@ const STEPS = [
     link: { href: VERCEL, label: "Deploy to Vercel" },
   },
   {
+    id: "address", title: "Your Hearth's address",
+    body: "The iPhone and iPad app asks for the address you open Hearth at in a browser. It is the same address as BETTER_AUTH_URL, and if it opens Hearth's sign in page in Safari, it will work in the app.",
+    points: ["Docker: the machine's address and port 3000, or the HTTPS domain you put in front of it.", "Home Assistant add-on: your Home Assistant address on port 3000.", "Vercel: your project's vercel.app address, or your own domain."],
+    code: ["http://192.168.1.20:3000", "http://homeassistant.local:3000", "https://<project>.vercel.app"],
+  },
+  {
     id: "after", title: "After installing",
     body: "Connect Home Assistant with a long-lived access token from your profile, under Security. Give Hearth an HTTPS address so phones can install it and get alerts, and keep BETTER_AUTH_SECRET safe: without it, stored tokens and passwords cannot be read.",
     points: ["Add every address you open Hearth at to TRUSTED_ORIGINS.", "Set DISABLE_SIGNUP=true once your household has its accounts.", "Upgrade with the command below; pin a version in compose.yml to choose when."],
