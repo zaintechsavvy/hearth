@@ -146,7 +146,7 @@ struct OnboardingPage<Content: View>: View {
                 if let secondary {
                     Button(secondary.title) { Haptics.tap(); secondary.action() }
                         .font(regular ? .title3 : .body)
-                        .foregroundStyle(.primary.opacity(0.8))
+                        .foregroundStyle(Color(uiColor: .systemBackground).opacity(0.9))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(.rect)
                         .disabled(!secondary.enabled)
@@ -179,9 +179,9 @@ private struct OnboardingButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(sizeClass == .regular ? .title3.weight(.semibold) : .body.weight(.semibold))
-            .foregroundStyle(Color(uiColor: .systemBackground))
+            .foregroundStyle(Color(uiColor: .label))
             .frame(maxWidth: .infinity, minHeight: sizeClass == .regular ? 60 : 52)
-            .background(Capsule().fill(Color(uiColor: .label)))
+            .background(Capsule().fill(Color(uiColor: .systemBackground)))
             .contentShape(.capsule)
     }
 }
