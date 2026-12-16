@@ -17,3 +17,14 @@ describe("seal", () => {
     expect(() => unseal([version, iv, tag, flipped].join("."))).toThrow();
   });
 });
+
+describe("webhookToken", () => {
+  it("names its home and is refused once altered", async () => {
+    const { webhookHome, webhookToken } = await import("./crypto");
+    const token = webhookToken("home-1");
+    expect(webhookHome(token)).toBe("home-1");
+    expect(webhookHome(token.replace("home-1", "home-2"))).toBeNull();
+    expect(webhookHome(`${token}x`)).toBeNull();
+    expect(webhookHome("nodot")).toBeNull();
+  });
+});

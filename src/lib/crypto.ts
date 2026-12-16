@@ -24,6 +24,21 @@ export function verifyLink(value: string, signature: string) {
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
+/**
+ * The bearer token Home Assistant sends to `/api/v1/hooks/state` for one home: the home id and its HMAC. It is derived,
+ * so nothing is stored, and it changes only with BETTER_AUTH_SECRET.
+ */
+export const webhookToken = (homeId: string) => `${homeId}.${createHmac("sha256", derivedKey("state-webhook")).update(homeId).digest("base64url")}`;
+
+/** The home a webhook token was made for, or null when it is not one this server made. */
+export function webhookHome(token: string) {
+  const split = token.lastIndexOf(".");
+  if (split < 1) return null;
+  const homeId = token.slice(0, split);
+  const expected = Buffer.from(webhookToken(homeId)), given = Buffer.from(token);
+  return expected.length === given.length && timingSafeEqual(expected, given) ? homeId : null;
+}
+
 export function seal(value: unknown): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", secretKey(), iv);
