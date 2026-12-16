@@ -11,7 +11,8 @@ import { checkAssistantKey } from "@/lib/assistant/run";
 import { seal, unseal } from "@/lib/crypto";
 import { saveBackground } from "@/lib/background-sync";
 import { IMPORT_MODES, layoutExportSchema, mergePages } from "@/lib/dashboard/backup";
-import { createTile, type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, newTileId, SCREEN_KINDS, suggestedTiles, type TileConfig, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
+import { demoTiles } from "@/lib/dashboard/demo-layout";
+import { type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, SCREEN_KINDS, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
 import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, scene } from "@/lib/db/schema";
@@ -85,40 +86,12 @@ export async function addIntegration(input: unknown): Promise<CreatedResult> {
   return result.ok ? { ok: true, id } : result;
 }
 
-/** Kinds the demo's own widgets already cover, Energy and Who's home, so each does not take a tile too. */
-const DEMO_LEFT_OUT = new Set(["sensor", "todo", "person"]);
-/** Kinds that sit best as a single square in the demo: a door you tap to lock or open. */
-const DEMO_SQUARE = new Set(["lock", "cover"]);
-const DEMO_PLACE = { name: "Toronto", region: "Ontario, Canada", latitude: 43.6532, longitude: -79.3832 };
-
-/**
- * A demo home arrives with its devices already on the first page, after whatever is there, so there is something to
- * try straight away. On an empty dashboard it also brings the widgets worth seeing, with sample departures.
- */
+/** A demo home arrives with its devices already on the first page, after whatever is there. */
 async function placeDemoTiles(userId: string, integrationId: string) {
   const home = await loadHome(userId);
-  const placed = new Set(home.layout.map(tile => tile.kind === undefined ? tile.id : tile.link));
-  const sources = tileSources(home).filter(source => source.id.startsWith(`${integrationId}:`) && !placed.has(source.id) && !DEMO_LEFT_OUT.has(source.kind));
-  const suggested = suggestedTiles(sources.filter(source => source.kind !== "camera")).map(tile => DEMO_SQUARE.has(tile.kind) ? { ...tile, size: "1x1" as const } : tile);
-  if (!suggested.length) return;
-  const empty = home.layout.length === 0;
-  const take = (native: string, size: TileConfig["size"]) => {
-    const index = suggested.findIndex(tile => tile.link === `${integrationId}:${native}`);
-    return index < 0 ? [] : [{ ...suggested.splice(index, 1)[0], size }];
-  };
-  const porchCamera = sources.find(source => source.kind === "camera");
-  // The first two rows of an 8 column grid: the front door, the week's weather and the garage, then the porch camera and the thermostat.
-  const lead = empty ? [
-    ...take("front-lock", "2x2"),
-    createTile("weather", null, false, { size: "4x2", options: { place: DEMO_PLACE } }),
-    ...take("garage", "2x2"),
-    ...(porchCamera ? [{ id: newTileId(), kind: "camera" as const, link: porchCamera.id, size: "4x2" as const, options: { video: "snapshots" as const, every: 30 } }] : []),
-    ...take("thermostat", "2x2"),
-    createTile("people"),
-    ...take("alarm", "2x1"),
-    createTile("activity", null, false, { size: "2x3" }),
-  ] : [];
-  const layout = [...home.layout, ...lead, ...suggested];
+  const tiles = demoTiles(tileSources(home), integrationId, home.layout);
+  if (!tiles.length) return;
+  const layout = [...home.layout, ...tiles];
   const pages = home.pages.map((page, index) => index === 0 ? { ...page, layout } : page);
   await savePreferences(userId, { layout, pages });
 }
