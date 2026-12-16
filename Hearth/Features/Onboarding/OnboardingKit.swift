@@ -7,7 +7,7 @@ struct OnboardingBackdrop: View {
 
     var body: some View {
         Wallpaper(background: app.background, photo: app.photo, blur: Backdrop.settingsBlur)
-            .overlay((scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.6)).ignoresSafeArea())
+            .overlay((scheme == .dark ? Color.black.opacity(0.16) : Color.white.opacity(0.3)).ignoresSafeArea())
             .animation(Motion.gentle, value: app.background)
             .allowsHitTesting(false)
     }
@@ -124,7 +124,7 @@ struct OnboardingPage<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
                     .font(regular ? .title3 : .body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.7))
                     .contentTransition(.opacity)
             }
             .multilineTextAlignment(.center)
@@ -146,7 +146,7 @@ struct OnboardingPage<Content: View>: View {
                 if let secondary {
                     Button(secondary.title) { Haptics.tap(); secondary.action() }
                         .font(regular ? .title3 : .body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary.opacity(0.8))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(.rect)
                         .disabled(!secondary.enabled)
@@ -275,7 +275,7 @@ struct OnboardingNote: View {
 
     var body: some View {
         Group {
-            if error { Label(text, systemImage: "exclamationmark.circle").foregroundStyle(.red) } else { Text(text).foregroundStyle(.secondary) }
+            if error { Label(text, systemImage: "exclamationmark.circle").foregroundStyle(.red) } else { Text(text).foregroundStyle(.primary.opacity(0.7)) }
         }
         .font(.footnote)
         .fixedSize(horizontal: false, vertical: true)
