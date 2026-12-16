@@ -86,6 +86,7 @@ struct SceneRun: Codable, Sendable {
 struct Account: Codable, Hashable, Sendable {
     var name: String
     var email: String
+    var id: String?
 
     var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
 }
