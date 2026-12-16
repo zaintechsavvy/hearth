@@ -1,18 +1,21 @@
 import AppIntents
 import SwiftUI
 
-/// What a Live Activity shows on the Lock Screen and in the expanded Dynamic Island.
+/// What a Live Activity shows on the Lock Screen and in the expanded Dynamic Island. `stale` is ActivityKit's
+/// `isStale`: nothing confirmed the state before its stale date, so it is shown as last seen, dimmed.
 struct HearthActivityView: View {
     let attributes: HearthActivity
     let state: HearthActivity.ContentState
+    var stale = false
 
     var body: some View {
         HStack(spacing: 14) {
-            HearthActivitySymbol(attributes: attributes, state: state).font(.title).frame(width: 44)
+            HearthActivitySymbol(attributes: attributes, state: state).font(.title).frame(width: 44).opacity(stale ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(attributes.name).font(.headline)
-                HearthActivityDetail(attributes: attributes, state: state).font(.subheadline).foregroundStyle(.secondary)
+                HearthActivityDetail(attributes: attributes, state: state, stale: stale).font(.subheadline).foregroundStyle(.secondary)
             }
+            .opacity(stale ? 0.6 : 1)
             Spacer(minLength: 0)
             HearthActivityTrailing(attributes: attributes, state: state)
         }
@@ -40,10 +43,12 @@ struct HearthActivitySymbol: View {
 struct HearthActivityDetail: View {
     let attributes: HearthActivity
     let state: HearthActivity.ContentState
+    var stale = false
 
     var body: some View {
         Group {
             switch attributes.kind {
+            case .garage where stale: Text("Last seen \(state.state.lowercased()) · \(state.since.formatted(date: .omitted, time: .shortened))")
             case .garage: Text(state.moving ? state.state : "\(state.state) since \(state.since.formatted(date: .omitted, time: .shortened))")
             case .fanTimer: Text(state.endsAt.map { "Until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Stopped")
             case .doorbell: Text("Rang at \(state.since.formatted(date: .omitted, time: .shortened))")
