@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { IntegrationLogo } from "@/components/integrations/integration-logo";
+import { CATALOG, GROUPS } from "@/lib/integrations-catalog";
 import { getUser } from "@/lib/session";
 import base from "../how-it-works/page.module.css";
 import guide from "../guide/guide.module.css";
@@ -10,37 +12,6 @@ export const metadata: Metadata = {
   title: "Integrations",
   description: "The systems and services Hearth connects to.",
 };
-
-interface Integration {
-  name: string;
-  appOnly?: boolean;
-}
-
-const GROUPS: { title: string; items: Integration[] }[] = [
-  {
-    title: "Smart home",
-    items: [{ name: "Home Assistant" }, { name: "Matter" }, { name: "Apple Home", appOnly: true }, { name: "Home Assistant lists" }, { name: "Announcements" }],
-  },
-  {
-    title: "Cameras",
-    items: [{ name: "Frigate" }, { name: "RTSP cameras" }, { name: "Home Assistant cameras" }, { name: "Apple Home cameras", appOnly: true }, { name: "Doorbells" }],
-  },
-  {
-    title: "Music",
-    items: [{ name: "Spotify" }, { name: "Jellyfin" }, { name: "Music Assistant" }, { name: "Speaker groups" }, { name: "Google Cast speakers" }],
-  },
-  {
-    title: "Assistant",
-    items: [
-      { name: "Apple Intelligence", appOnly: true }, { name: "On-device voice", appOnly: true }, { name: "Claude" }, { name: "ChatGPT" }, { name: "Grok" },
-      { name: "Gemini" }, { name: "Groq" }, { name: "Meta" }, { name: "Your own server" },
-    ],
-  },
-  {
-    title: "Everyday",
-    items: [{ name: "Calendars" }, { name: "Weather" }, { name: "Immich" }, { name: "Transit" }],
-  },
-];
 
 /** The systems and services Hearth connects to, as a plain grouped list. */
 export default async function IntegrationsPage() {
@@ -63,13 +34,16 @@ export default async function IntegrationsPage() {
           </div>
           <div className={styles.groups}>
             {GROUPS.map(group => (
-              <section key={group.title} className={styles.group} aria-label={group.title}>
-                <h2 className={styles.heading}>{group.title}</h2>
+              <section key={group} className={styles.group} aria-label={group}>
+                <h2 className={styles.heading}>{group}</h2>
                 <ul className={styles.list}>
-                  {group.items.map(({ name, appOnly }) => (
-                    <li key={name} className={styles.item}>
-                      {name}
-                      {appOnly && <span className={styles.note}>iPhone & iPad</span>}
+                  {CATALOG.filter(item => item.group === group).map(item => (
+                    <li key={item.slug} className={styles.item}>
+                      <Link href={`/integrations/${item.slug}`} className={styles.link}>
+                        <IntegrationLogo integration={item} size={22} />
+                        {item.name}
+                      </Link>
+                      {!item.platforms.includes("web") && <span className={styles.note}>iPhone & iPad</span>}
                     </li>
                   ))}
                 </ul>
@@ -84,6 +58,7 @@ export default async function IntegrationsPage() {
               <Link href="/install" className={guide.open}>Install Hearth</Link> to connect any of these.
             </p>
           </div>
+          <p className={styles.trademarks}>Product names and logos are trademarks of their respective owners; Hearth is not affiliated with them.</p>
         </main>
       </div>
     </>
