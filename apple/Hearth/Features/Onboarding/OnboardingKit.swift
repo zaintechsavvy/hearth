@@ -13,75 +13,155 @@ struct OnboardingBackdrop: View {
     }
 }
 
-/// One onboarding screen: its card centred in a scroll view at least the screen's height, with a glass back button above
-/// it when there is somewhere to go back to.
+/// Where a setup step sits among the steps this account will see, drawn as dots in the top bar.
+struct OnboardingProgress: Equatable {
+    let index: Int
+    let count: Int
+}
+
+extension EnvironmentValues {
+    /// Set by the first run around its steps; the welcome, server and sign-in screens leave it unset and show no dots.
+    @Entry var onboardingProgress: OnboardingProgress?
+}
+
+/// A button in a page's footer.
+struct OnboardingAction {
+    let title: String
+    let id: String
+    var enabled = true
+    var hint: String?
+    let action: () -> Void
+}
+
+enum OnboardingSymbol {
+    case mark
+    case system(String)
+}
+
+/// Every onboarding screen: a fixed top bar with the back button and progress, the symbol, title and subtitle at the same
+/// height on every step, the step's content under them, and the primary button pinned above the keyboard or the home
+/// indicator with a secondary text button, or the space for one, beneath it so the primary never moves between steps.
 struct OnboardingPage<Content: View>: View {
+    let symbol: OnboardingSymbol
+    let title: String
+    let subtitle: String
     var back: (() -> Void)?
+    var wide = false
+    let primary: OnboardingAction
+    var secondary: OnboardingAction?
     @ViewBuilder var content: Content
-    @State private var height: CGFloat = 0
+    @Environment(\.onboardingProgress) private var progress
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var regular: Bool { sizeClass == .regular }
+    private var column: CGFloat { regular ? 480 : .infinity }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                Spacer(minLength: Space.l)
-                content
-                Spacer(minLength: Space.l)
+            VStack(spacing: regular ? Space.xl : Space.l) {
+                header.frame(maxWidth: column)
+                content.frame(maxWidth: wide && regular ? 680 : column)
             }
-            .frame(maxWidth: .infinity, minHeight: height)
-            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Space.l)
+            .padding(.top, regular ? Space.xxl : Space.m)
+            .padding(.bottom, Space.l)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ZStack {
-                if let back {
-                    Button {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        back()
-                    } label: {
-                        Image(systemName: "chevron.left").font(.title3.weight(.medium)).frame(width: 32, height: 32)
+        .safeAreaBar(edge: .top, spacing: 0) { topBar }
+        .safeAreaBar(edge: .bottom, spacing: 0) { footer }
+    }
+
+    private var topBar: some View {
+        ZStack {
+            if let progress, progress.count > 1 {
+                HStack(spacing: Space.xs) {
+                    ForEach(0..<progress.count, id: \.self) { index in
+                        Circle().fill(.primary.opacity(index == progress.index ? 0.9 : 0.2)).frame(width: 7, height: 7)
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("onboardingBack")
+                }
+                .accessibilityElement()
+                .accessibilityLabel("Step \(progress.index + 1) of \(progress.count)")
+            }
+            if let back {
+                Button {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    back()
+                } label: {
+                    Image(systemName: "chevron.left").font(.title3.weight(.medium)).frame(width: 32, height: 32)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("onboardingBack")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(height: 48)
+        .padding(.horizontal, Space.m)
+        .padding(.top, Space.xs)
+    }
+
+    private var header: some View {
+        VStack(spacing: Space.m) {
+            Group {
+                switch symbol {
+                case .mark:
+                    HearthMark()
+                        .stroke(.primary, style: StrokeStyle(lineWidth: regular ? 5 : 4.2, lineJoin: .round))
+                        .frame(width: regular ? 46 : 40, height: regular ? 48 : 42)
+                case .system(let name):
+                    Image(systemName: name).font(.system(size: regular ? 48 : 42, weight: .light))
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.leading, Space.m)
-            .padding(.top, Space.xs)
+            .frame(width: 64, height: 56)
+            .accessibilityHidden(true)
+            VStack(spacing: Space.xs) {
+                Text(title)
+                    .font(regular ? .title.weight(.semibold) : .title2.weight(.semibold))
+                    .contentTransition(.opacity)
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle)
+                    .font(regular ? .title3 : .body)
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
-}
 
-/// A step's glass card: an optional symbol, a title, a line on what the step is for, then the step itself.
-struct OnboardingCard<Content: View>: View {
-    let title: String
-    var detail: String?
-    var symbol: String?
-    var width: CGFloat = 460
-    @ViewBuilder var content: Content
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    var body: some View {
-        let regular = sizeClass == .regular
-        VStack(alignment: .leading, spacing: Space.l) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                if let symbol {
-                    Image(systemName: symbol).font(.system(size: 34, weight: .light)).foregroundStyle(.secondary).padding(.bottom, Space.xs).accessibilityHidden(true)
-                }
-                Text(title).font(.title.weight(.medium)).contentTransition(.opacity).accessibilityAddTraits(.isHeader)
-                if let detail {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+    private var footer: some View {
+        VStack(spacing: Space.xxs) {
+            Button(action: primary.action) {
+                Text(primary.title).contentTransition(.opacity).onboardingButton()
+            }
+            .buttonStyle(.plain)
+            .opacity(primary.enabled ? 1 : 0.4)
+            .disabled(!primary.enabled)
+            .accessibilityIdentifier(primary.id)
+            .accessibilityHint(primary.hint ?? "")
+            Group {
+                if let secondary {
+                    Button(secondary.title) { Haptics.tap(); secondary.action() }
+                        .font(regular ? .title3 : .body)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(.rect)
+                        .disabled(!secondary.enabled)
+                        .accessibilityIdentifier(secondary.id)
+                        .accessibilityHint(secondary.hint ?? "")
+                } else {
+                    Color.clear.accessibilityHidden(true)
                 }
             }
-            content
+            .frame(height: regular ? 52 : 44)
         }
-        .dynamicTypeSize(regular ? .xLarge ... .accessibility5 : .xSmall ... .accessibility5)
-        .padding(regular ? Space.xl : Space.l)
-        .frame(maxWidth: regular ? width * 1.2 : width, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
+        .frame(maxWidth: column)
+        .padding(.horizontal, Space.l)
+        .padding(.bottom, Space.xs)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -89,7 +169,8 @@ extension View {
     /// The onboarding's one prominent button: ink on a capsule, in the label colour, taller with larger type on iPad.
     func onboardingButton() -> some View { modifier(OnboardingButton()) }
 
-    func fieldBox() -> some View { modifier(GlassField()) }
+    /// The inset and height of a field or a one-line row in an onboarding group.
+    func onboardingRow() -> some View { modifier(OnboardingRowFrame()) }
 }
 
 private struct OnboardingButton: ViewModifier {
@@ -105,22 +186,34 @@ private struct OnboardingButton: ViewModifier {
     }
 }
 
-/// A text field on a glass card: near white in light, a faint lift in dark, with a hairline edge.
-private struct GlassField: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
+private struct OnboardingRowFrame: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
         content
-            .padding(.horizontal, 16)
-            .frame(minHeight: sizeClass == .regular ? 56 : 50)
-            .background(shape.fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.75)))
-            .overlay(shape.strokeBorder(.primary.opacity(0.1)))
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: sizeClass == .regular ? 56 : 52, alignment: .leading)
     }
 }
 
-/// A labelled field on an onboarding card.
+/// A step's fields or rows in one glass panel, divided by hairlines.
+struct OnboardingGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { Divider().padding(.leading, Space.m) }
+                    row
+                }
+            }
+        }
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
+    }
+}
+
+/// A text field in an onboarding group, its title as the placeholder and the accessibility label.
 struct OnboardingField: View {
     let title: String
     @Binding var text: String
@@ -129,29 +222,78 @@ struct OnboardingField: View {
     var capitalization: TextInputAutocapitalization = .never
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline.weight(.medium))
-            TextField("", text: $text)
-                .textContentType(content)
-                .keyboardType(keyboard)
-                .textInputAutocapitalization(capitalization)
-                .autocorrectionDisabled()
-                .accessibilityLabel(title)
-                .fieldBox()
-        }
+        TextField(title, text: $text)
+            .textContentType(content)
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(capitalization)
+            .autocorrectionDisabled()
+            .accessibilityLabel(title)
+            .onboardingRow()
     }
 }
 
-/// The quiet way past a step.
-struct OnboardingLater: View {
-    var title = "Later"
-    let action: () -> Void
+/// A row in an onboarding group: a symbol, a title, a line under it, and a chevron when it opens something or a check
+/// when it is the one chosen.
+struct OnboardingRow: View {
+    enum Accessory { case chevron, check }
+
+    let symbol: String
+    let title: String
+    var detail: String?
+    var accessory: Accessory?
 
     var body: some View {
-        Button(title) { Haptics.tap(); action() }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .accessibilityIdentifier("onboardingLater")
+        HStack(spacing: Space.s) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).frame(width: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            switch accessory {
+            case .chevron?: Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            case .check?: Image(systemName: "checkmark").font(.body.weight(.semibold))
+            case nil: EmptyView()
+            }
+        }
+        .padding(.vertical, Space.s)
+        .onboardingRow()
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
+}
+
+/// A footnote under an onboarding group, in red with a symbol when it is an error.
+struct OnboardingNote: View {
+    let text: String
+    var error = false
+
+    init(_ text: String, error: Bool = false) {
+        self.text = text
+        self.error = error
+    }
+
+    var body: some View {
+        Group {
+            if error { Label(text, systemImage: "exclamationmark.circle").foregroundStyle(.red) } else { Text(text).foregroundStyle(.secondary) }
+        }
+        .font(.footnote)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.m)
+        .transition(.opacity)
+    }
+}
+
+extension AnyTransition {
+    /// A step arriving: a short slide in the direction of travel under a crossfade, or a plain fade under Reduce Motion.
+    @MainActor static func onboarding(forward: Bool) -> AnyTransition {
+        guard !UIAccessibility.isReduceMotionEnabled else { return .opacity }
+        let distance: CGFloat = forward ? 28 : -28
+        return .asymmetric(insertion: .opacity.combined(with: .offset(x: distance)), removal: .opacity.combined(with: .offset(x: -distance)))
+    }
+}
+
+extension Animation {
+    @MainActor static var onboardingStep: Animation { Motion.reduced(.smooth(duration: 0.4)) }
 }

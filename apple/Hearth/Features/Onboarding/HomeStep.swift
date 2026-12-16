@@ -15,31 +15,26 @@ struct HomeStep: View {
     private var anything: Bool { !integrations.isEmpty || homeKit.enabled && homeKit.access == .allowed }
 
     var body: some View {
-        OnboardingPage(back: back) {
-            OnboardingCard(title: "Bring your home in", detail: anything ? "Hearth already shows what these connect." : "Connect what runs your home. You can add more in Settings.") {
-                VStack(spacing: Space.xs) {
+        OnboardingPage(
+            symbol: .system("house"),
+            title: "Bring your home in",
+            subtitle: anything ? "Hearth already shows what these connect." : "Home Assistant, Matter or Apple Home.",
+            back: back,
+            primary: anything
+                ? OnboardingAction(title: "Continue", id: "homeContinue") { Haptics.tap(); done() }
+                : OnboardingAction(title: "Connect Home Assistant", id: "setupConnections", hint: "Or a Matter server, on your Hearth") { Haptics.tap(); connecting = true },
+            secondary: anything ? nil : OnboardingAction(title: "Not now", id: "onboardingLater", action: done)
+        ) {
+            VStack(spacing: Space.xs) {
+                OnboardingGroup {
                     ForEach(integrations, id: \.id) { integration in
-                        HomeRow(symbol: Connection.symbol(integration.kind ?? ""), title: integration.name, detail: Self.status(integration))
-                    }
-                    if integrations.isEmpty {
-                        Button { Haptics.tap(); connecting = true } label: {
-                            HomeRow(symbol: "house", title: "Connect Home Assistant", detail: "Or a Matter server, on your Hearth", action: true)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("setupConnections")
+                        OnboardingRow(symbol: Connection.symbol(integration.kind ?? ""), title: integration.name, detail: Self.status(integration), accessory: integration.ok ? .check : nil)
                     }
                     appleHomeRow
                 }
-                VStack(spacing: Space.xxs) {
-                    if anything {
-                        Button { Haptics.tap(); done() } label: { Text("Continue").onboardingButton() }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("homeContinue")
-                    }
-                    OnboardingLater(action: done)
-                }
+                OnboardingNote("You can add more in Settings.")
             }
-            .animation(Motion.reduced(Motion.spring), value: integrations.map(\.id))
+            .animation(Motion.fade, value: integrations.map(\.id))
             .animation(Motion.fade, value: homeKit.access)
         }
         .connectionsSheet($connecting)
@@ -48,18 +43,18 @@ struct HomeStep: View {
     @ViewBuilder private var appleHomeRow: some View {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         if homeKit.enabled, homeKit.access == .allowed {
-            HomeRow(symbol: "homekit", title: "Apple Home", detail: "\(homeKit.devices.count) \(homeKit.devices.count == 1 ? "accessory" : "accessories") on this \(device)")
+            OnboardingRow(symbol: "homekit", title: "Apple Home", detail: "\(homeKit.devices.count) \(homeKit.devices.count == 1 ? "accessory" : "accessories") on this \(device)", accessory: .check)
         } else if homeKit.enabled, [.denied, .restricted].contains(homeKit.access) {
             Button {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             } label: {
-                HomeRow(symbol: "homekit", title: "Apple Home", detail: "Turn on in Settings", action: true)
+                OnboardingRow(symbol: "homekit", title: "Apple Home", detail: "Turn on in Settings", accessory: .chevron)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("setupAppleHome")
         } else {
             Button { Haptics.tap(); appleHome() } label: {
-                HomeRow(symbol: "homekit", title: "Add Apple Home from this \(device)", detail: "Accessories in the Home app", action: true)
+                OnboardingRow(symbol: "homekit", title: "Apple Home", detail: "From the Home app on this \(device)", accessory: .chevron)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("setupAppleHome")
@@ -98,38 +93,6 @@ private struct ConnectionsSheet: ViewModifier {
     }
 }
 
-/// One source of devices on the step's card: its symbol, name and state, with a chevron when tapping it does something.
-private struct HomeRow: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    var action = false
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.inside(Radius.large, padding: Space.l), style: .continuous)
-        HStack(spacing: Space.s) {
-            Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(.primary.opacity(0.06)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body)
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: action ? "chevron.right" : "checkmark")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(action ? .tertiary : .secondary)
-        }
-        .padding(Space.s)
-        .background(shape.fill(scheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.55)))
-        .contentShape(shape)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// Why Hearth asks for Apple Home before iOS does, with one way on. Continue switches Apple Home on, which brings up the
 /// system's prompt; a refusal turns the button into a way to Settings.
 struct AppleHomePrimer: View {
@@ -142,29 +105,32 @@ struct AppleHomePrimer: View {
     private var refused: Bool { homeKit.enabled && [.denied, .restricted].contains(homeKit.access) }
 
     var body: some View {
-        OnboardingPage(back: back) {
-            OnboardingCard(title: "Apple Home", detail: "Hearth shows your Apple Home accessories on this device only. Nothing leaves it.", symbol: "homekit") {
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        OnboardingPage(
+            symbol: .system("homekit"),
+            title: "Apple Home",
+            subtitle: refused ? "Hearth isn't allowed to use Apple Home yet." : "Your accessories, on this \(device) only.",
+            back: back,
+            primary: OnboardingAction(title: refused ? "Turn on in Settings" : "Continue", id: "appleHomeContinue", enabled: !(asked && homeKit.access == .asking)) {
+                Haptics.tap()
                 if refused {
-                    Text(homeKit.access == .restricted ? "Screen Time or a profile on this device keeps apps out of Apple Home." : "Hearth isn't allowed to use Apple Home yet.")
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity)
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } else {
+                    asked = true
+                    homeKit.enabled = true
+                    if homeKit.access == .allowed { done() }
                 }
-                Button {
-                    Haptics.tap()
-                    if refused {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    } else {
-                        asked = true
-                        homeKit.enabled = true
-                        if homeKit.access == .allowed { done() }
-                    }
-                } label: {
-                    Text(refused ? "Turn on in Settings" : "Continue").contentTransition(.opacity).onboardingButton()
+            },
+            secondary: OnboardingAction(title: "Not now", id: "appleHomeLater", action: back)
+        ) {
+            VStack(spacing: Space.xs) {
+                OnboardingGroup {
+                    OnboardingRow(symbol: "lightbulb.2", title: "Accessories and scenes", detail: "From the Home app, beside the rest")
+                    OnboardingRow(symbol: "lock", title: "Stays on this \(device)", detail: "Nothing is sent to your Hearth")
                 }
-                .buttonStyle(.plain)
-                .disabled(asked && homeKit.access == .asking)
-                .accessibilityIdentifier("appleHomeContinue")
+                if refused, homeKit.access == .restricted {
+                    OnboardingNote("Screen Time or a profile on this device keeps apps out of Apple Home.")
+                }
             }
             .animation(Motion.fade, value: refused)
         }

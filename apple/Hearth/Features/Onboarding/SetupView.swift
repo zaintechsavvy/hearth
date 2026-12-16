@@ -13,20 +13,27 @@ struct SetupView: View {
     @Environment(WallController.self) private var wallController
     @State private var step: Step?
     @State private var history: [Step] = []
+    @State private var forward = true
     @State private var wall = false
+
+    private static let order: [Step] = [.name, .home, .wall, .template]
 
     var body: some View {
         ZStack {
-            switch step {
-            case .name?: NameStep { advance() }.transition(.opacity)
-            case .home?: HomeStep(back: back, appleHome: { go(.appleHome) }) { advance() }.transition(.opacity)
-            case .appleHome?: AppleHomePrimer(back: { pop() }) { pop() }.transition(.opacity)
-            case .wall?: WallStep(wall: $wall, back: back) { advance() }.transition(.opacity)
-            case .template?: TemplateStep(back: back) { advance() }.transition(.opacity)
-            case nil: EmptyView()
+            Group {
+                switch step {
+                case .name?: NameStep(back: back) { advance() }
+                case .home?: HomeStep(back: back, appleHome: { go(.appleHome) }) { advance() }
+                case .appleHome?: AppleHomePrimer(back: { pop() }) { pop() }
+                case .wall?: WallStep(wall: $wall, back: back) { advance() }
+                case .template?: TemplateStep(back: back) { advance() }
+                case nil: EmptyView()
+                }
             }
+            .transition(.onboarding(forward: forward))
         }
         .environment(\.veiled, true)
+        .environment(\.onboardingProgress, progress)
         .task(id: store.snapshot != nil) {
             guard step == nil else { return }
             let first = UserDefaults.standard.string(forKey: "welcome").flatMap(Step.init) ?? next(after: nil)
@@ -35,13 +42,20 @@ struct SetupView: View {
         }
     }
 
+    /// The current step among those this run shows, the Apple Home primer counting as part of the home step.
+    private var progress: OnboardingProgress? {
+        guard let step else { return nil }
+        let current = step == .appleHome ? .home : step
+        let steps = Self.order.filter { $0 == current || history.contains($0) || needed($0) }
+        return steps.firstIndex(of: current).map { OnboardingProgress(index: $0, count: steps.count) }
+    }
+
     private var back: (() -> Void)? { history.isEmpty ? nil : { pop() } }
 
     /// The step after `current` in the first run's order, skipping those this account, device or home has no need for.
     private func next(after current: Step?) -> Step? {
-        let order: [Step] = [.name, .home, .wall, .template]
-        let start = current.flatMap { order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
-        return order[start...].first { needed($0) }
+        let start = current.flatMap { Self.order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        return Self.order[start...].first { needed($0) }
     }
 
     private func needed(_ step: Step) -> Bool {
@@ -61,12 +75,14 @@ struct SetupView: View {
 
     private func go(_ next: Step) {
         if let step { history.append(step) }
-        withAnimation(Motion.reduced(.smooth(duration: 0.4))) { step = next }
+        forward = true
+        withAnimation(.onboardingStep) { step = next }
     }
 
     private func pop() {
         guard let previous = history.popLast() else { return }
-        withAnimation(Motion.reduced(.smooth(duration: 0.4))) { step = previous }
+        forward = false
+        withAnimation(.onboardingStep) { step = previous }
     }
 
     private func finish() {
@@ -90,39 +106,51 @@ private struct TemplateStep: View {
     @Environment(HomeStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var templates: [LayoutTemplate]?
+    @State private var chosen: LayoutTemplate.ID?
     @State private var error: String?
     @State private var busy = false
 
     var body: some View {
-        OnboardingPage(back: back) {
-        OnboardingCard(title: "Start from a template", detail: "Each one is filled with your own devices. You can change anything after.", width: 640) {
+        OnboardingPage(
+            symbol: .system("square.grid.2x2"),
+            title: "Start from a template",
+            subtitle: "Filled with your devices, to change as you like.",
+            back: back,
+            wide: true,
+            primary: OnboardingAction(title: busy ? "Applying" : "Use template", id: "templateUse", enabled: chosen != nil && !busy, action: apply),
+            secondary: OnboardingAction(title: "Start with an empty page", id: "templateEmpty", enabled: !busy, action: done)
+        ) {
             if let error {
-                Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red)
+                OnboardingNote(error, error: true)
             } else if let templates, let snapshot = store.snapshot {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: sizeClass == .regular ? 2 : 1), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s, alignment: .top), count: sizeClass == .regular ? 2 : 1), spacing: Space.s) {
                     ForEach(templates) { template in
-                        TemplateCard(template: template, snapshot: snapshot) { apply(template) }.disabled(busy)
+                        TemplateCard(template: template, snapshot: snapshot, selected: chosen == template.id) {
+                            Haptics.tick()
+                            withAnimation(Motion.fade) { chosen = template.id }
+                        }
+                        .disabled(busy)
                     }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 120)
             }
-            Button("Start with an empty page", action: done)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .disabled(busy)
-        }
         }
         .task {
-            do { templates = try await store.templates() } catch { self.error = error.localizedDescription }
+            do {
+                let templates = try await store.templates()
+                self.templates = templates
+                chosen = templates.first(where: \.usable)?.id
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 
-    private func apply(_ template: LayoutTemplate) {
-        guard let page = store.snapshot?.pages.first, let devices = store.snapshot?.devices else { return }
+    private func apply() {
+        guard let template = templates?.first(where: { $0.id == chosen }), let page = store.snapshot?.pages.first, let devices = store.snapshot?.devices else { return }
         busy = true
-        Haptics.tick()
+        Haptics.tap()
         Task {
             do {
                 try await store.saveLayout(pageId: page.id, tiles: DashboardLayout.resolve(template.tiles, devices: devices))

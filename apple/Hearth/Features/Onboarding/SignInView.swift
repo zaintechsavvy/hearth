@@ -17,58 +17,47 @@ struct SignInView: View {
     private enum Field { case email, password }
 
     var body: some View {
-        OnboardingPage(back: back) {
-            OnboardingCard(title: creating ? "Create your account" : "Sign in", detail: server.host() ?? server.absoluteString) {
-                VStack(alignment: .leading, spacing: 14) {
+        OnboardingPage(
+            symbol: .system("person.crop.circle"),
+            title: creating ? "Create your account" : "Sign in",
+            subtitle: server.host() ?? server.absoluteString,
+            back: back,
+            primary: OnboardingAction(
+                title: busy ? (creating ? "Creating your account" : "Signing in") : creating ? "Create account" : "Sign in",
+                id: "signInSubmit",
+                enabled: canSubmit,
+                action: submit
+            ),
+            secondary: OnboardingAction(title: creating ? "Sign in instead" : "Create an account", id: "signInSwitch", enabled: !busy) {
+                withAnimation(Motion.fade) { creating.toggle() }
+                error = nil
+            }
+        ) {
+            VStack(spacing: Space.xs) {
+                OnboardingGroup {
                     OnboardingField(title: "Email", text: $email, content: .username, keyboard: .emailAddress)
                         .focused($field, equals: .email)
                         .submitLabel(.next)
                         .onSubmit { field = .password }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Password").font(.subheadline.weight(.medium))
-                        HStack {
-                            Group {
-                                if revealed { TextField("", text: $password) } else { SecureField("", text: $password) }
-                            }
-                            .textContentType(creating ? .newPassword : .password)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($field, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit(submit)
-                            .accessibilityLabel("Password")
-                            Button(revealed ? "Hide password" : "Show password", systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() }
-                                .labelStyle(.iconOnly)
-                                .foregroundStyle(.secondary)
+                    HStack {
+                        Group {
+                            if revealed { TextField("Password", text: $password) } else { SecureField("Password", text: $password) }
                         }
-                        .fieldBox()
-                        if creating { PasswordRules(password: password).transition(.opacity) }
+                        .textContentType(creating ? .newPassword : .password)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($field, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
+                        .accessibilityLabel("Password")
+                        Button(revealed ? "Hide password" : "Show password", systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(.secondary)
                     }
+                    .onboardingRow()
                 }
-
-                if let error {
-                    Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).transition(.opacity)
-                }
-
-                Button(action: submit) {
-                    Text(busy ? (creating ? "Creating your account" : "Signing in") : creating ? "Create account" : "Sign in").contentTransition(.opacity).onboardingButton()
-                }
-                .buttonStyle(.plain)
-                .opacity(canSubmit ? 1 : 0.4)
-                .disabled(!canSubmit)
-                .accessibilityIdentifier("signInSubmit")
-
-                HStack(spacing: 4) {
-                    Text(creating ? "Already have an account?" : "New to Hearth?").foregroundStyle(.secondary)
-                    Button(creating ? "Sign in" : "Create an account") {
-                        withAnimation(Motion.reduced(Motion.spring)) { creating.toggle() }
-                        error = nil
-                    }
-                    .foregroundStyle(.primary)
-                    .underline()
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
+                if let error { OnboardingNote(error, error: true) }
+                if creating { PasswordRules(password: password).transition(.opacity) }
             }
             .animation(Motion.fade, value: error)
         }
@@ -127,7 +116,8 @@ private struct PasswordRules: View {
             }
         }
         .font(.footnote)
-        .padding(.top, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.m)
         .animation(.smooth(duration: 0.2), value: password)
     }
 }
