@@ -1,140 +1,91 @@
 import SwiftUI
 
-/// The first run once signed in: a short guide to connecting the home when it has no connection, with a template a tap
-/// away, or the templates alone once a connection leaves the dashboard empty. `-welcome YES` starts the guide over any
-/// home, `-welcome template` the templates.
+/// The first run once signed in, shown once per account on this Hearth: a name when the account has none, the home's
+/// connections, on iPad whether it hangs on a wall, and a template once there are devices to fill one. It lands on Home
+/// with a fade and one light tap. `-welcome YES` runs it over any home, and `-welcome name|home|appleHome|wall|template`
+/// opens one step.
 struct SetupView: View {
-    enum Step { case guide, template }
+    enum Step: String { case name, home, appleHome, wall, template }
 
     var onDone: () -> Void = {}
+    @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(WallController.self) private var wallController
     @State private var step: Step?
-    @State private var guided = false
-    @State private var model: SettingsModel?
+    @State private var history: [Step] = []
+    @State private var wall = false
 
     var body: some View {
         ZStack {
             switch step {
-            case .guide?: GuideStep(model: model, template: { step = .template }) { finish() }.centred(sizeClass == .regular).transition(.opacity)
-            case .template?: TemplateStep { if guided { step = .guide } else { finish() } }.transition(.opacity)
+            case .name?: NameStep { advance() }.transition(.opacity)
+            case .home?: HomeStep(back: back, appleHome: { go(.appleHome) }) { advance() }.transition(.opacity)
+            case .appleHome?: AppleHomePrimer(back: { pop() }) { pop() }.transition(.opacity)
+            case .wall?: WallStep(wall: $wall, back: back) { advance() }.transition(.opacity)
+            case .template?: TemplateStep(back: back) { advance() }.transition(.opacity)
             case nil: EmptyView()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, Space.xl)
         .environment(\.veiled, true)
-        .animation(.smooth(duration: 0.45), value: step)
-        .task {
+        .task(id: store.snapshot != nil) {
             guard step == nil else { return }
-            model = model ?? SettingsModel(store: store)
-            let launch = UserDefaults.standard.string(forKey: "welcome")
-            guided = launch == "YES" || launch != "template" && store.snapshot?.integrations.isEmpty != false
-            step = guided ? .guide : .template
+            let first = UserDefaults.standard.string(forKey: "welcome").flatMap(Step.init) ?? next(after: nil)
+            guard first == .name || store.snapshot != nil else { return }
+            step = first
         }
+    }
+
+    private var back: (() -> Void)? { history.isEmpty ? nil : { pop() } }
+
+    /// The step after `current` in the first run's order, skipping those this account, device or home has no need for.
+    private func next(after current: Step?) -> Step? {
+        let order: [Step] = [.name, .home, .wall, .template]
+        let start = current.flatMap { order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        return order[start...].first { needed($0) }
+    }
+
+    private func needed(_ step: Step) -> Bool {
+        switch step {
+        case .name: app.arrival == .created || app.account != nil && !app.named
+        case .home: true
+        case .appleHome: false
+        case .wall: UIDevice.current.userInterfaceIdiom == .pad
+        case .template: store.snapshot.map { !$0.devices.isEmpty && $0.pages.first?.layout.isEmpty != false } == true
+        }
+    }
+
+    private func advance() {
+        guard let step, let next = next(after: step) else { return finish() }
+        go(next)
+    }
+
+    private func go(_ next: Step) {
+        if let step { history.append(step) }
+        withAnimation(Motion.reduced(.smooth(duration: 0.4))) { step = next }
+    }
+
+    private func pop() {
+        guard let previous = history.popLast() else { return }
+        withAnimation(Motion.reduced(.smooth(duration: 0.4))) { step = previous }
     }
 
     private func finish() {
-        Haptics.success()
+        if wall {
+            var settings = wallController.settings
+            settings.enabled = true
+            settings.keepAwake = .always
+            settings.dimAtNight = true
+            withAnimation(WallMotion.wake) { wallController.settings = settings }
+        }
+        Haptics.tap()
+        app.finishSetup()
         onDone()
-    }
-}
-
-private extension View {
-    /// Centres a short step a little above the middle of the screen, where an iPad leaves it otherwise stranded at the top.
-    @ViewBuilder func centred(_ on: Bool) -> some View {
-        if on { containerRelativeFrame(.vertical) { length, _ in length * 0.8 } } else { self }
-    }
-}
-
-/// One step's glass card: a title, a line on what it is for, and the step itself.
-private struct SetupCard<Content: View>: View {
-    let title: String
-    let detail: String
-    var width: CGFloat = 480
-    @ViewBuilder var content: Content
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    var body: some View {
-        let regular = sizeClass == .regular
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.title.weight(.medium)).accessibilityAddTraits(.isHeader)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            content
-        }
-        .dynamicTypeSize(regular ? .xLarge ... .accessibility5 : .xSmall ... .accessibility5)
-        .padding(regular ? Space.xl : Space.l)
-        .frame(maxWidth: regular ? width * 1.2 : width, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
-    }
-}
-
-/// The few things that set up a home, each a line with the button that does it, ticked once done. Any can be skipped.
-private struct GuideStep: View {
-    let model: SettingsModel?
-    let template: () -> Void
-    let done: () -> Void
-    @Environment(HomeStore.self) private var store
-    @State private var open: SettingsSection?
-
-    private var connected: Bool { store.snapshot?.integrations.isEmpty == false }
-    private var appleHome: Bool { HomeKitDevices.shared.enabled }
-    private var laidOut: Bool { store.snapshot?.pages.first?.layout.isEmpty == false }
-
-    var body: some View {
-        SetupCard(title: "Connect your home", detail: "Three steps to get started. Skip any you don't need.") {
-            VStack(spacing: Space.m) {
-                row(1, "Connect Home Assistant or a Matter server", button: "Connect", done: connected, id: "setupConnections") { open = .connections }
-                row(2, "Add Apple Home devices, if you have any", button: "Add", done: appleHome, id: "setupAppleHome") { open = .appleHome }
-                row(3, "Pick a starting template", button: "Choose", done: laidOut, id: "setupTemplate", action: template)
-            }
-            Button { Haptics.tap(); done() } label: {
-                Text(connected ? "Done" : "Skip for now").font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
-            .accessibilityIdentifier("setupSkip")
-        }
-        .sheet(item: $open) { section in
-            if let model {
-                NavigationStack {
-                    SettingsDetail(section: section)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { open = nil } } }
-                }
-                .environment(model)
-                .task { await model.load() }
-            }
-        }
-    }
-
-    private func row(_ number: Int, _ line: String, button: String, done: Bool, id: String, action: @escaping () -> Void) -> some View {
-        HStack(spacing: Space.s) {
-            ZStack {
-                Circle().fill(done ? Color(uiColor: .label) : Color.primary.opacity(0.08))
-                if done {
-                    Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color(uiColor: .systemBackground)).transition(.opacity)
-                } else {
-                    Text("\(number)").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).transition(.opacity)
-                }
-            }
-            .frame(width: 28, height: 28)
-            .animation(.smooth(duration: 0.3), value: done)
-            Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button(button) { Haptics.tap(); action() }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier(id)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityValue(done ? "Done" : "")
     }
 }
 
 /// The server's templates, each filled with this home's devices, or an empty page to build by hand.
 private struct TemplateStep: View {
+    let back: (() -> Void)?
     let done: () -> Void
     @Environment(HomeStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -143,7 +94,8 @@ private struct TemplateStep: View {
     @State private var busy = false
 
     var body: some View {
-        SetupCard(title: "Start from a template", detail: "Each one is filled with your own devices. You can change anything after.", width: 640) {
+        OnboardingPage(back: back) {
+        OnboardingCard(title: "Start from a template", detail: "Each one is filled with your own devices. You can change anything after.", width: 640) {
             if let error {
                 Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red)
             } else if let templates, let snapshot = store.snapshot {
@@ -160,6 +112,7 @@ private struct TemplateStep: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .disabled(busy)
+        }
         }
         .task {
             do { templates = try await store.templates() } catch { self.error = error.localizedDescription }

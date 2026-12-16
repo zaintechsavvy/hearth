@@ -12,15 +12,20 @@ final class AppModel {
         case demo
     }
 
+    /// How this launch's account arrived, which decides whether its first run asks for a name.
+    enum Arrival { case signedIn, created }
+
     static let defaultServer = "https://hearth-kappa-six.vercel.app"
-    private static let serverKey = "server", accountKey = "account", demoKey = "demo", backgroundKey = "background", unsavedKey = "backgroundUnsaved"
+    private static let serverKey = "server", accountKey = "account", demoKey = "demo", backgroundKey = "background", unsavedKey = "backgroundUnsaved", setUpKey = "setUp"
     private static var photoURL: URL { URL.cachesDirectory.appending(path: "background-photo") }
 
     private(set) var phase: Phase = .signedOut
     private(set) var store: HomeStore?
     private(set) var background: SyncedBackground = .lake
     private(set) var photo: UIImage?
+    private(set) var arrival: Arrival?
     private var picks = 0
+    private var setUps = Set(UserDefaults.standard.stringArray(forKey: AppModel.setUpKey) ?? [])
     var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
 
     init() {
@@ -48,18 +53,55 @@ final class AppModel {
         }
     }
 
-    /// Signs in, or with a `name` makes a new account first, as the web's sign up does.
-    func signIn(server text: String, name: String? = nil, email: String, password: String) async throws {
-        guard let url = APIClient.normalize(text) else { throw APIError(status: 0, message: "Enter your Hearth address, such as hearth.example.com.") }
+    /// Keeps the address of a Hearth that answered, so the next sign in starts from it.
+    func remember(server url: URL) {
+        UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
+    }
+
+    /// Signs in, or makes a new account first with no name, which the first run then asks for.
+    func signIn(server url: URL, creating: Bool, email: String, password: String) async throws {
         let client = APIClient(server: url, token: nil), email = email.trimmingCharacters(in: .whitespaces)
-        let (token, account) = if let name { try await client.signUp(name: name, email: email, password: password) } else { try await client.signIn(email: email, password: password) }
+        let (token, account) = if creating { try await client.signUp(name: "", email: email, password: password) } else { try await client.signIn(email: email, password: password) }
         Keychain.save(token)
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
         if UserDefaults.standard.data(forKey: Self.backgroundKey) != nil { UserDefaults.standard.set(try? JSONEncoder().encode(JSONValue.null), forKey: Self.unsavedKey) }
         leaveHome()
+        arrival = creating ? .created : .signedIn
         begin(account)
+    }
+
+    /// Whether the account signed in has a name of its own, rather than none or its email's.
+    var named: Bool {
+        guard let account else { return false }
+        let name = account.name.trimmingCharacters(in: .whitespaces)
+        return !name.isEmpty && name != account.email && name != account.email.split(separator: "@").first.map(String.init)
+    }
+
+    func rename(_ name: String) async throws {
+        guard let client, case .signedIn(var account) = phase else { return }
+        try await client.updateName(name)
+        account.name = name
+        phase = .signedIn(account)
+        UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
+        await refreshAccount(client)
+    }
+
+    /// Whether this account on this Hearth has its first run ahead. It is kept per server and user, so each person on each
+    /// Hearth sees it once on this device, and the demo never does.
+    var needsSetup: Bool { setUpID.map { !setUps.contains($0) } ?? false }
+
+    func finishSetup() {
+        arrival = nil
+        guard let id = setUpID else { return }
+        setUps.insert(id)
+        UserDefaults.standard.set(setUps.sorted(), forKey: Self.setUpKey)
+    }
+
+    private var setUpID: String? {
+        guard case .signedIn(let account) = phase else { return nil }
+        return "\(server) \(account.id ?? account.email)"
     }
 
     func startDemo() {
@@ -88,6 +130,7 @@ final class AppModel {
         UserDefaults.standard.set(false, forKey: Self.demoKey)
         background = .lake
         photo = nil
+        arrival = nil
         phase = .signedOut
         AppGroup.publish(.signedOut)
     }
