@@ -1,4 +1,5 @@
 import SwiftUI
+import VisionKit
 
 /// The Hearth to connect to, starting from the last one that answered, checked by reaching it before signing in.
 struct ServerStep: View {
@@ -7,11 +8,14 @@ struct ServerStep: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var address = ""
+    @State private var away = ""
+    @State private var scanning = false
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focused: Bool
 
     private var url: URL? { APIClient.normalize(address) }
+    private var awayURL: URL? { APIClient.normalize(away) }
 
     var body: some View {
         OnboardingPage(
@@ -29,17 +33,52 @@ struct ServerStep: View {
                         .submitLabel(.continue)
                         .onSubmit(check)
                         .onChange(of: address) { error = nil }
+                    OnboardingField(title: "Away address (optional)", text: $away, content: .URL, keyboard: .URL)
+                        .submitLabel(.continue)
+                        .onSubmit(check)
+                        .onChange(of: away) { error = nil }
                 }
                 if let error {
                     OnboardingNote(error, error: true)
                 } else if let url, Self.local(url) {
                     OnboardingNote("Hearth will ask to find devices on your local network to reach this address.")
+                } else {
+                    OnboardingNote("For when you're out: a Tailscale, Nabu Casa or your own domain address.")
+                }
+                if DataScannerViewController.isSupported {
+                    OnboardingGroup {
+                        Button { Haptics.tap(); scanning = true } label: {
+                            OnboardingRow(symbol: "qrcode.viewfinder", title: "Scan QR code", detail: "From Hearth on the web", accessory: .chevron)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("serverScan")
+                    }
+                    .padding(.top, Space.s)
                 }
             }
             .animation(Motion.fade, value: error)
             .animation(Motion.fade, value: url.map(Self.local))
         }
-        .onAppear { if address.isEmpty { address = app.server } }
+        .onChange(of: app.offeredServer, initial: true) {
+            guard let offered = app.offeredServer else { return }
+            app.offeredServer = nil
+            address = offered.absoluteString
+        }
+        .onAppear {
+            if address.isEmpty { address = app.server }
+            if away.isEmpty { away = app.away }
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            CodeScanner { text in
+                scanning = false
+                guard let link = HearthLink(text) else { return }
+                if case .join = link { app.open(link) }
+                if let server = link.server {
+                    address = server.absoluteString
+                    check()
+                }
+            }
+        }
     }
 
     /// The Install guide's section on which address to enter for each way of running Hearth.
@@ -51,8 +90,13 @@ struct ServerStep: View {
         error = nil
         Task {
             do throws(ServerProblem) {
-                try await APIClient.check(url)
-                app.remember(server: url)
+                do throws(ServerProblem) {
+                    try await APIClient.check(url)
+                } catch {
+                    guard let awayURL else { throw error }
+                    try await APIClient.check(awayURL)
+                }
+                app.remember(server: url, away: awayURL)
                 focused = false
                 Haptics.tap()
                 next(url)

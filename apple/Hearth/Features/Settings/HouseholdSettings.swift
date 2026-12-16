@@ -6,6 +6,8 @@ struct HouseholdSettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(AppModel.self) private var app
     @State private var inviting = false
+    @State private var joining = false
+    @State private var inviteText = ""
 
     var body: some View {
         GlassForm {
@@ -18,6 +20,14 @@ struct HouseholdSettings: View {
         }
         .calmChange(model.settings)
         .sheet(isPresented: $inviting) { InviteSheet().environment(model) }
+        .alert("Join a Home", isPresented: $joining) {
+            TextField("Invite link or code", text: $inviteText).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Cancel", role: .cancel) { inviteText = "" }
+            Button("Join") { join() }
+        } message: {
+            Text("Paste the link or code you were sent.")
+        }
+        .onChange(of: app.joinOutcome?.joined) { _, joined in if joined == true { Task { await model.load() } } }
     }
 
     @ViewBuilder private func member(_ settings: HomeSettings) -> some View {
@@ -31,6 +41,11 @@ struct HouseholdSettings: View {
                 await model.send("household/leave", "POST")
             }
         }
+    }
+
+    private func join() {
+        if let link = HearthLink(inviteText, bareCode: true), case .join = link { app.open(link) } else { app.joinOutcome = (false, "That isn't an invite link or code.") }
+        inviteText = ""
     }
 
     private func person(_ name: String, detail: String?, id: String?) -> some View {
@@ -53,6 +68,11 @@ struct HouseholdSettings: View {
             GlassHeader("People")
         } footer: {
             GlassFooter(settings.members.isEmpty ? "Invite the people you live with." : "Members share everything. Guests see only the pages you choose.")
+        }
+        if !model.demo {
+            Section {
+                Button("Join a Home with an Invite") { joining = true }.foregroundStyle(.primary)
+            }
         }
         if !settings.invites.isEmpty {
             Section {

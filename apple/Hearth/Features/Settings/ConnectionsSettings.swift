@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// Where Hearth finds the devices and music: Home Assistant, a Matter server, Frigate, Jellyfin, or the demo home.
@@ -101,7 +102,9 @@ enum Connection {
 struct AddConnectionSheet: View {
     var onAdded: () -> Void = {}
     @Environment(SettingsModel.self) private var model
+    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var browser
     @State private var kind = "home-assistant"
     @State private var name = ""
     @State private var url = ""
@@ -129,6 +132,19 @@ struct AddConnectionSheet: View {
                     case "frigate": Text("Cameras and what they detected, from a Frigate NVR.")
                     case "jellyfin": Text("Your music library in the music player, played on your speakers.")
                     default: Text("Simulated devices, to look around without hardware.")
+                    }
+                }
+                if kind == "home-assistant" {
+                    Section {
+                        Button { signInWithHomeAssistant() } label: {
+                            Text("Sign in with Home Assistant").fontWeight(.semibold).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .disabled(busy)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                    } footer: {
+                        Text("Or connect with an address and a long-lived token below.")
                     }
                 }
                 Section {
@@ -175,6 +191,33 @@ struct AddConnectionSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() } else { Button(kind == "demo" ? "Add" : "Connect") { connect() } }
                 }
+            }
+        }
+    }
+
+    private func signInWithHomeAssistant() {
+        guard let client = app.client else { return }
+        busy = true
+        error = nil
+        Haptics.tap()
+        Task {
+            defer { busy = false }
+            do {
+                let start = client.homeAssistantSignIn(address: url.trimmingCharacters(in: .whitespaces))
+                let back = try await browser.authenticate(using: start, callback: .customScheme("hearth"), preferredBrowserSession: .ephemeral, additionalHeaderFields: client.token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
+                if let problem = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "error" })?.value {
+                    error = problem
+                    Haptics.error()
+                    return
+                }
+                await model.load()
+                await model.store.refresh()
+                Haptics.success()
+                onAdded()
+                dismiss()
+            } catch ASWebAuthenticationSessionError.canceledLogin {
+            } catch {
+                self.error = error.localizedDescription
             }
         }
     }
