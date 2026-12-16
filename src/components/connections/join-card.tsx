@@ -36,7 +36,7 @@ export function JoinCard({ code, ownerName, role, own, current }: { code: string
           const result = await acceptInvite(code);
           setPending(false);
           if (!result.ok) return setError(result.error);
-          router.replace("/dashboard");
+          router.replace("/welcome");
           router.refresh();
         }}>Join as {role === "member" ? "a member" : "a guest"}</Button>
       )}

@@ -12,6 +12,7 @@ import { addIntegration } from "@/lib/actions";
 import type { IntegrationKind } from "@/lib/integrations/types";
 import { glassSheetClass } from "@/components/glass/glass";
 import styles from "./connections.module.css";
+import { HomeAssistantFields, MatterFields } from "./integration-fields";
 
 const KINDS = [
   { value: "home-assistant", label: "Home Assistant", description: "Lights, switches, fans, and climate through the REST API." },
@@ -52,15 +53,8 @@ export function AddIntegrationDialog({ open, onOpenChange, onAdded }: AddIntegra
         <form className={styles.form} onSubmit={submit}>
           <RadioCards aria-label="Connection type" layout="list" value={kind} onValueChange={value => { setKind(value as IntegrationKind); setError(null); }} options={KINDS} />
           <Input label="Name" name="name" placeholder={KINDS.find(item => item.value === kind)?.label} autoComplete="off" />
-          {kind === "home-assistant" && (
-            <>
-              <Input key="ha-url" label="Address" name="url" type="url" placeholder="http://homeassistant.local:8123" required autoComplete="off" />
-              <PasswordField label="Long-lived access token" name="token" required autoComplete="off" description="In Home Assistant, open your profile, then Security, then Create token." />
-            </>
-          )}
-          {kind === "matter" && (
-            <Input key="matter-url" label="Matter server address" name="url" placeholder="ws://homeassistant.local:5580/ws" required autoComplete="off" description="Home Assistant users: in Settings, Apps, Matter Server, Configuration, show disabled ports and set 5580. Devices it controls already appear through Home Assistant, so connect one or the other to avoid seeing them twice." />
-          )}
+          {kind === "home-assistant" && <HomeAssistantFields />}
+          {kind === "matter" && <MatterFields />}
           {kind === "frigate" && (
             <>
               <Input key="frigate-url" label="Address" name="url" type="url" placeholder="http://frigate.local:5000" required autoComplete="off" description="Port 5000 needs no sign in. On the authenticated port, usually 8971, add a username and password or a token." />

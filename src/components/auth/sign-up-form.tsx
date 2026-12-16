@@ -8,6 +8,7 @@ import { Input } from "@/components/arc/input/input";
 import { PasswordStrength, createPasswordRules } from "@/components/arc/password-strength/password-strength";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-policy";
 import { authClient } from "@/lib/auth-client";
+import { nameFromEmail } from "@/lib/welcome";
 import { AuthCard } from "./auth-card";
 import styles from "./auth-card.module.css";
 
@@ -25,17 +26,14 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
-    const { error } = await authClient.signUp.email({
-      name: String(form.get("name")).trim(),
-      email: String(form.get("email")).trim(),
-      password: String(form.get("password")),
-    });
+    const email = String(form.get("email")).trim();
+    const { error } = await authClient.signUp.email({ name: nameFromEmail(email), email, password: String(form.get("password")) });
     if (error) {
       setError(error.message ?? "We could not create your account. Try again.");
       setPending(false);
       return;
     }
-    router.replace(next ?? "/dashboard");
+    router.replace(next ?? "/welcome");
     router.refresh();
   }
 
@@ -47,8 +45,7 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
       footer={{ prompt: "Already have an account?", href: "/sign-in", label: "Sign in" }}
     >
       <form className={styles.form} onSubmit={submit}>
-        <Input label="Name" name="name" autoComplete="name" required autoFocus />
-        <Input label="Email" name="email" type="email" autoComplete="email" required />
+        <Input label="Email" name="email" type="email" autoComplete="email" required autoFocus />
         <PasswordStrength label="Password" name="password" autoComplete="new-password" required rules={rules} shortLength={MIN_PASSWORD_LENGTH} onValueChange={(_, strength) => setLevel(strength.level)} />
         <Alert tone="danger" title="Could not create your account" open={Boolean(error)}>{error ?? ""}</Alert>
         <Button type="submit" size="lg" loading={pending} disabled={level < MIN_LEVEL} className={styles.submit}>Create account</Button>

@@ -33,6 +33,7 @@ import { defaultStyle } from "@/lib/dashboard/style";
 import { kindLabel, statusText } from "@/lib/devices/status";
 import { isSwitchableKind, type Device, type DeviceKind, type ThermostatDevice } from "@/lib/devices/types";
 import { sceneTileId, type HearthScene } from "@/lib/scenes/types";
+import { greetingWords } from "@/lib/welcome";
 import { CameraTile } from "./camera-tile";
 import type { Candidate } from "./entity-chooser";
 import { HomeGrid } from "./home-grid";
@@ -123,7 +124,7 @@ type Linked =
 
 /** The wall tablet is shared by the household, so it drops the name and keeps only the greeting. */
 function Greeting({ hour, name }: { hour: number | null; name: string }) {
-  const words = hour === null ? "Welcome home" : hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const words = hour === null ? "Welcome home" : greetingWords(hour);
   return <>{words}{name && <span data-wall-hide>, {name.split(" ")[0]}</span>}</>;
 }
 

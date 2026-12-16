@@ -1,0 +1,149 @@
+.card {
+  width: min(460px, 100%);
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  transition: width var(--duration-standard) var(--ease-standard);
+}
+
+.card[data-wide] {
+  width: min(620px, 100%);
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: width var(--duration-standard) var(--ease-standard), background-color var(--duration-standard) var(--ease-standard);
+}
+
+.dot[data-done] {
+  background: var(--text-secondary);
+}
+
+.dot[data-current] {
+  width: 18px;
+  background: var(--foreground);
+}
+
+.stage,
+.step {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+}
+
+.description,
+.meta,
+.or {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.greeting {
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--surface-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  overflow-wrap: anywhere;
+}
+
+.or {
+  text-align: center;
+}
+
+.chosen,
+.connection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--surface-muted);
+}
+
+.connection {
+  padding-right: var(--space-4);
+}
+
+.chosenName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.connected {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ok {
+  color: var(--success);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.help {
+  justify-self: start;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.help:hover {
+  color: var(--foreground);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.spacer {
+  flex: 1;
+}
+
+@media (max-width: 480px) {
+  .card,
+  .card[data-wide] {
+    padding: var(--space-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .dot {
+    transition: none;
+  }
+}
