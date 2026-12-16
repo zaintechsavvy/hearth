@@ -1,7 +1,7 @@
 import UIKit
 import UserNotifications
 
-/// Registers for notifications and answers their actions. Hearth cannot send through APNs yet; see the README.
+/// Registers for notifications, the app's own and the APNs alerts a server with an Apple key sends, and answers their actions.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let center = UNUserNotificationCenter.current()
@@ -16,9 +16,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Task { await Push.register() }
     }
 
-    /// In front, the doorbell takeover answers a ring, so its notification only waits in Notification Center.
+    /// In front, the doorbell takeover answers a ring, so its notification, the app's or the server's, only waits in Notification Center.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        notification.request.trigger == nil && notification.request.content.categoryIdentifier == Push.doorbell ? [.list] : [.banner, .list, .sound]
+        notification.request.content.categoryIdentifier == Push.doorbell ? [.list] : [.banner, .list, .sound]
     }
 
     @MainActor
