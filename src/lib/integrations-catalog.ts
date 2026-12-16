@@ -32,22 +32,6 @@ const ASK = { src: "/landing/iphone-ask.webp", alt: "Ask Hearth on an iPhone, tu
 
 const CONNECT_HOME_ASSISTANT = "Connect Home Assistant first: Settings, Connections, Add, then Home Assistant.";
 
-const PROVIDER_DOES = [
-  "Answers Ask Hearth in the iPhone and iPad app when the device cannot answer on its own",
-  "Turns devices on and off, sets levels, and runs scenes through the same commands as a tap",
-  "Can only reach the devices of the person asking",
-  "Never unlocks, opens, or disarms without a person confirming",
-];
-
-const PROVIDER_CONNECT = [
-  "Hearth has no screen for adding an AI provider right now. A provider the owner added earlier keeps working.",
-  "Open Ask Hearth in the iPhone or iPad app. Simple commands are answered on the device, and anything more goes to the provider.",
-];
-
-function provider(slug: string, name: string, logo: CatalogLogo, summary: string, site?: string): CatalogIntegration {
-  return { slug, name, group: "Assistant", logo, summary, site, platforms: APPLE, shot: ASK, does: PROVIDER_DOES, connect: PROVIDER_CONNECT };
-}
-
 export const CATALOG: CatalogIntegration[] = [
   {
     slug: "home-assistant", name: "Home Assistant", group: "Smart home", logo: HOME_ASSISTANT, platforms: BOTH, shot: THERMOSTAT,
@@ -302,13 +286,6 @@ export const CATALOG: CatalogIntegration[] = [
       "Allow speech recognition when iOS asks.",
     ],
   },
-  provider("claude", "Claude", { kind: "icon", slug: "claude", hex: "D97757" }, "Anthropic's Claude models, with your own API key, behind Ask Hearth.", "https://www.anthropic.com/api"),
-  provider("chatgpt", "ChatGPT", { kind: "letters" }, "OpenAI's models, with your own API key, behind Ask Hearth.", "https://platform.openai.com"),
-  provider("grok", "Grok", { kind: "letters" }, "xAI's Grok models, with your own API key, behind Ask Hearth.", "https://x.ai/api"),
-  provider("gemini", "Gemini", { kind: "icon", slug: "googlegemini", hex: "8E75B2" }, "Google's Gemini models, with a key from Google AI Studio, behind Ask Hearth.", "https://aistudio.google.com"),
-  provider("groq", "Groq", { kind: "letters" }, "Open models on Groq's fast inference, with your own API key, behind Ask Hearth.", "https://console.groq.com"),
-  provider("meta", "Meta", { kind: "icon", slug: "meta", hex: "0467DF" }, "Meta's Muse models, with a key from the Meta developer console, behind Ask Hearth.", "https://developers.meta.com"),
-  provider("your-own-server", "Your own server", { kind: "letters" }, "Any OpenAI compatible server, such as Ollama, LM Studio, vLLM, or OpenRouter, behind Ask Hearth."),
   {
     slug: "calendars", name: "Calendars", group: "Everyday", logo: { kind: "letters" }, platforms: BOTH,
     summary: "Google, Apple, and Outlook calendars on a tile, through their secret iCal address.",
