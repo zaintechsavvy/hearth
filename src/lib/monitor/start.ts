@@ -1,6 +1,7 @@
 import "server-only";
 import { logActivity, onLoggedChanges } from "./activity";
 import { captureRing } from "@/lib/doorbell";
+import { syncLiveActivities } from "@/lib/live-activities";
 import { alertOnChanges, alertOnTick } from "./alerts";
 import { runDeviceAutomations, runTimedAutomations } from "./automations";
 import { onHomeChange, onTick, startMonitor } from "./monitor";
@@ -10,6 +11,7 @@ import { recordReadings } from "./recorder";
 export function startHomeMonitor() {
   onHomeChange(recordReadings);
   onHomeChange(logActivity);
+  onHomeChange(({ userId, home, at }) => syncLiveActivities(userId, home.devices, at));
   onLoggedChanges(alertOnChanges);
   onLoggedChanges((userId, changes, at) => Promise.all(changes
     .filter(({ device, what }) => device.kind === "event" && device.eventClass === "doorbell" && what === "rang")

@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, gte } from "drizzle-orm";
+import type { Device } from "@/lib/devices/types";
 import { describeChange } from "@/lib/activity-diff";
 import { db } from "@/lib/db";
 import { activity, homeWatch, integration } from "@/lib/db/schema";
@@ -45,4 +46,37 @@ async function sweepHome(userId: string, now: Date) {
   if (home.integrations.every(item => item.ok)) {
     await db.insert(homeWatch).values({ userId, devices, checkedAt: now }).onConflictDoUpdate({ target: homeWatch.userId, set: { devices, checkedAt: now } });
   }
+}
+
+const CLAIM_ATTEMPTS = 3;
+
+/**
+ * One look at a home because something there just changed, for hosts with no monitor running. Each look claims the
+ * home's last look with a compare-and-set, so of several webhooks arriving together only one logs and alerts each change.
+ */
+export async function lookAtHome(userId: string, now = new Date()) {
+  const home = await loadHome(userId);
+  if (!home.integrations.every(item => item.ok)) return home;
+  for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
+    const last = await db.query.homeWatch.findFirst({ where: eq(homeWatch.userId, userId) });
+    if (!last) {
+      const made = await db.insert(homeWatch).values({ userId, devices: home.devices, checkedAt: now, hookedAt: now }).onConflictDoNothing().returning({ userId: homeWatch.userId });
+      if (made.length) return home;
+      continue;
+    }
+    if (last.checkedAt >= now) return home;
+    const claimed = await db.update(homeWatch).set({ devices: home.devices, checkedAt: now, hookedAt: now })
+      .where(and(eq(homeWatch.userId, userId), eq(homeWatch.checkedAt, last.checkedAt))).returning({ userId: homeWatch.userId });
+    if (!claimed.length) continue;
+    const before = new Map<string, Device>(last.devices.map(device => [device.id, device]));
+    await logSeenChanges(userId, before, home.devices, now);
+    const changes: LoggedChange[] = home.devices.flatMap(device => {
+      const previous = before.get(device.id);
+      const change = previous ? describeChange(previous, device) : null;
+      return change ? [{ ...change, device, by: null }] : [];
+    });
+    if (changes.length) await alertOnChanges(userId, changes, now);
+    return home;
+  }
+  return home;
 }
