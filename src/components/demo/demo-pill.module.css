@@ -7,11 +7,14 @@
   font-size: var(--text-sm);
 }
 
-.note {
-  overflow: hidden;
+.note,
+.short {
   color: var(--text-secondary);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.short {
+  display: none;
 }
 
 .link {
@@ -38,6 +41,11 @@
 
 .link:hover svg {
   transform: translateX(2px);
+}
+
+@media (max-width: 560px) {
+  .note { display: none; }
+  .short { display: inline; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -8,6 +8,7 @@ export function DemoPill() {
   return (
     <p className={`${glassClass("pill")} ${styles.pill}`}>
       <span className={styles.note}>You&apos;re exploring a demo home.</span>
+      <span className={styles.short}>Demo home</span>
       <Link href="/sign-up" className={styles.link}>Make it yours<ArrowRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
     </p>
   );
