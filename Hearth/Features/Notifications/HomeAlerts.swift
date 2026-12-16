@@ -4,7 +4,9 @@ import UserNotifications
 /// Local notifications for what the home stream reports while the app runs, in front or in the background: a doorbell
 /// ring, a door or the garage left open, a jammed lock, and a leak or smoke, each only if it is on in Settings,
 /// Notifications. The wording follows the server's `monitor/alerts.ts`. Anything already so when the app first sees the
-/// home stays quiet, as does a door that was open long before.
+/// home stays quiet, as does a door that was open long before. Alerts the server pushes through APNs (`Push.server`) are
+/// left to it. Doors are judged only on a home the stream just reported, and a door's "still open" notification is
+/// taken back once it is seen closed.
 @MainActor
 final class HomeAlerts {
     private let store: HomeStore
@@ -38,10 +40,12 @@ final class HomeAlerts {
         let previous = seen
         seen = Dictionary(snapshot.devices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard let alerts = await settings() else { return }
-        let now = Date()
+        let now = Date(), current = store.isCurrent, server = Push.server
+        if current { await takeBackLeftOpen(snapshot) }
         for device in snapshot.devices {
             let before = previous?[device.id]
             switch device {
+            case _ where server.push: break
             case .event(let bell) where bell.eventClass == "doorbell" && alerts.doorbell:
                 guard let last = bell.last, case .event(let old)? = before, old.last != last, let at = ISO8601.parse(last), now.timeIntervalSince(at) < Self.fresh else { break }
                 await post("ring:\(bell.id):\(last)", .doorbell(bell), snapshot)
@@ -53,14 +57,26 @@ final class HomeAlerts {
                 await post("jam:\(lock.id):\(now.timeIntervalSince1970)", .jammed(device), snapshot)
             default: break
             }
+            guard current, !server.leftOpen else { continue }
             guard open(device) else { openSince[device.id] = nil; continue }
-            let since = openSince[device.id] ?? device.base.changedAt.flatMap(ISO8601.parse) ?? now
+            let since = device.base.changedAt.flatMap(ISO8601.parse) ?? openSince[device.id] ?? now
             openSince[device.id] = since
             let due = since.addingTimeInterval(Double(alerts.openMinutes) * 60)
             if alerts.openMinutes > 0, now >= due, due > started {
                 await post("open:\(device.id):\(since.timeIntervalSince1970)", .leftOpen(device, minutes: Int(now.timeIntervalSince(since) / 60)), snapshot)
             }
         }
+    }
+
+    /// Removes "still open" notifications, the app's or the server's, for doors the stream now reports shut.
+    private func takeBackLeftOpen(_ snapshot: HomeSnapshot) async {
+        let center = UNUserNotificationCenter.current()
+        let stale = await center.deliveredNotifications().filter { note in
+            guard note.request.identifier.hasPrefix("open:") || note.request.content.title.hasSuffix(" is still open"),
+                  let id = note.request.content.userInfo["deviceId"] as? String, let device = snapshot.device(id) else { return false }
+            return !open(device)
+        }
+        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale.map(\.request.identifier)) }
     }
 
     private func open(_ device: Device) -> Bool {
