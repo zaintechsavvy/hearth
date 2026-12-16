@@ -6,9 +6,9 @@ import { tileSources } from "./sources";
 const sources = tileSources({ devices: seedDemoHomeDevices("d"), cameras: [], scenes: [] });
 
 describe("a demo home's tiles", () => {
-  it("lead an empty dashboard with the front door, the weather, and the garage", () => {
+  it("lead an empty dashboard like the Home template: the front door, a wide thermostat, and the garage", () => {
     const tiles = demoTiles(sources, "d", []);
-    expect(tiles.slice(0, 4).map(tile => [tile.kind, tile.size])).toEqual([["lock", "2x2"], ["weather", "4x2"], ["cover", "2x2"], ["camera", "4x2"]]);
+    expect(tiles.slice(0, 6).map(tile => [tile.kind, tile.size])).toEqual([["lock", "2x2"], ["thermostat", "4x2"], ["cover", "2x2"], ["camera", "4x2"], ["weather", "2x2"], ["media_player", "2x2"]]);
     expect(tiles.some(tile => tile.kind === "sensor" || tile.kind === "person")).toBe(false);
   });
 

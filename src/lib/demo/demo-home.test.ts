@@ -9,7 +9,7 @@ describe("the browser's demo home", () => {
     const { layout, integrations, devices } = home.read();
     expect(integrations).toEqual([expect.objectContaining({ id: "demo", kind: "demo", ok: true })]);
     expect(layout.length).toBeGreaterThan(10);
-    expect(layout.slice(0, 3).map(tile => "kind" in tile && tile.kind)).toEqual(["lock", "weather", "cover"]);
+    expect(layout.slice(0, 3).map(tile => "kind" in tile && tile.kind)).toEqual(["lock", "thermostat", "cover"]);
     const ids = new Set(devices.map(device => device.id));
     expect(layout.every(tile => !("link" in tile) || tile.link === null || ids.has(tile.link))).toBe(true);
   });

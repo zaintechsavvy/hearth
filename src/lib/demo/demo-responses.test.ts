@@ -20,7 +20,7 @@ describe("what the demo answers in place of the API", () => {
     expect(history.min).toBeLessThanOrEqual(history.max);
     expect(demoResponse("/api/devices/demo%3Ashopping/todo?open=3", home, NOW)).toHaveLength(4);
     expect(demoResponse("/api/devices/demo%3Avacuum/vacuum-areas", home, NOW)).toContainEqual({ id: "living_room", name: "Living room" });
-    expect(demoResponse("/api/devices/demo%3Amusic/media?title=Slow%20Tide&queue=1", home, NOW)).toMatchObject({ next: { title: "Paper Planes in June" } });
+    expect(demoResponse("/api/devices/demo%3Amusic/media?title=Slow%20Tide&queue=1", home, NOW)).toMatchObject({ next: { title: "Slow Tide" } });
   });
 
   it("has no answer for anything else, so nothing reaches the server", () => {

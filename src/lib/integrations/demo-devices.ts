@@ -2,6 +2,7 @@ import { deviceId, type Device } from "@/lib/devices/types";
 
 /** The demo's music, which its speakers play through in turn. */
 export const TRACKS = [
+  { title: "Me + You", artist: "The Kid LAROI", duration: 170, artwork: "/demo/covers/me-you.jpg" },
   { title: "Slow Tide", artist: "Harbor Lights", duration: 222, artwork: "/demo/covers/1.svg" },
   { title: "Paper Planes in June", artist: "Margo Vale", duration: 245, artwork: "/demo/covers/2.svg" },
   { title: "Night Bus", artist: "The Quiet Hours", duration: 198, artwork: "/demo/covers/3.svg" },

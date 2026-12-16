@@ -20,13 +20,16 @@ export function demoTiles(sources: TileSource[], integrationId: string, layout: 
     return index < 0 ? [] : [{ ...suggested.splice(index, 1)[0], size }];
   };
   const porchCamera = own.find(source => source.kind === "camera");
-  // The first two rows of an 8 column grid: the front door, the week's weather and the garage, then the porch camera and the thermostat.
+  // Laid out like the Home template on an 8 column grid: the front door, a wide thermostat and the garage, then the
+  // porch camera, today's weather and the music, with the household widgets after.
   const lead = layout.length === 0 ? [
     ...take("front-lock", "2x2"),
-    createTile("weather", null, false, { size: "4x2", options: { place: DEMO_PLACE } }),
+    ...take("thermostat", "4x2"),
     ...take("garage", "2x2"),
     ...(porchCamera ? [{ id: newTileId(), kind: "camera" as const, link: porchCamera.id, size: "4x2" as const, options: { video: "snapshots" as const, every: 30 } }] : []),
-    ...take("thermostat", "2x2"),
+    createTile("weather", null, false, { size: "2x2", options: { place: DEMO_PLACE } }),
+    ...take("music", "2x2"),
+    ...take("kitchen-pendants", "2x2"),
     createTile("people"),
     ...take("alarm", "2x1"),
     createTile("activity", null, false, { size: "2x3" }),

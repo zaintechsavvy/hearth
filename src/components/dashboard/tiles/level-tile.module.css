@@ -40,6 +40,11 @@
   color: oklch(22% 0 0);
 }
 
+.overlay[data-filled] .foot > :last-child:not(:first-child) {
+  color: inherit;
+  opacity: .72;
+}
+
 .overlay[data-filled] .foot :global(svg) {
   color: color-mix(in oklch, var(--tile-color) 70%, oklch(25% 0 0));
 }

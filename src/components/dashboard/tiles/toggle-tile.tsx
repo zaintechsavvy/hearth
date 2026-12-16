@@ -83,35 +83,23 @@ export function ToggleTile({ device, config, onCommand, interactive = true, onOp
 
   if ((config.size === "1x2" || config.size === "2x2") && hasLevel(device)) {
     const label = `${device.name} ${device.kind === "fan" ? "speed" : "brightness"}`;
-    if (config.size === "1x2") {
-      return (
-        <div className={`${glassClass("panel")} ${styles.tile} ${level.tall}`} {...shared} {...press} data-template="slider">
-          <LevelPill label={label} value={levelOf(device)} on={device.on} disabled={disabled} onToggle={toggle} onCommit={commitLevel} className={level.fullPill}>
-            {shown => (
-              <LevelOverlay shown={shown}>
-                <span className={level.reading}>{shown === 0 ? "Off" : `${shown}%`}</span>
-                <span className={level.foot}>
-                  {icon(22)}
-                  <span className={styles.name}>{device.name}</span>
-                  {error ? <span className={`${styles.meta} ${styles.error}`}>{error}</span> : !device.available && <span className={styles.meta}>{describeDevice(device)}</span>}
-                </span>
-              </LevelOverlay>
-            )}
-          </LevelPill>
-          {swatch}
-        </div>
-      );
-    }
+    const square = config.size === "2x2";
+    const reading = (shown: number) => shown === 0 ? "Off" : `${shown}%`;
     return (
-      <div className={`${glassClass("panel")} ${styles.tile} ${level.large}`} {...shared} {...press} data-template="large" data-on={device.on || undefined}>
-        <button type="button" className={level.largeBody} onClick={toggle} disabled={disabled} data-haptic aria-pressed={device.on} aria-label={`${device.name}, ${describeDevice(device)}`}>
-          <span className={styles.badge}>{icon(24)}</span>
-          <span className={styles.text}>
-            <span className={styles.name}>{device.name}</span>
-            {(error || detail) && <span className={`${styles.meta} ${error ? styles.error : ""}`}>{error ?? detail}</span>}
-          </span>
-        </button>
-        <LevelPill label={label} value={levelOf(device)} on={device.on} disabled={disabled} onToggle={toggle} onCommit={commitLevel} className={level.sidePill} />
+      <div className={`${glassClass("panel")} ${styles.tile} ${level.tall}`} {...shared} {...press} data-template="slider">
+        <LevelPill label={label} value={levelOf(device)} on={device.on} disabled={disabled} onToggle={toggle} onCommit={commitLevel} className={level.fullPill}>
+          {shown => (
+            <LevelOverlay shown={shown}>
+              {!square && <span className={level.reading}>{reading(shown)}</span>}
+              <span className={level.foot}>
+                {icon(22)}
+                <span className={styles.name}>{device.name}</span>
+                {error ? <span className={`${styles.meta} ${styles.error}`}>{error}</span>
+                  : <span className={styles.meta}>{device.available ? [device.room, square ? reading(shown) : null].filter(Boolean).join(" · ") : describeDevice(device)}</span>}
+              </span>
+            </LevelOverlay>
+          )}
+        </LevelPill>
         {swatch}
       </div>
     );

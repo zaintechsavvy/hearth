@@ -41,11 +41,4 @@
   box-shadow: inset 0 1px 0 oklch(100% 0 0 / .6);
 }
 
-:global([data-kind="light"][data-template="large"][data-on]) .fill {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 22%, oklch(99% .02 95)), color-mix(in oklab, var(--tile-color) 38%, oklch(97% .03 92)));
-  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .8), 0 1px 2px oklch(30% .05 70 / .12);
-}
 
-:global([data-kind="light"][data-template="large"][data-on]) .pill {
-  background: oklch(30% .06 70 / .12);
-}
