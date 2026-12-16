@@ -285,6 +285,28 @@ export const apnsDevice = pgTable("apns_device", {
   createdAt: createdAt(),
 }, t => [index("apns_device_user_idx").on(t.userId)]);
 
+/** The content a Live Activity last showed, in `HearthActivity.ContentState`'s shape with ISO dates. */
+export interface LiveActivityState {
+  state: string;
+  since: string;
+  endsAt?: string;
+  moving: boolean;
+}
+
+/** A Live Activity's APNs push token, so the server can update or end it while the app is suspended. Scoped by home. */
+export const liveActivity = pgTable("live_activity", {
+  activityId: text("activity_id").primaryKey(),
+  token: text("token").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  homeId: text("home_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"garage" | "fanTimer" | "doorbell" | "timer">().notNull(),
+  deviceId: text("device_id").notNull(),
+  environment: text("environment").$type<"sandbox" | "production">().notNull(),
+  shown: jsonb("shown").$type<LiveActivityState>(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [index("live_activity_home_idx").on(t.homeId)]);
+
 /** Values the server makes once and keeps, such as its Web Push keys. Sealed. */
 export const serverSecret = pgTable("server_secret", {
   key: text("key").primaryKey(),

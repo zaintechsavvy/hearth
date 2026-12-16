@@ -225,6 +225,13 @@
       "when": 1797102394517,
       "tag": "0031_device_timer",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797438879443,
+      "tag": "0032_live_activity",
+      "breakpoints": true
     }
   ]
 }
