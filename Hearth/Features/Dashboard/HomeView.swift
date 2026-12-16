@@ -33,14 +33,17 @@ struct HomeView: View {
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     @State private var scroll = DashboardScroll()
-    /// The first run, while a home has no connection and nothing on its dashboard. `-welcome YES` or `-welcome template`
-    /// shows it over any home, for screenshots and UI tests.
-    @State private var setup = ["YES", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
+    /// The first run, which `-welcome YES` or a step's name shows over any home, for screenshots and UI tests.
+    @State private var setup = ["YES", "name", "home", "appleHome", "wall", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
+    @State private var connecting = false
     @Namespace private var zoom
     @State private var openAction = StableAction<String>()
     @State private var editAction = StableAction<String>()
 
-    private var welcoming: Bool { editor == nil && setup }
+    /// An account that just signed in starts on its first run before its home loads, so the dashboard never shows first.
+    private var welcoming: Bool { editor == nil && (setup || app.needsSetup && app.arrival != nil) }
+    /// The first run covers the page unless the home failed to load, whose error shows instead.
+    private var setupShown: Bool { welcoming && (store.snapshot != nil || store.loadError == nil) }
     private var unset: Bool { store.snapshot.map { $0.integrations.isEmpty && $0.cameras.isEmpty && tiles($0).isEmpty } == true }
 
     private var shownRoom: String? { chosenRoom.wrappedValue }
@@ -63,9 +66,8 @@ struct HomeView: View {
                             HomeHeader(title: title, subtitle: subtitle) { HeaderStatus() }
                         }
                     }
-                    if welcoming, store.snapshot != nil {
-                        SetupView { withAnimation(Motion.gentle) { setup = false } }
-                            .transition(.opacity)
+                    if setupShown {
+                        EmptyView()
                     } else if let snapshot = store.snapshot {
                         let tiles = editor?.tiles ?? tiles(snapshot)
                         Group {
@@ -124,12 +126,22 @@ struct HomeView: View {
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
+            .overlay {
+                if setupShown {
+                    SetupView { withAnimation(Motion.reduced(.smooth(duration: 0.6))) { setup = false } }
+                        .transition(.opacity)
+                }
+            }
             .background { if welcoming { OnboardingBackdrop() } else { Wallpaper(background: app.background, photo: app.photo) } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .toolbarVisibility(wall.settings.enabled || (editor == nil && welcoming) ? .hidden : .automatic, for: .navigationBar)
             .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
-            .onChange(of: unset, initial: true) { _, value in if value { setup = true } }
+            .onChange(of: store.snapshot != nil, initial: true) { _, loaded in
+                guard loaded, app.needsSetup, app.arrival == nil else { return }
+                if unset { setup = true } else { app.finishSetup() }
+            }
+            .connectionsSheet($connecting)
             // The tab bar leaves once the touch that started editing lifts: hiding it under a finger cancels the drag.
             .onChange(of: editor != nil && !lock.locked) { _, value in
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
@@ -291,10 +303,9 @@ struct HomeView: View {
     }
 
     private var title: String {
-        let hour = Calendar.current.component(.hour, from: WallClock.now)
-        let words = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
-        guard !wall.settings.enabled else { return words }
-        return app.account.map { "\(words), \($0.firstName)" } ?? words
+        let words = Greeting.words()
+        guard !wall.settings.enabled, let name = app.account?.firstName, !name.isEmpty else { return words }
+        return "\(words), \(name)"
     }
 
     private var subtitle: String {
@@ -357,13 +368,32 @@ struct HomeView: View {
         }
     }
 
-    private func empty(_ snapshot: HomeSnapshot) -> some View {
-        ContentUnavailableView {
-            Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
-        } description: {
-            Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : snapshot.integrations.isEmpty ? "Connect Home Assistant in Settings, then add tiles." : "Open the menu at the top and choose Edit Home Screen to add tiles, or start from a template.")
+    @ViewBuilder private func empty(_ snapshot: HomeSnapshot) -> some View {
+        if shownRoom == nil, snapshot.integrations.isEmpty, snapshot.devices.isEmpty {
+            VStack(alignment: .leading, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text("Bring your home in").font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
+                    Text("Connect Home Assistant or a Matter server, and its devices appear here.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Button("Open Connections") { Haptics.tap(); connecting = true }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("emptyConnections")
+            }
+            .padding(Space.l)
+            .frame(maxWidth: 460, alignment: .leading)
+            .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
+            .frame(maxWidth: .infinity)
+            .padding(.top, Space.xl)
+        } else {
+            ContentUnavailableView {
+                Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
+            } description: {
+                Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : "Open the menu at the top and choose Edit Home Screen to add tiles, or start from a template.")
+            }
+            .padding(.top, 60)
         }
-        .padding(.top, 60)
     }
 }
 
