@@ -37,13 +37,13 @@ export async function alertOnChanges(userId: string, changes: LoggedChange[], at
   for (const { device, what } of changes) {
     const stamp = at.getTime();
     if (settings.doorbell && device.kind === "event" && device.eventClass === "doorbell" && what === "rang") {
-      await once(userId, `ring:${device.id}:${stamp}`, { title: "Someone is at the door", body: device.name, tag: `doorbell-${device.id}`, url: "/dashboard" });
+      await once(userId, `ring:${device.id}:${stamp}`, { title: "Someone is at the door", body: device.name, tag: `doorbell-${device.id}`, url: "/dashboard", deviceId: device.id, cameraId: device.camera, category: "doorbell", urgent: true });
     }
     if (settings.safety && device.kind === "binary_sensor" && (device.sensorClass === "leak" || device.sensorClass === "smoke") && device.active) {
-      await once(userId, `safety:${device.id}:${stamp}`, { title: device.sensorClass === "leak" ? "Leak detected" : "Smoke detected", body: `${device.name}${where(device)}`, tag: `safety-${device.id}` });
+      await once(userId, `safety:${device.id}:${stamp}`, { title: device.sensorClass === "leak" ? "Leak detected" : "Smoke detected", body: `${device.name}${where(device)}`, tag: `safety-${device.id}`, deviceId: device.id, urgent: true });
     }
     if (settings.locks && device.kind === "lock" && device.state === "jammed") {
-      await once(userId, `jam:${device.id}:${stamp}`, { title: `${device.name} is jammed`, body: "It could not finish locking. Check the door.", tag: `lock-${device.id}` });
+      await once(userId, `jam:${device.id}:${stamp}`, { title: `${device.name} is jammed`, body: "It could not finish locking. Check the door.", tag: `lock-${device.id}`, deviceId: device.id, urgent: true });
     }
   }
 }
@@ -66,7 +66,7 @@ export async function alertOnTick(now: Date) {
       const since = state.openSince.get(key) ?? time;
       state.openSince.set(key, since);
       if (settings.openMinutes > 0 && time - since >= settings.openMinutes * 60_000) {
-        await once(userId, `open:${device.id}:${since}`, { title: `${device.name} is still open`, body: `It has been open for ${Math.round((time - since) / 60_000)} minutes.`, tag: `open-${device.id}`, url: "/dashboard" });
+        await once(userId, `open:${device.id}:${since}`, { title: `${device.name} is still open`, body: `It has been open for ${Math.round((time - since) / 60_000)} minutes.`, tag: `open-${device.id}`, url: "/dashboard", deviceId: device.id, category: device.kind === "cover" ? "left-open" : undefined });
       }
     }
     if (settings.timers) {

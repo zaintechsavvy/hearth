@@ -14,8 +14,6 @@ export interface ApnsConfig {
   environment: ApnsEnvironment | null;
 }
 
-export const APNS_ENV = ["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID"] as const;
-
 /** Apple's token auth key and the app it signs for, or null when the server has none and the app keeps its activities itself. */
 export function apnsConfig(env: Env = process.env): ApnsConfig | null {
   const { APNS_KEY: key, APNS_KEY_ID: keyId, APNS_TEAM_ID: teamId } = env;

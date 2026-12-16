@@ -1,16 +1,15 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
+import { alertPayload, apnsConfig, isGone, sendApns, type AlertMessage } from "@/lib/apns";
 import { seal, unseal } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { membership, pushSubscription, serverSecret } from "@/lib/db/schema";
+import { apnsDevice, membership, pushSubscription, serverSecret } from "@/lib/db/schema";
 
 const KEY = "vapid";
 const SUBJECT = process.env.PUSH_CONTACT ?? "mailto:hearth@localhost";
 
-export interface PushMessage {
-  title: string;
-  body: string;
+export interface PushMessage extends AlertMessage {
   /** Notifications with the same tag replace each other instead of stacking. */
   tag?: string;
   url?: string;
@@ -30,10 +29,32 @@ export function vapidKeys() {
   })();
 }
 
-/** Sends to every device anyone living in the home turned alerts on for, and forgets the ones the push service says are gone. Guests get none. */
+/**
+ * Sends to every browser and iPhone anyone living in the home turned alerts on for, and forgets the ones the push
+ * service says are gone. iPhones get it through APNs only when the server has an Apple key. Guests get none.
+ */
 export async function sendPush(homeId: string, message: PushMessage) {
   const members = await db.select({ id: membership.memberId }).from(membership).where(and(eq(membership.ownerId, homeId), eq(membership.role, "member")));
-  const subscriptions = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, [homeId, ...members.map(member => member.id)]));
+  const people = [homeId, ...members.map(member => member.id)];
+  const [subscriptions, phones] = await Promise.all([webPush(people, message), sendToPhones(people, message)]);
+  return subscriptions + phones;
+}
+
+async function sendToPhones(people: string[], message: PushMessage) {
+  const config = apnsConfig();
+  if (!config) return 0;
+  const devices = await db.select().from(apnsDevice).where(inArray(apnsDevice.userId, people));
+  const results = await Promise.all(devices.map(async device => {
+    const result = await sendApns(config, { token: device.token, environment: device.environment, type: "alert", payload: alertPayload(message), collapseId: message.tag });
+    if (isGone(result)) await db.delete(apnsDevice).where(eq(apnsDevice.token, device.token));
+    else if (result.status !== 200) console.error(`APNs refused an alert: ${result.status} ${result.reason ?? ""}`);
+    return result.status === 200;
+  }));
+  return results.filter(Boolean).length;
+}
+
+async function webPush(people: string[], message: PushMessage) {
+  const subscriptions = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, people));
   if (subscriptions.length === 0) return 0;
   const { publicKey, privateKey } = await vapidKeys();
   let delivered = 0;
