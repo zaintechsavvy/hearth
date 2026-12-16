@@ -26,7 +26,16 @@ enum Push {
         set { AppGroup.defaults.set(newValue, forKey: key) }
     }
 
-    private static var environment: String {
+    /// What the server last said it pushes itself, so the app does not post the same alert twice.
+    static var server: ServerPush {
+        get { ServerPush(push: AppGroup.defaults.bool(forKey: "serverPush"), leftOpen: AppGroup.defaults.bool(forKey: "serverLeftOpen")) }
+        set {
+            AppGroup.defaults.set(newValue.push, forKey: "serverPush")
+            AppGroup.defaults.set(newValue.leftOpen, forKey: "serverLeftOpen")
+        }
+    }
+
+    static var environment: String {
         #if DEBUG
         "sandbox"
         #else
@@ -38,13 +47,39 @@ enum Push {
     static func register() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .provisional])
         guard let token, case .server(let url) = AppGroup.connection else { return }
-        try? await APIClient(server: url, token: Keychain.token()).pushToken(token, environment: environment)
+        do { server = try await APIClient(server: url, token: Keychain.token()).pushToken(token, environment: environment) ?? .none } catch {}
     }
 
     static func unregister(_ client: APIClient) async {
+        server = .none
         guard let token else { return }
-        try? await client.pushToken(token, environment: environment, register: false)
+        _ = try? await client.pushToken(token, environment: environment, register: false)
     }
+}
+
+/// What the server pushes to this app through APNs: Live Activity updates and alerts on change, and doors left open.
+struct ServerPush: Codable, Sendable {
+    static let none = ServerPush(push: false, leftOpen: false)
+
+    var push: Bool
+    var leftOpen: Bool
+}
+
+/// A Live Activity's push token for `/api/v1/push/live-activity`, with what the activity shows now.
+struct LiveActivityRegistration: Encodable, Sendable {
+    struct Shown: Encodable, Sendable {
+        var state: String
+        var since: String
+        var endsAt: String?
+        var moving: Bool
+    }
+
+    var activityId: String
+    var token: String
+    var kind: String
+    var deviceId: String
+    var environment: String
+    var shown: Shown
 }
 
 extension UNNotificationAttachment {

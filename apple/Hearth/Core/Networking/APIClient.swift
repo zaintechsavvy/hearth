@@ -164,10 +164,21 @@ struct APIClient: Sendable {
         try await data(request("/api/cameras/\(id.addingPercentEncoding(withAllowedCharacters: Self.pathAllowed) ?? id)/snapshot")).0
     }
 
-    /// Registers this install's APNs token, or with `register: false` forgets it.
-    func pushToken(_ token: String, environment: String, register: Bool = true) async throws {
+    /// Registers this install's APNs token, or with `register: false` forgets it. A server that pushes says what it sends.
+    @discardableResult
+    func pushToken(_ token: String, environment: String, register: Bool = true) async throws -> ServerPush? {
         let body: [String: String] = register ? ["token": token, "environment": environment, "bundleId": Bundle.main.bundleIdentifier ?? "", "label": await UIDevice.current.name] : ["token": token]
-        _ = try await data(request("/api/v1/push/apns", method: register ? "POST" : "DELETE", body: try Self.encoder.encode(body)))
+        let reply = try await data(request("/api/v1/push/apns", method: register ? "POST" : "DELETE", body: try Self.encoder.encode(body))).0
+        return try? Self.decoder.decode(ServerPush.self, from: reply)
+    }
+
+    /// Keeps a Live Activity's push token on the server, which answers whether it will update the activity itself.
+    func liveActivityToken(_ registration: LiveActivityRegistration) async throws -> ServerPush? {
+        try? Self.decoder.decode(ServerPush.self, from: try await post("/api/v1/push/live-activity", registration))
+    }
+
+    func forgetLiveActivity(_ activityId: String) async throws {
+        _ = try await data(request("/api/v1/push/live-activity", method: "DELETE", body: try Self.encoder.encode(["activityId": activityId])))
     }
 
     /// Sends a change to `/api/v1/<path>` with a JSON body and returns what it made.
