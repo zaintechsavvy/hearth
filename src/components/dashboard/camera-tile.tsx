@@ -6,6 +6,7 @@ import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer";
 import { glassClass } from "@/components/glass/glass";
 import { firstFrame, watchFrames } from "./camera-frames";
 import { useCameraFullScreen } from "./use-camera-full-screen";
+import { useSnapshotFrame } from "./use-snapshot-frame";
 import styles from "./camera-tile.module.css";
 
 type StreamState = "connecting" | "live" | "snapshot" | "offline";
@@ -52,7 +53,6 @@ export function CameraTile({ camera, fill = false }: { camera: { id: string; nam
   const full = useCameraFullScreen(frame, video);
   const [state, setState] = useState<StreamState>("connecting");
   const [attempt, setAttempt] = useState(0);
-  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const element = video.current;
@@ -75,11 +75,7 @@ export function CameraTile({ camera, fill = false }: { camera: { id: string; nam
     };
   }, [camera.id, attempt]);
 
-  useEffect(() => {
-    if (state !== "snapshot") return;
-    const interval = setInterval(() => setTick(value => value + 1), SNAPSHOT_MS);
-    return () => clearInterval(interval);
-  }, [state]);
+  const pictureAt = useSnapshotFrame(SNAPSHOT_MS, state === "snapshot");
 
   const retry = () => {
     setState("connecting");
@@ -89,9 +85,9 @@ export function CameraTile({ camera, fill = false }: { camera: { id: string; nam
   return (
     <figure ref={frame} className={`${glassClass()} ${styles.tile} ${fill ? styles.fill : ""}`} data-state={state}>
       <video ref={video} className={styles.media} autoPlay muted playsInline hidden={state === "snapshot" || state === "offline"} />
-      {state === "snapshot" && (
+      {state === "snapshot" && pictureAt > 0 && (
         // eslint-disable-next-line @next/next/no-img-element -- a live, authenticated JPEG that must bypass the image optimiser
-        <img className={styles.media} src={`/api/cameras/${camera.id}/snapshot?frame=${tick}`} alt={`Latest frame from ${camera.name}`} onError={() => setState("offline")} />
+        <img className={styles.media} src={`/api/cameras/${camera.id}/snapshot?frame=${pictureAt}`} alt={`Latest frame from ${camera.name}`} onError={() => setState("offline")} />
       )}
       {state === "offline" && (
         <div className={styles.offline}>

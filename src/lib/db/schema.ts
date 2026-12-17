@@ -200,6 +200,22 @@ export const background = pgTable("background", {
   createdAt: createdAt(),
 }, t => [index("background_user_idx").on(t.userId)]);
 
+/** The latest picture the Hearth app took of each Apple Home camera, so the web can show one. `cameraId` is the id in the tile's `homekit:` link. */
+export const homekitSnapshot = pgTable("homekit_snapshot", {
+  homeId: text("home_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  cameraId: text("camera_id").notNull(),
+  image: bytea("image").notNull(),
+  takenAt: timestamp("taken_at").notNull(),
+}, t => [primaryKey({ columns: [t.homeId, t.cameraId] })]);
+
+/** Tiles a person dismissed on the web, per person and home: the tile stays on the dashboard, and in the Hearth app. */
+export const dismissedTile = pgTable("dismissed_tile", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  homeId: text("home_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  tileId: text("tile_id").notNull(),
+  createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.userId, t.homeId, t.tileId] })]);
+
 /** Everything the household widgets keep: bins, medications, countdowns, notes, Wi-Fi, timers, and plants. */
 export const widgetItem = pgTable("widget_item", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),

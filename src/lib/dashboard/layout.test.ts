@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTile, moveTile, removeTile, resolveLayout, suggestedTiles, withoutOrphanTiles, type SavedTile, type TileSource } from "./layout";
+import { canDismiss, createTile, homeKitCameraId, moveTile, removeTile, resolveLayout, suggestedTiles, withoutOrphanTiles, type SavedTile, type TileSource } from "./layout";
 
 const sources: TileSource[] = [
   { id: "a:light", kind: "light", adjustable: true },
@@ -65,5 +65,30 @@ describe("withoutOrphanTiles", () => {
       { id: "gone:switch.tv", size: "1x1" },
     ];
     expect(withoutOrphanTiles(saved, new Set(["ha"])).map(tile => tile.id)).toEqual(["t2", "t3", "t4", "t5", "t6"]);
+  });
+});
+
+describe("homeKitCameraId", () => {
+  it("is the id in an Apple Home tile's link, without the name it carries", () => {
+    expect(homeKitCameraId("homekit:6F1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C?name=Porch&room=Front")).toBe("6F1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C");
+    expect(homeKitCameraId("homekit:sample-garden")).toBe("sample-garden");
+    expect(homeKitCameraId("homekit:?name=Porch")).toBeNull();
+    expect(homeKitCameraId("camera:abc")).toBeNull();
+    expect(homeKitCameraId(null)).toBeNull();
+  });
+});
+
+describe("canDismiss", () => {
+  const pages = [
+    { id: "home", name: "Home", layout: [{ id: "a:light", size: "2x1" }] as SavedTile[] },
+    { id: "cams", name: "Cameras", layout: [{ id: "t1", kind: "camera", link: "homekit:ABC?name=Porch", size: "4x3" }, { id: "t2", kind: "camera", link: "camera:1", size: "4x3" }] as SavedTile[] },
+  ];
+
+  it("allows only Apple Home camera tiles on any page", () => {
+    expect(canDismiss(pages, "t1")).toBe(true);
+    expect(canDismiss(pages, "t2")).toBe(false);
+    expect(canDismiss(pages, "a:light")).toBe(false);
+    expect(canDismiss(pages, "gone")).toBe(false);
+    expect(canDismiss(pages, 1)).toBe(false);
   });
 });

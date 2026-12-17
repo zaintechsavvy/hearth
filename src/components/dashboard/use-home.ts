@@ -14,15 +14,12 @@ import { useDemoHome, useDemoHomeState } from "./home-source";
 
 const KEY = "/api/home";
 const STREAM = "/api/home/stream";
-/** Only while the live stream is down. */
+/** Only while the live stream is down; while it is up, it delivers every change. */
 const FALLBACK_POLL_MS = 15_000;
-/**
- * While the stream is up, a look every few minutes anyway: it keeps a hosted Hearth's functions warm, so a tap or a
- * wake does not wait on a cold start, and catches anything the stream missed.
- */
-const LIVE_POLL_MS = 4 * 60_000;
 /** The server sends a ping every 15 seconds, so a stream silent for longer has died, as one does when a tablet sleeps. */
 const STREAM_STALE_MS = 20_000;
+/** A wake fires `visibilitychange`, `pageshow`, and `focus` together; they load the home once. */
+const WAKE_ONCE_MS = 1000;
 
 /** How long a connection that stops answering keeps its last devices on screen before Hearth says so. */
 const STEADY_MS = 120_000;
@@ -163,7 +160,7 @@ function reconcile(snapshot: HomeSnapshot): HomeSnapshot {
  * server for every change, so a stream per tile made every change slow to arrive. Pushed snapshots wait while a
  * command is in flight, so a toggle never flickers back to its old state.
  */
-const shared = { source: null as EventSource | null, heardAt: 0, watchdog: undefined as ReturnType<typeof setInterval> | undefined, users: 0, live: false, inFlight: 0, held: null as HomeSnapshot | null, listeners: new Set<() => void>() };
+const shared = { source: null as EventSource | null, heardAt: 0, wokeAt: 0, watchdog: undefined as ReturnType<typeof setInterval> | undefined, users: 0, live: false, inFlight: 0, held: null as HomeSnapshot | null, listeners: new Set<() => void>() };
 
 const notifyLive = (live: boolean) => {
   shared.live = live;
@@ -171,14 +168,22 @@ const notifyLive = (live: boolean) => {
 };
 
 /**
- * Waking the screen loads the home at once, and opens the stream again unless it is open and was heard from lately: a
- * tablet that slept can hold a stream that looks open but died, or one waiting out its retry, and either would leave
- * changes made since off the screen for seconds.
+ * Waking the screen loads the home at once, alongside opening the stream again unless it is open and was heard from
+ * lately: a tablet that slept can hold a stream that looks open but died, or one waiting out its retry, and either
+ * would leave changes made since off the screen for seconds. The last home stays on screen until the new one lands.
  */
 function wake() {
-  if (document.visibilityState !== "visible" || shared.users === 0) return;
-  void mutateKey(KEY);
+  if (document.visibilityState !== "visible" || shared.users === 0 || Date.now() - shared.wokeAt < WAKE_ONCE_MS) return;
+  shared.wokeAt = Date.now();
   reopenIfStale();
+  void mutateKey(KEY);
+}
+
+/** A hidden page closes the stream, so a sleeping screen holds no connection open on the server. */
+function onVisibility() {
+  if (document.visibilityState === "visible") return wake();
+  shared.source?.close();
+  shared.source = null;
 }
 
 function reopenIfStale() {
@@ -206,19 +211,21 @@ function open() {
   }
 }
 
-const wakeEvents = () => [[document, "visibilitychange"], [window, "online"], [window, "focus"], [window, "pageshow"]] as const;
+const wakeEvents = () => [[window, "online"], [window, "focus"], [window, "pageshow"]] as const;
 
 function connect() {
   shared.users++;
   if (shared.users === 1) {
     for (const [target, type] of wakeEvents()) target.addEventListener(type, wake);
+    document.addEventListener("visibilitychange", onVisibility);
     shared.watchdog = setInterval(reopenIfStale, STREAM_STALE_MS / 2);
   }
-  open();
+  if (document.visibilityState === "visible") open();
   return () => {
     shared.users--;
     if (shared.users > 0) return;
     for (const [target, type] of wakeEvents()) target.removeEventListener(type, wake);
+    document.removeEventListener("visibilitychange", onVisibility);
     clearInterval(shared.watchdog);
     shared.source?.close();
     shared.source = null;
@@ -246,7 +253,7 @@ export function useHome() {
 /** The home, kept current by Server-Sent Events, with polling only as a fallback. Commands and widget edits apply at once and roll back if they fail. */
 function useLiveHome(enabled: boolean) {
   const live = useSyncExternalStore(listener => { shared.listeners.add(listener); return () => shared.listeners.delete(listener); }, () => shared.live, () => false);
-  const { data, error, isLoading, mutate } = useSWR<HomeSnapshot>(enabled ? KEY : null, fetchHome, { refreshInterval: live ? LIVE_POLL_MS : FALLBACK_POLL_MS, revalidateOnFocus: false, keepPreviousData: true });
+  const { data, error, isLoading, mutate } = useSWR<HomeSnapshot>(enabled ? KEY : null, fetchHome, { refreshInterval: live ? 0 : FALLBACK_POLL_MS, revalidateOnFocus: false, keepPreviousData: true });
   // Read so a change to the pending commands renders every reader again, which lays them over the home below.
   useSyncExternalStore(listener => { pending.listeners.add(listener); return () => pending.listeners.delete(listener); }, () => pending.version, () => 0);
   const home = data && withPending(data);

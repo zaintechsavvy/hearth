@@ -57,6 +57,7 @@ export function guestView(home: HomeSnapshot, allowed: string[]): HomeSnapshot {
     rooms: home.rooms.filter(room => devices.some(device => device.room === room)),
     widgets: home.widgets.filter(item => kinds.has(widgetKind[item.kind] as never)),
     spotifyLinked: false,
+    homekitSnapshots: {},
   };
 }
 

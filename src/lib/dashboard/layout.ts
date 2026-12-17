@@ -355,6 +355,17 @@ export function withoutOrphanTiles<T extends SavedTile>(saved: T[], integrationI
   });
 }
 
+/** The camera id in an Apple Home tile's `homekit:<id>?name=…` link: the id the Hearth app files that camera's pictures under. */
+export function homeKitCameraId(link: string | null | undefined) {
+  if (!link?.startsWith("homekit:")) return null;
+  return link.slice("homekit:".length).split("?")[0] || null;
+}
+
+/** Whether `tileId` is an Apple Home camera tile on one of these pages, the only tiles a person can dismiss on the web. */
+export function canDismiss(pages: DashboardPage[], tileId: unknown): tileId is string {
+  return typeof tileId === "string" && pages.some(page => page.layout.some(tile => tile.kind !== undefined && tile.id === tileId && homeKitCameraId(tile.link) !== null));
+}
+
 export function moveTile(tiles: TileConfig[], fromId: string, toId: string) {
   const from = tiles.findIndex(tile => tile.id === fromId);
   const to = tiles.findIndex(tile => tile.id === toId);

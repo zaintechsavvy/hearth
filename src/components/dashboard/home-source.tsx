@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SWRConfig, type Middleware } from "swr";
 import type { ActionResult } from "@/lib/action-helpers";
-import { deleteScene, saveLayout, updateDevice } from "@/lib/actions";
+import { deleteScene, dismissTile, saveLayout, updateDevice } from "@/lib/actions";
 import { DemoHome } from "@/lib/demo/demo-home";
 import { demoResponse } from "@/lib/demo/demo-responses";
 import type { TileConfig } from "@/lib/dashboard/layout";
@@ -47,7 +47,7 @@ export function DemoHomeProvider({ children }: { children: ReactNode }) {
   return <DemoContext value={home}><SWRConfig value={swr}>{children}</SWRConfig></DemoContext>;
 }
 
-const REAL_ACTIONS = { saveLayout, updateDevice, deleteScene };
+const REAL_ACTIONS = { saveLayout, updateDevice, deleteScene, dismissTile };
 type HomeActions = typeof REAL_ACTIONS;
 
 /** The actions the dashboard saves through: the server's, or ones that change the demo home in memory. */
@@ -57,6 +57,7 @@ export function useHomeActions(): HomeActions {
     saveLayout: async (tiles: unknown) => { demo.saveLayout(tiles as TileConfig[]); return OK_RESULT; },
     updateDevice: async (deviceId: string, change: unknown) => { demo.rename(deviceId, change as { name?: string | null; room?: string | null }); return OK_RESULT; },
     deleteScene: async () => OK_RESULT,
+    dismissTile: async () => OK_RESULT,
   } : REAL_ACTIONS, [demo]);
 }
 

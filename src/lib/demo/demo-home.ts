@@ -151,6 +151,7 @@ export class DemoHome {
       transitSample: false,
       photoAlbum: false,
       spotifyLinked: false,
+      homekitSnapshots: {},
     };
   }
 }

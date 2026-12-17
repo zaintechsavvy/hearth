@@ -20,6 +20,8 @@ import { automationInput } from "@/lib/automations/types";
 import { isSensitive, SWITCHABLE_KINDS, type SwitchableKind } from "@/lib/devices/types";
 import { runAutomationNow } from "@/lib/monitor/automations";
 import { getPreferences, loadHome, orderedRooms, streamRelayUrl } from "@/lib/home";
+import { dismissTileFor } from "@/lib/dismissed-tiles";
+import { getHome } from "@/lib/session";
 import { parseDeviceId } from "@/lib/devices/types";
 import { saveScene } from "@/lib/scenes/service";
 import { isServerless } from "@/lib/setup-check";
@@ -781,4 +783,11 @@ export async function setOpenMethod(method: unknown, pin?: string): Promise<Acti
     await savePreferences(userId, { security: { method: "pin", ...hashPin(pin), length: pin.length } });
     return OK;
   });
+}
+
+/** Hides an Apple Home camera's tile on the web for the person signed in; it stays for everyone else and in the Hearth app. */
+export async function dismissTile(tileId: unknown): Promise<ActionResult> {
+  const home = await getHome();
+  if (!home) return { ok: false, error: "Your session ended. Sign in again." };
+  return dismissTileFor(home, tileId);
 }

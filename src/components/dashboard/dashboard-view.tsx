@@ -20,7 +20,7 @@ import type { HomeCamera } from "@/lib/home";
 import { INTEGRATION_LABELS } from "@/lib/integrations/types";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
 import {
-  cameraTileId, createTile, defaultSize, HOME_PAGE_ID, isStyled, isWidget, musicLayout, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
+  cameraTileId, createTile, defaultSize, HOME_PAGE_ID, homeKitCameraId, isStyled, isWidget, musicLayout, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
   type ScreenKind, type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
 import { hiddenNow, statesOf } from "@/lib/dashboard/conditions";
@@ -102,6 +102,7 @@ const SWIPE_PX = 70;
 const DEFAULT_SNAPSHOT_SECONDS = 30;
 const CLIPBOARD_KEY = "hearth-tile-clipboard";
 const NO_TILES: TileConfig[] = [];
+const NO_DISMISSED: string[] = [];
 /** What a camera's advanced view can put under the picture: things you work while looking. */
 const CONTROL_KINDS = new Set<Device["kind"]>(["lock", "cover", "light", "switch", "fan", "alarm"]);
 const ALL_ROOMS = "all";
@@ -169,9 +170,10 @@ function summarize(devices: Device[]) {
   return parts.join(" · ");
 }
 
-export function DashboardView({ userName, canEdit = true }: { userName: string; canEdit?: boolean }) {
+export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISSED }: { userName: string; canEdit?: boolean; dismissed?: string[] }) {
   const { home, error, isLoading, live, refresh, send, runScene } = useHome();
-  const { saveLayout, updateDevice, deleteScene } = useHomeActions();
+  const { saveLayout, updateDevice, deleteScene, dismissTile } = useHomeActions();
+  const [dismissedHere, setDismissedHere] = useState<ReadonlySet<string>>(() => new Set(dismissed));
   const demo = useDemoHome() !== null;
   const [sceneEditing, setSceneEditing] = useState<HearthScene | "new" | null>(null);
   const hour = useSyncExternalStore(subscribeNever, () => new Date().getHours(), () => null);
@@ -229,7 +231,13 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
   const page = home?.pages.find(item => item.id === HOME_PAGE_ID) ?? home?.pages[0];
   const pageId = page?.id ?? HOME_PAGE_ID;
   const tiles = useMemo(() => resolveLayout(draft ?? page?.layout ?? [], sources), [draft, page?.layout, sources]);
-  const hidden = useMemo(() => hiddenNow(tiles, id => devices.get(id), screen), [tiles, devices, screen]);
+  const hidden = useMemo(() => new Set([...hiddenNow(tiles, id => devices.get(id), screen), ...dismissedHere]), [tiles, devices, screen, dismissedHere]);
+  const dismiss = (tileId: string) => {
+    setDismissedHere(current => new Set(current).add(tileId));
+    void dismissTile(tileId).then(result => {
+      if (!result.ok) setDismissedHere(current => { const next = new Set(current); next.delete(tileId); return next; });
+    });
+  };
   const swipe = useRef<{ id: number; x: number; y: number; lastX: number; lastY: number } | null>(null);
   const gridWrap = useRef<HTMLDivElement>(null);
   const swiped = useRef(0);
@@ -538,7 +546,11 @@ export function DashboardView({ userName, canEdit = true }: { userName: string; 
         return <PackagesTile tile={tile} items={itemsOf(home.widgets, "package")} interactive={interactive} onManage={itemId => setManaging({ kind: "packages", tile, itemId })} />;
     }
     const linked = resolve(tile);
-    if (!linked) return <PlaceholderTile tile={tile} missing={tile.link !== null} interactive={interactive} onLink={() => setDialog({ mode: "link", tile })} />;
+    if (!linked) {
+      const homeKitId = homeKitCameraId(tile.link);
+      return <PlaceholderTile tile={tile} missing={tile.link !== null} interactive={interactive} onLink={() => setDialog({ mode: "link", tile })}
+        snapshotAt={homeKitId ? home.homekitSnapshots[homeKitId] : undefined} onDismiss={() => dismiss(tile.id)} />;
+    }
     if (linked.type === "scene") return <SceneTile scene={linked.scene} config={tile} interactive={interactive} onRun={() => runScene(linked.scene)} />;
     if (linked.type === "camera") {
       if (preview) return <CameraPreview name={linked.camera.name} />;

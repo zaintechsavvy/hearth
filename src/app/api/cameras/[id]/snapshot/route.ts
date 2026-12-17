@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/came
       frame = await camera.relay.snapshot(camera.stream);
     }
     if (!frame.ok || !frame.body) return new NextResponse(null, { status: 502 });
-    return new NextResponse(frame.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
+    return new NextResponse(frame.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=5" } });
   } catch (error) {
     return NextResponse.json({ error: readableError(error) }, { status: 502 });
   }

@@ -10,6 +10,7 @@ import type { IceCandidate, IceServer } from "@/lib/integrations/types";
 import { CameraEvents } from "./camera-events";
 import { candidateHosts, firstFrame, timeout, watchFrames } from "./camera-frames";
 import { useCameraFullScreen } from "./use-camera-full-screen";
+import { useSnapshotFrame } from "./use-snapshot-frame";
 import styles from "./camera-tile.module.css";
 
 type Stage = "webrtc" | "hls" | "mjpeg";
@@ -252,7 +253,6 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
   const [view, setView] = useState<View>(camera.streamable ? { kind: "connecting", stage: "webrtc" } : { kind: "offline" });
   const [notes, setNotes] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
-  const [tick, setTick] = useState(0);
   const [poster, setPoster] = useState(true);
   const [held, setHeld] = useState<string | null>(null);
   const [mjpegShown, setMjpegShown] = useState(false);
@@ -261,11 +261,14 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
   const reconnects = useRef(0);
   const pictureFailures = useRef(0);
   const base = `/api/devices/${encodeURIComponent(camera.id)}/camera`;
+  const pictureAt = useSnapshotFrame(PICTURE_MS, view.kind === "picture");
   const stage = view.kind === "connecting" || view.kind === "live" ? view.stage : null;
   const twoWay = call !== undefined;
   const onTalk = useRef(call?.onTalk);
   useEffect(() => { onTalk.current = call?.onTalk; });
   const listen = call?.listen ?? false;
+  const shown = useRef(view);
+  useEffect(() => { shown.current = view; });
 
   useEffect(() => {
     if (video.current) video.current.muted = !listen;
@@ -275,6 +278,18 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
     const element = video.current;
     if (!camera.streamable || !element) return;
     const controller = new AbortController();
+    if (document.hidden) {
+      document.addEventListener("visibilitychange", () => setAttempt(value => value + 1), { once: true, signal: controller.signal });
+      return () => controller.abort();
+    }
+    // A hidden page hangs up, holding the last frame, and calls again once shown, so a sleeping screen keeps no call open.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden || shown.current.kind === "picture" || shown.current.kind === "offline") return;
+      setHeld(still(element));
+      reconnects.current = 0;
+      setView({ kind: "connecting", stage: "webrtc" });
+      setAttempt(value => value + 1);
+    }, { signal: controller.signal });
     const cleanups: (() => void)[] = [];
     const reset = () => {
       for (const cleanup of cleanups.splice(0).reverse()) cleanup();
@@ -369,16 +384,12 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
 
   useEffect(() => {
     if (view.kind !== "picture") return;
-    const pictures = setInterval(() => setTick(value => value + 1), PICTURE_MS);
     const live = setTimeout(() => {
       reconnects.current = 0;
       setView({ kind: "connecting", stage: "webrtc" });
       setAttempt(value => value + 1);
     }, RETRY_LIVE_MS);
-    return () => {
-      clearInterval(pictures);
-      clearTimeout(live);
-    };
+    return () => clearTimeout(live);
   }, [view.kind]);
 
   const retry = () => {
@@ -407,9 +418,9 @@ export function IntegrationCameraTile({ camera, call }: IntegrationCameraTilePro
           onLoad={() => setMjpegShown(true)}
           onError={() => { setNotes(current => [...current, "MJPEG: Home Assistant refused the stream."]); setView({ kind: "picture" }); }} />
       )}
-      {view.kind === "picture" && (
+      {view.kind === "picture" && pictureAt > 0 && (
         // eslint-disable-next-line @next/next/no-img-element -- a live, authenticated JPEG that must bypass the image optimiser
-        <img className={styles.media} src={`${base}?mode=snapshot&frame=${tick}`} alt={`Last picture from ${camera.name}`}
+        <img className={styles.media} src={`${base}?mode=snapshot&frame=${pictureAt}`} alt={`Last picture from ${camera.name}`}
           onLoad={() => { pictureFailures.current = 0; }}
           onError={() => { pictureFailures.current += 1; if (pictureFailures.current >= PICTURE_FAILURES) setView({ kind: "offline" }); }} />
       )}

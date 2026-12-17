@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/devic
     return new Response(upstream.body, {
       headers: {
         "Content-Type": upstream.headers.get("content-type") ?? (mode === "stream" ? "multipart/x-mixed-replace" : "image/jpeg"),
-        "Cache-Control": "private, no-store",
+        "Cache-Control": mode === "snapshot" ? "private, max-age=5" : "private, no-store",
       },
     });
   } catch (error) {

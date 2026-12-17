@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { activity, camera, deviceOverride, integration, preference, scene, spotifyLink, widgetItem } from "@/lib/db/schema";
 import { commandChange } from "@/lib/activity-diff";
 import { unseal } from "@/lib/crypto";
+import { homeKitSnapshotTimes } from "@/lib/homekit-snapshots";
 import type { WidgetItem } from "@/lib/widgets/items";
 import { HOME_PAGE_ID, withoutOrphanTiles, type DashboardPage, type SavedTile } from "@/lib/dashboard/layout";
 import type { HearthScene } from "@/lib/scenes/types";
@@ -65,6 +66,8 @@ export interface HomeSnapshot {
   photoAlbum: boolean;
   /** Spotify is signed in from Hearth itself, so the music library uses it. */
   spotifyLinked: boolean;
+  /** When the Hearth app last sent a picture of each Apple Home camera, by the id in its tile's `homekit:` link. */
+  homekitSnapshots: Record<string, string>;
 }
 
 type Override = { name: string | null; room: string | null; kind?: SwitchableKind | null; camera?: string | null; quiet?: boolean; hideListen?: boolean; hideTalk?: boolean; asDoorbell?: boolean };
@@ -141,7 +144,7 @@ export async function getPreferences(userId: string) {
 }
 
 export async function loadHome(userId: string): Promise<HomeSnapshot> {
-  const [rows, preferences, cameraRows, scenes, overrideRows, itemRows, spotify, timers] = await Promise.all([
+  const [rows, preferences, cameraRows, scenes, overrideRows, itemRows, spotify, timers, homekitSnapshots] = await Promise.all([
     db.select().from(integration).where(eq(integration.userId, userId)).orderBy(integration.createdAt),
     getPreferences(userId),
     db.select({ id: camera.id, name: camera.name }).from(camera).where(eq(camera.userId, userId)).orderBy(camera.createdAt),
@@ -150,6 +153,7 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
     db.select().from(widgetItem).where(eq(widgetItem.userId, userId)).orderBy(widgetItem.position, widgetItem.createdAt),
     db.query.spotifyLink.findFirst({ where: eq(spotifyLink.userId, userId), columns: { refreshToken: true } }),
     fanTimersFor(userId),
+    homeKitSnapshotTimes(userId),
   ]);
   const overrides = new Map(overrideRows.map(row => [row.deviceId, row]));
   const results = await Promise.allSettled(rows.map(row => Promise.resolve().then(() => withTimeout(createProvider(row).listDevices(), LIST_TIMEOUT_MS, `${row.name} took too long to answer.`))));
@@ -177,7 +181,7 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   const pages = preferences.pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, connected) }));
   const times = preferences.location ? sunTimes(new Date(), preferences.location.latitude, preferences.location.longitude) : null;
   const sun = times ? { sunrise: times.sunrise.toISOString(), sunset: times.sunset.toISOString() } : null;
-  return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken) };
+  return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots };
 }
 
 /** Sends a device a command. `by` says who, for the activity log: a person, the assistant, a scene, or an automation. */

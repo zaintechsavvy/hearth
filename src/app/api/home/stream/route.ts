@@ -14,7 +14,8 @@ import type { Device } from "@/lib/devices/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const THROTTLE_MS = 150;
+/** On Vercel each rebuild is billed CPU, so a burst of pushed changes waits a little longer to become one message. */
+const THROTTLE_MS = process.env.VERCEL ? 1000 : 150;
 /** A ping the browser can see, unlike a comment, so a waking screen can tell a live stream from one that died. */
 const HEARTBEAT_MS = 15_000;
 /** On serverless hosts the stream ends itself just inside the platform's limit; the browser reconnects in three seconds. */
