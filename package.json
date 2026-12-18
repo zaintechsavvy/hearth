@@ -1,6 +1,6 @@
 {
   "name": "hearth",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "A calm, self-hosted Home Assistant dashboard, built for a tablet on the wall.",
   "license": "MIT",
   "repository": {
