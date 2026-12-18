@@ -1,47 +1,29 @@
 import SwiftUI
 
-/// Rules that run the home on their own, the ideas not tried yet, and the scenes they and the dashboard can run.
+/// Rules that run the home on their own, and the scenes they and the dashboard can run, as rows on the settings backdrop.
 struct AutomationsView: View {
     @Environment(HomeStore.self) private var store
     @State private var listing: AutomationList?
     @State private var error: String?
     @State private var editing: Automation?
     @State private var scene: SceneDraft?
-    @State private var showingIdeas = false
-    @State private var picked: Automation?
     @State private var failure: String?
 
     private var devices: [Device] { (store.snapshot?.devices ?? []).filter { !$0.isHomeKit } }
     private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
-    private var ideas: [AutomationOptions.Idea] {
-        let names = Set(listing?.automations.map(\.name) ?? [])
-        return AutomationOptions.ideas(devices).filter { !names.contains($0.rule.name) }
-    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                rules
-                if listing != nil {
-                    if !ideas.isEmpty { ideasSection.transition(Motion.arrive) }
-                    scenesSection
-                }
-            }
-            .padding(.top, Space.xs)
+        GlassForm {
+            rules
+            if listing != nil { scenesSection }
         }
-        .glassBackdrop()
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("New automation", systemImage: "plus") { editing = Self.blank }.labelStyle(.iconOnly).accessibilityIdentifier("newAutomation")
-            }
-        }
+        .listSectionSpacing(Space.l)
+        .calmChange(listing?.automations.map(\.id))
+        .calmChange(scenes.map(\.id))
         .refreshes { await load() }
         .task(id: store.changes) { await load() }
         .sheet(item: $editing) { rule in
             AutomationEditor(rule: rule, location: listing?.location, sun: listing?.sun).environment(store)
-        }
-        .sheet(isPresented: $showingIdeas, onDismiss: { editing = picked; picked = nil }) {
-            IdeasSheet(ideas: ideas) { picked = $0.rule; showingIdeas = false }
         }
         .sheet(item: $scene) { draft in
             SceneEditor(scene: draft.scene).environment(store)
@@ -53,95 +35,64 @@ struct AutomationsView: View {
             guard let launch = UserDefaults.standard.string(forKey: "automation"), editing == nil else { return }
             Task {
                 await load()
-                editing = launch == "new" ? Self.blank : listing?.automations.first { $0.id == launch } ?? ideas.first { $0.id == launch }?.rule
-                if launch == "scene" { scene = SceneDraft(scene: scenes.first) }
+                if launch == "scene" { scene = SceneDraft(scene: scenes.first) } else if launch == "new-scene" { scene = SceneDraft(scene: nil) } else {
+                    editing = launch == "new" ? Self.blank : listing?.automations.first { $0.id == launch }
+                }
             }
         }
     }
 
-    static let blank = Automation(id: "", name: "New automation", enabled: true, trigger: .time(), actions: [Automation.Action(type: "notify", title: "Good morning", body: "")])
+    static let blank = Automation(id: "", name: "New Automation", enabled: true, trigger: .time(), actions: [Automation.Action(type: "notify", title: "Good morning", body: "")])
 
     @ViewBuilder private var rules: some View {
-        if let error, listing == nil {
-            ContentUnavailableView("Automations are unavailable", systemImage: "exclamationmark.triangle", description: Text(error)).padding(.top, Space.xxl).onBackground().transition(Motion.arrive)
-        } else if let listing, listing.automations.isEmpty {
-            ContentUnavailableView("No automations yet", systemImage: "point.3.filled.connected.trianglepath.dotted", description: Text("Pick an idea below, or build one from scratch."))
-                .padding(.vertical, Space.l)
-                .frame(maxWidth: .infinity)
-                .panel()
-                .transition(Motion.arrive)
-        } else if let listing {
-            Panel {
+        Section {
+            if let error, listing == nil {
+                Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
+            } else if let listing {
                 ForEach(listing.automations) { rule in
                     AutomationRow(rule: rule, when: AutomationOptions.when(rule, devices: devices), open: { editing = rule }, act: act)
-                    if rule.id != listing.automations.last?.id { Divider().padding(.leading, Space.m) }
-                }
-            }
-            .transition(Motion.arrive)
-        } else {
-            SkeletonRows(count: 3, icon: false).padding(.horizontal, Space.m).padding(.vertical, Space.xxs).panel().transition(.opacity)
-        }
-    }
-
-    /// With no automations yet the ideas lead; otherwise they wait behind one quiet row.
-    @ViewBuilder private var ideasSection: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            SectionTitle("Ideas")
-            if listing?.automations.isEmpty == true {
-                Panel {
-                    ForEach(ideas) { idea in
-                        IdeaRow(idea: idea) { editing = idea.rule }
-                        if idea.id != ideas.last?.id { Divider().padding(.leading, Space.m) }
-                    }
                 }
             } else {
-                Button { showingIdeas = true } label: {
-                    ListRow(title: "Browse ideas", detail: ideas.count == 1 ? "1 ready for this home" : "\(ideas.count) ready for this home")
-                }
-                .buttonStyle(.plain)
-                .panel()
-                .accessibilityIdentifier("automationIdeas")
+                SkeletonRows(count: 3, icon: false)
             }
+            AddRow(title: "New Automation") { editing = Self.blank }.accessibilityIdentifier("newAutomation")
+        } header: {
+            GlassHeader("Automations")
+        } footer: {
+            if listing?.automations.isEmpty == true { GlassFooter("An automation runs on its own, such as the porch light at sunset.") }
         }
     }
 
     private var scenesSection: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionTitle("Scenes")
-                Spacer()
-                Button("New scene") { scene = SceneDraft(scene: nil) }.font(.subheadline).onBackground()
-            }
-            if scenes.isEmpty {
-                Text("A scene sets several things at once, such as every light off for the night.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(Space.m)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .panel()
-            } else {
-                Panel {
-                    ForEach(scenes) { item in
-                        let count = Set(item.actions.map(\.deviceId)).count
-                        Button { scene = SceneDraft(scene: item) } label: {
-                            ListRow(title: item.name, detail: count == 1 ? "1 device" : "\(count) devices")
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("Edit", systemImage: "pencil") { scene = SceneDraft(scene: item) }
-                            Button("Delete", systemImage: "trash", role: .destructive) { Haptics.tap(); act("deleteScene", [.string(item.id)]) }
-                        }
-                        if item.id != scenes.last?.id { Divider().padding(.leading, Space.m) }
+        Section {
+            ForEach(scenes) { item in
+                let count = Set(item.actions.map(\.deviceId)).count
+                Button { scene = SceneDraft(scene: item) } label: {
+                    LabeledContent {
+                        Text(count == 1 ? "1 device" : "\(count) devices").foregroundStyle(.secondary)
+                    } label: {
+                        Label(item.name, systemImage: TileIcons.symbol(item.icon ?? "clapperboard"))
                     }
+                    .contentShape(.rect)
+                }
+                .foregroundStyle(.primary)
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil") { scene = SceneDraft(scene: item) }
+                    Button("Delete", systemImage: "trash", role: .destructive) { Haptics.tap(); act("deleteScene", [.string(item.id)]) }
                 }
             }
+            AddRow(title: "New Scene") { scene = SceneDraft(scene: nil) }.accessibilityIdentifier("newScene")
+        } header: {
+            GlassHeader("Scenes")
+        } footer: {
+            if scenes.isEmpty { GlassFooter("A scene sets several things at once, such as every light off for the night.") }
         }
     }
 
     private func load() async {
         do {
             let next = try await store.automations()
-            withAnimation(listing == nil ? nil : Tiles.spring) { listing = next }
+            listing = next
             error = nil
         } catch {
             self.error = error.localizedDescription
@@ -166,13 +117,14 @@ struct SceneDraft: Identifiable {
     var id: String { scene?.id ?? "new" }
 }
 
-/// An automation as a title, when it starts or how long it is snoozed, and its switch. The rest lives in its editor.
+/// An automation as its name, when it starts or how long it is snoozed, and its switch. The rest lives in its editor.
 private struct AutomationRow: View {
     let rule: Automation
     let when: String
     let open: () -> Void
     let act: (String, [JSONValue]) -> Void
     @State private var enabled: Bool
+    @ScaledMetric(relativeTo: .body) private var column = 28.0
 
     init(rule: Automation, when: String, open: @escaping () -> Void, act: @escaping (String, [JSONValue]) -> Void) {
         self.rule = rule
@@ -182,45 +134,56 @@ private struct AutomationRow: View {
         _enabled = State(initialValue: rule.enabled)
     }
 
+    private var symbol: String {
+        switch rule.trigger.type {
+        case "time": "clock"
+        case "sun": rule.trigger.event == "sunrise" ? "sunrise" : "sunset"
+        default: "sensor"
+        }
+    }
+
     private var snoozed: Date? { rule.enabled ? rule.snoozedUntil.flatMap(ISO8601.parse).flatMap { $0 > Date() ? $0 : nil } : nil }
 
     var body: some View {
         HStack(spacing: Space.s) {
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: column).accessibilityHidden(true)
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(rule.name).font(.body.weight(.medium)).lineLimit(1)
-                    if let snoozed {
-                        Text("Snoozed until \(AutomationRow.words(snoozed))").font(.subheadline).foregroundStyle(Color.activityWarning).lineLimit(1)
-                    } else {
-                        Text(when).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(rule.name).lineLimit(1)
+                    Group {
+                        if let snoozed { Text("Snoozed until \(Self.words(snoozed))").foregroundStyle(Color.activityWarning) } else { Text(when).foregroundStyle(.secondary) }
                     }
+                    .font(.subheadline)
+                    .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            .accessibilityLabel(rule.name)
+            .accessibilityValue(snoozed.map { "Snoozed until \(Self.words($0))" } ?? when)
             .contextMenu {
-                Button("Run now", systemImage: "play") { Haptics.tap(); act("runAutomation", [.string(rule.id)]) }
+                Button("Run Now", systemImage: "play") { Haptics.tap(); act("runAutomation", [.string(rule.id)]) }
                 if rule.enabled {
                     Section {
-                        Button("Snooze for 1 hour", systemImage: "moon.zzz") { snooze(Date().addingTimeInterval(3600)) }
-                        Button("Snooze for 4 hours", systemImage: "moon.zzz") { snooze(Date().addingTimeInterval(4 * 3600)) }
-                        Button("Snooze until tomorrow", systemImage: "sunrise") { snooze(Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)) }
-                        if snoozed != nil { Button("Resume now", systemImage: "play.circle") { act("snoozeAutomation", [.string(rule.id), .null]) } }
+                        Button("Snooze for 1 Hour", systemImage: "moon.zzz") { snooze(Date().addingTimeInterval(3600)) }
+                        Button("Snooze for 4 Hours", systemImage: "moon.zzz") { snooze(Date().addingTimeInterval(4 * 3600)) }
+                        Button("Snooze Until Tomorrow", systemImage: "sunrise") { snooze(Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)) }
+                        if snoozed != nil { Button("Resume Now", systemImage: "play.circle") { act("snoozeAutomation", [.string(rule.id), .null]) } }
                     }
                 }
             }
             Toggle(isOn: $enabled) {}
+                .toggleStyle(SystemSwitch())
+                .labelsHidden()
                 .fixedSize()
                 .accessibilityLabel(rule.name)
         }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
-        .frame(minHeight: 64)
-        .opacity(enabled ? 1 : 0.6)
+        .padding(.vertical, Space.xxs)
+        .opacity(enabled ? 1 : 0.55)
         .onChange(of: enabled) { _, value in
             guard value != rule.enabled else { return }
-            Haptics.tick()
             act("setAutomationEnabled", [.string(rule.id), .bool(value)])
         }
         .onChange(of: rule.enabled) { _, value in enabled = value }
@@ -233,98 +196,5 @@ private struct AutomationRow: View {
     private func snooze(_ until: Date) {
         Haptics.tap()
         act("snoozeAutomation", [.string(rule.id), .string(ISO8601.string(until))])
-    }
-}
-
-/// A title, one short line under it, and a chevron.
-private struct ListRow: View {
-    let title: String
-    let detail: String
-
-    var body: some View {
-        HStack(spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium)).lineLimit(1)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
-        .frame(minHeight: 64)
-        .contentShape(.rect)
-    }
-}
-
-private struct IdeaRow: View {
-    let idea: AutomationOptions.Idea
-    let pick: () -> Void
-
-    var body: some View {
-        Button(action: pick) {
-            HStack(spacing: Space.s) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(idea.title).font(.body.weight(.medium))
-                    Text(idea.description).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "plus.circle").font(.title3).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .frame(minHeight: 64)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// The ready-made rules this home's devices suit; picking one opens it in the editor to adjust and create.
-private struct IdeasSheet: View {
-    let ideas: [AutomationOptions.Idea]
-    let pick: (AutomationOptions.Idea) -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(ideas) { idea in
-                        IdeaRow(idea: idea) { pick(idea) }
-                        if idea.id != ideas.last?.id { Divider().padding(.leading, Space.m) }
-                    }
-                }
-                .background(.primary.opacity(0.05), in: Radius.card())
-                .padding(Space.l)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
-            }
-            .navigationTitle("Ideas")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } } }
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
-
-/// A panel holding rows, like the web's list panels.
-private struct Panel<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(spacing: 0) { content }
-            .frame(maxWidth: .infinity)
-            .panel()
-    }
-}
-
-private struct SectionTitle: View {
-    let title: String
-
-    init(_ title: String) { self.title = title }
-
-    var body: some View {
-        Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, Space.xxs).onBackground().accessibilityAddTraits(.isHeader)
     }
 }

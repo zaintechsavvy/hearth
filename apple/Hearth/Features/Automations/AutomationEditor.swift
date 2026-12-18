@@ -10,8 +10,8 @@ struct AutomationEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var saving = false
-    @State private var deleting = false
     @State private var path: [Int] = []
+    @FocusState private var naming: Bool
 
     private var devices: [Device] { (store.snapshot?.devices ?? []).filter { !$0.isHomeKit }.sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) } }
     private var watchable: [Device] { devices.filter { !["camera", "scene"].contains($0.kind) && !AutomationOptions.matches($0).isEmpty } }
@@ -20,12 +20,14 @@ struct AutomationEditor: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            Form {
+            GlassForm {
                 Section {
-                    VStack(alignment: .leading, spacing: Space.xs) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         TextField("Name", text: $rule.name)
-                            .font(.title2.weight(.semibold))
+                            .font(.title3.weight(.medium))
                             .textInputAutocapitalization(.sentences)
+                            .submitLabel(.done)
+                            .focused($naming)
                             .accessibilityIdentifier("automationName")
                         Text(AutomationOptions.summary(rule, devices: devices, scenes: scenes))
                             .font(.subheadline)
@@ -33,77 +35,74 @@ struct AutomationEditor: View {
                             .contentTransition(.opacity)
                             .accessibilityIdentifier("automationSummary")
                     }
-                    .padding(.vertical, Space.xs)
+                    .padding(.vertical, Space.xxs)
                 }
                 Section {
                     trigger
                 } header: {
                     PartHeader("When")
                 } footer: {
-                    if rule.trigger.type == "sun" { Text(sunWords) }
+                    if rule.trigger.type == "sun" { GlassFooter(sunWords) }
                 }
-                ForEach(rule.conditions.indices, id: \.self) { index in
-                    Section {
-                        condition(index)
-                    } header: {
-                        PartHeader(index == 0 ? "Only if" : "And if") { remove { rule.conditions.remove(at: index) } }
-                    }
-                }
-                if rule.conditions.count < 6 {
+                if rule.conditions.isEmpty {
                     Section {
                         addCondition
                     } header: {
-                        if rule.conditions.isEmpty { PartHeader("Only if") }
-                    } footer: {
-                        if rule.conditions.isEmpty { Text("Optional. Without a condition it runs every time.") }
+                        PartHeader("If", note: "Optional")
+                    }
+                } else {
+                    ForEach(rule.conditions.indices, id: \.self) { index in
+                        Section {
+                            condition(index)
+                            if index == rule.conditions.count - 1, rule.conditions.count < 6 { addCondition }
+                        } header: {
+                            PartHeader(index == 0 ? "If" : "And If") { remove { rule.conditions.remove(at: index) } }
+                        }
                     }
                 }
                 Section {
                     ForEach(rule.actions.indices, id: \.self) { index in
                         NavigationLink(value: index) { StepRow(action: rule.actions[index], devices: devices, scenes: scenes) }
+                            
                     }
                     .onDelete(perform: rule.actions.count > 1 ? { offsets in remove { rule.actions.remove(atOffsets: offsets) } } : nil)
                     if rule.actions.count < 12 { addStep }
                 } header: {
                     PartHeader("Then")
                 } footer: {
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        if let status { Text(status) }
-                        Text("Unlocking and opening are left to people.")
-                        if let error { Text(error).foregroundStyle(.red) }
-                    }
+                    GlassFooter([status, "Automations never unlock or open anything."].compactMap(\.self).joined(separator: " "))
                 }
+                if let error { Section { Label(error, systemImage: "exclamationmark.circle") } }
                 if !rule.isNew {
                     Section {
-                        Button("Delete Automation", role: .destructive) { deleting = true }
-                            .frame(maxWidth: .infinity)
-                            .confirmationDialog("Delete \(rule.name)?", isPresented: $deleting, titleVisibility: .visible) {
-                                Button("Delete", role: .destructive) { Task { await remove() } }
-                            }
+                        DestructiveButton(title: "Delete Automation", question: "Delete \(rule.name)?", confirm: "Delete") { await remove() }
                     }
                 }
             }
+            .labelStyle(OutlineLabel())
+            .listSectionSpacing(Space.l)
+            .contentMargins(.top, Space.xxs, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
             .animation(.smooth, value: rule)
             .navigationDestination(for: Int.self) { index in
-                Form {
+                GlassForm {
                     step(index)
                     if rule.actions.count > 1 {
                         Section {
-                            Button("Remove Step", role: .destructive) {
+                            DestructiveButton(title: "Remove Step", question: "Remove this step?", confirm: "Remove") {
                                 path.removeAll()
                                 remove { if rule.actions.indices.contains(index) { rule.actions.remove(at: index) } }
                             }
-                            .frame(maxWidth: .infinity)
                         }
                     }
                 }
+                .labelStyle(OutlineLabel())
                 .animation(.smooth, value: rule)
-                .navigationTitle(StepRow.title(rule.actions.indices.contains(index) ? rule.actions[index].type : ""))
-                .navigationBarTitleDisplayMode(.inline)
+                .glassTitle(StepRow.title(rule.actions.indices.contains(index) ? rule.actions[index].type : ""))
             }
-            .navigationTitle(rule.isNew ? "New Automation" : "Edit Automation")
-            .navigationBarTitleDisplayMode(.inline)
+            .glassTitle(rule.isNew ? "New Automation" : "Edit Automation")
+            .onChange(of: path) { naming = false }
+            .environment(\.automationBlur) { naming = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -145,9 +144,9 @@ struct AutomationEditor: View {
 
     @ViewBuilder private var trigger: some View {
         Picker("Starts", selection: Binding(get: { rule.trigger.type }, set: pickTrigger)) {
-            Label("At a time", systemImage: "clock").tag("time")
-            Label("At sunrise or sunset", systemImage: "sunset").tag("sun")
-            if !watchable.isEmpty { Label("When a device changes", systemImage: "sensor").tag("device") }
+            Text("Time").tag("time")
+            Text("Sunrise or Sunset").tag("sun")
+            if !watchable.isEmpty { Text("Device").tag("device") }
         }
         .accessibilityIdentifier("automationTrigger")
         let days = Binding(get: { rule.trigger.days ?? [] }, set: { rule.trigger.days = $0 })
@@ -214,7 +213,7 @@ struct AutomationEditor: View {
         let condition = conditionBinding(index)
         switch condition.wrappedValue.type {
         case "sun":
-            Picker("When", selection: Binding(get: { condition.wrappedValue.when ?? "night" }, set: { condition.wrappedValue.when = $0 })) {
+            Picker("Time of Day", selection: Binding(get: { condition.wrappedValue.when ?? "night" }, set: { condition.wrappedValue.when = $0 })) {
                 Text("After dark").tag("night")
                 Text("In daylight").tag("day")
             }
@@ -236,7 +235,7 @@ struct AutomationEditor: View {
             Button("After dark", systemImage: "moon") { rule.conditions.append(Automation.Condition(type: "sun", when: "night")) }
             Button("Between two times", systemImage: "clock") { rule.conditions.append(Automation.Condition(type: "time", after: "22:00", before: "06:00")) }
             if let device = watchable.first, let match = AutomationOptions.matches(device).first(where: { !AutomationOptions.presses.contains($0.key) }) {
-                Button("A device is in a state", systemImage: "sensor") { rule.conditions.append(Automation.Condition(type: "device", deviceId: device.id, match: match.match)) }
+                Button("A device’s state", systemImage: "sensor") { rule.conditions.append(Automation.Condition(type: "device", deviceId: device.id, match: match.match)) }
             }
         }
         .accessibilityIdentifier("addCondition")
@@ -266,7 +265,7 @@ struct AutomationEditor: View {
                 TextField("Title", text: Binding(get: { action.wrappedValue.title ?? "" }, set: { action.wrappedValue.title = String($0.prefix(80)) }))
                 TextField("Message (optional)", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
             } footer: {
-                Text("Sent as a notification to this home's phones.")
+                GlassFooter("Sent as a notification to this home’s phones.")
             }
         case "wait":
             let seconds = action.wrappedValue.seconds ?? 60
@@ -277,7 +276,7 @@ struct AutomationEditor: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } footer: {
-                Text("The steps after this one run once it is up.")
+                GlassFooter("The next step runs once the wait is over.")
             }
         default:
             let device = devices.first { $0.id == action.wrappedValue.deviceId }
@@ -366,7 +365,7 @@ private struct StepRow: View {
                 if let detail = words.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
             }
         } icon: {
-            Image(systemName: Self.symbol(action.type)).foregroundStyle(.tint)
+            Image(systemName: Self.symbol(action.type))
         }
     }
 
@@ -384,23 +383,26 @@ private struct StepRow: View {
     }
 }
 
-/// A part's title over its rows, with Remove for a part that can go.
+/// A part's title over its rows, with a quiet note or Remove beside it.
 private struct PartHeader: View {
     let title: String
+    var note: String?
     let remove: (() -> Void)?
 
-    init(_ title: String, remove: (() -> Void)? = nil) {
+    init(_ title: String, note: String? = nil, remove: (() -> Void)? = nil) {
         self.title = title
+        self.note = note
         self.remove = remove
     }
 
     var body: some View {
-        HStack {
-            Text(title).font(.headline).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+        HStack(alignment: .firstTextBaseline) {
+            GlassHeader(title)
+            if let note { Text(note).font(.subheadline).foregroundStyle(.secondary).textCase(nil) }
             Spacer()
-            if let remove { Button("Remove", action: remove).font(.subheadline) }
+            if let remove { Button("Remove", action: remove).font(.subheadline).textCase(nil) }
         }
-        .textCase(nil)
+        .foregroundStyle(.primary)
     }
 }
 
@@ -410,7 +412,7 @@ private struct AddMenu<Items: View>: View {
     @ViewBuilder var items: Items
 
     var body: some View {
-        Menu { items } label: { Label(title, systemImage: "plus.circle.fill").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+        Menu { items } label: { Label(title, systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
             .menuOrder(.fixed)
     }
 }
@@ -418,10 +420,11 @@ private struct AddMenu<Items: View>: View {
 /// The days a rule runs, chosen on a page of their own as the Clock app's Repeat is; none chosen means every day.
 private struct DaysRow: View {
     @Binding var days: [Int]
+    @Environment(\.automationBlur) private var blur
 
     var body: some View {
         NavigationLink {
-            Form {
+            GlassForm {
                 Section {
                     preset("Every Day", [])
                     preset("Weekdays", [1, 2, 3, 4, 5])
@@ -433,8 +436,8 @@ private struct DaysRow: View {
                     }
                 }
             }
-            .navigationTitle("Repeat")
-            .navigationBarTitleDisplayMode(.inline)
+            .glassTitle("Repeat")
+            .onAppear(perform: blur)
         } label: {
             LabeledContent("Repeat", value: AutomationOptions.dayWords(days).capitalizedFirst)
         }
@@ -462,10 +465,11 @@ private struct DevicePicker: View {
     let devices: [Device]
     let selection: String?
     let pick: (String) -> Void
+    @Environment(\.automationBlur) private var blur
 
     var body: some View {
         NavigationLink {
-            DevicePickerList(devices: devices, selection: selection, identifying: true) { if let id = $0 { pick(id) } }
+            DevicePickerList(devices: devices, selection: selection, identifying: true) { if let id = $0 { pick(id) } }.onAppear(perform: blur)
         } label: {
             LabeledContent("Device", value: devices.first { $0.id == selection }?.name ?? "Choose")
         }
@@ -533,4 +537,9 @@ extension DeviceCommand {
         default: self
         }
     }
+}
+
+private extension EnvironmentValues {
+    /// Ends editing the rule's name, so the keyboard does not come back over the editor when a pushed page closes.
+    @Entry var automationBlur: () -> Void = {}
 }
