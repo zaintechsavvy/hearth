@@ -6,6 +6,7 @@ struct ConnectionsSettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(HomeStore.self) private var store
     @State private var adding = UserDefaults.standard.bool(forKey: "addConnection")
+    @State private var signingIn: HomeSettings.Integration?
 
     var body: some View {
         GlassForm {
@@ -30,8 +31,17 @@ struct ConnectionsSettings: View {
                     } else {
                         NavigationLink {
                             ItemPage(title: integration.name, facts: facts(integration, status), remove: "Remove Connection",
-                                     message: "Its devices disappear from Hearth.") {
+                                     message: "Its tiles are kept and come back if you connect this \(integration.kind == "home-assistant" ? "Home Assistant" : "connection") again.") {
                                 await model.send("integrations", "DELETE", ["id": .string(integration.id)]) { $0.integrations.removeAll { $0.id == integration.id } } != nil
+                            } lead: {
+                                if integration.kind == "home-assistant", integration.locked == true || health == .down {
+                                    Section {
+                                    } header: {
+                                        HomeAssistantButton(title: "Sign In Again") { signingIn = integration }
+                                    } footer: {
+                                        Text(integration.locked == true ? "Hearth can't read this connection's sign in any more. Sign in again and its tiles stay." : "Hearth can't reach this Home Assistant. Sign in again if its address or sign in changed.")
+                                    }
+                                }
                             }
                         } label: { row }
                     }
@@ -56,6 +66,7 @@ struct ConnectionsSettings: View {
         .calmChange(store.snapshot?.integrations)
         .calmChange(store.live)
         .sheet(isPresented: Binding { adding && !model.demo } set: { adding = $0 }) { AddConnectionSheet().environment(model) }
+        .sheet(item: $signingIn) { AddConnectionSheet(again: $0).environment(model) }
     }
 
     private static func status(_ status: IntegrationStatus) -> String {
@@ -69,6 +80,18 @@ struct ConnectionsSettings: View {
 }
 
 enum Connection {
+    static let homeAssistant = "http://homeassistant.local:8123"
+
+    /// A Home Assistant address as typed: without a scheme it is plain http, and a local name or IP address without a port
+    /// gets Home Assistant's 8123.
+    static func homeAssistantAddress(_ typed: String) -> String {
+        let trimmed = typed.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, !trimmed.contains("://"), var parts = URLComponents(string: "http://" + trimmed), let host = parts.host else { return trimmed }
+        let local = host.hasSuffix(".local") || !host.contains(".") || host.allSatisfy { $0.isNumber || $0 == "." }
+        if parts.port == nil, local { parts.port = 8123 }
+        return parts.string ?? trimmed
+    }
+
     static func label(_ kind: String) -> String {
         ["home-assistant": "Home Assistant", "matter": "Matter server", "frigate": "Frigate", "demo": "Demo home", "jellyfin": "Jellyfin"][kind] ?? kind
     }
@@ -98,8 +121,10 @@ enum Connection {
     }
 }
 
-/// Adds a connection after the server checks it answers, as the web's Add a connection does.
+/// Adds a connection after the server checks it answers, as the web's Add a connection does. Given a Home Assistant
+/// connection, it signs that one in again, and the server replaces its sign in in place.
 struct AddConnectionSheet: View {
+    var again: HomeSettings.Integration?
     var onAdded: () -> Void = {}
     @Environment(SettingsModel.self) private var model
     @Environment(AppModel.self) private var app
@@ -107,7 +132,7 @@ struct AddConnectionSheet: View {
     @Environment(\.webAuthenticationSession) private var browser
     @State private var kind = "home-assistant"
     @State private var name = ""
-    @State private var url = ""
+    @State private var url: String
     @State private var token = ""
     @State private var withPassword = false
     @State private var username = ""
@@ -117,32 +142,40 @@ struct AddConnectionSheet: View {
 
     private static let kinds = ["home-assistant", "matter", "frigate", "jellyfin", "demo"]
 
+    init(again: HomeSettings.Integration? = nil, onAdded: @escaping () -> Void = {}) {
+        self.again = again
+        self.onAdded = onAdded
+        _url = State(initialValue: again?.address ?? Connection.homeAssistant)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("Type", selection: $kind) {
-                        ForEach(Self.kinds, id: \.self) { Text(Connection.label($0)).tag($0) }
-                    }
-                    .onChange(of: kind) { error = nil }
-                } footer: {
-                    switch kind {
-                    case "home-assistant": Text("Lights, switches, fans and climate, through its REST API.")
-                    case "matter": Text("Matter devices directly. Connect this or Home Assistant, not both, or devices show twice.")
-                    case "frigate": Text("Cameras and what they detected, from a Frigate NVR.")
-                    case "jellyfin": Text("Your music library in the music player, played on your speakers.")
-                    default: Text("Simulated devices, to look around without hardware.")
+                if again == nil {
+                    Section {
+                        Picker("Type", selection: $kind) {
+                            ForEach(Self.kinds, id: \.self) { Text(Connection.label($0)).tag($0) }
+                        }
+                        .onChange(of: kind) { old, new in
+                            error = nil
+                            if old == "home-assistant", url == Connection.homeAssistant { url = "" }
+                            if new == "home-assistant", url.isEmpty { url = Connection.homeAssistant }
+                        }
+                    } footer: {
+                        switch kind {
+                        case "home-assistant": Text("Lights, switches, fans and climate, through its REST API.")
+                        case "matter": Text("Matter devices directly. Connect this or Home Assistant, not both, or devices show twice.")
+                        case "frigate": Text("Cameras and what they detected, from a Frigate NVR.")
+                        case "jellyfin": Text("Your music library in the music player, played on your speakers.")
+                        default: Text("Simulated devices, to look around without hardware.")
+                        }
                     }
                 }
                 if kind == "home-assistant" {
                     Section {
-                        Button { signInWithHomeAssistant() } label: {
-                            Text("Sign in with Home Assistant").fontWeight(.semibold).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(busy)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
+                    } header: {
+                        HomeAssistantButton(title: "Sign in with Home Assistant") { signInWithHomeAssistant() }
+                            .disabled(busy)
                     } footer: {
                         Text("Or connect with an address and a long-lived token below.")
                     }
@@ -184,7 +217,7 @@ struct AddConnectionSheet: View {
             }
             .calmChange(kind)
             .calmChange(error)
-            .navigationTitle("Add Connection")
+            .navigationTitle(again == nil ? "Add Connection" : "Sign In Again")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -203,7 +236,8 @@ struct AddConnectionSheet: View {
         Task {
             defer { busy = false }
             do {
-                let start = try await client.homeAssistantSignIn(address: url.trimmingCharacters(in: .whitespaces))
+                url = Connection.homeAssistantAddress(url)
+                let start = try await client.homeAssistantSignIn(address: url)
                 let back = try await browser.authenticate(using: start, callback: .customScheme("hearth"), preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
                 if let problem = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "error" })?.value {
                     error = problem
@@ -223,6 +257,7 @@ struct AddConnectionSheet: View {
     }
 
     private func connect() {
+        if kind == "home-assistant" { url = Connection.homeAssistantAddress(url) }
         let url = url.trimmingCharacters(in: .whitespaces), token = token.trimmingCharacters(in: .whitespaces)
         let jellyfinKey = kind == "jellyfin" && !withPassword ? token : "", signsIn = kind == "frigate" || kind == "jellyfin" && withPassword
         let username = signsIn ? username.trimmingCharacters(in: .whitespaces) : "", password = signsIn ? password : ""
@@ -244,5 +279,27 @@ struct AddConnectionSheet: View {
             busy = false
             if added != nil { Haptics.success(); onAdded(); dismiss() } else { error = model.error; model.error = nil }
         }
+    }
+}
+
+/// Home Assistant's sign in, filled in its blue with the settings buttons' corners. It goes in a section's header, which,
+/// unlike a row, is not clipped to the section's rounder shape.
+struct HomeAssistantButton: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: "#18BCF2")))
+                .contentShape(.rect(cornerRadius: 18))
+                .opacity(enabled ? 1 : 0.5)
+        }
+        .buttonStyle(PressStyle())
+        .listRowInsets(EdgeInsets(top: Space.s, leading: 0, bottom: 0, trailing: 0))
     }
 }

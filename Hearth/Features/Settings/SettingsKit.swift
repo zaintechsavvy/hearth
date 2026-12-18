@@ -235,16 +235,18 @@ struct DestructiveButton: View {
 }
 
 /// One thing in a list, such as a connection or a camera: what is known about it, and a way to remove it.
-struct ItemPage: View {
+struct ItemPage<Lead: View>: View {
     let title: String
     let facts: [(String, String)]
     let remove: String
     var message: String?
     let action: () async -> Bool
+    @ViewBuilder var lead: Lead
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         GlassForm {
+            lead
             Section {
                 ForEach(facts, id: \.0) { fact in LabeledContent(fact.0) { Text(fact.1).textSelection(.enabled) } }
             }
@@ -256,6 +258,12 @@ struct ItemPage: View {
             ErrorSection()
         }
         .glassTitle(title)
+    }
+}
+
+extension ItemPage where Lead == EmptyView {
+    init(title: String, facts: [(String, String)], remove: String, message: String? = nil, action: @escaping () async -> Bool) {
+        self.init(title: title, facts: facts, remove: remove, message: message, action: action) { EmptyView() }
     }
 }
 
