@@ -472,21 +472,26 @@ struct EditActions: View {
     var done: (() -> Void)?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            actions.padding(.vertical, Space.xxs)
+        ViewThatFits(in: .horizontal) {
+            actions(compact: false)
+            actions(compact: true)
         }
-        .scrollClipDisabled()
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .padding(.vertical, Space.xxs)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var actions: some View {
+    private func actions(compact: Bool) -> some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 if editor.selected != nil {
                     Button("Cancel") { withAnimation(Tiles.fade) { editor.selected = nil } }.buttonStyle(.glass)
                 } else {
-                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }.buttonStyle(.glass) }
-                    Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
+                    if !editor.tiles.isEmpty {
+                        Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }
+                            .labelStyle(compact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon)).buttonStyle(.glass)
+                    }
+                    Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }
+                        .labelStyle(compact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon)).buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
                     Button("Add scene", systemImage: "movieclapper") { editor.sheet = .scene }.buttonStyle(.glass).accessibilityIdentifier("add-scene")
                 }
@@ -494,8 +499,15 @@ struct EditActions: View {
             }
             .font(.subheadline.weight(.medium))
             .lineLimit(1)
+            .fixedSize()
         }
     }
+}
+
+private struct AnyLabelStyle: LabelStyle {
+    private let make: (Configuration) -> AnyView
+    init(_ style: some LabelStyle) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
 /// Select mode's actions: how many tiles are picked, picking all or none, and deleting them.
