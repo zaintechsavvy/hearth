@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { CameraSource } from "@/lib/cameras/stream-relay";
-import { unseal } from "@/lib/crypto";
+import { unsealOrNull } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { calendar, camera, integration, invite, membership, user as users } from "@/lib/db/schema";
 import { getPreferences, streamRelayUrl } from "@/lib/home";
@@ -38,10 +38,10 @@ export async function settingsData(home: HomeAccess, opened: string) {
     role: owner ? "owner" as const : "member" as const,
     ownerName: home.ownerName,
     integrations: integrations.map(row => ({ id: row.id, name: row.name, kind: row.kind, ...publicConfig(row) })),
-    cameras: cameras.map(row => ({ id: row.id, name: row.name, host: hostOf(unseal<CameraSource>(row.source).url) })),
+    cameras: cameras.map(row => ({ id: row.id, name: row.name, host: hostOf(unsealOrNull<CameraSource>(row.source)?.url ?? "") })),
     relayUrl,
     homeAssistants: integrations.filter(row => row.kind === "home-assistant").map(row => ({ id: row.id, name: row.name })),
-    calendars: calendars.map(row => ({ id: row.id, name: row.name, color: row.color, host: hostOf(unseal<string>(row.url)) })),
+    calendars: calendars.map(row => ({ id: row.id, name: row.name, color: row.color, host: hostOf(unsealOrNull<string>(row.url) ?? "") })),
     members,
     invites: invites.map(item => ({ ...item, expiresAt: item.expiresAt.toISOString() })),
     pages: preferences.pages.map(page => ({ id: page.id, name: page.name })),

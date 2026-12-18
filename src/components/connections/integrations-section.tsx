@@ -21,6 +21,7 @@ export interface IntegrationSummary {
   name: string;
   kind: IntegrationKind;
   address: string | null;
+  locked?: boolean;
 }
 
 const ICONS: Record<IntegrationKind, typeof House> = { "home-assistant": House, matter: Radio, frigate: Cctv, demo: Sparkles, jellyfin: Library };
@@ -71,7 +72,7 @@ export function IntegrationsSection({ integrations, webhook }: { integrations: I
               <Icon className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
               <div className={styles.rowText}>
                 <span className={styles.rowTitle}>{integration.name}</span>
-                <span className={styles.rowMeta}>{integration.address ?? (integration.kind === "demo" ? "Simulated devices" : INTEGRATION_LABELS[integration.kind])}</span>
+                <span className={styles.rowMeta}>{integration.locked ? "Sign in again: add it once more with the same address, and its tiles stay" : integration.address ?? (integration.kind === "demo" ? "Simulated devices" : INTEGRATION_LABELS[integration.kind])}</span>
                 {status && Object.keys(status.unsupported).length > 0 && (
                   <span className={styles.rowNote} title="Hearth can see these but cannot show them yet">
                     Not shown yet: {Object.entries(status.unsupported).sort((a, b) => b[1] - a[1]).map(([type, count]) => `${type.replaceAll("_", " ")} ${count}`).join(" · ")}

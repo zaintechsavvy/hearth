@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { seal, unseal } from "@/lib/crypto";
+import { seal, unseal, unsealOrNull } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { integration } from "@/lib/db/schema";
 import { NATIVE_RETURN, type HomeAssistantTokens } from "./home-assistant-auth";
@@ -41,7 +41,9 @@ export function finish(native: boolean, origin: string, outcome: { id: string; n
 export async function saveHomeAssistant(homeId: string, name: string, url: string, tokens: HomeAssistantTokens) {
   const config: IntegrationConfig = { kind: "home-assistant", url, ...tokens };
   const rows = await db.select().from(integration).where(and(eq(integration.userId, homeId), eq(integration.kind, "home-assistant")));
-  const same = rows.find(row => unseal<{ url: string }>(row.config).url.replace(/\/+$/, "") === url);
+  const readable = rows.map(row => ({ row, config: unsealOrNull<{ url: string }>(row.config) }));
+  const unreadable = readable.filter(entry => !entry.config);
+  const same = readable.find(entry => entry.config?.url.replace(/\/+$/, "") === url)?.row ?? (unreadable.length === 1 ? unreadable[0].row : undefined);
   const row = { id: same?.id ?? crypto.randomUUID(), userId: homeId, kind: config.kind, name: same?.name ?? name, config: seal(config), createdAt: same?.createdAt ?? new Date() };
   await createProvider(row).check();
   if (same) await db.update(integration).set({ config: row.config }).where(eq(integration.id, same.id));

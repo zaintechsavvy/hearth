@@ -46,6 +46,15 @@ export function seal(value: unknown): string {
   return [VERSION, iv, cipher.getAuthTag(), data].map(part => typeof part === "string" ? part : part.toString("base64url")).join(".");
 }
 
+/** The sealed value, or null when it was sealed under another BETTER_AUTH_SECRET and has to be entered again. */
+export function unsealOrNull<T>(token: string): T | null {
+  try {
+    return unseal<T>(token);
+  } catch {
+    return null;
+  }
+}
+
 export function unseal<T>(token: string): T {
   const [version, iv, tag, data] = token.split(".");
   if (version !== VERSION || !iv || !tag || !data) throw new Error("Unrecognised sealed value");

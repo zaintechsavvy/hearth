@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { seal, unseal } from "@/lib/crypto";
+import { seal, unsealOrNull } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { spotifyLink } from "@/lib/db/schema";
 import { IntegrationError, SpeakerAsleepError, type MediaItem, type SpotifyWoken } from "@/lib/integrations/types";
@@ -61,8 +61,13 @@ const refreshing = new Map<string, Promise<string>>();
 async function refresh(homeId: string, row: Link & { refreshToken: string }) {
   const clientId = clientIdOf(row);
   if (!clientId) throw new IntegrationError("Spotify has no Client ID. Add it in Settings.");
+  const refreshToken = unsealOrNull<string>(row.refreshToken);
+  if (!refreshToken) {
+    await signOut(homeId);
+    throw new IntegrationError("Spotify signed Hearth out. Connect Spotify again in Settings.");
+  }
   try {
-    const answer = await token({ grant_type: "refresh_token", refresh_token: unseal<string>(row.refreshToken), client_id: clientId });
+    const answer = await token({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: clientId });
     await db.update(spotifyLink).set(sealed(answer)).where(eq(spotifyLink.userId, homeId));
     return answer.access_token;
   } catch (error) {
@@ -76,7 +81,8 @@ async function refresh(homeId: string, row: Link & { refreshToken: string }) {
 async function accessToken(homeId: string) {
   const row = await spotifyLinkOf(homeId);
   if (!row?.refreshToken) throw new IntegrationError("Spotify is not connected. Connect it in Settings.");
-  if (row.accessToken && row.expiresAt && row.expiresAt.getTime() - 60_000 > Date.now()) return unseal<string>(row.accessToken);
+  const live = row.accessToken && row.expiresAt && row.expiresAt.getTime() - 60_000 > Date.now() ? unsealOrNull<string>(row.accessToken) : null;
+  if (live) return live;
   let pending = refreshing.get(homeId);
   if (!pending) {
     pending = refresh(homeId, { ...row, refreshToken: row.refreshToken }).finally(() => refreshing.delete(homeId));

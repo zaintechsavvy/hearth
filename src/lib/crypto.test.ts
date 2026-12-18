@@ -28,3 +28,14 @@ describe("webhookToken", () => {
     expect(webhookHome("nodot")).toBeNull();
   });
 });
+
+describe("unsealOrNull", () => {
+  it("is null for a value sealed under another secret", async () => {
+    const { seal, unsealOrNull } = await import("./crypto");
+    const sealed = seal({ token: "a" });
+    expect(unsealOrNull(sealed)).toEqual({ token: "a" });
+    const [version, iv, tag, data] = sealed.split(".");
+    expect(unsealOrNull([version, iv, tag.replace(/^./, c => c === "A" ? "B" : "A"), data].join("."))).toBeNull();
+    expect(unsealOrNull("nonsense")).toBeNull();
+  });
+});

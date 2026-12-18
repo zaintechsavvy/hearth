@@ -1,17 +1,25 @@
 import "server-only";
-import { unseal } from "@/lib/crypto";
+import { unsealOrNull } from "@/lib/crypto";
 import type { integration } from "@/lib/db/schema";
 import { DemoProvider } from "./demo";
 import { FrigateProvider } from "./frigate/provider";
 import { HomeAssistantProvider } from "./home-assistant";
 import { JellyfinProvider } from "./jellyfin";
 import { MatterProvider } from "./matter/provider";
-import type { IntegrationConfig, Provider } from "./types";
+import { IntegrationError, type IntegrationConfig, type Provider } from "./types";
 
 export type IntegrationRow = typeof integration.$inferSelect;
 
+export const LOCKED_MESSAGE = "Hearth can't read this connection's sign in any more. Connect it again in Settings.";
+
+const locked = (): Provider => {
+  const fail = () => Promise.reject(new IntegrationError(LOCKED_MESSAGE));
+  return { check: fail, listDevices: fail, execute: fail };
+};
+
 export function createProvider(row: IntegrationRow): Provider {
-  const config = unseal<IntegrationConfig>(row.config);
+  const config = unsealOrNull<IntegrationConfig>(row.config);
+  if (!config) return locked();
   switch (config.kind) {
     case "home-assistant":
       return new HomeAssistantProvider(row.id, config);
@@ -28,6 +36,6 @@ export function createProvider(row: IntegrationRow): Provider {
 
 /** The non-secret part of a config, safe to send to the browser. */
 export function publicConfig(row: IntegrationRow) {
-  const config = unseal<IntegrationConfig>(row.config);
-  return { address: config.kind === "demo" ? null : config.url };
+  const config = unsealOrNull<IntegrationConfig>(row.config);
+  return { address: !config || config.kind === "demo" ? null : config.url, locked: !config };
 }

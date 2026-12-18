@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { alertPayload, apnsConfig, isGone, sendApns, type AlertMessage } from "@/lib/apns";
-import { seal, unseal } from "@/lib/crypto";
+import { seal, unseal, unsealOrNull } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { apnsDevice, membership, pushSubscription, serverSecret } from "@/lib/db/schema";
 
@@ -21,8 +21,13 @@ const registry = globalThis as unknown as { hearthVapid?: Promise<{ publicKey: s
 export function vapidKeys() {
   return registry.hearthVapid ??= (async () => {
     const row = await db.query.serverSecret.findFirst({ where: eq(serverSecret.key, KEY) });
-    if (row) return unseal<{ publicKey: string; privateKey: string }>(row.value);
+    const kept = row && unsealOrNull<{ publicKey: string; privateKey: string }>(row.value);
+    if (kept) return kept;
     const keys = webpush.generateVAPIDKeys();
+    if (row) {
+      await db.update(serverSecret).set({ value: seal(keys) }).where(eq(serverSecret.key, KEY));
+      return keys;
+    }
     await db.insert(serverSecret).values({ key: KEY, value: seal(keys) }).onConflictDoNothing();
     const saved = await db.query.serverSecret.findFirst({ where: eq(serverSecret.key, KEY) });
     return saved ? unseal<{ publicKey: string; privateKey: string }>(saved.value) : keys;

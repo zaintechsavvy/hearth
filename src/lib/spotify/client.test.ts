@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ db: { query: { spotifyLink: { findFirst: async () => ({ accessToken: "token", refreshToken: "refresh", expiresAt: new Date(Date.now() + 3_600_000) }) } } } }));
-vi.mock("@/lib/crypto", () => ({ seal: (value: unknown) => value, unseal: (value: unknown) => value }));
+vi.mock("@/lib/crypto", () => ({ seal: (value: unknown) => value, unseal: (value: unknown) => value, unsealOrNull: (value: unknown) => value }));
 
 const { browse, play } = await import("./client");
 const { SpeakerAsleepError } = await import("@/lib/integrations/types");
