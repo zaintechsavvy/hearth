@@ -46,6 +46,11 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Hearth turns what you say to Ask Hearth into text on this device.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Hearth connects to the Hearth server on your home network.</string>
+	<string>Hearth finds and connects to the Hearth server on your home network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_home-assistant._tcp</string>
+		<string>_hearth._tcp</string>
+	</array>
 </dict>
 </plist>
