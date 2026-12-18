@@ -12,6 +12,7 @@ struct ServerStep: View {
     @State private var scanning = false
     @State private var busy = false
     @State private var error: String?
+    @State private var finder = ServerFinder()
     @FocusState private var focused: Bool
 
     private var url: URL? { APIClient.normalize(address) }
@@ -27,6 +28,21 @@ struct ServerStep: View {
             secondary: OnboardingAction(title: "What's my Hearth address?", id: "serverHelp") { openURL(Self.help) }
         ) {
             VStack(spacing: Space.xs) {
+                if !finder.found.isEmpty {
+                    OnboardingGroup {
+                        ForEach(finder.found) { found in
+                            Button {
+                                address = found.url.absoluteString
+                                check()
+                            } label: {
+                                OnboardingRow(symbol: "wifi", title: found.name, detail: "Found on your Wi-Fi", accessory: .chevron)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(busy)
+                        }
+                    }
+                    .padding(.bottom, Space.s)
+                }
                 OnboardingGroup {
                     OnboardingField(title: "Hearth address", text: $address, content: .URL, keyboard: .URL)
                         .focused($focused)
@@ -57,6 +73,7 @@ struct ServerStep: View {
                 }
             }
             .animation(Motion.fade, value: error)
+            .animation(Motion.fade, value: finder.found)
             .animation(Motion.fade, value: url.map(Self.local))
         }
         .onChange(of: app.offeredServer, initial: true) {
@@ -67,7 +84,9 @@ struct ServerStep: View {
         .onAppear {
             if address.isEmpty { address = app.server }
             if away.isEmpty { away = app.away }
+            finder.start()
         }
+        .onDisappear { finder.stop() }
         .fullScreenCover(isPresented: $scanning) {
             CodeScanner { text in
                 scanning = false
