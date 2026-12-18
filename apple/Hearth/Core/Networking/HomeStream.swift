@@ -36,7 +36,7 @@ extension APIClient {
                     }
                     continuation.finish()
                 } catch {
-                    if let error = error as? URLError, ServerRoute.connectionErrors.contains(error.code) { ServerRoute.shared.forget() }
+                    if let error = error as? URLError, error.code != .networkConnectionLost, ServerRoute.connectionErrors.contains(error.code) { ServerRoute.shared.forget() }
                     continuation.finish(throwing: error)
                 }
             }

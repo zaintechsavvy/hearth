@@ -47,6 +47,20 @@ struct APIClient: Sendable {
         return URLSession(configuration: config)
     }()
 
+    /// Camera stills: never answered from or revalidated against a cache, with room for every camera on screen at once.
+    static let stillSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpMaximumConnectionsPerHost = 12
+        config.timeoutIntervalForRequest = 10
+        return URLSession(configuration: config)
+    }()
+
+    private static let homeKitCameras = "/api/v1/homekit/cameras"
     private static let decoder = JSONDecoder()
     private static let encoder = JSONEncoder()
     private static let pathAllowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
@@ -78,20 +92,20 @@ struct APIClient: Sendable {
         return request
     }
 
-    private func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+    private func send(_ request: URLRequest, on session: URLSession) async throws -> (Data, URLResponse) {
         let sent = await routed(request)
         do {
-            return try await Self.session.data(for: sent)
+            return try await session.data(for: sent)
         } catch let error as URLError where ServerRoute.connectionErrors.contains(error.code) && ServerRoute.away != nil {
             ServerRoute.shared.forget()
             let retry = await routed(request)
             guard retry.url != sent.url else { throw error }
-            return try await Self.session.data(for: retry)
+            return try await session.data(for: retry)
         }
     }
 
-    private func data(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await send(request)
+    private func data(_ request: URLRequest, on session: URLSession = Self.session) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await send(request, on: session)
         guard let http = response as? HTTPURLResponse else { throw APIError(status: 0, message: "Hearth did not answer.") }
         guard (200..<300).contains(http.statusCode) else {
             let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
@@ -150,6 +164,15 @@ struct APIClient: Sendable {
     static func escape(_ part: String) -> String { part.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? part }
 
     func download(_ path: String) async throws -> Data { try await data(request(path)).0 }
+
+    func still(_ path: String) async throws -> Data { try await data(request(path), on: Self.stillSession).0 }
+
+    /// Keeps a still from an Apple Home camera on the server, which can't reach HomeKit, for the web to show.
+    func uploadHomeKitSnapshot(_ cameraId: String, jpeg: Data) async throws {
+        var request = request("\(Self.homeKitCameras)/\(Self.escape(cameraId))/snapshot", method: "PUT", body: jpeg)
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        _ = try await data(request)
+    }
 
     /// The address and headers for a player that fetches on its own, such as AVPlayer reading an HLS playlist.
     func playable(_ path: String) -> (url: URL, headers: [String: String]) {
