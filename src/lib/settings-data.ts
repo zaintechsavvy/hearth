@@ -38,13 +38,17 @@ async function tailscaleIpOf(rows: IntegrationRow[]) {
 async function awayAddress(homeId: string, rows: IntegrationRow[], opened: string) {
   const tailnet = tailnetOrigin(opened);
   if (tailnet) return tailnet;
-  let cached = tailscaleIps.get(homeId);
-  if (!cached || Date.now() - cached.at > TAILSCALE_TTL_MS) {
-    const ip = await Promise.race([tailscaleIpOf(rows.filter(row => row.kind === "home-assistant")), new Promise<null>(resolve => setTimeout(resolve, TAILSCALE_WAIT_MS, null))]);
-    cached = { at: Date.now(), ip };
-    tailscaleIps.set(homeId, cached);
-  }
-  return cached.ip && awayOrigin(cached.ip, opened);
+  const homeAssistants = rows.filter(row => row.kind === "home-assistant");
+  if (!homeAssistants.length) return null;
+  const cached = tailscaleIps.get(homeId);
+  const ip = cached && Date.now() - cached.at < TAILSCALE_TTL_MS ? cached.ip : await Promise.race([
+    tailscaleIpOf(homeAssistants).then(found => {
+      tailscaleIps.set(homeId, { at: Date.now(), ip: found });
+      return found;
+    }),
+    new Promise<null>(resolve => setTimeout(resolve, TAILSCALE_WAIT_MS, null)),
+  ]);
+  return ip && awayOrigin(ip, opened);
 }
 
 /** Everything the settings page shows, for the page itself and for the native app. `opened` is the address Hearth was reached at. */
