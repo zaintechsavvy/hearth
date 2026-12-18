@@ -488,7 +488,7 @@ struct SettingsButton: ButtonStyle {
             .frame(minHeight: small ? 36 : 44)
             .background {
                 switch kind {
-                case .primary: shape.fill(Color.primary)
+                case .primary: shape.fill(enabled ? Color.primary : SettingsInk.well)
                 case .secondary, .danger:
                     shape.fill(enabled ? (dark ? Color.white.opacity(0.08) : .white.opacity(0.85)) : SettingsInk.well)
                         .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.12 : 0.1)))
