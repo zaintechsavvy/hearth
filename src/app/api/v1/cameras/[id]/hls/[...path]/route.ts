@@ -1,4 +1,5 @@
 import { cameraForRequest } from "@/lib/cameras/camera-access";
+import { LIGHT, lightRefusal } from "@/lib/light-mode";
 
 const PART = /^(playlist\.m3u8|init\.mp4|segment\.(ts|m4s))$/;
 const PASSED_QUERY = ["id", "n"];
@@ -8,6 +9,7 @@ const PASSED_QUERY = ["id", "n"];
  * session; its playlists name every other part relatively, as `hls/<part>`, so each comes back through here.
  */
 export async function GET(request: Request, { params }: RouteContext<"/api/v1/cameras/[id]/hls/[...path]">) {
+  if (LIGHT) return lightRefusal();
   const { id, path } = await params;
   const part = path.length === 2 && path[0] === "hls" && PART.test(path[1]) ? path[1] : null;
   if (!part && path.join("/") !== "stream.m3u8") return new Response(null, { status: 404 });

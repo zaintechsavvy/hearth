@@ -10,6 +10,7 @@ import { useHome } from "@/components/dashboard/use-home";
 import { Glass } from "@/components/glass/glass";
 import { installPrompt } from "@/components/shell/service-worker";
 import { useStoredJson } from "@/components/shell/use-stored-json";
+import { LIGHT } from "@/lib/light-mode";
 import { DEFAULT_WALL, WALL_KEY, type WallSettings } from "@/lib/wall";
 import styles from "./connections.module.css";
 import { DeviceChecklist } from "./device-checklist";
@@ -42,6 +43,7 @@ export function WallSection() {
           <div className={styles.rowText}>
             <span className={styles.rowTitle}>Use this screen as a wall tablet</span>
             <span className={styles.rowMeta}>Full screen, always on, dimmed at night, and resting on a clock. <Link href="/guide#wall" className={styles.ledeLink}>How it works</Link></span>
+            {LIGHT && settings.enabled && <span className={styles.rowMeta}>Wall tablets work best on a <Link href="/install" className={styles.ledeLink}>Hearth at home</Link>, as a Home Assistant add-on.</span>}
           </div>
           <div className={styles.rowActions}>
             <Switch aria-label="Use this screen as a wall tablet" checked={settings.enabled} onCheckedChange={enabled => {

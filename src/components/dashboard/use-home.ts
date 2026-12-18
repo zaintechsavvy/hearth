@@ -6,6 +6,7 @@ import type { ActionResult } from "@/lib/action-helpers";
 import { deleteWidgetItem, saveWidgetItem } from "@/lib/widget-actions";
 import type { ItemData, ItemKind, WidgetItem } from "@/lib/widgets/items";
 import { applyCommand, type Device, type DeviceCommand } from "@/lib/devices/types";
+import { LIGHT, LIGHT_POLL_MS } from "@/lib/light-mode";
 import { markSent } from "@/lib/sent-here";
 import type { HomeSnapshot, SceneRun } from "@/lib/home";
 import { applyScene, type HearthScene } from "@/lib/scenes/types";
@@ -21,6 +22,8 @@ const FALLBACK_POLL_MS = 15_000;
 const STREAM_STALE_MS = 20_000;
 /** A wake fires `visibilitychange`, `pageshow`, and `focus` together; they load the home once. */
 const WAKE_ONCE_MS = 1000;
+/** In light mode, when the home is loaded again after a command, so its effect shows without the stream. */
+const FOLLOW_UP_MS = [1000, 3000];
 
 /** How long a connection that stops answering keeps its last devices on screen before Hearth says so. */
 const STEADY_MS = 120_000;
@@ -180,6 +183,11 @@ function wake() {
   void mutateKey(KEY);
 }
 
+/** Loads the home again soon after a command in light mode, where no stream delivers the change. */
+function followUp() {
+  if (LIGHT) for (const ms of FOLLOW_UP_MS) setTimeout(() => void mutateKey(KEY), ms);
+}
+
 /** A hidden page closes the stream, so a sleeping screen holds no connection open on the server. */
 function onVisibility() {
   if (document.visibilityState === "visible") return wake();
@@ -188,7 +196,7 @@ function onVisibility() {
 }
 
 function reopenIfStale() {
-  if (document.visibilityState !== "visible" || shared.users === 0) return;
+  if (LIGHT || document.visibilityState !== "visible" || shared.users === 0) return;
   if (shared.source && shared.source.readyState !== EventSource.CLOSED && Date.now() - shared.heardAt < STREAM_STALE_MS) return;
   shared.source?.close();
   shared.source = null;
@@ -219,9 +227,9 @@ function connect() {
   if (shared.users === 1) {
     for (const [target, type] of wakeEvents()) target.addEventListener(type, wake);
     document.addEventListener("visibilitychange", onVisibility);
-    shared.watchdog = setInterval(reopenIfStale, STREAM_STALE_MS / 2);
+    if (!LIGHT) shared.watchdog = setInterval(reopenIfStale, STREAM_STALE_MS / 2);
   }
-  if (document.visibilityState === "visible") open();
+  if (!LIGHT && document.visibilityState === "visible") open();
   return () => {
     shared.users--;
     if (shared.users > 0) return;
@@ -251,10 +259,10 @@ export function useHome() {
   return demo ? shown : real;
 }
 
-/** The home, kept current by Server-Sent Events, with polling only as a fallback. Commands and widget edits apply at once and roll back if they fail. */
+/** The home, kept current by Server-Sent Events, with polling as a fallback or, in light mode, instead. Commands and widget edits apply at once and roll back if they fail. */
 function useLiveHome(enabled: boolean) {
   const live = useSyncExternalStore(listener => { shared.listeners.add(listener); return () => shared.listeners.delete(listener); }, () => shared.live, () => false);
-  const { data, error, isLoading, mutate } = useSWR<HomeSnapshot>(enabled ? KEY : null, fetchHome, { refreshInterval: live ? 0 : FALLBACK_POLL_MS, revalidateOnFocus: false, keepPreviousData: true });
+  const { data, error, isLoading, mutate } = useSWR<HomeSnapshot>(enabled ? KEY : null, fetchHome, { refreshInterval: LIGHT ? LIGHT_POLL_MS : live ? 0 : FALLBACK_POLL_MS, revalidateOnFocus: false, keepPreviousData: true });
   // Read so a change to the pending commands renders every reader again, which lays them over the home below.
   useSyncExternalStore(listener => { pending.listeners.add(listener); return () => pending.listeners.delete(listener); }, () => pending.version, () => 0);
   const home = data && withPending(data);
@@ -327,6 +335,7 @@ function useLiveHome(enabled: boolean) {
         throw new Error((await response.json().catch(() => null))?.error ?? "The device did not respond.");
       }
       if (guarded) { show(); sounded(); }
+      followUp();
     } finally {
       settle();
     }
@@ -343,6 +352,7 @@ function useLiveHome(enabled: boolean) {
         if (!response.ok) { cue("error"); throw new Error(body?.error ?? "The scene did not run."); }
         outcome = body as SceneRun;
         cue(outcome.failed.length ? "warning" : "success");
+        followUp();
         return current && { ...current, devices: applyScene(current.devices, scene.actions) };
       }, {
         optimisticData: current => current ? { ...current, devices: applyScene(current.devices, scene.actions) } : (current as unknown as HomeSnapshot),

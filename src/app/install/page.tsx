@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { siteOnly } from "@/lib/light-mode";
 import { getUser } from "@/lib/session";
 import base from "../how-it-works/page.module.css";
 import guide from "../guide/guide.module.css";
@@ -58,7 +59,8 @@ const STEPS = [
 
 /** A public summary of docs/install.md, laid out like the setup guide, linking to the full guide for every setting. */
 export default async function InstallPage() {
-  const signedIn = Boolean(await getUser());
+  const site = siteOnly();
+  const signedIn = !site && Boolean(await getUser());
   return (
     <>
       <div className={base.backdrop} aria-hidden="true">
@@ -68,7 +70,7 @@ export default async function InstallPage() {
       <div className={base.page}>
         <header className={`${base.header} ${base.card}`}>
           <Link href="/" aria-label="Hearth home"><Logo /></Link>
-          <Link href={signedIn ? "/dashboard" : "/sign-in"} className={base.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>
+          {!site && <Link href={signedIn ? "/dashboard" : "/sign-in"} className={base.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>}
         </header>
         <main className={base.main}>
           <div className={base.intro}>

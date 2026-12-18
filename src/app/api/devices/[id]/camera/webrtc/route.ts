@@ -5,11 +5,13 @@ import { WebRtcUnsupportedError, type WebRtcAnswer } from "@/lib/integrations/ty
 import { isServerless } from "@/lib/setup-check";
 import { guestCanReach } from "@/lib/household";
 import { getHome } from "@/lib/session";
+import { LIGHT, lightRefusal } from "@/lib/light-mode";
 
 const offerInput = z.object({ offer: z.string().min(10).max(20_000) });
 
 /** Whether this camera offers WebRTC and which ICE servers to use, fetched before the browser builds its offer. */
 export async function GET(_request: Request, { params }: RouteContext<"/api/devices/[id]/camera/webrtc">) {
+  if (LIGHT) return lightRefusal();
   const home = await getHome();
   if (!home) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   if (home.role === "guest" && !(await guestCanReach(home, decodeURIComponent((await params).id)))) return new Response(null, { status: 403 });
@@ -34,6 +36,7 @@ const HEARTBEAT_MS = 15_000;
  * which serverless hosts cannot promise. Closing the response hangs up.
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/devices/[id]/camera/webrtc">) {
+  if (LIGHT) return lightRefusal();
   const home = await getHome();
   if (!home) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   if (home.role === "guest" && !(await guestCanReach(home, decodeURIComponent((await params).id)))) return new Response(null, { status: 403 });

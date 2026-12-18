@@ -26,7 +26,7 @@ export function PackagesTile({ items, interactive, onManage }: HouseholdTileProp
   useEffect(() => {
     if (!interactive || !followed) return;
     void syncPackages();
-    const timer = setInterval(() => void syncPackages(), SYNC_MS);
+    const timer = setInterval(() => { if (!document.hidden) void syncPackages(); }, SYNC_MS);
     return () => clearInterval(timer);
   }, [interactive, followed]);
   if (items.length === 0) return <SetupTile icon="package" title="Track a package" hint="When it arrives, and a nudge to collect it" tone="#f59e0b" onClick={() => onManage()} interactive={interactive} />;

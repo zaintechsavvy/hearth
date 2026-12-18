@@ -4,7 +4,9 @@ import { Maximize2, Minimize2, RotateCw, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer";
 import { glassClass } from "@/components/glass/glass";
+import { LIGHT, LIGHT_STILL_SECONDS } from "@/lib/light-mode";
 import { firstFrame, watchFrames } from "./camera-frames";
+import { SnapshotCamera } from "./camera-snapshots";
 import { useCameraFullScreen } from "./use-camera-full-screen";
 import { useSnapshotFrame } from "./use-snapshot-frame";
 import styles from "./camera-tile.module.css";
@@ -47,7 +49,18 @@ async function connect(cameraId: string, video: HTMLVideoElement, signal: AbortS
   return peer;
 }
 
-export function CameraTile({ camera, fill = false }: { camera: { id: string; name: string }; fill?: boolean }) {
+interface CameraTileProps {
+  camera: { id: string; name: string };
+  fill?: boolean;
+}
+
+/** A camera relayed by go2rtc over WebRTC, falling back to stills; in light mode, stills only. */
+export function CameraTile({ camera, fill = false }: CameraTileProps) {
+  if (!LIGHT) return <LiveCameraTile camera={camera} fill={fill} />;
+  return <SnapshotCamera name={camera.name} every={LIGHT_STILL_SECONDS} still={frame => `/api/cameras/${camera.id}/snapshot?frame=${frame}`} fill={fill} />;
+}
+
+function LiveCameraTile({ camera, fill = false }: CameraTileProps) {
   const frame = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const full = useCameraFullScreen(frame, video);

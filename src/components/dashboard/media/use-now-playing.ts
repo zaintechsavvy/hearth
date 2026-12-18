@@ -3,6 +3,7 @@
 import useSWR from "swr";
 import { useHome } from "@/components/dashboard/use-home";
 import { isFavourite, playsOnFavourite } from "@/lib/devices/speakers";
+import { lightRefresh } from "@/lib/light-mode";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import { playsOn, type Playback } from "@/lib/spotify/playback";
 import { fetchJson } from "./media-hooks";
@@ -20,7 +21,7 @@ const read = async (url: string): Promise<Reading> => {
 
 /** The home's Spotify, read every `ms`; every reader shares one request. */
 export function useSpotifyPlayback(enabled: boolean, ms: number) {
-  return useSWR<Reading>(enabled ? PLAYBACK_KEY : null, read, { refreshInterval: ms, dedupingInterval: 750, keepPreviousData: true, shouldRetryOnError: false });
+  return useSWR<Reading>(enabled ? PLAYBACK_KEY : null, read, { refreshInterval: lightRefresh(ms), dedupingInterval: 750, keepPreviousData: true, shouldRetryOnError: false });
 }
 
 export interface NowPlaying { title: string; artist: string | null; artwork: string | null; playing: boolean; device: MediaPlayerDevice | null }

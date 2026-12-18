@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { siteOnly } from "@/lib/light-mode";
 import { getUser } from "@/lib/session";
 import base from "../how-it-works/page.module.css";
 import { ScreenHelp } from "./screen-help";
@@ -47,7 +48,8 @@ const STEPS = [
 
 /** A walkthrough from a new account to a tablet resting on the wall, laid out like How it works, one picture per step. */
 export default async function GuidePage() {
-  const signedIn = Boolean(await getUser());
+  const site = siteOnly();
+  const signedIn = !site && Boolean(await getUser());
   return (
     <>
       <div className={base.backdrop} aria-hidden="true">
@@ -57,7 +59,7 @@ export default async function GuidePage() {
       <div className={base.page}>
         <header className={`${base.header} ${base.card}`}>
           <Link href="/" aria-label="Hearth home"><Logo /></Link>
-          <Link href={signedIn ? "/dashboard" : "/sign-in"} className={base.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>
+          {!site && <Link href={signedIn ? "/dashboard" : "/sign-in"} className={base.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>}
         </header>
         <main className={base.main}>
           <div className={base.intro}>

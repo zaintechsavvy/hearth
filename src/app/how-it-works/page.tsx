@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { siteOnly } from "@/lib/light-mode";
 import { getUser } from "@/lib/session";
 import { DIAGRAMS } from "./diagrams";
 import styles from "./page.module.css";
@@ -56,7 +57,8 @@ function Diagram({ id }: { id: keyof typeof DIAGRAMS }) {
  * plain backdrop, not the person's own photo or gradient, so its words read in the theme's colours with nothing behind them.
  */
 export default async function HowItWorksPage() {
-  const signedIn = Boolean(await getUser());
+  const site = siteOnly();
+  const signedIn = !site && Boolean(await getUser());
   return (
     <>
       <div className={styles.backdrop} aria-hidden="true">
@@ -66,7 +68,7 @@ export default async function HowItWorksPage() {
       <div className={styles.page}>
         <header className={`${styles.header} ${styles.card}`}>
           <Link href="/" aria-label="Hearth home"><Logo /></Link>
-          <Link href={signedIn ? "/dashboard" : "/sign-in"} className={styles.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>
+          {!site && <Link href={signedIn ? "/dashboard" : "/sign-in"} className={styles.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>}
         </header>
         <main className={styles.main}>
           <div className={styles.intro}>

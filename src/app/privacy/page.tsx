@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { siteOnly } from "@/lib/light-mode";
 import { getUser } from "@/lib/session";
 import base from "../how-it-works/page.module.css";
 import guide from "../guide/guide.module.css";
@@ -82,7 +83,8 @@ const SECTIONS = [
 
 /** The privacy policy for the web app and the iPhone and iPad app, laid out like the other public pages. */
 export default async function PrivacyPage() {
-  const signedIn = Boolean(await getUser());
+  const site = siteOnly();
+  const signedIn = !site && Boolean(await getUser());
   return (
     <>
       <div className={base.backdrop} aria-hidden="true">
@@ -92,7 +94,7 @@ export default async function PrivacyPage() {
       <div className={base.page}>
         <header className={`${base.header} ${base.card}`}>
           <Link href="/" aria-label="Hearth home"><Logo /></Link>
-          <Link href={signedIn ? "/dashboard" : "/sign-in"} className={base.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>
+          {!site && <Link href={signedIn ? "/dashboard" : "/sign-in"} className={base.signIn}>{signedIn ? "Open Hearth" : "Sign in"}</Link>}
         </header>
         <main className={base.main}>
           <div className={base.intro}>

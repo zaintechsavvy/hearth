@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { useHome } from "@/components/dashboard/use-home";
 import { applyCommand, type DeviceCommand, type MediaPlayerDevice } from "@/lib/devices/types";
+import { lightRefresh } from "@/lib/light-mode";
 import { playsOn, spotifyControl, withPlayback, type QueuedTrack } from "@/lib/spotify/playback";
 import { fetchJson, useSourceDevice, type Send } from "./media-hooks";
 import { useSpotifyPlayback } from "./use-now-playing";
@@ -54,7 +55,7 @@ export function useLivePlayer(device: MediaPlayerDevice, send: Send, open: boole
   const linked = Boolean(home?.spotifyLinked);
   const { data, mutate } = useSpotifyPlayback(linked && (device.platform === "spotify" || device.can.play), open ? 1500 : 5000);
   const spotify = data && playsOn(source, data.playback) ? data : null;
-  const { data: queue } = useSWR<{ tracks?: QueuedTrack[] }>(spotify && open ? QUEUE_KEY : null, fetchJson, { refreshInterval: 6000, keepPreviousData: true });
+  const { data: queue } = useSWR<{ tracks?: QueuedTrack[] }>(spotify && open ? QUEUE_KEY : null, fetchJson, { refreshInterval: lightRefresh(6000), keepPreviousData: true });
   const [sent, setSent] = useState<Sent | null>(null);
   useEffect(() => {
     if (!sent) return;

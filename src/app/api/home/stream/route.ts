@@ -7,6 +7,7 @@ import { createProvider } from "@/lib/integrations/registry";
 import { integrationTopic, listen, userTopic } from "@/lib/live/bus";
 import { getHome } from "@/lib/session";
 import { isServerless } from "@/lib/setup-check";
+import { LIGHT, lightRefusal } from "@/lib/light-mode";
 import { logSeenChanges } from "@/lib/monitor/activity";
 import { recordSnapshot } from "@/lib/monitor/recorder";
 import type { Device } from "@/lib/devices/types";
@@ -26,6 +27,7 @@ const SERVERLESS_LIFETIME_MS = 285_000;
  * runs, or settings change. Snapshots are throttled so a burst of updates becomes one message.
  */
 export async function GET(request: Request) {
+  if (LIGHT) return lightRefusal();
   const home = await getHome();
   if (!home) return new Response("Sign in to continue.", { status: 401 });
 

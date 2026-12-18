@@ -7,8 +7,10 @@ import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer";
 import { glassClass, glassSheetClass } from "@/components/glass/glass";
 import type { CameraDevice } from "@/lib/devices/types";
 import type { IceCandidate, IceServer } from "@/lib/integrations/types";
+import { LIGHT, LIGHT_STILL_SECONDS } from "@/lib/light-mode";
 import { CameraEvents } from "./camera-events";
 import { candidateHosts, firstFrame, timeout, watchFrames } from "./camera-frames";
+import { SnapshotCamera } from "./camera-snapshots";
 import { useCameraFullScreen } from "./use-camera-full-screen";
 import { useSnapshotFrame } from "./use-snapshot-frame";
 import styles from "./camera-tile.module.css";
@@ -244,9 +246,15 @@ interface IntegrationCameraTileProps {
 /**
  * A camera an integration relays, such as any Home Assistant camera. Tries WebRTC the way Home Assistant's own app
  * does, then HLS relayed through Hearth, then MJPEG, and only then shows the last picture, saying why.
- * "Live" appears once a frame has actually been painted.
+ * "Live" appears once a frame has actually been painted. In light mode it shows stills instead, since every relay holds a server function open.
  */
-export function IntegrationCameraTile({ camera, call }: IntegrationCameraTileProps) {
+export function IntegrationCameraTile(props: IntegrationCameraTileProps) {
+  if (!LIGHT) return <LiveIntegrationCameraTile {...props} />;
+  const { camera } = props;
+  return <SnapshotCamera name={camera.name} every={LIGHT_STILL_SECONDS} still={frame => `/api/devices/${encodeURIComponent(camera.id)}/camera?mode=snapshot&frame=${frame}`} />;
+}
+
+function LiveIntegrationCameraTile({ camera, call }: IntegrationCameraTileProps) {
   const frame = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const full = useCameraFullScreen(frame, video);

@@ -6,6 +6,7 @@ import { useHome } from "@/components/dashboard/use-home";
 import { playingOn, spotifySees, spotifyTargets, spotifyVia, wakeTarget, type SpeakerWake } from "@/lib/devices/speakers";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import type { MediaItem } from "@/lib/integrations/types";
+import { lightRefresh } from "@/lib/light-mode";
 import { handOff } from "@/lib/spotify/hand-off";
 import { AsleepError, fetchJson, playOnSpotify, useSourceDevice } from "./media-hooks";
 import { PLAYBACK_KEY } from "./use-now-playing";
@@ -15,7 +16,7 @@ const DONE_MS = 4000;
 
 /** Which speakers Spotify Connect lists, and how Hearth wakes the idle Google Cast ones, read every 20 seconds. */
 export function useSpeakerWake(enabled: boolean) {
-  return useSWR<SpeakerWake>(enabled ? WAKE_KEY : null, fetchJson, { refreshInterval: 20_000, keepPreviousData: true, shouldRetryOnError: false }).data;
+  return useSWR<SpeakerWake>(enabled ? WAKE_KEY : null, fetchJson, { refreshInterval: lightRefresh(20_000), keepPreviousData: true, shouldRetryOnError: false }).data;
 }
 
 export interface Start {

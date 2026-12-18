@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DocsSidebar } from "@/components/docs/docs-sidebar";
 import { Logo } from "@/components/brand/logo";
 import styles from "@/components/docs/docs.module.css";
+import { siteOnly } from "@/lib/light-mode";
 
 export default function IntegrationsLayout({ children }: LayoutProps<"/integrations">) {
   return (
@@ -13,7 +14,7 @@ export default function IntegrationsLayout({ children }: LayoutProps<"/integrati
           <nav className={styles.topLinks} aria-label="Site">
             <Link href="/install">Install</Link>
             <a href="https://github.com/zaintechsavvy/hearth" target="_blank" rel="noreferrer">GitHub</a>
-            <Link href="/dashboard" className={styles.open}>Open Hearth</Link>
+            {!siteOnly() && <Link href="/dashboard" className={styles.open}>Open Hearth</Link>}
           </nav>
         </div>
       </header>

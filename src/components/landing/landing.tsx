@@ -96,7 +96,7 @@ const FAQS: [string, string][] = [
   ["Is it free?", "Yes. Hearth is open source under the MIT license."],
 ];
 
-export function Landing() {
+export function Landing({ signIn }: { signIn: boolean }) {
   const router = useRouter();
   const reduce = useReducedMotion();
   const rise = (delay = 0): HTMLMotionProps<"div"> => reduce ? {} : {
@@ -115,7 +115,7 @@ export function Landing() {
           <Link href="/install" className={styles.textLink}>Install</Link>
           <Link href="/integrations" className={styles.textLink}>Integrations</Link>
           <a href={GITHUB} className={styles.textLink} target="_blank" rel="noreferrer">GitHub</a>
-          <Link href="/sign-in" className={styles.textLink}>Sign in</Link>
+          {signIn && <Link href="/sign-in" className={styles.textLink}>Sign in</Link>}
         </nav>
       </header>
 

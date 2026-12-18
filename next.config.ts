@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
+import { lightMode } from "./src/lib/light-mode";
 
 /** The commit this build came from, shown in Settings so a screen can be checked for the latest version. */
 const commit = process.env.HEARTH_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || (() => {
@@ -19,7 +20,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
   allowedDevOrigins: devOrigins,
   devIndicators: false,
-  env: { NEXT_PUBLIC_HEARTH_BUILD: commit.slice(0, 7) || "local" },
+  env: { NEXT_PUBLIC_HEARTH_BUILD: commit.slice(0, 7) || "local", NEXT_PUBLIC_HEARTH_LIGHT: String(lightMode()) },
   // The demo home's cameras read their pictures from here at request time, so a serverless build has to bring them along.
   outputFileTracingIncludes: { "/api/devices/[id]/camera": ["./public/samples/*.jpg"] },
 };

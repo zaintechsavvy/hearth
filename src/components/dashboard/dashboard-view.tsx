@@ -17,6 +17,7 @@ import { useStoredJson } from "@/components/shell/use-stored-json";
 import { useTick } from "./household/use-tick";
 import { ADD_TILE_EVENT } from "@/components/shell/command-menu";
 import type { HomeCamera } from "@/lib/home";
+import { LIGHT, LIGHT_POLL_MS } from "@/lib/light-mode";
 import { INTEGRATION_LABELS } from "@/lib/integrations/types";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
 import {
@@ -700,7 +701,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
             {today && <span className={styles.today} data-wall-show>{today}</span>}
             {summarize(home.devices)}
             <NowPlayingChip />
-            <span className={styles.live} data-wall-hide data-live={live || undefined} title={live ? "Updates arrive as they happen" : "Connecting to live updates"}>{live ? "Live" : "Connecting"}</span>
+            <span className={styles.live} data-wall-hide data-live={live || undefined} title={live ? "Updates arrive as they happen" : LIGHT ? `Checks for changes every ${LIGHT_POLL_MS / 1000} seconds` : "Connecting to live updates"}>{live ? "Live" : LIGHT ? `Every ${LIGHT_POLL_MS / 1000} s` : "Connecting"}</span>
           </p>
         </div>
         <div className={styles.actions} data-wall-hide={!editing || undefined} data-keep-editing>

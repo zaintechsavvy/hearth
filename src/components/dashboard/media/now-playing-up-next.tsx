@@ -3,6 +3,7 @@
 import { Music } from "lucide-react";
 import { useEffect, useState } from "react";
 import useSWR, { mutate as revalidate } from "swr";
+import { lightRefresh } from "@/lib/light-mode";
 import type { QueuedTrack } from "@/lib/spotify/playback";
 import { CoverArt } from "./cover-art";
 import { fetchJson, type FaceProps, type Track } from "./media-hooks";
@@ -43,7 +44,7 @@ export function NowPlayingUpNext({ device, send, interactive, opener, onOpen, sp
 
 function UpcomingRows({ device, send, disabled, spotify }: Pick<FaceProps, "device" | "send" | "spotify"> & { disabled: boolean }) {
   const [skipping, setSkipping] = useState(false);
-  const queue = useSWR<{ tracks?: QueuedTrack[]; reconnect?: true }>(spotify ? QUEUE_KEY : null, fetchJson, { refreshInterval: 15_000, keepPreviousData: true });
+  const queue = useSWR<{ tracks?: QueuedTrack[]; reconnect?: true }>(spotify ? QUEUE_KEY : null, fetchJson, { refreshInterval: lightRefresh(15_000), keepPreviousData: true });
   const local = useSWR<{ next: Track | null }>(!spotify && device.can.queue ? `/api/devices/${encodeURIComponent(device.id)}/media?title=${encodeURIComponent(device.title ?? "")}&queue=1` : null, fetchJson, { refreshInterval: 30_000 });
   const { mutate } = queue;
   const playing = device.media?.id;

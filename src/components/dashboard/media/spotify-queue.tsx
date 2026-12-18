@@ -4,6 +4,7 @@ import { useState } from "react";
 import useSWR, { mutate as revalidate } from "swr";
 import type { MediaPlayerDevice } from "@/lib/devices/types";
 import type { MediaItem } from "@/lib/integrations/types";
+import { lightRefresh } from "@/lib/light-mode";
 import type { QueuedTrack } from "@/lib/spotify/playback";
 import { fetchJson } from "./media-hooks";
 import { MediaRow } from "./media-row";
@@ -15,7 +16,7 @@ const track = (song: QueuedTrack): MediaItem => ({ title: song.title, subtitle: 
 
 /** What plays now and Spotify's own queue after it. A tap on a queued song skips ahead to it. */
 export function SpotifyQueue({ device, disabled }: { device: MediaPlayerDevice; disabled: boolean }) {
-  const { data, mutate } = useSWR<{ tracks?: QueuedTrack[]; reconnect?: true }>(QUEUE_KEY, fetchJson, { refreshInterval: 6000, keepPreviousData: true });
+  const { data, mutate } = useSWR<{ tracks?: QueuedTrack[]; reconnect?: true }>(QUEUE_KEY, fetchJson, { refreshInterval: lightRefresh(6000), keepPreviousData: true });
   const [error, setError] = useState<string | null>(null);
   const [skipping, setSkipping] = useState(false);
   const now: MediaItem | null = device.title ? { title: device.title, subtitle: device.artist, kind: "track", media: device.media ?? { id: "", type: "music" }, artwork: device.artwork, playable: false, expandable: false } : null;
