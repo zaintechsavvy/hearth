@@ -85,10 +85,14 @@ final class HomeStore {
         if case .server(let client) = backend, let snapshot { Self.cache(snapshot, for: client.server) }
     }
 
-    /// Waking loads the home at once and reopens the stream unless it was heard from lately.
+    /// Waking loads the home at once beside reopening the stream, without waiting out a reconnect delay, unless the stream
+    /// is live and was heard from lately.
     func wake() async {
+        if !live || Date().timeIntervalSince(heardAt) > Self.stale {
+            stream?.cancel()
+            stream = nil
+        }
         start()
-        if Date().timeIntervalSince(heardAt) > Self.stale { restartStream() }
         await refresh()
     }
 
