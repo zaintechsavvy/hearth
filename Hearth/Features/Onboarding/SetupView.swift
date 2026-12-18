@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The first run once signed in, shown once per account on this Hearth: a name when the account has none, the home's
-/// connections, on iPad whether it hangs on a wall, and a template once there are devices to fill one. It lands on Home
-/// with a fade and one light tap. `-welcome YES` runs it over any home, and `-welcome name|home|appleHome|wall|template`
+/// connections, how to reach it away from home when the server found no way, on iPad whether it hangs on a wall, and a template once there are devices to fill one. It lands on Home
+/// with a fade and one light tap. `-welcome YES` runs it over any home, and `-welcome name|home|appleHome|away|wall|template`
 /// opens one step.
 struct SetupView: View {
-    enum Step: String { case name, home, appleHome, wall, template }
+    enum Step: String { case name, home, appleHome, away, wall, template }
 
     var onDone: () -> Void = {}
     @Environment(AppModel.self) private var app
@@ -16,7 +16,7 @@ struct SetupView: View {
     @State private var forward = true
     @State private var wall = false
 
-    private static let order: [Step] = [.name, .home, .wall, .template]
+    private static let order: [Step] = [.name, .home, .away, .wall, .template]
 
     var body: some View {
         ZStack {
@@ -25,6 +25,7 @@ struct SetupView: View {
                 case .name?: NameStep(back: back) { advance() }
                 case .home?: HomeStep(back: back, appleHome: { go(.appleHome) }) { advance() }
                 case .appleHome?: AppleHomePrimer(back: { pop() }) { pop() }
+                case .away?: AwayStep(back: back) { advance() }
                 case .wall?: WallStep(wall: $wall, back: back) { advance() }
                 case .template?: TemplateStep(back: back) { advance() }
                 case nil: EmptyView()
@@ -63,14 +64,20 @@ struct SetupView: View {
         case .name: app.arrival == .created || app.account != nil && !app.named
         case .home: true
         case .appleHome: false
+        case .away: app.awayOffered == false && app.away.isEmpty
         case .wall: UIDevice.current.userInterfaceIdiom == .pad
         case .template: store.snapshot.map { !$0.devices.isEmpty && $0.pages.first?.layout.isEmpty != false } == true
         }
     }
 
     private func advance() {
-        guard let step, let next = next(after: step) else { return finish() }
-        go(next)
+        guard let step else { return finish() }
+        Task {
+            if step == .home, app.away.isEmpty { await app.checkAway() }
+            guard self.step == step else { return }
+            guard let next = next(after: step) else { return finish() }
+            go(next)
+        }
     }
 
     private func go(_ next: Step) {
