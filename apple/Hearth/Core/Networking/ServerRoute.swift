@@ -15,7 +15,7 @@ final class ServerRoute: Sendable {
 
     static let shared = ServerRoute()
     static let connectionErrors: Set<URLError.Code> = [.timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost, .dnsLookupFailed, .notConnectedToInternet, .secureConnectionFailed]
-    private static let awayKey = "awayServer"
+    private static let awayKey = "awayServer", awayFoundKey = "awayServerFound"
     private static let trusted: TimeInterval = 300
 
     private let chosen = Mutex<Choice?>(nil)
@@ -37,6 +37,12 @@ final class ServerRoute: Sendable {
     static var away: URL? {
         get { AppGroup.defaults.string(forKey: awayKey).flatMap(URL.init(string:)) }
         set { AppGroup.defaults.set(newValue?.absoluteString, forKey: awayKey) }
+    }
+
+    /// Whether the away address is the one the server found, which a newer one replaces, rather than one typed in.
+    static var awayFound: Bool {
+        get { AppGroup.defaults.bool(forKey: awayFoundKey) }
+        set { AppGroup.defaults.set(newValue, forKey: awayFoundKey) }
     }
 
     func base(for home: URL) -> URL {

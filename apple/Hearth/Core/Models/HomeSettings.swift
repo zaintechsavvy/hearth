@@ -75,6 +75,7 @@ struct HomeSettings: Codable, Hashable, Sendable {
     var alerts: Alerts
     var shareBackground: Bool
     var spotify: Spotify
+    var awayAddress: String?
 
     var owner: Bool { role == "owner" }
 }

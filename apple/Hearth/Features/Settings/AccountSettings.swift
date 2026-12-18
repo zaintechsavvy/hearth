@@ -41,7 +41,7 @@ struct AccountSettings: View {
                         if !store.isDemo { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = app.server } }
                     }
                 if !store.isDemo {
-                    LabeledContent("Away") {
+                    LabeledContent {
                         TextField("Away", text: $away, prompt: Text("Optional"))
                             .multilineTextAlignment(.trailing)
                             .keyboardType(.URL)
@@ -50,6 +50,9 @@ struct AccountSettings: View {
                             .autocorrectionDisabled()
                             .submitLabel(.done)
                             .onSubmit(saveAway)
+                    } label: {
+                        Text("Away")
+                        if app.awayFound && away == app.away { Text("Found automatically") }
                     }
                 }
             } footer: {
@@ -76,6 +79,7 @@ struct AccountSettings: View {
         }
         .calmChange(app.account)
         .onAppear { away = app.away }
+        .onChange(of: app.away) { away = app.away }
         .onDisappear(perform: saveAway)
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
         .sheet(isPresented: $deleting) { PasswordSheet(mode: .delete) }
