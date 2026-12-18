@@ -14,7 +14,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  smoke:
+    if: github.repository == 'zaintechsavvy/hearth'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: hearth:smoke
+          cache-from: type=gha,scope=publish
+      - name: Build the add-on on top of it
+        run: docker buildx build --builder default --load --build-arg BUILD_FROM=hearth:smoke -t hearth-addon:smoke homeassistant-addon/hearth
+      - name: Start it the way Home Assistant does, with no options set
+        run: |
+          mkdir -p "$RUNNER_TEMP/data"
+          echo '{"url":"","disable_signup":false}' > "$RUNNER_TEMP/data/options.json"
+          docker run -d --name hearth -v "$RUNNER_TEMP/data:/data" hearth-addon:smoke
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' hearth)
+          echo "HEARTH=http://$ip:3000" >> "$GITHUB_ENV"
+          for _ in $(seq 60); do curl -sf -o /dev/null "http://$ip:3000/sign-up" && exit 0; sleep 1; done
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sign up and open the dashboard and settings
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --no-save --no-package-lock playwright@1.66.0
+          npx playwright install --with-deps --only-shell chromium
+          cp "$GITHUB_WORKSPACE/scripts/smoke.mjs" .
+          node smoke.mjs "$HEARTH"
+      - if: failure()
+        run: docker logs hearth
+
   publish:
+    needs: smoke
     if: github.repository == 'zaintechsavvy/hearth'
     runs-on: ubuntu-latest
     steps:
