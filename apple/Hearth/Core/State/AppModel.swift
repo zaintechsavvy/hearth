@@ -33,7 +33,10 @@ final class AppModel {
     private var picks = 0
     private var setUps = Set(UserDefaults.standard.stringArray(forKey: AppModel.setUpKey) ?? [])
     var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
-    var away: String { ServerRoute.away?.absoluteString ?? "" }
+    private(set) var away = ServerRoute.away?.absoluteString ?? ""
+    private(set) var awayFound = ServerRoute.awayFound
+    /// Whether the server offered an away address when its settings last loaded, unknown until they do.
+    private(set) var awayOffered: Bool?
 
     init() {
         let defaults = UserDefaults.standard
@@ -66,9 +69,27 @@ final class AppModel {
         remember(away: away)
     }
 
-    func remember(away: URL?) {
+    func remember(away: URL?, found: Bool = false) {
         ServerRoute.away = away
+        ServerRoute.awayFound = found
         ServerRoute.shared.forget()
+        self.away = away?.absoluteString ?? ""
+        awayFound = found
+    }
+
+    /// Asks the server for the away address it finds, as its settings carry it.
+    func checkAway() async {
+        guard let client, let settings = try? await client.settings() else { return }
+        offer(away: settings.awayAddress)
+    }
+
+    /// Takes the away address the server found, unless one was typed in.
+    func offer(away offered: String?) {
+        guard case .signedIn = phase else { return }
+        let url = offered.flatMap(APIClient.normalize)
+        awayOffered = url != nil
+        guard let url, away.isEmpty || awayFound && away != url.absoluteString else { return }
+        remember(away: url, found: true)
     }
 
     /// Takes a `hearth://` link: one to a Hearth fills in the server step, and an invite is accepted once someone is signed in.
@@ -190,7 +211,9 @@ final class AppModel {
         let store = HomeStore(backend: .server(client))
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
         self.store = store
+        awayOffered = nil
         Task { await refreshAccount(client) }
+        Task { await checkAway() }
         if invite != nil { Task { await acceptInvite() } }
     }
 

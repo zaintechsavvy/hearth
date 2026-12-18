@@ -97,6 +97,7 @@ struct SettingsView: View {
             let model = model ?? SettingsModel(store: store)
             self.model = model
             await model.load()
+            if let settings = model.settings { app.offer(away: settings.awayAddress) }
         }
     }
 }

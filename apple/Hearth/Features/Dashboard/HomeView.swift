@@ -32,7 +32,7 @@ struct HomeView: View {
     @State private var editor: DashboardEditor?
     @State private var scroll = DashboardScroll()
     /// The first run, which `-welcome YES` or a step's name shows over any home, for screenshots and UI tests.
-    @State private var setup = ["YES", "name", "home", "appleHome", "wall", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
+    @State private var setup = ["YES", "name", "home", "appleHome", "away", "wall", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
     @State private var connecting = false
     @Namespace private var zoom
     @State private var openAction = StableAction<String>()
