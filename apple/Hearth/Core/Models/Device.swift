@@ -12,8 +12,10 @@ struct DeviceBase: Codable, Hashable, Sendable {
     var isAuxiliary: Bool?
     /// Its battery in percent, when the integration reports one on the device itself.
     var batteryLevel: Double?
+    /// The integration's own kind, when Hearth shows an on/off device as another.
+    var sourceKind: String?
 
-    private enum CodingKeys: String, CodingKey { case id, integrationId, name, room, available, changedAt, quiet, isAuxiliary = "auxiliary", batteryLevel = "battery" }
+    private enum CodingKeys: String, CodingKey { case id, integrationId, name, room, available, changedAt, quiet, sourceKind, isAuxiliary = "auxiliary", batteryLevel = "battery" }
 }
 
 /// One device kind's own fields, decoded from the same JSON object as its `DeviceBase`.

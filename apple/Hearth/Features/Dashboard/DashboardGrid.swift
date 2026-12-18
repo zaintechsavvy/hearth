@@ -157,7 +157,9 @@ struct TileView: View, Equatable {
     }
 
     @ViewBuilder private var content: some View {
-        if tile.kind == "activity" {
+        if let slot = tile.slot {
+            SlotTile(tile: tile, kind: slot)
+        } else if tile.kind == "activity" {
             ActivityTile(tile: tile)
         } else if EverydayTile.kinds.contains(tile.kind) {
             EverydayTile(tile: tile)

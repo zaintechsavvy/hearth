@@ -5,13 +5,14 @@ import SwiftUI
 @Observable
 final class DashboardEditor {
     enum Sheet: Identifiable {
-        case tile(String), add, templates
+        case tile(String), add, templates, scene
 
         var id: String {
             switch self {
             case .tile(let id): "tile:\(id)"
             case .add: "add"
             case .templates: "templates"
+            case .scene: "scene"
             }
         }
     }
@@ -101,8 +102,27 @@ final class DashboardEditor {
         update(id) { $0.when = when?.device == nil && when?.screen == nil ? nil : when }
     }
 
-    func relink(_ id: String, to link: String) {
-        update(id) { $0.link = link }
+    /// Follows its device to another on/off kind, wearing that kind's icon, and to a size the kind can take.
+    func show(_ id: String, as kind: String, icon: String?) {
+        update(id) { tile in
+            if let icon { tile.icon = icon }
+            Self.become(kind, &tile)
+        }
+    }
+
+    /// Links a tile, and a filled placeholder takes its device's kind, keeping its size when that kind allows it.
+    func relink(_ id: String, to link: String, kind: String? = nil) {
+        update(id) { tile in
+            tile.link = link
+            if let kind { Self.become(kind, &tile) }
+        }
+    }
+
+    private static func become(_ kind: String, _ tile: inout Tile) {
+        guard let sizes = DashboardLayout.sizeOptions[kind]?.map(\.size) else { return }
+        tile.kind = kind
+        if !sizes.contains(tile.size) { tile.size = DashboardLayout.defaultSize(kind, adjustable: false) }
+        if let phone = tile.phone, !sizes.contains(phone.size) { tile.phone = nil }
     }
 
     func add(_ tile: Tile) {

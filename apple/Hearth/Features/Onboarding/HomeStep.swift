@@ -63,6 +63,7 @@ struct HomeStep: View {
 
     private static func status(_ integration: IntegrationStatus) -> String {
         guard integration.ok else { return integration.error ?? "Not answering" }
+        if integration.hostsHearth { return "Connected automatically — Hearth runs inside it" }
         return integration.deviceCount.map { "\($0) \($0 == 1 ? "device" : "devices")" } ?? "Connected"
     }
 }

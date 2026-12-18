@@ -121,6 +121,7 @@ struct HomeView: View {
             .modifier(ScrollPositioned(scroll: scroll))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scroll.y = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
+            .scrollEdgeEffectHidden(welcoming, for: .bottom)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
             .overlay {
@@ -178,6 +179,11 @@ struct HomeView: View {
                     case .tile(let id): TileSettingsSheet(tileId: id, editor: editor, snapshot: snapshot, phone: phone)
                     case .add: AddTileSheet(editor: editor, snapshot: snapshot)
                     case .templates: TemplateSheet(editor: editor, snapshot: snapshot)
+                    case .scene:
+                        SceneEditor(scene: nil) { id in
+                            withAnimation(Tiles.spring) { editor.add(.new(kind: "scene", link: "scene:\(id)", size: DashboardLayout.defaultSize("scene", adjustable: false))) }
+                        }
+                        .environment(store)
                     }
                 }
             }
@@ -362,7 +368,7 @@ struct HomeView: View {
                     .accessibilityLabel("Home options")
                 }
             }
-            .frame(width: max(0, gridWidth), height: 44)
+            .frame(width: max(0, gridWidth), height: 32)
             .padding(.bottom, Space.xs)
             .frame(maxWidth: .infinity)
             .animation(Motion.fade, value: editor == nil)
@@ -466,20 +472,42 @@ struct EditActions: View {
     var done: (() -> Void)?
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            actions(compact: false)
+            actions(compact: true)
+        }
+        .padding(.vertical, Space.xxs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func actions(compact: Bool) -> some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 if editor.selected != nil {
                     Button("Cancel") { withAnimation(Tiles.fade) { editor.selected = nil } }.buttonStyle(.glass)
                 } else {
-                    if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }.buttonStyle(.glass) }
-                    Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
+                    if !editor.tiles.isEmpty {
+                        Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }
+                            .labelStyle(compact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon)).buttonStyle(.glass)
+                    }
+                    Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }
+                        .labelStyle(compact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon)).buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
+                    Button("Add scene", systemImage: "movieclapper") { editor.sheet = .scene }.buttonStyle(.glass).accessibilityIdentifier("add-scene")
                 }
                 if let done { Button("Done", action: done).fontWeight(.semibold).buttonStyle(.glass) }
             }
             .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .fixedSize()
         }
     }
+}
+
+private struct AnyLabelStyle: LabelStyle {
+    private let make: (Configuration) -> AnyView
+    init(_ style: some LabelStyle) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
 /// Select mode's actions: how many tiles are picked, picking all or none, and deleting them.

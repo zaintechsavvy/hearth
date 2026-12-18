@@ -163,50 +163,6 @@ enum AutomationOptions {
         }
         return "\(start), \(does.joined(separator: ", then "))."
     }
-
-    // MARK: Ideas
-
-    struct Idea: Identifiable {
-        var id: String
-        var title: String
-        var description: String
-        var rule: Automation
-    }
-
-    /// Ports `templates.ts`: ready-made rules filled in from this home's devices, leaving out any that need a device it lacks.
-    static func ideas(_ devices: [Device]) -> [Idea] {
-        let lights = devices.filter { $0.kind == "light" && $0.available }
-        let named = { (pattern: String) in lights.first { "\($0.name) \($0.room ?? "")".range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil } }
-        func rule(_ name: String, _ trigger: Automation.Trigger, _ actions: [Automation.Action], conditions: [Automation.Condition] = []) -> Automation {
-            Automation(id: "", name: name, enabled: true, trigger: trigger, conditions: conditions, actions: actions)
-        }
-        func power(_ device: Device, _ on: Bool) -> Automation.Action { Automation.Action(type: "device", deviceId: device.id, command: .power(on)) }
-        var ideas: [Idea] = []
-        if let light = named("porch|outside|front|garden|patio|yard") ?? lights.first {
-            ideas.append(Idea(id: "sunset-porch", title: "Porch light at sunset", description: "Turns the outside light on as the sun goes down.", rule: rule("Porch light at sunset", .sun(), [power(light, true)])))
-        }
-        if !lights.isEmpty {
-            ideas.append(Idea(id: "bedtime", title: "Lights out at bedtime", description: "Every light off at 11 PM, so nothing is left burning.", rule: rule("Lights out at bedtime", .time("23:00"), lights.prefix(12).map { power($0, false) })))
-        }
-        if let garage = devices.first(where: { if case .cover(let e) = $0 { e.coverClass == "garage" } else { false } }) {
-            ideas.append(Idea(id: "garage-open", title: "Garage left open", description: "An alert after ten minutes open, then it closes itself.", rule: rule("Garage left open", .device(garage.id, .init(is: "open"), forMinutes: 10), [
-                Automation.Action(type: "notify", title: "\(garage.name) was left open", body: "Hearth is closing it."), Automation.Action(type: "device", deviceId: garage.id, command: .cover("close")),
-            ])))
-        }
-        if let leak = devices.first(where: { if case .binarySensor(let e) = $0 { e.sensorClass == "leak" } else { false } }) {
-            ideas.append(Idea(id: "leak", title: "Leak alarm", description: "An alert the moment a leak sensor gets wet.", rule: rule("Leak alarm", .device(leak.id, .init(is: "active")), [Automation.Action(type: "notify", title: "Leak at \(leak.name)", body: "Check it now.")])))
-        }
-        if let lock = devices.first(where: { $0.kind == "lock" }), let light = lights.first(where: { $0.room != nil && $0.room == lock.room }) ?? named("hall|entry|porch|front") ?? lights.first {
-            ideas.append(Idea(id: "welcome", title: "Welcome home after dark", description: "The entry light comes on when the door is unlocked after dark.",
-                              rule: rule("Welcome home after dark", .device(lock.id, .init(is: "unlocked")), [power(light, true)], conditions: [Automation.Condition(type: "sun", when: "night")])))
-        }
-        let kitchen = lights.filter { ($0.room ?? $0.name).range(of: "kitchen", options: .caseInsensitive) != nil }.prefix(4).map { power($0, true) }
-        let heat = devices.first { if case .thermostat(let e) = $0 { e.modes.contains("heat") } else { false } }.map { Automation.Action(type: "device", deviceId: $0.id, command: .thermostatMode("heat")) }
-        if !kitchen.isEmpty || heat != nil {
-            ideas.append(Idea(id: "morning", title: "Good morning", description: "Kitchen lights and heat on at 7 on weekdays.", rule: rule("Good morning", .time("07:00", days: [1, 2, 3, 4, 5]), kitchen + (heat.map { [$0] } ?? []))))
-        }
-        return ideas
-    }
 }
 
 extension String {
