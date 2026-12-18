@@ -1,5 +1,6 @@
 import { parseDeviceId, type Device } from "@/lib/devices/types";
 import type { Cell, GridColumns } from "@/lib/dashboard/placement";
+import { uuid } from "@/lib/uuid";
 
 export const WIDGET_KINDS = ["weather", "calendar", "reminders", "clock", "bins", "medications", "countdown", "notes", "wifi", "timers", "plants", "packages", "energy", "people", "appliances", "announce", "departures", "activity", "health"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -270,7 +271,7 @@ export function defaultSize(kind: TileKind, adjustable = false): TileSize {
   }
 }
 
-export const newTileId = () => `tile-${crypto.randomUUID()}`;
+export const newTileId = () => `tile-${uuid()}`;
 
 export function createTile(kind: TileKind, link: string | null = null, adjustable = false, extra: Partial<TileConfig> = {}): TileConfig {
   return { id: newTileId(), kind, link, size: defaultSize(kind, adjustable), ...extra };

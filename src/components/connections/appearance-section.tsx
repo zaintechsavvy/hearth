@@ -23,6 +23,7 @@ import { ACCENTS, ACCENT_KEY, DEFAULT_ACCENT, GLASS_KEY, TILE_OPACITY_KEY, type 
 import styles from "./connections.module.css";
 import { MoreOptions } from "./more-options";
 import { SettingsSection } from "./settings-section";
+import { uuid } from "@/lib/uuid";
 
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 
@@ -130,7 +131,7 @@ function PageTimes({ pages }: { pages: { id: string; name: string }[] }) {
               <Button variant="ghost" size="sm" className={styles.pageTimeRemove} aria-label="Remove this time" onClick={() => setRules(rules.filter(item => item.id !== rule.id))}><X size={16} strokeWidth={1.75} aria-hidden="true" /></Button>
             </div>
           ))}
-          <Button variant="secondary" size="sm" className={styles.alignEnd} onClick={() => setRules([...rules, { id: crypto.randomUUID(), pageId: pages[pages.length - 1].id, from: "22:00", to: "07:00" }])}>Add a time</Button>
+          <Button variant="secondary" size="sm" className={styles.alignEnd} onClick={() => setRules([...rules, { id: uuid(), pageId: pages[pages.length - 1].id, from: "22:00", to: "07:00" }])}>Add a time</Button>
         </>
       )}
     </div>

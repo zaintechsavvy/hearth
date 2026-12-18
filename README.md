@@ -102,7 +102,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 
 [docs/install.md](docs/install.md) covers every way to run Hearth, every setting, upgrades, backups, and HTTPS behind Caddy, nginx, Traefik or Tailscale.
 
-- **Docker**: the quick start above. Pin a version such as `ghcr.io/zaintechsavvy/hearth:0.2.0` in `compose.yml` to upgrade when you choose.
+- **Docker**: the quick start above. Pin a version such as `ghcr.io/zaintechsavvy/hearth:0.2.1` in `compose.yml` to upgrade when you choose.
 - **Home Assistant add-on**: add `https://github.com/zaintechsavvy/hearth` as a repository in the app (add-on) store and install **Hearth**. See [its documentation](homeassistant-addon/hearth/DOCS.md).
 - **Vercel**: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth&project-name=hearth&repository-name=hearth&env=BETTER_AUTH_SECRET,BETTER_AUTH_URL&envDescription=BETTER_AUTH_SECRET%20is%20a%20long%20random%20value%20%28openssl%20rand%20-base64%2032%29%20that%20you%20keep%20forever.%20BETTER_AUTH_URL%20is%20the%20address%20you%20will%20open%20Hearth%20at%2C%20such%20as%20https%3A%2F%2F%3Cproject%3E.vercel.app%3B%20you%20can%20correct%20it%20after%20the%20first%20deploy.&envLink=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth%2Fblob%2Fmain%2Fdocs%2Fvercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D) creates the project with a Neon database and asks for `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
 

@@ -27,6 +27,7 @@ import {
   type CustomGradient, type GradientStyle, type PhotoBackground, type Wallpaper,
 } from "@/lib/theme";
 import styles from "./background-studio.module.css";
+import { uuid } from "@/lib/uuid";
 
 const MeshBackdrop = dynamic(() => import("@/components/glass/mesh-backdrop"), { ssr: false });
 const NO_GRADIENTS: CustomGradient[] = [];
@@ -95,10 +96,10 @@ function GradientEditor() {
     setWallpaper("gradient");
   };
   /** Samples and shuffles start a new gradient, so they never overwrite a saved one. */
-  const start = (name: string, next: string[]) => update({ id: crypto.randomUUID(), name, colors: next });
+  const start = (name: string, next: string[]) => update({ id: uuid(), name, colors: next });
   const setColor = (index: number, hex: string) => update({ colors: stops.map((color, position) => position === index ? hex.slice(0, 7) : color) });
   const save = () => {
-    const next = withNight(gradient.id === DEFAULT_GRADIENT.id ? { ...gradient, id: crypto.randomUUID() } : gradient);
+    const next = withNight(gradient.id === DEFAULT_GRADIENT.id ? { ...gradient, id: uuid() } : gradient);
     setGradient(next);
     setGradients(saved ? gradients.map(item => item.id === next.id ? next : item) : [...gradients, next].slice(-12));
   };
@@ -177,7 +178,7 @@ function PhotoEditor() {
     const colors = await paletteFromImage(`/api/backgrounds/${photo.id}`).catch(() => []);
     setExtracting(false);
     if (colors.length < 2) return;
-    const next = withNight({ ...gradient, id: crypto.randomUUID(), name: "From my photo", colors: colors.slice(0, MAX_GRADIENT_COLORS), style: "flowing" });
+    const next = withNight({ ...gradient, id: uuid(), name: "From my photo", colors: colors.slice(0, MAX_GRADIENT_COLORS), style: "flowing" });
     setGradient(next);
     applyGradientVars(next, theme);
     setWallpaper("gradient");

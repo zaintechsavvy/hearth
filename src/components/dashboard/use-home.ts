@@ -11,6 +11,7 @@ import type { HomeSnapshot, SceneRun } from "@/lib/home";
 import { applyScene, type HearthScene } from "@/lib/scenes/types";
 import { commandCue, cue } from "@/lib/sound";
 import { useDemoHome, useDemoHomeState } from "./home-source";
+import { uuid } from "@/lib/uuid";
 
 const KEY = "/api/home";
 const STREAM = "/api/home/stream";
@@ -262,7 +263,7 @@ function useLiveHome(enabled: boolean) {
 
   /** Adds or edits a widget item, showing it straight away; the saved id replaces the stand-in once the server has it. */
   const saveItem = useCallback(async (kind: ItemKind, data: unknown, id?: string) => {
-    const standIn = id ?? `pending-${crypto.randomUUID()}`;
+    const standIn = id ?? `pending-${uuid()}`;
     shared.inFlight++;
     try {
       await mutate(current => current && {

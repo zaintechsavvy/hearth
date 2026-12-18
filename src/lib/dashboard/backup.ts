@@ -2,6 +2,7 @@ import { z } from "zod";
 import { IntegrationError } from "@/lib/integrations/types";
 import type { SyncedBackground } from "@/lib/theme";
 import type { DashboardPage } from "./layout";
+import { uuid } from "@/lib/uuid";
 
 export const MAX_PAGES = 12;
 export const IMPORT_MODES = ["replace", "add"] as const;
@@ -51,5 +52,5 @@ export function mergePages<P extends { id: string }>(current: P[], imported: P[]
   if (mode === "replace") return imported;
   if (current.length + imported.length > MAX_PAGES) throw new IntegrationError(`You can have up to ${MAX_PAGES} pages. Delete some, or replace them all.`);
   const taken = new Set(current.map(entry => entry.id));
-  return [...current, ...imported.map(entry => taken.has(entry.id) ? { ...entry, id: `page-${crypto.randomUUID()}` } : entry)];
+  return [...current, ...imported.map(entry => taken.has(entry.id) ? { ...entry, id: `page-${uuid()}` } : entry)];
 }

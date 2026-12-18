@@ -25,6 +25,7 @@ import type { Agenda } from "@/lib/widgets/calendar";
 import { RoomPicker } from "./room-picker";
 import { TILE_ICON_COMPONENTS, iconLabel } from "./tiles/tile-icons";
 import styles from "./tile-editor.module.css";
+import { uuid } from "@/lib/uuid";
 
 export interface TileIdentity {
   /** The device id, or `camera:<id>`, that renames and room moves apply to. */
@@ -268,7 +269,7 @@ export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, r
 
 /** One-tap timers the household uses all the time, such as eggs or rice. Saved as they are typed, once each has a name and a length. */
 function PresetsSection({ presets, onChange }: { presets: TimerPreset[]; onChange: (presets: TimerPreset[]) => void }) {
-  const [rows, setRows] = useState(() => presets.map(preset => ({ ...preset, key: crypto.randomUUID() })));
+  const [rows, setRows] = useState(() => presets.map(preset => ({ ...preset, key: uuid() })));
   const update = (next: typeof rows) => {
     setRows(next);
     onChange(next.filter(row => row.label.trim() && row.minutes > 0).map(({ label, minutes }) => ({ label: label.trim(), minutes })));
@@ -284,7 +285,7 @@ function PresetsSection({ presets, onChange }: { presets: TimerPreset[]; onChang
           <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${row.label || "preset"}`} onClick={() => update(rows.filter((_, position) => position !== index))}><X size={16} strokeWidth={1.75} aria-hidden="true" /></Button>
         </div>
       ))}
-      {rows.length < 8 && <Button type="button" variant="secondary" size="sm" className={styles.presetAdd} onClick={() => setRows([...rows, { label: "", minutes: 0, key: crypto.randomUUID() }])}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add a preset</Button>}
+      {rows.length < 8 && <Button type="button" variant="secondary" size="sm" className={styles.presetAdd} onClick={() => setRows([...rows, { label: "", minutes: 0, key: uuid() }])}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add a preset</Button>}
     </section>
   );
 }
