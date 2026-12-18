@@ -82,7 +82,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
       <AppearanceSection pages={pages} owner={owner} shareBackground={shareBackground} />
       <BackupSection />
       <WallSection />
-      <AccountSection user={{ name: user.name, email: user.email }} server={opened} />
+      <AccountSection user={{ name: user.name, email: user.email }} server={opened} awayAddress={data.awayAddress} />
       </SettingsShell>
     </div>
   );

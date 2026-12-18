@@ -1,6 +1,7 @@
 import {
   clamp, deviceId, fanRest, fanTimeable, type ThermostatDevice, type BinarySensorClass, type CoverClass, type CoverState, type Device, type DeviceCommand, type EventClass, type Press, type LockState, type SceneVariant, type SensorClass, type TemperatureUnit, type ThermostatAction, type ThermostatMode, type MediaPlayerDevice, type MediaState, type RepeatMode, parseDeviceId, type AlarmState, type ArmMode, type TodoItem, type VacuumState,
 } from "@/lib/devices/types";
+import { tailscaleIp, type NetworkAdapter } from "@/lib/away-address";
 import { ASSISTANT_TYPES, assistantLibrary, assistantSearch } from "@/lib/music/assistant";
 import { homeAssistantToken, type HomeAssistantAccess } from "./home-assistant-auth";
 import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
@@ -532,6 +533,12 @@ export class HomeAssistantProvider implements Provider {
 
   async check() {
     await this.request("api/");
+  }
+
+  /** The Tailscale IPv4 of the machine Home Assistant runs on, from the adapters its Network settings list, or null without one. */
+  async tailscaleIp() {
+    const answer = await this.live.request<{ adapters: NetworkAdapter[] }>({ type: "network" });
+    return tailscaleIp(answer.result.adapters);
   }
 
   async listDevices() {
