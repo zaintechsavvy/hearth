@@ -221,7 +221,7 @@ final class CameraFeed {
 
     private static func untilAwake() async {
         while !Task.isCancelled, resting || UIApplication.shared.applicationState != .active {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(100))
         }
     }
 
@@ -276,7 +276,7 @@ final class CameraFeed {
     }
 
     private func loadStill(_ client: APIClient) async -> Bool {
-        guard let path = source.snapshotPath, let data = try? await client.download(path),
+        guard let path = source.snapshotPath, let data = try? await client.still(path),
               let image = await Task.detached(operation: { UIImage(data: data)?.preparingForDisplay() }).value else { return false }
         still = image
         frozen = false
@@ -369,6 +369,12 @@ final class CameraFeed {
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
         }
+    }
+
+    /// What the Apple Home camera's view shows now.
+    func homeKitStill() -> UIImage? {
+        guard let view = homeKitView, view.cameraSource != nil else { return nil }
+        return Self.image(view)
     }
 
     private static func image(_ view: UIView) -> UIImage? {
