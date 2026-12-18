@@ -41,6 +41,7 @@ enum OnboardingSymbol {
 /// Every onboarding screen: a fixed top bar with the back button and progress, the symbol, title and subtitle at the same
 /// height on every step, the step's content under them, and the primary button pinned above the keyboard or the home
 /// indicator with a secondary text button, or the space for one, beneath it so the primary never moves between steps.
+/// The content fades out above the buttons rather than passing under them, so they sit on the backdrop alone.
 struct OnboardingPage<Content: View>: View {
     let symbol: OnboardingSymbol
     let title: String
@@ -57,20 +58,29 @@ struct OnboardingPage<Content: View>: View {
     private var column: CGFloat { regular ? 480 : .infinity }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: regular ? Space.xl : Space.l) {
-                header.frame(maxWidth: column)
-                content.frame(maxWidth: wide && regular ? 680 : column)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: regular ? Space.xl : Space.l) {
+                    header.frame(maxWidth: column)
+                    content.frame(maxWidth: wide && regular ? 680 : column)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Space.l)
+                .padding(.top, regular ? Space.xxl : Space.m)
+                .padding(.bottom, Space.l)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, Space.l)
-            .padding(.top, regular ? Space.xxl : Space.m)
-            .padding(.bottom, Space.l)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Space.l)
+                }
+                .ignoresSafeArea(edges: .top)
+            }
+            .safeAreaBar(edge: .top, spacing: 0) { topBar }
+            footer
         }
-        .scrollDismissesKeyboard(.interactively)
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaBar(edge: .top, spacing: 0) { topBar }
-        .safeAreaBar(edge: .bottom, spacing: 0) { footer }
         .environment(\.colorScheme, .dark)
     }
 

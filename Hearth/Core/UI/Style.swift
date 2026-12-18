@@ -157,6 +157,9 @@ enum TileIcons {
 
     static func symbol(_ icon: String) -> String { symbols[icon] ?? "square.grid.2x2" }
 
+    /// Whether a tile wearing this icon spins while on, which follows the icon shown rather than the device's kind.
+    static func spins(_ icon: String) -> Bool { icon == "fan" }
+
     /// Every icon a tile can be given, in the order the pickers offer them.
     static let names = symbols.keys.sorted()
 

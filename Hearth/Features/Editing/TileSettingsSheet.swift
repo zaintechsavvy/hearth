@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The web's Customize: the tile as it will look, what it shows, its template, icon and colour, its own options, and
-/// taking it off the page. Every change shows at once and saves itself.
+/// The web's Customize: the tile as it will look, what it shows, its name, icon and size, the rest under Advanced, and
+/// taking it off the page. Every change shows at once and saves itself. A template's placeholder opens on its devices.
 struct TileSettingsSheet: View {
     let tileId: String
     let editor: DashboardEditor
@@ -12,36 +12,49 @@ struct TileSettingsSheet: View {
     @State private var confirmingRemove = false
     @State private var name = ""
     @State private var creatingScene = false
+    @State private var choosing: Bool
+    @State private var advanced = false
 
     private static let row = RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.05))
     private static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
+    private static let shownAs = [("Light", "light", "lightbulb"), ("Switch", "switch", "power"), ("Fan", "fan", "fan"), ("Outlet", "switch", "plug")]
+
+    init(tileId: String, editor: DashboardEditor, snapshot: HomeSnapshot, phone: Bool) {
+        self.tileId = tileId
+        self.editor = editor
+        self.snapshot = snapshot
+        self.phone = phone
+        _choosing = State(initialValue: editor.tile(tileId)?.slot != nil)
+    }
 
     var body: some View {
         NavigationStack {
             if let tile = editor.tile(tileId) {
                 let device = snapshot.device(tile.link)
-                let title = tile.label ?? device?.name ?? PlaceholderTile.title(tile.kind)
+                let title = tile.label ?? device?.name ?? tile.slot.map(SlotTile.title) ?? PlaceholderTile.title(tile.kind)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         preview(tile)
-                        if AddTileSheet.deviceKinds.contains(tile.kind) { shows(tile) }
-                        if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 { section(phone ? "Template on iPhone" : "Template") {
-                                TemplatePicker(tile: tile, options: options, phone: phone) { option in editor.resize(tileId, to: option, phone: phone) }.equatable()
-                            } }
+                        if tile.slot != nil || AddTileSheet.deviceKinds.contains(tile.kind) { section("Device") { link(tile) } }
                         if let device {
-                            let style = TileIcons.defaultStyle(device)
-                            section("Icon") { IconPicker(current: tile.icon ?? style.icon) { icon in editor.style(tileId, icon: icon) }.equatable() }
-                            section("Colour") { colors(tile.color ?? style.color) }
+                            section("Name") { nameField(device) }
+                            section("Icon") { icon(tile, device: device) }
                         }
-                        if tile.kind == "camera" { section("Video") { video(tile) } }
-                        if let device { section("On this tile") { onTile(tile, device: device) } }
-                        section("Show When") { showWhen(tile) }
+                        if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 {
+                            section("Size") { TemplatePicker(tile: tile, options: options, phone: phone) { option in editor.resize(tileId, to: option, phone: phone) }.equatable() }
+                        }
+                        more(tile, device: device)
                         remove(title)
                     }
                     .padding(20)
                 }
-                .navigationTitle("Customize \(title)")
+                .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(isPresented: $choosing) {
+                    DeviceChooser(kind: tile.slot ?? tile.kind, editor: editor, snapshot: snapshot, current: tile.link, adding: false) { link in
+                        if let link { withAnimation(Tiles.spring) { editor.relink(tileId, to: link, kind: tile.slot == nil ? nil : snapshot.device(link)?.kind) } }
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Done") { dismiss() }
@@ -87,57 +100,126 @@ struct TileSettingsSheet: View {
         }
     }
 
-    private func shows(_ tile: Tile) -> some View {
-        section("Shows") {
-            NavigationLink {
-                DeviceChooser(kind: tile.kind, editor: editor, snapshot: snapshot, current: tile.link, adding: false) { link in
-                    if let link { withAnimation(Tiles.spring) { editor.relink(tileId, to: link) } }
-                }
+    private func rowLabel<Leading: View>(_ trailing: String? = nil, @ViewBuilder leading: () -> Leading) -> some View {
+        HStack(spacing: 12) {
+            leading()
+            Spacer()
+            if let trailing { Text(trailing).foregroundStyle(.secondary) }
+            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 50)
+        .contentShape(.rect)
+        .background(Self.row)
+    }
+
+    private func link(_ tile: Tile) -> some View {
+        let unlinked = tile.link == nil || tile.slot != nil
+        return Button { choosing = true } label: {
+            rowLabel(unlinked ? "Choose" : "Change") {
+                Text(linkedName(tile) ?? "None").font(.body.weight(.medium)).foregroundStyle(unlinked ? .secondary : .primary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tile-device")
+    }
+
+    private func nameField(_ device: Device) -> some View {
+        TextField(device.name, text: $name)
+            .submitLabel(.done)
+            .onChange(of: name) { _, value in editor.style(tileId, label: value) }
+            .accessibilityLabel("Name")
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .background(Self.row)
+    }
+
+    private func icon(_ tile: Tile, device: Device) -> some View {
+        let current = tile.icon ?? TileIcons.defaultStyle(device).icon
+        return NavigationLink {
+            IconChooser(current: current) { icon in editor.style(tileId, icon: icon) }
+        } label: {
+            rowLabel {
+                Image(systemName: TileIcons.symbol(current)).font(.system(size: 17)).frame(width: 24)
+                Text(current.replacingOccurrences(of: "-", with: " ").capitalized).font(.body.weight(.medium))
+            }
+            .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tile-icon")
+    }
+
+    private func more(_ tile: Tile, device: Device?) -> some View {
+        VStack(alignment: .leading, spacing: 26) {
+            Button {
+                Haptics.tick()
+                withAnimation(.smooth) { advanced.toggle() }
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "link").foregroundStyle(.secondary)
-                    Text(linkedName(tile) ?? "Not linked yet").font(.body.weight(.medium)).foregroundStyle(.primary)
+                HStack {
+                    Text("Advanced").font(.body.weight(.medium))
                     Spacer()
-                    Text(tile.link == nil ? "Link" : "Change").foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(advanced ? 90 : 0))
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 50)
                 .contentShape(.rect)
+                .background(Self.row)
             }
             .buttonStyle(.plain)
-            .background(Self.row)
-            if tile.kind == "scene" {
-                Button("Create new scene", systemImage: "plus") { creatingScene = true }
-                    .buttonStyle(.glass)
-                    .accessibilityIdentifier("create-scene")
-                    .sheet(isPresented: $creatingScene) {
-                        SceneEditor(scene: nil) { id in withAnimation(Tiles.spring) { editor.relink(tileId, to: "scene:\(id)") } }.environment(editor.store)
-                    }
+            .accessibilityValue(advanced ? "Shown" : "Hidden")
+            .accessibilityIdentifier("tile-advanced")
+            if advanced {
+                if let device, ["light", "switch", "fan"].contains(device.kind) { section("Show as") { showAs(tile, device: device) } }
+                if let device { section("Colour") { colors(tile.color ?? TileIcons.defaultStyle(device).color) } }
+                if tile.kind == "camera" { section("Video") { video(tile) } }
+                if device != nil { section("On this tile") { toggles(tile) } }
+                section("Show when") { showWhen(tile) }
+                if tile.kind == "scene" {
+                    Button("New scene", systemImage: "plus") { creatingScene = true }
+                        .buttonStyle(.glass)
+                        .accessibilityIdentifier("create-scene")
+                        .sheet(isPresented: $creatingScene) {
+                            SceneEditor(scene: nil) { id in withAnimation(Tiles.spring) { editor.relink(tileId, to: "scene:\(id)") } }.environment(editor.store)
+                        }
+                }
             }
         }
+    }
+
+    /// What an on/off device shows as everywhere in Hearth. A switch wearing the plug reads as an outlet, and a pick
+    /// brings its kind's icon unless the tile wears one chosen by hand.
+    private func showAs(_ tile: Tile, device: Device) -> some View {
+        let icon = tile.icon ?? TileIcons.defaultStyle(device).icon
+        let current = device.kind == "switch" ? (icon == "plug" ? "Outlet" : "Switch") : Self.shownAs.first { $0.1 == device.kind }?.0 ?? ""
+        return Picker("Show as", selection: Binding(get: { current }, set: { label in
+            guard let choice = Self.shownAs.first(where: { $0.0 == label }) else { return }
+            Haptics.tick()
+            let own = tile.icon.map { icon in !Self.shownAs.contains { $0.2 == icon } } ?? false
+            withAnimation(Tiles.spring) { editor.show(tileId, as: choice.1, icon: own ? nil : choice.2) }
+            guard choice.1 != device.kind else { return }
+            let store = editor.store
+            Task { try? await store.showAs(device.id, choice.1 == device.base.sourceKind ? nil : choice.1) }
+        })) {
+            ForEach(Self.shownAs, id: \.0) { Text($0.0).tag($0.0) }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("show-as")
     }
 
     private func showWhen(_ tile: Tile) -> some View {
         NavigationLink {
             ShowWhenPicker(tileId: tileId, editor: editor, snapshot: snapshot)
         } label: {
-            HStack(spacing: 12) {
+            rowLabel {
                 Text(ShowWhenPicker.summary(tile.when, in: snapshot)).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(2)
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 50)
-            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .background(Self.row)
         .accessibilityIdentifier("show-when")
     }
 
     private func linkedName(_ tile: Tile) -> String? {
-        guard let link = tile.link else { return nil }
+        guard let link = tile.link, tile.slot == nil else { return nil }
         if link.hasPrefix("scene:") { return snapshot.scenes.first { "scene:\($0.id)" == link }?.name }
         if link.hasPrefix("camera:") { return snapshot.cameras.first { "camera:\($0.id)" == link }?.name }
         if HomeKitCameras.id(link) != nil, snapshot.device(link) == nil { return HomeKitCameras.shared.camera(link: link, label: tile.label)?.name ?? HomeKitCameras.name(link) ?? "Apple Home camera" }
@@ -169,8 +251,6 @@ struct TileSettingsSheet: View {
                 Text("Snapshots").tag(true)
             }
             .pickerStyle(.segmented)
-            Text(snapshots ? "A fresh picture when the screen wakes or every so often, for a screen that stays on. Tap it to watch live for up to two minutes." : "Streams the whole time it is on screen.")
-                .font(.footnote).foregroundStyle(.secondary)
             if snapshots {
                 LabeledContent("New picture") {
                     Picker("New picture", selection: Binding(get: { tile.options.number("every") }, set: { editor.setValue(tileId, "every", $0.map(JSONValue.number)) })) {
@@ -182,27 +262,21 @@ struct TileSettingsSheet: View {
                     }
                     .pickerStyle(.menu)
                 }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 50)
+                .background(Self.row)
             }
         }
     }
 
-    private func onTile(_ tile: Tile, device: Device) -> some View {
+    private func toggles(_ tile: Tile) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                TextField(device.name, text: $name)
-                    .submitLabel(.done)
-                    .onChange(of: name) { _, value in editor.style(tileId, label: value) }
-                    .accessibilityLabel("Name on this tile")
-                Text("Only this tile. Leave it empty to use the device's name.").font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 12)
+            Toggle("Room", isOn: binding(tile, "hideRoom", inverted: true)).padding(.vertical, 10)
             Divider()
-            Toggle("Show the room", isOn: binding(tile, "hideRoom", inverted: true)).padding(.vertical, 10)
-            Divider()
-            Toggle("Show the status", isOn: binding(tile, "hideStatus", inverted: true)).padding(.vertical, 10)
+            Toggle("Status", isOn: binding(tile, "hideStatus", inverted: true)).padding(.vertical, 10)
             if ["light", "switch", "fan", "lock", "cover", "binary_sensor", "event", "scene"].contains(tile.kind), (phone ? PhoneLayout.size(tile) : tile.size) != TileSize(1, 2) {
                 Divider()
-                Toggle("Glow in its colour when on", isOn: binding(tile, "glow", inverted: false)).padding(.vertical, 10)
+                Toggle("Glow when on", isOn: binding(tile, "glow", inverted: false)).padding(.vertical, 10)
             }
         }
         .padding(.horizontal, 16)
@@ -283,6 +357,26 @@ struct TemplatePicker: View, Equatable {
         var tile = tile
         tile.phone = PhoneTemplate(size: option.size, variant: option.variant)
         return tile
+    }
+}
+
+/// The icon grid on its own page, which goes back once one is picked.
+private struct IconChooser: View {
+    let current: String
+    let pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            IconPicker(current: current) { icon in
+                pick(icon)
+                dismiss()
+            }
+            .equatable()
+            .padding(20)
+        }
+        .navigationTitle("Icon")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

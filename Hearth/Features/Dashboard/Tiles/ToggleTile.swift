@@ -17,9 +17,9 @@ struct ToggleTile: View {
     private var level: Double { draft ?? device.level }
     private var on: Bool { draft.map { $0 > 0 } ?? device.isOn }
     private var adjustable: Bool { device.hasLevel && device.available }
-    private var spinning: Bool { device.kind == "fan" && on && device.available && !reduceMotion }
+    private var spinning: Bool { TileIcons.spins(icon) && on && device.available && !reduceMotion }
     private var spin: SymbolEffectOptions { .repeat(.continuous).speed(device.hasLevel ? 0.5 + level / 100 : 1) }
-    private var bounce: Bool { on && device.kind != "fan" && !reduceMotion }
+    private var bounce: Bool { on && !TileIcons.spins(icon) && !reduceMotion }
 
     private var tint: Color {
         if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
