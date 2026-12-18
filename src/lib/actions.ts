@@ -1,7 +1,7 @@
 "use server";
 
 import { authed, firstIssue, OK, ownerOnly, type ActionResult, type CreatedResult } from "@/lib/action-helpers";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { CameraSource } from "@/lib/cameras/stream-relay";
@@ -12,10 +12,10 @@ import { seal, unseal, unsealOrNull } from "@/lib/crypto";
 import { saveBackground } from "@/lib/background-sync";
 import { IMPORT_MODES, layoutExportSchema, mergePages } from "@/lib/dashboard/backup";
 import { demoTiles } from "@/lib/dashboard/demo-layout";
-import { type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, SCREEN_KINDS, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, withoutOrphanTiles, type TileHold } from "@/lib/dashboard/layout";
+import { type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, SCREEN_KINDS, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, orphanTiles, type TileHold } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
-import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, scene } from "@/lib/db/schema";
+import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, removedIntegration, scene } from "@/lib/db/schema";
 import { automationInput } from "@/lib/automations/types";
 import { isSensitive, SWITCHABLE_KINDS, type SwitchableKind } from "@/lib/devices/types";
 import { runAutomationNow } from "@/lib/monitor/automations";
@@ -29,6 +29,7 @@ import { hashPin } from "@/lib/security";
 import { PIN_PATTERN } from "@/lib/security-types";
 import { MatterProvider } from "@/lib/integrations/matter/provider";
 import { connectJellyfin } from "@/lib/integrations/jellyfin";
+import { adoptKeptTiles } from "@/lib/integrations/kept-tiles";
 import { createProvider } from "@/lib/integrations/registry";
 import { INTEGRATION_LABELS, IntegrationError, type IntegrationConfig } from "@/lib/integrations/types";
 import { feedUrl, fetchFeed, forgetCalendar } from "@/lib/widgets/calendar";
@@ -85,7 +86,10 @@ export async function addIntegration(input: unknown): Promise<CreatedResult> {
     const row = { id, userId, kind: config.kind, name: replaced?.name ?? (name || INTEGRATION_LABELS[config.kind]), config: seal(config), createdAt: replaced?.createdAt ?? new Date() };
     await createProvider(row).check();
     if (replaced) await db.update(integration).set({ config: row.config }).where(eq(integration.id, id));
-    else await db.insert(integration).values(row);
+    else {
+      await db.insert(integration).values(row);
+      await adoptKeptTiles(userId, id, config.kind);
+    }
     if (config.kind === "demo") await placeDemoTiles(userId, id);
     revalidatePath("/", "layout");
     return OK;
@@ -98,9 +102,9 @@ async function placeDemoTiles(userId: string, integrationId: string) {
   const home = await loadHome(userId);
   const tiles = demoTiles(tileSources(home), integrationId, home.layout);
   if (!tiles.length) return;
-  const layout = [...home.layout, ...tiles];
-  const pages = home.pages.map((page, index) => index === 0 ? { ...page, layout } : page);
-  await savePreferences(userId, { layout, pages });
+  const { pages } = await getPreferences(userId);
+  const layout = [...pages[0].layout, ...tiles];
+  await savePreferences(userId, { layout, pages: pages.map((page, index) => index === 0 ? { ...page, layout } : page) });
 }
 
 export async function addDemoHome(): Promise<ActionResult> {
@@ -112,14 +116,11 @@ export async function removeIntegration(id: string): Promise<ActionResult> {
   const denied = await ownerOnly();
   if (denied) return denied;
   return authed(async userId => {
-    const removed = await db.delete(integration).where(and(eq(integration.id, id), eq(integration.userId, userId))).returning({ id: integration.id });
-    if (removed.length) {
-      // Its tiles and per-device names go with it, so connecting again starts from an empty dashboard.
-      const remaining = new Set((await db.select({ id: integration.id }).from(integration).where(eq(integration.userId, userId))).map(row => row.id));
-      const { layout, pages } = await getPreferences(userId);
-      await savePreferences(userId, { layout: withoutOrphanTiles(layout, remaining), pages: pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, remaining) })) });
-      await db.delete(deviceOverride).where(and(eq(deviceOverride.userId, userId), like(deviceOverride.deviceId, `${id}:%`)));
-    }
+    await db.transaction(async tx => {
+      const [removed] = await tx.delete(integration).where(and(eq(integration.id, id), eq(integration.userId, userId))).returning({ kind: integration.kind });
+      const removedAt = new Date();
+      if (removed) await tx.insert(removedIntegration).values({ id, homeId: userId, kind: removed.kind, removedAt }).onConflictDoUpdate({ target: removedIntegration.id, set: { removedAt } });
+    });
     revalidatePath("/", "layout");
     return OK;
   });
@@ -243,10 +244,12 @@ export async function saveLayout(tiles: unknown, pageId: string = HOME_PAGE_ID):
   const parsed = z.array(tileSchema).max(500).safeParse(tiles);
   if (!parsed.success) return { ok: false, error: "That layout is not valid." };
   return authed(async userId => {
-    const { pages } = await getPreferences(userId);
+    const [{ pages }, connected] = await Promise.all([getPreferences(userId), db.select({ id: integration.id }).from(integration).where(eq(integration.userId, userId))]);
     const index = pages.findIndex(page => page.id === pageId);
     if (index < 0) throw new IntegrationError("That page is gone. Reload the page.");
-    const next = pages.map((page, position) => position === index ? { ...page, layout: parsed.data } : page);
+    const sent = new Set(parsed.data.map(tile => tile.id));
+    const kept = orphanTiles(pages[index].layout, new Set(connected.map(row => row.id))).filter(tile => !sent.has(tile.id));
+    const next = pages.map((page, position) => position === index ? { ...page, layout: [...parsed.data, ...kept] } : page);
     await savePreferences(userId, { pages: next, layout: next[0].layout });
     return OK;
   });

@@ -342,18 +342,35 @@ export function suggestedTiles(sources: TileSource[]): TileConfig[] {
 }
 
 /**
- * Drops saved tiles that point at a device of a connection that no longer exists, so removing a connection never
- * leaves "choose a device" tiles behind. RTSP camera, Apple Home camera, scene, and widget tiles are kept, and so are
- * tiles of a connection that is only offline. An Apple Home camera (`homekit:<accessory UUID>`) comes from the Hearth
- * app's own HomeKit, never from a connection.
+ * Drops saved tiles that point at a device of a connection that no longer exists, so a removed connection's tiles,
+ * which stay saved, never show as "choose a device" tiles. RTSP camera, Apple Home camera, scene, and widget tiles
+ * are kept, and so are tiles of a connection that is only offline. An Apple Home camera (`homekit:<accessory UUID>`)
+ * comes from the Hearth app's own HomeKit, never from a connection.
  */
 export function withoutOrphanTiles<T extends SavedTile>(saved: T[], integrationIds: ReadonlySet<string>): T[] {
   return saved.filter(entry => {
-    const link = entry.kind === undefined ? entry.id : entry.link;
-    if (!link || ["camera:", "scene:", "homekit:"].some(prefix => link.startsWith(prefix))) return true;
-    const device = parseDeviceId(link);
-    return !device || integrationIds.has(device.integrationId);
+    const owner = linkedIntegration(entry);
+    return !owner || integrationIds.has(owner);
   });
+}
+
+/** The tiles `withoutOrphanTiles` drops, which are kept in the saved layout until their connection comes back. */
+export function orphanTiles<T extends SavedTile>(saved: T[], integrationIds: ReadonlySet<string>): T[] {
+  return saved.filter(entry => {
+    const owner = linkedIntegration(entry);
+    return owner !== null && !integrationIds.has(owner);
+  });
+}
+
+function linkedIntegration(entry: SavedTile) {
+  const link = entry.kind === undefined ? entry.id : entry.link;
+  if (!link || ["camera:", "scene:", "homekit:"].some(prefix => link.startsWith(prefix))) return null;
+  return parseDeviceId(link)?.integrationId ?? null;
+}
+
+/** The connections, no longer among `integrationIds`, that these saved tiles point at. */
+export function orphanIntegrationIds(saved: SavedTile[], integrationIds: ReadonlySet<string>) {
+  return new Set(saved.map(linkedIntegration).filter((id): id is string => id !== null && !integrationIds.has(id)));
 }
 
 /** The camera id in an Apple Home tile's `homekit:<id>?name=…` link: the id the Hearth app files that camera's pictures under. */

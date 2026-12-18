@@ -6,6 +6,7 @@ import { seal, unseal, unsealOrNull } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { integration } from "@/lib/db/schema";
 import { NATIVE_RETURN, type HomeAssistantTokens } from "./home-assistant-auth";
+import { adoptKeptTiles } from "./kept-tiles";
 import { createProvider } from "./registry";
 import type { IntegrationConfig } from "./types";
 
@@ -47,6 +48,9 @@ export async function saveHomeAssistant(homeId: string, name: string, url: strin
   const row = { id: same?.id ?? crypto.randomUUID(), userId: homeId, kind: config.kind, name: same?.name ?? name, config: seal(config), createdAt: same?.createdAt ?? new Date() };
   await createProvider(row).check();
   if (same) await db.update(integration).set({ config: row.config }).where(eq(integration.id, same.id));
-  else await db.insert(integration).values(row);
+  else {
+    await db.insert(integration).values(row);
+    await adoptKeptTiles(homeId, row.id, row.kind);
+  }
   return row.id;
 }

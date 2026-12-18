@@ -71,6 +71,14 @@ export const integration = pgTable("integration", {
   createdAt: createdAt(),
 }, t => [index("integration_user_idx").on(t.userId)]);
 
+/** A removed connection's kind, so its tiles, which are kept, can move to the next connection of that kind. */
+export const removedIntegration = pgTable("removed_integration", {
+  id: text("id").primaryKey(),
+  homeId: text("home_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["home-assistant", "matter", "frigate", "demo", "jellyfin"] }).notNull(),
+  removedAt: timestamp("removed_at").notNull(),
+}, t => [index("removed_integration_home_idx").on(t.homeId)]);
+
 /** The demo home's simulated devices, shared by every server instance so a change sticks when the next request lands elsewhere. */
 export const demoState = pgTable("demo_state", {
   integrationId: text("integration_id").primaryKey().references(() => integration.id, { onDelete: "cascade" }),

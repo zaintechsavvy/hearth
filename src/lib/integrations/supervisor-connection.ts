@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { seal } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { integration, serverSetting } from "@/lib/db/schema";
+import { adoptKeptTiles } from "./kept-tiles";
 import { SUPERVISOR_NAME, SUPERVISOR_URL, needsSupervisorConnection } from "./supervisor";
 import type { IntegrationConfig } from "./types";
 
@@ -14,5 +15,7 @@ export async function connectSupervisor(homeId: string) {
   const offered = await db.insert(serverSetting).values({ key: `supervisor_offered:${homeId}`, value: true }).onConflictDoNothing().returning({ key: serverSetting.key });
   if (!offered.length) return;
   const config: IntegrationConfig = { kind: "home-assistant", url: SUPERVISOR_URL, supervisor: true };
-  await db.insert(integration).values({ id: `supervisor-${homeId}`, userId: homeId, kind: config.kind, name: SUPERVISOR_NAME, config: seal(config) }).onConflictDoNothing();
+  const id = `supervisor-${homeId}`;
+  const added = await db.insert(integration).values({ id, userId: homeId, kind: config.kind, name: SUPERVISOR_NAME, config: seal(config) }).onConflictDoNothing().returning({ id: integration.id });
+  if (added.length) await adoptKeptTiles(homeId, id, config.kind);
 }

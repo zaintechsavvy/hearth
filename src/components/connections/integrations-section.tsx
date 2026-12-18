@@ -37,6 +37,7 @@ export function IntegrationsSection({ integrations, webhook }: { integrations: I
   const { home, refresh } = useHome();
   const [adding, setAdding] = useState(false);
   const [pairing, setPairing] = useState<IntegrationSummary | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [copied, setCopied] = useState<"url" | "token" | "blocked" | null>(null);
 
   const copy = async (what: "url" | "token", text: string) => {
@@ -72,7 +73,7 @@ export function IntegrationsSection({ integrations, webhook }: { integrations: I
               <Icon className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
               <div className={styles.rowText}>
                 <span className={styles.rowTitle}>{integration.name}</span>
-                <span className={styles.rowMeta}>{integration.locked ? "Sign in again: add it once more with the same address, and its tiles stay" : integration.address ?? (integration.kind === "demo" ? "Simulated devices" : INTEGRATION_LABELS[integration.kind])}</span>
+                <span className={styles.rowMeta}>{removing === integration.id && integration.kind === "home-assistant" ? "Its tiles are kept and come back if you connect this Home Assistant again." : integration.locked ? "Sign in again: add it once more with the same address, and its tiles stay" : integration.address ?? (integration.kind === "demo" ? "Simulated devices" : INTEGRATION_LABELS[integration.kind])}</span>
                 {status && Object.keys(status.unsupported).length > 0 && (
                   <span className={styles.rowNote} title="Hearth can see these but cannot show them yet">
                     Not shown yet: {Object.entries(status.unsupported).sort((a, b) => b[1] - a[1]).map(([type, count]) => `${type.replaceAll("_", " ")} ${count}`).join(" · ")}
@@ -86,7 +87,7 @@ export function IntegrationsSection({ integrations, webhook }: { integrations: I
                   </Badge>
                 )}
                 {integration.kind === "matter" && <Button variant="ghost" size="sm" onClick={() => setPairing(integration)}>Pair device</Button>}
-                <ConfirmMorph label="Remove" prompt={`Remove ${integration.name}?`} confirmLabel="Remove" pendingLabel="Removing" doneLabel="Removed" onConfirm={async () => {
+                <ConfirmMorph label="Remove" prompt={`Remove ${integration.name}?`} confirmLabel="Remove" pendingLabel="Removing" doneLabel="Removed" onStateChange={state => setRemoving(state === "idle" ? null : integration.id)} onConfirm={async () => {
                   const result = await removeIntegration(integration.id);
                   if (!result.ok) throw new Error(result.error);
                   changed();
