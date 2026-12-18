@@ -28,8 +28,6 @@ struct HomeView: View {
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var safeTop: CGFloat = 0
-    @State private var columnLeading: CGFloat = 0
-    @State private var pageMenuLeading: CGFloat = 0
     @State private var lock = ScrollLock()
     @State private var editor: DashboardEditor?
     @State private var scroll = DashboardScroll()
@@ -107,7 +105,6 @@ struct HomeView: View {
                 .animation(Motion.gentle, value: store.snapshot == nil)
                 .animation(Tiles.spring, value: shownRoom)
                 .frame(width: max(0, gridWidth))
-                .background(alignment: .leading) { WindowLeading { columnLeading = $0 } }
                 .padding(.bottom, wall.settings.enabled ? WallCorner.inset : AskHearthButton.clearance + Space.l)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
                 .background {
@@ -134,8 +131,8 @@ struct HomeView: View {
             }
             .background { if welcoming { OnboardingBackdrop() } else { Wallpaper(background: app.background, photo: app.photo) } }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
-            .toolbarVisibility(wall.settings.enabled || (editor == nil && welcoming) ? .hidden : .automatic, for: .navigationBar)
+            .safeAreaBar(edge: .top, spacing: 0) { topBar }
+            .toolbarVisibility(.hidden, for: .navigationBar)
             .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
             .onChange(of: store.snapshot != nil, initial: true) { _, loaded in
                 guard loaded, app.needsSetup, app.arrival == nil else { return }
@@ -319,11 +316,11 @@ struct HomeView: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Done and the Home menu share one item, so the bar swaps its label rather than its glass.
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if store.snapshot != nil {
-            if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
-                ToolbarItem(placement: .topBarLeading) {
+    /// The page menu and the options sit in the page's own bar, framed to the grid, so they line up with the tiles on every width.
+    @ViewBuilder private var topBar: some View {
+        if store.snapshot != nil, !wall.settings.enabled, !(editor == nil && welcoming) {
+            HStack {
+                if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
                     Menu {
                         Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
                             ForEach(pages) { Text($0.name).tag($0.id) }
@@ -337,19 +334,20 @@ struct HomeView: View {
                         .frame(height: 32)
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .onBackground()
-                        .background(alignment: .leading) {
-                            WindowLeading { pageMenuLeading = $0 }
-                        }
-                        .offset(x: columnLeading - pageMenuLeading)
                     }
                     .accessibilityLabel("Page: \(page?.name ?? "")")
+                    .transition(.opacity)
                 }
-                .sharedBackgroundVisibility(.hidden)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
+                Spacer(minLength: 0)
                 if editor != nil {
-                    Button("Done") { finishEditing() }
-                        .fontWeight(.semibold)
+                    Button { finishEditing() } label: {
+                        Text("Done").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, Space.s)
+                            .frame(height: 32)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .onBackground()
+                    }
+                    .buttonStyle(.plain)
                 } else {
                     Menu {
                         Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
@@ -364,7 +362,10 @@ struct HomeView: View {
                     .accessibilityLabel("Home options")
                 }
             }
-            .sharedBackgroundVisibility(editor == nil ? .hidden : .automatic)
+            .frame(width: max(0, gridWidth), height: 44)
+            .padding(.bottom, Space.xs)
+            .frame(maxWidth: .infinity)
+            .animation(Motion.fade, value: editor == nil)
         }
     }
 
@@ -404,36 +405,6 @@ struct HomeView: View {
 private final class DashboardScroll {
     var position = ScrollPosition(idType: String.self)
     @ObservationIgnored var y: CGFloat = 0
-}
-
-/// Where a view's leading edge sits in its window, which lines up views in different hosts, such as a toolbar item and the page.
-private struct WindowLeading: UIViewRepresentable {
-    let changed: (CGFloat) -> Void
-
-    func makeUIView(context: Context) -> Probe { Probe(changed) }
-    func updateUIView(_ view: Probe, context: Context) { view.changed = changed }
-
-    final class Probe: UIView {
-        var changed: (CGFloat) -> Void
-        private var reported: CGFloat?
-
-        init(_ changed: @escaping (CGFloat) -> Void) {
-            self.changed = changed
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            guard window != nil else { return }
-            let x = convert(CGPoint.zero, to: nil).x
-            guard x != reported else { return }
-            reported = x
-            Task { @MainActor in changed(x) }
-        }
-    }
 }
 
 private struct ScrollPositioned: ViewModifier {
