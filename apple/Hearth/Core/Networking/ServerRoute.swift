@@ -70,7 +70,7 @@ final class ServerRoute: Sendable {
         "\(path.status)|" + path.availableInterfaces.map { "\($0.type)\($0.name)" }.joined(separator: ",") + "|" + path.gateways.map { "\($0)" }.joined(separator: ",")
     }
 
-    private static func answers(_ url: URL) async -> Bool {
+    static func answers(_ url: URL) async -> Bool {
         (try? await probe.data(from: url.appending(path: "manifest.webmanifest")).1 as? HTTPURLResponse) != nil
     }
 }
