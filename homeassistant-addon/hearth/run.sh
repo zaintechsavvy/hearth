@@ -14,12 +14,14 @@ if [ -z "$secret" ]; then
 fi
 
 export BETTER_AUTH_SECRET="$secret"
-export BETTER_AUTH_URL="$(option url)"
 export TRUSTED_ORIGINS="$(option trusted_origins)"
 export DISABLE_SIGNUP="$(option disable_signup)"
 export DATABASE_PATH=/data/pglite
-export HOSTNAME=0.0.0.0
+export HEARTH_TRUST_LAN=true
+if [ -f /proc/net/if_inet6 ]; then export HOSTNAME=::; else export HOSTNAME=0.0.0.0; fi
 
+url=$(option url)
+[ -n "$url" ] && export BETTER_AUTH_URL="$url"
 database_url=$(option database_url)
 [ -n "$database_url" ] && export DATABASE_URL="$database_url"
 stream_relay_url=$(option stream_relay_url)

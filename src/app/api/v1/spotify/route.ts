@@ -4,6 +4,7 @@ import { readJson, runAction } from "@/lib/api-v1";
 import { seal } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { widgetItem } from "@/lib/db/schema";
+import { requestOrigin } from "@/lib/lan-origin";
 import { getHome } from "@/lib/session";
 import { NATIVE_TICKET_MS } from "@/lib/spotify/auth";
 import { disconnectSpotify, saveSpotifyClientId } from "@/lib/spotify/actions";
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   if (!home) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   if (home.role !== "owner") return NextResponse.json({ error: "Only the owner can connect Spotify." }, { status: 403 });
   const ticket = seal({ homeId: home.homeId, expires: Date.now() + NATIVE_TICKET_MS });
-  return NextResponse.json({ url: `${new URL(request.url).origin}/api/spotify/login?${new URLSearchParams({ ticket })}` });
+  return NextResponse.json({ url: `${requestOrigin(request)}/api/spotify/login?${new URLSearchParams({ ticket })}` });
 }
 
 /** Saves the Spotify app's Client ID: `{ clientId }`. */

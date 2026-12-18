@@ -1,4 +1,5 @@
 import { unreachableMessage } from "./reach";
+import { supervisorToken } from "./supervisor";
 import { IntegrationError } from "./types";
 
 export interface HomeAssistantTokens {
@@ -8,6 +9,9 @@ export interface HomeAssistantTokens {
   /** When the access token runs out, in epoch milliseconds. */
   expiresAt: number;
 }
+
+/** A long-lived token, a sign in's tokens, or the Supervisor's token when Hearth runs as an add-on. */
+export type HomeAssistantAccess = ({ url: string; token: string } & Partial<HomeAssistantTokens>) | { url: string; supervisor: true };
 
 /** Where a sign in the native app started ends, which its web authentication session catches. */
 export const NATIVE_RETURN = "hearth://ha-connected";
@@ -58,7 +62,8 @@ const MARGIN_MS = 60_000;
  * The access token to send Home Assistant now. A long-lived token is used as it is; a sign in's access token is renewed
  * with its refresh token once it runs out, once per server however many requests ask at the same moment.
  */
-export function homeAssistantToken(config: { url: string; token: string } & Partial<HomeAssistantTokens>): () => Promise<string> {
+export function homeAssistantToken(config: HomeAssistantAccess): () => Promise<string> {
+  if ("supervisor" in config) return async () => supervisorToken();
   const { url, token, refreshToken, clientId } = config;
   if (!refreshToken || !clientId) return async () => token;
   return async () => {

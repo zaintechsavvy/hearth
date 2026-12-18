@@ -7,8 +7,9 @@ Hearth is a calm dashboard for a tablet on the wall. This add-on runs it on the 
 1. In Home Assistant, open **Settings**, **Apps** (called **Add-ons** before 2026.2), then the store, then the menu in the top corner, **Repositories**.
 2. Add `https://github.com/zaintechsavvy/hearth` and close the dialog.
 3. Find **Hearth** in the store, choose **Install**, then **Start**. The first start builds a small layer on top of the published image, which takes a minute.
-4. Choose **Open web UI**, or open `http://homeassistant.local:3000`. Create your account.
-5. In Hearth, open **Settings**, **Connections**, **Add**, **Home Assistant**. Use your Home Assistant address, such as `http://192.168.1.10:8123`, and a long-lived access token from your Home Assistant profile, under **Security**.
+4. Choose **Open web UI**, or open `http://homeassistant.local:3000` or your Home Assistant's IP address with port 3000. Create your account.
+
+Hearth connects to this Home Assistant by itself, so your devices are there when you finish setting up. It shows in **Settings**, **Connections** as **This Home Assistant**, with no token to paste. There are no options to fill in.
 
 The add-on runs on 64-bit machines only: `amd64` (Intel and AMD mini PCs, most virtual machines) and `aarch64` (Raspberry Pi 4 and 5 with the 64-bit Home Assistant OS, Home Assistant Green and Yellow). Plan for about 512 MB of free memory for Hearth.
 
@@ -16,8 +17,8 @@ The add-on runs on 64-bit machines only: `amd64` (Intel and AMD mini PCs, most v
 
 | Option | What it does |
 | --- | --- |
-| `url` | The address you open Hearth at. Sign in only works from this address and from `trusted_origins`. Default `http://homeassistant.local:3000`. |
-| `trusted_origins` | Other addresses you open Hearth at, comma separated, such as `http://192.168.1.10:3000` or a Tailscale `https://` name. |
+| `url` | Leave empty. Hearth accepts any address on your home network or tailnet: `homeassistant.local`, a `192.168.` or `10.` IP address, a Tailscale `100.` address or `.ts.net` name. Set it to the `https://` address of a reverse proxy, as under HTTPS below. |
+| `trusted_origins` | Addresses outside your home network that you open Hearth at, comma separated, such as a public `https://` name. |
 | `secret` | Leave empty. The add-on makes a random secret on first start and keeps it in its data folder. Set it only to move an existing Hearth here; it must be at least 32 characters. |
 | `database_url` | Leave empty to keep Hearth's data inside the add-on. Set a Postgres connection string to use a database elsewhere. |
 | `stream_relay_url` | A go2rtc relay for RTSP cameras added directly in Hearth. Not needed for cameras that come from Home Assistant. |
@@ -47,6 +48,6 @@ Updates appear in Home Assistant like any other add-on. Each add-on version runs
 
 ## Troubleshooting
 
-- **The sign in page says the request is not allowed**: the address in your browser is not `url` or in `trusted_origins`. Add it and restart.
+- **The sign in page says the request is not allowed**: the address in your browser is not on your home network. Add it to `trusted_origins` and restart.
 - **"Finish setting up Hearth"**: a `secret` you set is shorter than 32 characters. Clear it to let the add-on make one.
-- **Home Assistant will not connect**: use its IP address and port, such as `http://192.168.1.10:8123`, and check the token has not been deleted.
+- **This Home Assistant is not responding**: restart the add-on. If you removed it, it comes back on the next visit to the dashboard while no other Home Assistant is connected.

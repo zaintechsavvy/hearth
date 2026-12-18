@@ -37,5 +37,5 @@ export function createProvider(row: IntegrationRow): Provider {
 /** The non-secret part of a config, safe to send to the browser. */
 export function publicConfig(row: IntegrationRow) {
   const config = unsealOrNull<IntegrationConfig>(row.config);
-  return { address: !config || config.kind === "demo" ? null : config.url, locked: !config };
+  return { address: !config || config.kind === "demo" || "supervisor" in config ? null : config.url, locked: !config };
 }

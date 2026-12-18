@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readJson } from "@/lib/api-v1";
 import { makeTicket, signInInput } from "@/lib/integrations/home-assistant-sign-in";
+import { requestOrigin } from "@/lib/lan-origin";
 import { getHome } from "@/lib/session";
 import { appOrigin } from "@/lib/spotify/auth";
 
@@ -15,5 +16,5 @@ export async function POST(request: Request) {
   const parsed = signInInput.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter Home Assistant's address." }, { status: 400 });
   const query = new URLSearchParams({ ticket: makeTicket(home.homeId, parsed.data), app: "1" });
-  return NextResponse.json({ url: `${appOrigin(request.url)}/api/integrations/home-assistant/start?${query}` });
+  return NextResponse.json({ url: `${appOrigin(requestOrigin(request))}/api/integrations/home-assistant/start?${query}` });
 }

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { seal, unseal } from "@/lib/crypto";
+import { requestOrigin } from "@/lib/lan-origin";
 import { NATIVE_RETURN, SIGN_IN_COOKIE, authorizeUrl, pkcePair, redirectUri } from "@/lib/spotify/auth";
 import { clientIdOf, spotifyLinkOf } from "@/lib/spotify/client";
 import { getHome } from "@/lib/session";
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
   if (!clientId) return NextResponse.redirect(native ? `${NATIVE_RETURN}?spotify=client` : new URL("/settings?spotify=client#spotify", request.url));
   const { verifier, challenge } = pkcePair();
   const state = randomBytes(16).toString("base64url");
-  const redirect = redirectUri(new URL(request.url).origin);
+  const redirect = redirectUri(requestOrigin(request));
   const response = NextResponse.redirect(authorizeUrl({ clientId, redirectUri: redirect, challenge, state }));
   response.cookies.set(SIGN_IN_COOKIE, seal({ state, verifier, homeId, clientId, redirect, native: Boolean(native) }), {
     httpOnly: true, sameSite: "lax", secure: redirect.startsWith("https:"), path: "/api/spotify", maxAge: 600,

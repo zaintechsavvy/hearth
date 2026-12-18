@@ -2,7 +2,7 @@ import {
   clamp, deviceId, fanRest, fanTimeable, type ThermostatDevice, type BinarySensorClass, type CoverClass, type CoverState, type Device, type DeviceCommand, type EventClass, type Press, type LockState, type SceneVariant, type SensorClass, type TemperatureUnit, type ThermostatAction, type ThermostatMode, type MediaPlayerDevice, type MediaState, type RepeatMode, parseDeviceId, type AlarmState, type ArmMode, type TodoItem, type VacuumState,
 } from "@/lib/devices/types";
 import { ASSISTANT_TYPES, assistantLibrary, assistantSearch } from "@/lib/music/assistant";
-import { homeAssistantToken, type HomeAssistantTokens } from "./home-assistant-auth";
+import { homeAssistantToken, type HomeAssistantAccess } from "./home-assistant-auth";
 import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
 import { unreachableMessage } from "./reach";
 import { spotcastCall, wakeMethodOf } from "./spotcast";
@@ -493,7 +493,7 @@ export class HomeAssistantProvider implements Provider {
   private readonly live: HomeAssistantLive;
   private static readonly areaCache = new Map<string, { at: number; areas: Map<string, string> }>();
 
-  constructor(private readonly integrationId: string, config: { url: string; token: string } & Partial<HomeAssistantTokens>) {
+  constructor(private readonly integrationId: string, config: HomeAssistantAccess) {
     this.base = new URL(config.url.endsWith("/") ? config.url : `${config.url}/`);
     this.token = homeAssistantToken(config);
     this.live = homeAssistantLive(this.base.toString(), this.token, integrationId);

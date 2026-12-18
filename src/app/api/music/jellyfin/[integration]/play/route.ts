@@ -2,6 +2,7 @@ import { z } from "zod";
 import { deviceProvider, readableError } from "@/lib/home";
 import { jellyfinOf, jellyfinTracks } from "@/lib/jellyfin/library";
 import { streamUrl } from "@/lib/jellyfin/stream";
+import { requestOrigin } from "@/lib/lan-origin";
 import { getHome } from "@/lib/session";
 import { appOrigin } from "@/lib/spotify/auth";
 
@@ -27,7 +28,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/musi
   if (!jellyfin || !target) return new Response(null, { status: 404 });
   if (!target.provider.playUrls) return Response.json({ error: "That speaker cannot play music from Jellyfin." }, { status: 501 });
   try {
-    const origin = appOrigin(new URL(request.url).origin);
+    const origin = appOrigin(requestOrigin(request));
     const tracks = await jellyfinTracks(jellyfin, media, shuffle);
     const playing = await target.provider.playUrls(target.nativeId, tracks.map(track => streamUrl(origin, jellyfin.integrationId, track)));
     return Response.json({ playing, total: tracks.length });

@@ -4,6 +4,7 @@ import { unseal } from "@/lib/crypto";
 import { readableError } from "@/lib/home";
 import { COOKIE_PATH, SIGN_IN_COOKIE, exchangeCode } from "@/lib/integrations/home-assistant-auth";
 import { finish, saveHomeAssistant } from "@/lib/integrations/home-assistant-sign-in";
+import { requestOrigin } from "@/lib/lan-origin";
 import { getHome } from "@/lib/session";
 import { appOrigin } from "@/lib/spotify/auth";
 
@@ -12,7 +13,7 @@ interface Pending { state: string; homeId: string; url: string; name: string; cl
 /** Where Home Assistant sends the owner back: trades the code for a refresh token, checks it works, and saves the connection. */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const origin = appOrigin(request.url);
+  const origin = appOrigin(requestOrigin(request));
   const jar = await cookies();
   let pending: Pending | null = null;
   try {

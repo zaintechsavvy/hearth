@@ -14,11 +14,12 @@ ports:
 ports_description:
   3000/tcp: Hearth web interface
 backup: cold
+homeassistant_api: true
 options:
-  url: http://homeassistant.local:3000
+  url: ""
   disable_signup: false
 schema:
-  url: url
+  url: str?
   trusted_origins: str?
   secret: password?
   database_url: str?

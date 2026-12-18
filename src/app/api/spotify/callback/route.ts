@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { unseal } from "@/lib/crypto";
 import { readableError } from "@/lib/home";
+import { requestOrigin } from "@/lib/lan-origin";
 import { NATIVE_RETURN, SIGN_IN_COOKIE, appOrigin } from "@/lib/spotify/auth";
 import { completeSignIn } from "@/lib/spotify/client";
 import { getHome } from "@/lib/session";
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   if (!pending?.native && !home) return NextResponse.redirect(new URL("/sign-in", request.url));
   const back = (outcome: string, reason?: string) => {
     const query = new URLSearchParams({ spotify: outcome, ...(reason ? { reason } : {}) });
-    const response = NextResponse.redirect(pending?.native ? `${NATIVE_RETURN}?${query}` : new URL(`/settings?${query}#spotify`, appOrigin(request.url)));
+    const response = NextResponse.redirect(pending?.native ? `${NATIVE_RETURN}?${query}` : new URL(`/settings?${query}#spotify`, appOrigin(requestOrigin(request))));
     response.cookies.delete({ name: SIGN_IN_COOKIE, path: "/api/spotify" });
     return response;
   };

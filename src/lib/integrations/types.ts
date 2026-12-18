@@ -5,6 +5,7 @@ export type IntegrationKind = "home-assistant" | "matter" | "frigate" | "demo" |
 
 export type IntegrationConfig =
   | { kind: "home-assistant"; url: string; token: string; refreshToken?: string; clientId?: string; expiresAt?: number }
+  | { kind: "home-assistant"; url: string; supervisor: true }
   | { kind: "matter"; url: string }
   | { kind: "frigate"; url: string; username?: string; password?: string; token?: string }
   | { kind: "demo" }

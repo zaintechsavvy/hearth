@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { lanOrigin } from "@/lib/lan-origin";
 
 /** Reading playlists, the library, and what played lately, and seeing and moving what plays. */
 export const SPOTIFY_SCOPES = ["playlist-read-private", "playlist-read-collaborative", "user-library-read", "user-follow-read", "user-read-recently-played", "user-read-playback-state", "user-read-currently-playing", "user-modify-playback-state"];
@@ -22,9 +23,9 @@ export function authorizeUrl({ clientId, redirectUri, challenge, state }: { clie
   return `https://accounts.spotify.com/authorize?${params}`;
 }
 
-/** Where Hearth lives: BETTER_AUTH_URL, then Vercel's production address, then the address it was opened at. */
+/** Where Hearth lives: the address it was opened at when that is a trusted home network one, then BETTER_AUTH_URL, then Vercel's production address, then the address it was opened at. */
 export function appOrigin(opened: string, env: Record<string, string | undefined> = process.env) {
-  const base = env.BETTER_AUTH_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : opened);
+  const base = lanOrigin(opened, env) || env.BETTER_AUTH_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : opened);
   return new URL(base).origin;
 }
 

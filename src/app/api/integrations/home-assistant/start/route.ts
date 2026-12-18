@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { seal } from "@/lib/crypto";
 import { COOKIE_PATH, SIGN_IN_COOKIE, authorizeUrl, clientIdFor, redirectUriFor } from "@/lib/integrations/home-assistant-auth";
 import { finish, readTicket, signInInput } from "@/lib/integrations/home-assistant-sign-in";
+import { requestOrigin } from "@/lib/lan-origin";
 import { safeNext } from "@/lib/safe-next";
 import { getHome } from "@/lib/session";
 import { appOrigin } from "@/lib/spotify/auth";
@@ -13,7 +14,7 @@ import { appOrigin } from "@/lib/spotify/auth";
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const origin = appOrigin(request.url);
+  const origin = appOrigin(requestOrigin(request));
   const native = params.get("app") === "1";
   const ticket = readTicket(params.get("ticket"));
   const home = ticket ? null : await getHome();
