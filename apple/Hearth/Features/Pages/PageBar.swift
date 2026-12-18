@@ -10,6 +10,7 @@ struct PageBar: View {
     @State private var name = ""
     @State private var deleting: DashboardPage?
     @State private var error: String?
+    @ScaledMetric(relativeTo: .subheadline) private var chevron: CGFloat = 14
 
     private enum Naming: Identifiable {
         case add, rename(DashboardPage)
@@ -23,7 +24,7 @@ struct PageBar: View {
                     HStack(spacing: 8) {
                         ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
                             if page.id == current { menu(page, index) } else {
-                                Button(page.name) { Haptics.tick(); select(page.id) }.buttonStyle(.glass)
+                                Button { Haptics.tick(); select(page.id) } label: { Text(page.name).padding(.horizontal, chevron / 2) }.buttonStyle(.glass)
                             }
                         }
                         Button("New page", systemImage: "plus") { name = ""; naming = .add }
@@ -64,10 +65,9 @@ struct PageBar: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { deleting = page }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text(page.name)
-                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-            }
+            Text(page.name)
+                .padding(.trailing, chevron)
+                .overlay(alignment: .trailing) { Image(systemName: "chevron.down").font(.caption2.weight(.semibold)) }
         }
         .buttonStyle(.glassProminent)
         .tint(Color(uiColor: .label))

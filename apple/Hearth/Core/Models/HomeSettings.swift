@@ -7,6 +7,7 @@ struct HomeSettings: Codable, Hashable, Sendable {
         var name: String
         var kind: String
         var address: String?
+        var locked: Bool?
     }
 
     struct Camera: Codable, Hashable, Sendable, Identifiable {
