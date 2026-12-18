@@ -59,6 +59,15 @@
   font-size: var(--text-xs);
 }
 
+.prompt {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+.tile[data-slot][data-size="1x1"] {
+  padding: var(--space-2);
+}
+
 .dismiss {
   position: absolute;
   top: var(--space-2);

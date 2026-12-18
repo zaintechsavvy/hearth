@@ -102,7 +102,7 @@ export interface TileWhen {
 export interface TileConfig {
   id: string;
   kind: TileKind;
-  /** What the tile shows: a device id, `camera:<id>`, `homekit:<id>`, or `scene:<id>`. Null until linked; widgets never link. */
+  /** What the tile shows: a device id, `camera:<id>`, `homekit:<id>`, or `scene:<id>`; `slot:<kind>` while a template's tile waits for a device of that kind. Null until linked; widgets never link. */
   link: string | null;
   size: TileSize;
   icon?: TileIcon;
@@ -196,6 +196,8 @@ export const isWidget = (kind: TileKind): kind is WidgetKind => (WIDGET_KINDS as
 const KIND_ORDER: TileKind[] = ["thermostat", "alarm", "media_player", "vacuum", "todo", "person", "scene", "light", "fan", "switch", "lock", "cover", "leak", "binary_sensor", "sensor", "event", "camera"];
 
 export const cameraTileId = (cameraId: string) => `camera:${cameraId}`;
+export const slotLink = (kind: TileKind) => `slot:${kind}`;
+export const isSlot = (link: string | null | undefined) => Boolean(link?.startsWith("slot:"));
 
 /** The template a tile is on: its size, and its variant where the size has one. */
 export const templateOf = (options: SizeOption[], { size, options: tuned }: Pick<TileConfig, "size" | "options">) =>
@@ -343,8 +345,8 @@ export function suggestedTiles(sources: TileSource[]): TileConfig[] {
 
 /**
  * Drops saved tiles that point at a device of a connection that no longer exists, so a removed connection's tiles,
- * which stay saved, never show as "choose a device" tiles. RTSP camera, Apple Home camera, scene, and widget tiles
- * are kept, and so are tiles of a connection that is only offline. An Apple Home camera (`homekit:<accessory UUID>`)
+ * which stay saved, never show as "choose a device" tiles. RTSP camera, Apple Home camera, scene, slot, and widget
+ * tiles are kept, and so are tiles of a connection that is only offline. An Apple Home camera (`homekit:<accessory UUID>`)
  * comes from the Hearth app's own HomeKit, never from a connection.
  */
 export function withoutOrphanTiles<T extends SavedTile>(saved: T[], integrationIds: ReadonlySet<string>): T[] {
@@ -364,7 +366,7 @@ export function orphanTiles<T extends SavedTile>(saved: T[], integrationIds: Rea
 
 function linkedIntegration(entry: SavedTile) {
   const link = entry.kind === undefined ? entry.id : entry.link;
-  if (!link || ["camera:", "scene:", "homekit:"].some(prefix => link.startsWith(prefix))) return null;
+  if (!link || ["camera:", "scene:", "homekit:", "slot:"].some(prefix => link.startsWith(prefix))) return null;
   return parseDeviceId(link)?.integrationId ?? null;
 }
 

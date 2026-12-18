@@ -3,6 +3,8 @@ import type { ActivityEntry } from "@/lib/activity-types";
 /** Someone sitting in a room keeps an occupancy or motion sensor firing; one line every quarter of an hour is enough. */
 const PRESENCE = new Set(["noticed motion", "noticed someone"]);
 const PRESENCE_GAP_MS = 15 * 60_000;
+/** The same change written down twice this close together, by Hearth and by an integration or for two entities of one device, is one change. */
+const SAME_CHANGE_MS = 20_000;
 /** Changes this close together, alike and by the same hand, happened as one: a scene, a group, or Good night. */
 const TOGETHER_MS = 5000;
 
@@ -34,7 +36,7 @@ const names = (list: string[]) => list.length <= 2 ? list.join(" and ") : `${lis
  */
 export function settle(entries: ActivityEntry[], muted: ReadonlySet<string>, now = Date.now()) {
   const lastShown = new Map<string, number>();
-  const kept = outages([...entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)), now).filter(entry => {
+  const kept = outages(once([...entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))), now).filter(entry => {
     if (entry.deviceId && muted.has(entry.deviceId)) return false;
     if (!entry.deviceId || !PRESENCE.has(entry.what)) return true;
     const at = Date.parse(entry.at);
@@ -62,6 +64,31 @@ export function settle(entries: ActivityEntry[], muted: ReadonlySet<string>, now
     merged[merged.length - 1] = { ...group, name: names(order.map(item => item.name)), room: group.room === entry.room ? group.room : null, deviceIds: order.map(item => item.id), members: [{ name: entry.name, at: entry.at }, ...(group.members ?? [{ name: group.name, at: group.at }])], tone: group.tone === "info" ? entry.tone : group.tone };
   }
   return repeats(steps(merged)).reverse();
+}
+
+/** A logged line under the device's name and room now, rather than the ones it had when it happened. */
+export function withCurrentName<T extends { deviceId: string | null; name: string; room: string | null }>(line: T, devices: ReadonlyMap<string, { name: string; room: string | null }>): T {
+  const device = line.deviceId ? devices.get(line.deviceId) : undefined;
+  return { ...line, name: device?.name ?? (line.name || "A device"), room: line.room ?? device?.room ?? null };
+}
+
+/**
+ * Lines, oldest first, with each change told once: a line repeating the one just before it for the same device, or for
+ * another device of the same name in the same room, such as a fan and the switch it wraps, is folded into that one,
+ * which keeps whichever says who did it.
+ */
+function once(lines: ActivityEntry[]) {
+  const out: ActivityEntry[] = [];
+  for (const line of lines) {
+    const index = line.deviceId ? out.findLastIndex(other => other.deviceId === line.deviceId || (other.deviceId !== null && other.name === line.name && other.room === line.room)) : -1;
+    const twin = index < 0 ? undefined : out[index];
+    if (twin && twin.what === line.what && Date.parse(line.at) - Date.parse(twin.at) < SAME_CHANGE_MS) {
+      out[index] = { ...twin, by: twin.by ?? line.by, via: twin.via ?? line.via };
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /**

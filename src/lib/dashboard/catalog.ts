@@ -47,6 +47,14 @@ export const KIND_INFO: Record<TileKind, KindInfo> = {
   packages: { label: "Packages", description: "Deliveries on the way, and a nudge to collect them", icon: "package", color: "amber" },
 };
 
+const NOUNS: Partial<Record<TileKind, string>> = { media_player: "speaker", sensor: "sensor" };
+
+/** What a template's slot tile asks for: "Choose a lock". */
+export function choosePrompt(kind: TileKind) {
+  const noun = NOUNS[kind] ?? KIND_INFO[kind].label.toLowerCase();
+  return `Choose ${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun}`;
+}
+
 export const ADDABLE_KINDS: TileKind[] = [
   "light", "switch", "fan", "thermostat", "lock", "cover", "camera", "media_player", "alarm", "vacuum", "todo", "person", "event", "binary_sensor", "leak", "sensor", "scene",
   "weather", "calendar", "reminders", "clock", "bins", "medications", "countdown", "notes", "wifi", "timers", "plants", "packages", "energy", "people", "appliances", "announce", "departures", "activity", "health",

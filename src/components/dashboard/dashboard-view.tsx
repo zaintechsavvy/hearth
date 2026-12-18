@@ -21,13 +21,13 @@ import { LIGHT, LIGHT_POLL_MS } from "@/lib/light-mode";
 import { INTEGRATION_LABELS } from "@/lib/integrations/types";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
 import {
-  cameraTileId, createTile, defaultSize, HOME_PAGE_ID, homeKitCameraId, isStyled, isWidget, musicLayout, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
+  cameraTileId, createTile, defaultSize, HOME_PAGE_ID, homeKitCameraId, isSlot, isStyled, isWidget, musicLayout, newTileId, removeTile, resolveLayout, SIZE_OPTIONS, spanOf, updateTile,
   type ScreenKind, type TileConfig, type TileKind, type TileSource,
 } from "@/lib/dashboard/layout";
 import { hiddenNow, statesOf } from "@/lib/dashboard/conditions";
 import { cameraLayoutTiles } from "@/lib/dashboard/camera-pages";
 import { phoneSpan, phoneTiles } from "@/lib/dashboard/phone";
-import { idealTiles, TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
+import { templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
 import { arrange } from "@/lib/dashboard/placement";
 import { hasLevel, tileSources } from "@/lib/dashboard/sources";
 import { defaultStyle } from "@/lib/dashboard/style";
@@ -46,7 +46,7 @@ import { HistorySheet } from "./history-sheet";
 import { demoCameraStill, useDemoHome, useHomeActions } from "./home-source";
 import { SceneEditor } from "./scene-editor";
 import { Thermostat, formatTemperature } from "./thermostat";
-import { TemplateGrid, TemplatePicker, UndoBar, type TemplateChoice } from "./template-picker";
+import { TemplateGrid, TemplatePicker, UndoBar, useTemplateChoices } from "./template-picker";
 import { TileDialog, type TileDialogMode } from "./tile-dialog";
 import { TileEditor, type EditableTile } from "./tile-editor";
 import { DeviceTile } from "./tiles/device-tile";
@@ -347,7 +347,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     await addDemoHome();
     const fresh = await refresh();
     if (!template || !fresh) return;
-    await saveLayout(templateTiles(template, fresh), HOME_PAGE_ID);
+    await saveLayout(templateTiles(template), HOME_PAGE_ID);
     await refresh();
   };
 
@@ -365,6 +365,17 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     if (isHousehold(kind) && (kind === "countdown" || kind === "wifi" || (["bins", "medications", "plants", "packages", "appliances"].includes(kind) && itemsOf(home.widgets, ITEM_KIND_FOR[kind]).length === 0))) {
       setManaging({ kind, tile });
     }
+  };
+
+  /** A template's slot opens its editor with the device picker on top, listing only devices of the slot's kind. */
+  const chooseForSlot = (tile: TileConfig) => {
+    setCustomizing(tile.id);
+    setDialog({ mode: "link", tile });
+  };
+  const customize = (id: string) => {
+    const tile = tiles.find(item => item.id === id);
+    if (tile && isSlot(tile.link)) chooseForSlot(tile);
+    else setCustomizing(id);
   };
 
   const linkTile = (tileId: string, link: string) => {
@@ -549,7 +560,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     const linked = resolve(tile);
     if (!linked) {
       const homeKitId = homeKitCameraId(tile.link);
-      return <PlaceholderTile tile={tile} missing={tile.link !== null} interactive={interactive} onLink={() => setDialog({ mode: "link", tile })}
+      return <PlaceholderTile tile={tile} missing={tile.link !== null} interactive={interactive} onLink={() => (isSlot(tile.link) ? chooseForSlot(tile) : setDialog({ mode: "link", tile }))}
         snapshotAt={homeKitId ? home.homekitSnapshots[homeKitId] : undefined} onDismiss={() => dismiss(tile.id)} />;
     }
     if (linked.type === "scene") return <SceneTile scene={linked.scene} config={tile} interactive={interactive} onRun={() => runScene(linked.scene)} />;
@@ -600,23 +611,6 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
   const controlledLight = controlled?.kind === "light" ? controlled : null;
   const dialogs = (
     <>
-      <TileDialog
-        state={dialog}
-        onOpenChange={open => !open && setDialog(null)}
-        candidates={candidates}
-        onAdd={addTile}
-        onLink={linkTile}
-        onPlace={(tileId, place, units) => change(tiles.map(tile => tile.id === tileId ? { ...tile, options: { ...tile.options, place, units } } : tile))}
-        onAddLayout={layout => {
-          const placed = new Set(tiles.map(tile => tile.link));
-          const cameras = sources.filter(source => source.kind === "camera");
-          const fresh = cameras.filter(source => !placed.has(source.id));
-          const sizes = new Map(tiles.map(tile => [tile.id, spanOf(tile.size)]));
-          const cells = arrange(tiles.map(tile => tile.id), id => sizes.get(id)!, 8, id => tiles.find(tile => tile.id === id)?.at?.[8]);
-          const below = Math.max(0, ...[...cells].map(([id, cell]) => cell.row + sizes.get(id)!.rows));
-          change([...tiles, ...cameraLayoutTiles(layout, fresh.length ? fresh : cameras, below)]);
-        }}
-      />
       <CameraSheet name={viewing ? cameraChoices.find(choice => choice.value === viewing)?.name ?? "Camera" : null} onClose={() => setViewing(null)} controls={viewing ? controlsFor(viewing) : []}>
         {viewing && (cameras.get(viewing)
           ? <CameraTile camera={cameras.get(viewing)!} fill />
@@ -638,7 +632,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
           if (created && id) change([...tiles, createTile("scene", sceneTileId(id))]);
           void refresh();
         }} />
-      <TemplatePicker open={templating} onOpenChange={setTemplating} home={home} replacing={tiles.length} onApply={applyTemplate} />
+      <TemplatePicker open={templating} onOpenChange={setTemplating} replacing={tiles.length} onApply={applyTemplate} />
       <TileEditor
         tile={editable}
         renderPreview={config => renderTile(config, true)}
@@ -671,6 +665,23 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
             <ConfirmMorph label="Delete scene" prompt={`Delete ${customizingScene.name}?`} pendingLabel="Deleting" doneLabel="Deleted" onConfirm={async () => { await deleteScene(customizingScene.id); setCustomizing(null); await refresh(); }} />
           </>
         )}
+      />
+      <TileDialog
+        state={dialog}
+        onOpenChange={open => !open && setDialog(null)}
+        candidates={candidates}
+        onAdd={addTile}
+        onLink={linkTile}
+        onPlace={(tileId, place, units) => change(tiles.map(tile => tile.id === tileId ? { ...tile, options: { ...tile.options, place, units } } : tile))}
+        onAddLayout={layout => {
+          const placed = new Set(tiles.map(tile => tile.link));
+          const cameras = sources.filter(source => source.kind === "camera");
+          const fresh = cameras.filter(source => !placed.has(source.id));
+          const sizes = new Map(tiles.map(tile => [tile.id, spanOf(tile.size)]));
+          const cells = arrange(tiles.map(tile => tile.id), id => sizes.get(id)!, 8, id => tiles.find(tile => tile.id === id)?.at?.[8]);
+          const below = Math.max(0, ...[...cells].map(([id, cell]) => cell.row + sizes.get(id)!.rows));
+          change([...tiles, ...cameraLayoutTiles(layout, fresh.length ? fresh : cameras, below)]);
+        }}
       />
     </>
   );
@@ -753,7 +764,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
             description={`Add a tile for one of its devices, or give a device this room under Settings, Rooms.`} />
         </Glass>
       ) : tiles.length > 0 ? (
-        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} spanFor={phone ? phoneSpan : undefined} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={setCustomizing}
+        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} spanFor={phone ? phoneSpan : undefined} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={customize}
           hidden={hidden} selected={selected} onToggle={id => setSelected(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} />
       ) : (
         <Glass className={styles.placeholder}>
@@ -853,7 +864,7 @@ const FIRST_STEPS = [
 function Welcome({ name, onDemo, onWidgets }: { name: string; onDemo: (template?: DashboardTemplate) => Promise<void>; onWidgets: () => void }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const templates = useMemo<TemplateChoice[]>(() => TEMPLATES.map(template => ({ template, tiles: idealTiles(template), usable: true })), []);
+  const templates = useTemplateChoices();
   const openDemo = async (template?: DashboardTemplate) => {
     setCreating(true);
     await onDemo(template);

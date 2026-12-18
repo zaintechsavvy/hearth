@@ -40,8 +40,6 @@ export function describeDevice(device: ToggleDevice, shownLevel = levelOf(device
   return hasLevel(device) ? `${shownLevel}%` : "On";
 }
 
-/** Only the fan icon turns, so a running fan shown as a lamp or a vent does not spin. */
-const SPINNING_ICONS = new Set<string>(["fan"]);
 
 /** Lights, switches, and fans: tap to switch, with a vertical level in the tall and large templates. */
 export function ToggleTile({ device, config, onCommand, interactive = true, onOpenControls, onHold }: ToggleTileProps) {
@@ -51,7 +49,7 @@ export function ToggleTile({ device, config, onCommand, interactive = true, onOp
   const color = config.color ?? style.color;
   // Home Assistant is asked to reach an unavailable device before each command, so a dozing one can still be switched.
   const disabled = !interactive;
-  const spin = device.kind === "fan" && device.on && SPINNING_ICONS.has(config.icon ?? style.icon) ? { "--spin-duration": `${Math.max(0.5, 3 - device.speed / 100 * 2.4)}s` } as CSSProperties : undefined;
+
   const controls = device.kind === "light" && hasControls(device) && interactive && device.available ? onOpenControls : undefined;
   const press = useLongPress(onHold === undefined ? controls : onHold ?? undefined);
   const swatchTint = device.kind === "light" ? lightTint(device) : null;
@@ -63,9 +61,11 @@ export function ToggleTile({ device, config, onCommand, interactive = true, onOp
   const toggle = () => run({ type: "power", on: !device.on });
   const commitLevel = (value: number) => run(device.kind === "fan" ? { type: "fanSpeed", value } : value === 0 ? { type: "power", on: false } : { type: "brightness", value });
 
+  // The icon says what the tile is, whatever the integration files it as: a fan icon turns while on, a bulb or lamp lights up.
   const shown = config.icon ?? style.icon;
-  const bulb = device.kind === "light" && shown === "lightbulb";
-  const lamp = device.kind === "light" && (shown === "lamp" || shown === "lamp-desk");
+  const spin = shown === "fan" && device.on ? { "--spin-duration": device.kind === "fan" ? `${Math.max(0.5, 3 - device.speed / 100 * 2.4)}s` : undefined } as CSSProperties : undefined;
+  const bulb = shown === "lightbulb";
+  const lamp = shown === "lamp" || shown === "lamp-desk";
   const icon = (size: number) => (
     <span className={styles.icon} data-spin={spin ? "" : undefined} style={spin} aria-hidden="true">
       {bulb ? <HangingBulb on={device.on && device.available} size={Math.round(size * 1.3)} tint={tint} />

@@ -5,8 +5,8 @@ import { Button } from "@/components/arc/button/button";
 import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { glassSheetClass } from "@/components/glass/glass";
-import { GALLERY_SECTIONS, KIND_INFO } from "@/lib/dashboard/catalog";
-import { isWidget, type TileConfig, type TileKind, type WeatherPlace } from "@/lib/dashboard/layout";
+import { choosePrompt, GALLERY_SECTIONS, KIND_INFO } from "@/lib/dashboard/catalog";
+import { isSlot, isWidget, type TileConfig, type TileKind, type WeatherPlace } from "@/lib/dashboard/layout";
 import type { CameraLayout } from "@/lib/dashboard/camera-pages";
 import { CameraLayouts } from "./camera-layouts";
 import { EntityChooser, type Candidate } from "./entity-chooser";
@@ -51,7 +51,7 @@ export function TileDialog({ state, onOpenChange, candidates, onAdd, onLink, onP
 function heading(state: TileDialogMode | null, kind: TileKind | null): [string, string] {
   if (!state) return ["", ""];
   if (state.mode === "place" || (state.mode === "add" && kind === "weather")) return ["Choose a place", "The weather tile forecasts for this city."];
-  if (state.mode === "link") return [`Link ${state.tile.label ?? KIND_INFO[state.tile.kind].label}`, "Choose what this tile shows."];
+  if (state.mode === "link") return [isSlot(state.tile.link) ? choosePrompt(state.tile.kind) : `Link ${state.tile.label ?? KIND_INFO[state.tile.kind].label}`, "Choose what this tile shows."];
   if (kind) return [`Choose the ${KIND_INFO[kind].label.toLowerCase()}`, "Pick what this tile shows, or add it now and link it later."];
   return ["Add a tile", "Pick what the tile is. You can link it to a device now or later."];
 }

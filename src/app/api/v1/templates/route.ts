@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
-import { fitsHome, TEMPLATES, templateTiles } from "@/lib/dashboard/templates";
-import { loadHome } from "@/lib/home";
+import { TEMPLATES, templateTiles } from "@/lib/dashboard/templates";
 import { getHome } from "@/lib/session";
 
-/** Each starting layout filled with this home's devices, as the web template picker builds them. */
+/** Each starting layout as the web template picker builds it: widgets, and a `slot:<kind>` tile for each device to pick. */
 export async function GET() {
   const home = await getHome();
   if (!home) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  const snapshot = await loadHome(home.homeId);
-  return NextResponse.json(TEMPLATES.map(template => {
-    const tiles = templateTiles(template, snapshot);
-    return { id: template.id, name: template.name, description: template.description, tiles, usable: fitsHome(tiles) };
-  }));
+  return NextResponse.json(TEMPLATES.map(template => ({ id: template.id, name: template.name, description: template.description, tiles: templateTiles(template), usable: true })));
 }

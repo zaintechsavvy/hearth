@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEntry } from "./activity-types";
-import { settle } from "./activity-settle";
+import { settle, withCurrentName } from "./activity-settle";
 
 const entry = (deviceId: string, what: string, minute: number): ActivityEntry => ({
   id: `${deviceId}:${minute}`, at: new Date(Date.UTC(2026, 9, 19, 12, minute)).toISOString(), deviceId, name: deviceId, room: null, what, category: "sensors", tone: "info", by: null,
@@ -98,5 +98,46 @@ describe("settle, steps", () => {
 
   it("says only where it ended when the steps were uneven", () => {
     expect(settle([set(24, 20), set(26, 10), set(25.5, 0)], new Set())[0].what).toBe("was set to 24°C");
+  });
+});
+
+describe("settle, one change once", () => {
+  const line = (deviceId: string, second: number, extra: Partial<ActivityEntry> = {}): ActivityEntry => ({
+    id: `${deviceId}:${second}`, at: new Date(Date.UTC(2026, 9, 19, 12, 0, second)).toISOString(), deviceId, name: "Master bedroom fan", room: "Master bedroom", what: "turned on", category: "lights", tone: "info", by: null, ...extra,
+  });
+
+  it("tells a change Hearth saw and the integration logged as one line, with where it was made", () => {
+    const lines = settle([line("ha:fan.master", 2, { via: "at the device" }), line("ha:fan.master", 0)], new Set());
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ name: "Master bedroom fan", what: "turned on", via: "at the device" });
+  });
+
+  it("tells two entities of one device changing together as one line, not the name twice", () => {
+    const lines = settle([line("ha:switch.master", 1), line("ha:fan.master", 0, { by: "Dana" })], new Set());
+    expect(lines.map(item => `${item.name} ${item.what}`)).toEqual(["Master bedroom fan turned on"]);
+    expect(lines[0].by).toBe("Dana");
+  });
+
+  it("keeps a device switched off and back on", () => {
+    const [folded] = settle([line("ha:fan.master", 4), line("ha:fan.master", 2, { what: "turned off" }), line("ha:fan.master", 0)], new Set());
+    expect(folded.group).toHaveLength(3);
+  });
+
+  it("keeps a device of the same name in another room", () => {
+    const lines = settle([line("ha:fan.guest", 1, { room: "Guest room", by: "Dana" }), line("ha:fan.master", 0)], new Set());
+    expect(lines.map(item => item.deviceId)).toEqual(["ha:fan.guest", "ha:fan.master"]);
+  });
+});
+
+describe("withCurrentName", () => {
+  const devices = new Map([["ha:fan.master", { name: "Ceiling fan", room: "Bedroom" }]]);
+
+  it("names a line by what the device is called now", () => {
+    expect(withCurrentName({ deviceId: "ha:fan.master", name: "Master bedroom fan", room: null }, devices)).toEqual({ deviceId: "ha:fan.master", name: "Ceiling fan", room: "Bedroom" });
+  });
+
+  it("keeps the name it was logged with for a device that is gone, or says a device", () => {
+    expect(withCurrentName({ deviceId: "ha:gone", name: "Old lamp", room: "Den" }, devices).name).toBe("Old lamp");
+    expect(withCurrentName({ deviceId: "ha:gone", name: "", room: null }, devices).name).toBe("A device");
   });
 });

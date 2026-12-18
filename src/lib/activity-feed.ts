@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, gte, lt, type SQL } from "drizzle-orm";
 import { deviceWords, logbookChange } from "@/lib/activity-diff";
-import { settle } from "@/lib/activity-settle";
+import { settle, withCurrentName } from "@/lib/activity-settle";
 import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
 import { db } from "@/lib/db";
 import { activity, deviceOverride, integration } from "@/lib/db/schema";
@@ -67,11 +67,8 @@ export async function activityPage(homeId: string, filter: Filter): Promise<Acti
   const sources = rows.map(row => ({ row, provider: createProvider(row) })).filter(source => source.provider.logbook);
   if (sources.length === 0) {
     const page = await db.select().from(activity).where(and(...filters, ...(filter.before ? [lt(activity.at, filter.before)] : []))).orderBy(desc(activity.at)).limit(PAGE);
-    const known = page.some(row => !row.name) ? new Map((await loadHome(homeId)).devices.map(device => [device.id, device])) : new Map<string, Device>();
-    const entries = page.map(row => {
-      const device = row.deviceId ? known.get(row.deviceId) : undefined;
-      return { ...row, at: row.at.toISOString(), name: row.name || device?.name || "A device", room: row.room ?? device?.room ?? null };
-    });
+    const known = page.some(row => row.deviceId) ? new Map((await loadHome(homeId)).devices.map(device => [device.id, device])) : new Map<string, Device>();
+    const entries = page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, known));
     return { entries: await withPictures(homeId, settle(collapse(entries), await mutedDevices(homeId))), more: page.length === PAGE };
   }
 
@@ -118,10 +115,7 @@ async function windowPage(home: string, filters: SQL[], sources: { row: typeof i
   const theirsAll = logged.flat();
   const sameChange = (own: ActivityEntry, entry: ActivityEntry) => own.deviceId !== null && own.deviceId === entry.deviceId && Math.abs(Date.parse(own.at) - Date.parse(entry.at)) < SAME_CHANGE_MS;
   // A change Hearth noticed but did not make takes who and where from the integration's own record of it.
-  const mine: ActivityEntry[] = collapse(page.map(row => {
-    const device = row.deviceId ? devices.get(row.deviceId) : undefined;
-    return { ...row, at: row.at.toISOString(), name: row.name || device?.name || "A device", room: row.room ?? device?.room ?? null };
-  })).map(entry => {
+  const mine: ActivityEntry[] = collapse(page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, devices))).map(entry => {
     const back = entry.what === "came back online";
     const match = entry.by ? undefined : theirsAll.find(other => sameChange(entry, other) && !(back && other.what === "went offline"));
     if (!match) return entry;

@@ -7,15 +7,13 @@ import { glassClass, glassSheetClass } from "@/components/glass/glass";
 import { KIND_INFO } from "@/lib/dashboard/catalog";
 import { spanOf, type TileConfig } from "@/lib/dashboard/layout";
 import { arrange } from "@/lib/dashboard/placement";
-import { fitsHome, TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
-import type { HomeSnapshot } from "@/lib/home";
+import { TEMPLATES, templateTiles, type DashboardTemplate } from "@/lib/dashboard/templates";
 import { TILE_ICON_COMPONENTS } from "./tiles/tile-icons";
 import styles from "./template-picker.module.css";
 
 export interface TemplateChoice {
   template: DashboardTemplate;
   tiles: TileConfig[];
-  usable: boolean;
 }
 
 /** A template's tiles drawn small on the eight-column grid, each with its kind's icon. */
@@ -37,22 +35,18 @@ export function TemplatePreview({ tiles }: { tiles: TileConfig[] }) {
   );
 }
 
-export function useTemplateChoices(home: Pick<HomeSnapshot, "devices" | "cameras" | "scenes">) {
-  const { devices, cameras, scenes } = home;
-  return useMemo<TemplateChoice[]>(() => TEMPLATES.map(template => {
-    const tiles = templateTiles(template, { devices, cameras, scenes });
-    return { template, tiles, usable: fitsHome(tiles) };
-  }), [devices, cameras, scenes]);
+export function useTemplateChoices() {
+  return useMemo<TemplateChoice[]>(() => TEMPLATES.map(template => ({ template, tiles: templateTiles(template) })), []);
 }
 
 export function TemplateGrid({ choices, onChoose, disabled = false, className }: { choices: TemplateChoice[]; onChoose: (choice: TemplateChoice) => void; disabled?: boolean; className?: string }) {
   return (
     <div className={[styles.templates, className].filter(Boolean).join(" ")}>
       {choices.map(choice => (
-        <button key={choice.template.id} type="button" className={styles.template} disabled={disabled || !choice.usable} onClick={() => onChoose(choice)}>
+        <button key={choice.template.id} type="button" className={styles.template} disabled={disabled} onClick={() => onChoose(choice)}>
           <TemplatePreview tiles={choice.tiles} />
           <span className={styles.name}>{choice.template.name}</span>
-          <span className={styles.note}>{choice.usable ? choice.template.description : "Nothing connected fits it yet"}</span>
+          <span className={styles.note}>{choice.template.description}</span>
         </button>
       ))}
     </div>
@@ -62,15 +56,14 @@ export function TemplateGrid({ choices, onChoose, disabled = false, className }:
 interface TemplatePickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  home: Pick<HomeSnapshot, "devices" | "cameras" | "scenes">;
   /** How many tiles the page has now; any at all and applying asks first. */
   replacing: number;
   onApply: (template: DashboardTemplate, tiles: TileConfig[]) => void;
 }
 
-/** Pick a template, see it filled with this home's devices, and confirm before it replaces the tiles already there. */
-export function TemplatePicker({ open, onOpenChange, home, replacing, onApply }: TemplatePickerProps) {
-  const choices = useTemplateChoices(home);
+/** Pick a template and confirm before it replaces the tiles already there. */
+export function TemplatePicker({ open, onOpenChange, replacing, onApply }: TemplatePickerProps) {
+  const choices = useTemplateChoices();
   const [pending, setPending] = useState<TemplateChoice | null>(null);
   const close = (next: boolean) => {
     if (!next) setPending(null);
@@ -85,8 +78,8 @@ export function TemplatePicker({ open, onOpenChange, home, replacing, onApply }:
       <DialogContent className={`${glassSheetClass} ${styles.dialog}`}
         title={pending ? `Replace this page with ${pending.template.name}?` : "Start from a template"}
         description={pending
-          ? `Its ${replacing} ${replacing === 1 ? "tile is" : "tiles are"} swapped for ${pending.tiles.length}, linked to your own devices. You can undo it right after.`
-          : "Each one is filled with your own devices. Anything it has no device for is left out."}>
+          ? `Its ${replacing} ${replacing === 1 ? "tile is" : "tiles are"} swapped for ${pending.tiles.length}, each waiting for you to pick a device. You can undo it right after.`
+          : "Start from a template, then pick a device for each tile."}>
         {pending ? (
           <div className={styles.confirm}>
             <TemplatePreview tiles={pending.tiles} />

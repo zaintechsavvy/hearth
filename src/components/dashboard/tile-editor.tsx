@@ -251,6 +251,7 @@ export function TileEditor({ tile, onOpenChange, onChange, onRemove, onRelink, r
             )}
             {tile.kind === "timers" && <PresetsSection presets={tile.config.options?.presets ?? []} onChange={presets => onChange({ options: { ...tile.config.options, presets: presets.length ? presets : undefined } })} />}
             {tile.tuning && <TuningSection tile={tile} tuning={tile.tuning} onChange={onChange} />}
+            {tile.identity?.kind && <AdvancedSection key={tile.identity.id} tile={tile} identity={{ ...tile.identity, kind: tile.identity.kind }} onChange={onChange} onIdentity={onIdentity} />}
             <WhenSection key={tile.config.id} when={tile.config.when} devices={whenDevices} onChange={when => onChange({ when })} />
             <div className={styles.actions}>
               <div className={styles.extra}>
@@ -479,25 +480,43 @@ function IdentityFields({ identity, rooms, onIdentity }: { identity: TileIdentit
           <Switch label="Show Talk (microphone)" checked={identity.doorbellButtons.talk} onCheckedChange={on => onIdentity({ hideTalk: !on })} />
         </>
       )}
-      {identity.kind && (
-        <div className={styles.nameField}>
-          <span className={styles.fieldLabel} aria-hidden="true">Shows as</span>
-          <SegmentedControl label="Shows as" className={styles.kindChoice} value={identity.kind} options={KIND_CHOICES}
-            onValueChange={value => onIdentity({ kind: value === (identity.sourceKind ?? identity.kind) ? null : value as SwitchableKind })} />
-          <p className={styles.note}>
-            {identity.sourceKind
-              ? <>{identity.source} calls it a {KIND_WORDS[identity.sourceKind]}. <button type="button" className={styles.restore} onClick={() => onIdentity({ kind: null })}>Use that</button></>
-              : `For a light switch ${identity.source} files as a fan, or the reverse.`}
-          </p>
-        </div>
-      )}
     </div>
   );
 }
 
 const NO_DOOR_CAMERA = "none";
-const KIND_CHOICES: { value: SwitchableKind; label: string }[] = [{ value: "light", label: "Light" }, { value: "switch", label: "Switch" }, { value: "fan", label: "Fan" }];
+
+type ShownAs = SwitchableKind | "outlet";
+const SHOWN_AS: { value: ShownAs; label: string }[] = [{ value: "light", label: "Light" }, { value: "switch", label: "Switch" }, { value: "fan", label: "Fan" }, { value: "outlet", label: "Outlet" }];
 const KIND_WORDS: Record<SwitchableKind, string> = { light: "light", switch: "switch", fan: "fan" };
+/** The icon each choice brings; light and fan take their kind's own default. An outlet is a switch with the plug icon. */
+const SHOWN_AS_ICONS: Record<ShownAs, TileIcon | undefined> = { light: undefined, fan: undefined, switch: "power", outlet: "plug" };
+const AUTO_ICONS = new Set(Object.values(SHOWN_AS_ICONS));
+
+/** What an on/off device shows as in Hearth, for every tile of it; the choice also sets this tile's icon unless one was picked. */
+function AdvancedSection({ tile, identity, onChange, onIdentity }: { tile: EditableTile; identity: TileIdentity & { kind: SwitchableKind }; onChange: TileEditorProps["onChange"]; onIdentity: TileEditorProps["onIdentity"] }) {
+  const value: ShownAs = identity.kind === "switch" && tile.config.icon === "plug" ? "outlet" : identity.kind;
+  const sourceKind = identity.sourceKind;
+  const choose = (next: ShownAs) => {
+    const kind = next === "outlet" ? "switch" : next;
+    if (kind !== identity.kind) onIdentity({ kind: kind === (identity.sourceKind ?? identity.kind) ? null : kind });
+    if (AUTO_ICONS.has(tile.config.icon)) onChange({ icon: SHOWN_AS_ICONS[next] });
+  };
+  return (
+    <section aria-labelledby="tile-advanced" className={styles.section}>
+      <h3 id="tile-advanced" className={styles.heading}>Advanced</h3>
+      <div className={styles.nameField}>
+        <span className={styles.fieldLabel} aria-hidden="true">Show as</span>
+        <SegmentedControl label="Show as" className={styles.kindChoice} value={value} options={SHOWN_AS} onValueChange={next => choose(next as ShownAs)} />
+        <p className={styles.note}>
+          {sourceKind
+            ? <>{identity.source} calls it a {KIND_WORDS[sourceKind]}. <button type="button" className={styles.restore} onClick={() => choose(sourceKind)}>Use that</button></>
+            : `For a light switch ${identity.source} files as a fan, or the reverse.`}
+        </p>
+      </div>
+    </section>
+  );
+}
 
 function CalendarChoice({ config, onChange }: { config: TileConfig; onChange: TileEditorProps["onChange"] }) {
   const { data } = useSWR<Agenda>("/api/calendar", (url: string) => fetch(url).then(response => response.json()));

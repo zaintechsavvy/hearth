@@ -3,8 +3,8 @@
 import { Link2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { glassClass } from "@/components/glass/glass";
-import { KIND_INFO } from "@/lib/dashboard/catalog";
-import { homeKitCameraId, type TileConfig } from "@/lib/dashboard/layout";
+import { choosePrompt, KIND_INFO } from "@/lib/dashboard/catalog";
+import { homeKitCameraId, isSlot, type TileConfig } from "@/lib/dashboard/layout";
 import { useMinute } from "../widgets/use-minute";
 import { relativeTime } from "./state-tile";
 import { TILE_ICON_COMPONENTS } from "./tile-icons";
@@ -23,7 +23,7 @@ interface PlaceholderTileProps {
   onDismiss?: () => void;
 }
 
-/** A tile that is not showing anything yet: tap it to choose the device it stands for. An Apple Home camera only plays
+/** A tile that is not showing anything yet, such as a template's slot: tap it to choose the device it stands for. An Apple Home camera only plays
  * in the Hearth app on a device in that home, so here it shows the last picture the app sent, or a quiet stand-in. */
 export function PlaceholderTile({ tile, missing, onLink, interactive = true, snapshotAt, onDismiss }: PlaceholderTileProps) {
   const info = KIND_INFO[tile.kind];
@@ -47,6 +47,15 @@ export function PlaceholderTile({ tile, missing, onLink, interactive = true, sna
         </span>
         {dismiss}
       </div>
+    );
+  }
+  if (isSlot(tile.link)) {
+    const prompt = choosePrompt(tile.kind);
+    return (
+      <button type="button" className={`${glassClass("panel")} ${styles.tile}`} data-size={tile.size} data-slot="" onClick={onLink} disabled={!interactive} aria-label={prompt}>
+        <span className={styles.icon} aria-hidden="true"><Icon size={compact ? 24 : 22} strokeWidth={1.75} /></span>
+        <span className={styles.prompt}>{prompt}</span>
+      </button>
     );
   }
   return (
