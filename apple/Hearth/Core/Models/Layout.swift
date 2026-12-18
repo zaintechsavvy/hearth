@@ -102,8 +102,22 @@ struct Tile: Hashable, Sendable, Identifiable {
         SavedTile(id: id, kind: kind, link: link, size: size, icon: icon, color: color, label: label, options: options, phone: phone, when: when, at: at)
     }
 
+    /// The kind of device this tile keeps a spot for, while it is a template's placeholder.
+    var slot: String? { TileSlot.kind(link) }
+
     static func new(kind: String, link: String?, size: TileSize) -> Tile {
         Tile(id: "tile-\(UUID().uuidString.lowercased())", kind: kind, link: link, size: size, options: [:], at: [:])
+    }
+}
+
+/// A template's placeholder for a device it could not fill, saved as a tile linked to `slot:<kind>`.
+enum TileSlot {
+    private static let prefix = "slot:"
+
+    static func kind(_ link: String?) -> String? {
+        guard let link, link.hasPrefix(prefix) else { return nil }
+        let kind = String(link.dropFirst(prefix.count))
+        return kind.isEmpty ? nil : kind
     }
 }
 
@@ -213,7 +227,10 @@ enum DashboardLayout {
         return saved.compactMap { entry in
             guard seen.insert(entry.id).inserted else { return nil }
             var kind = entry.kind, link = entry.link
-            if kind == nil {
+            if kind == nil, let slot = TileSlot.kind(entry.link ?? entry.id) {
+                kind = slot
+                link = entry.link ?? entry.id
+            } else if kind == nil {
                 guard let device = byId[entry.id], entry.hidden != true else { return nil }
                 kind = device.kind
                 link = entry.id

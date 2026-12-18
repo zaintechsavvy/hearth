@@ -28,6 +28,9 @@ struct IntegrationStatus: Codable, Hashable, Sendable {
     var error: String?
     var deviceCount: Int?
     var kind: String?
+
+    /// The Home Assistant the Hearth add-on runs inside, which the server connects through the Supervisor under this name.
+    var hostsHearth: Bool { name == "This Home Assistant" }
 }
 
 struct HomeCamera: Codable, Hashable, Sendable {

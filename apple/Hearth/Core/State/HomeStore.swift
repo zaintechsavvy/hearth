@@ -467,6 +467,19 @@ final class HomeStore {
         changes += 1
     }
 
+    /// Shows an on/off device as a light, switch or fan in Hearth; nil shows it as its integration reports it.
+    func showAs(_ deviceId: String, _ kind: String?) async throws {
+        switch backend {
+        case .demo(let demo):
+            demo.showAs(deviceId, kind)
+            receive(demo.snapshot)
+        case .server(let client):
+            try await client.change("devices", "PATCH", ["id": .string(deviceId), "change": .object(["kind": kind.map(JSONValue.string) ?? .null])])
+            await refresh()
+        }
+        changes += 1
+    }
+
     // MARK: Assistant
 
     func assistantStatus() async throws -> AssistantStatus {

@@ -121,6 +121,7 @@ struct HomeView: View {
             .modifier(ScrollPositioned(scroll: scroll))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scroll.y = y }
             .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
+            .scrollEdgeEffectHidden(welcoming, for: .bottom)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
             .overlay {
@@ -178,6 +179,11 @@ struct HomeView: View {
                     case .tile(let id): TileSettingsSheet(tileId: id, editor: editor, snapshot: snapshot, phone: phone)
                     case .add: AddTileSheet(editor: editor, snapshot: snapshot)
                     case .templates: TemplateSheet(editor: editor, snapshot: snapshot)
+                    case .scene:
+                        SceneEditor(scene: nil) { id in
+                            withAnimation(Tiles.spring) { editor.add(.new(kind: "scene", link: "scene:\(id)", size: DashboardLayout.defaultSize("scene", adjustable: false))) }
+                        }
+                        .environment(store)
                     }
                 }
             }
@@ -362,7 +368,7 @@ struct HomeView: View {
                     .accessibilityLabel("Home options")
                 }
             }
-            .frame(width: max(0, gridWidth), height: 44)
+            .frame(width: max(0, gridWidth), height: 32)
             .padding(.bottom, Space.xs)
             .frame(maxWidth: .infinity)
             .animation(Motion.fade, value: editor == nil)
@@ -466,6 +472,14 @@ struct EditActions: View {
     var done: (() -> Void)?
 
     var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            actions.padding(.vertical, Space.xxs)
+        }
+        .scrollClipDisabled()
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private var actions: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 if editor.selected != nil {
@@ -474,10 +488,12 @@ struct EditActions: View {
                     if !editor.tiles.isEmpty { Button("Select", systemImage: "checklist") { withAnimation(Tiles.fade) { editor.selected = [] } }.buttonStyle(.glass) }
                     Button("Templates", systemImage: "rectangle.3.group") { editor.sheet = .templates }.buttonStyle(.glass)
                     Button("Add tile", systemImage: "plus") { editor.sheet = .add }.buttonStyle(.glass)
+                    Button("Add scene", systemImage: "movieclapper") { editor.sheet = .scene }.buttonStyle(.glass).accessibilityIdentifier("add-scene")
                 }
                 if let done { Button("Done", action: done).fontWeight(.semibold).buttonStyle(.glass) }
             }
             .font(.subheadline.weight(.medium))
+            .lineLimit(1)
         }
     }
 }

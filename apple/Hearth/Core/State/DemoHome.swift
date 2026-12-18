@@ -196,6 +196,21 @@ final class DemoHome {
 
     private(set) var quiet: Set<String> = []
 
+    func showAs(_ id: String, _ kind: String?) {
+        guard let index = snapshot.devices.firstIndex(where: { $0.id == id }) else { return }
+        let device = snapshot.devices[index], on = device.isOn
+        var base = device.base
+        let target = kind ?? base.sourceKind ?? device.kind
+        base.sourceKind = kind == nil ? nil : base.sourceKind ?? device.kind
+        switch target {
+        case "switch": snapshot.devices[index] = .switch(Entity(base: base, state: Switch(on: on)))
+        case "fan": snapshot.devices[index] = .fan(Entity(base: base, state: Fan(on: on, adjustable: false, speed: on ? 100 : 0)))
+        case "light":
+            snapshot.devices[index] = .light(Entity(base: base, state: Light(on: on, dimmable: false, brightness: on ? 100 : 0, supportsColor: false, color: nil, colorMode: nil, temperatureRange: nil, temperature: nil)))
+        default: break
+        }
+    }
+
     func setQuiet(_ ids: [String], _ on: Bool) { if on { quiet.formUnion(ids) } else { quiet.subtract(ids) } }
 
     /// Moves every device in a room, or out of it when `to` is nil, as the server does with its overrides.

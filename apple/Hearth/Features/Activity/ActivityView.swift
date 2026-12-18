@@ -34,9 +34,9 @@ struct ActivityView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Space.l) {
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .center) {
                         PageHeader(title: "Activity", subtitle: "")
-                        if !muted.isEmpty { mutedMenu.onBackground() }
+                        if !muted.isEmpty { mutedMenu.onBackground().padding(.top, 4) }
                     }
                     filters.onBackground()
                     if let error, entries.isEmpty {
@@ -137,12 +137,15 @@ struct ActivityView: View {
 
     private var mutedMenu: some View {
         Button { showsMuted = true } label: {
-            Label("Muted: \(muted[0].name)\(muted.count > 1 ? " +\(muted.count - 1)" : "")", systemImage: "bell.slash")
-                .font(.footnote.weight(.medium))
-                .contentTransition(.interpolate)
+            Image(systemName: "bell.slash")
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 32, height: 32)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
         }
-        .buttonStyle(.glass)
-        .padding(.top, 8)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Muted")
+        .accessibilityValue(muted.map(\.name).joined(separator: ", "))
         .popover(isPresented: $showsMuted) {
             MutedList(devices: muted) { quiet([$0.id], name: $0.name, false) }
         }

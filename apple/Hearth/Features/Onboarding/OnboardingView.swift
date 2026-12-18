@@ -23,7 +23,7 @@ struct OnboardingView: View {
                         go(.account)
                     }
                 case .account:
-                    SignInView(server: server ?? APIClient.normalize(app.server) ?? URL(string: AppModel.defaultServer)!) { go(.server) }
+                    if let url = server ?? APIClient.normalize(app.server) { SignInView(server: url) { go(.server) } }
                 }
             }
             .transition(.onboarding(forward: forward))
@@ -35,8 +35,8 @@ struct OnboardingView: View {
 
     private static var launchStep: Step {
         switch UserDefaults.standard.string(forKey: "welcome") {
-        case "signin"?: .account
-        case "server"?: .server
+        case "signin"? where UserDefaults.standard.string(forKey: "server") != nil: .account
+        case "server"?, "signin"?: .server
         default: .welcome
         }
     }

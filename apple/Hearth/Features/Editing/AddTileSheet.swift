@@ -97,6 +97,7 @@ struct DeviceChooser: View {
     var current: String?
     var adding = true
     let choose: (String?) -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var identifier = DeviceIdentifier()
 
@@ -107,7 +108,10 @@ struct DeviceChooser: View {
                     ContentUnavailableView("Nothing to link yet", systemImage: "link", description: Text("Connect Home Assistant or a Matter server in Settings, then come back\(adding ? ", or add the tile now and link it later" : "")."))
                 } else {
                     IdentifyControls(identifier: identifier)
-                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, identifier: identifier) { _, link in choose(link) }
+                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, identifier: identifier) { _, link in
+                        choose(link)
+                        if !adding { dismiss() }
+                    }
                 }
                 if adding {
                     Button("Add without linking") { choose(nil) }

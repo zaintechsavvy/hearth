@@ -16,7 +16,6 @@ final class AppModel {
     /// How this launch's account arrived, which decides whether its first run asks for a name.
     enum Arrival { case signedIn, created }
 
-    static let defaultServer = "https://hearth-kappa-six.vercel.app"
     private static let serverKey = "server", accountKey = "account", demoKey = "demo", backgroundKey = "background", unsavedKey = "backgroundUnsaved", setUpKey = "setUp"
     private static var photoURL: URL { URL.cachesDirectory.appending(path: "background-photo") }
 
@@ -32,7 +31,7 @@ final class AppModel {
     private var invite: String?
     private var picks = 0
     private var setUps = Set(UserDefaults.standard.stringArray(forKey: AppModel.setUpKey) ?? [])
-    var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer }
+    var server: String { UserDefaults.standard.string(forKey: Self.serverKey) ?? "" }
     private(set) var away = ServerRoute.away?.absoluteString ?? ""
     private(set) var awayFound = ServerRoute.awayFound
     /// Whether the server offered an away address when its settings last loaded, unknown until they do.
