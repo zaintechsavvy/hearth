@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDismiss, createTile, homeKitCameraId, moveTile, orphanIntegrationIds, orphanTiles, removeTile, resolveLayout, suggestedTiles, tileNames, withoutOrphanTiles, type SavedTile, type TileSource } from "./layout";
+import { canDismiss, createTile, homeKitCameraId, moveTile, orphanIntegrationIds, orphanTiles, removeTile, resolveLayout, suggestedTiles, withoutOrphanTiles, type SavedTile, type TileSource } from "./layout";
 
 const sources: TileSource[] = [
   { id: "a:light", kind: "light", adjustable: true },
