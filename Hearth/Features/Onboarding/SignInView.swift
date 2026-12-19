@@ -28,7 +28,7 @@ struct SignInView: View {
                 enabled: canSubmit,
                 action: submit
             ),
-            secondary: OnboardingAction(title: creating ? "Sign in instead" : "Create an account", id: "signInSwitch", enabled: !busy) {
+            secondary: OnboardingAction(title: creating ? "Sign in" : "Create an account", id: "signInSwitch", enabled: !busy, prompt: creating ? "Have an account?" : "New to Hearth?") {
                 withAnimation(Motion.fade) { creating.toggle() }
                 error = nil
             }

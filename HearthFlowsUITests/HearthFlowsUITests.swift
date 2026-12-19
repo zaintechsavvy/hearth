@@ -42,7 +42,7 @@ final class HearthFlowsUITests: XCTestCase {
         let app = launch("-demo", "NO", "-welcome", "signin")
         XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.secureTextFields["Password"].exists)
-        app.buttons["Create an account"].tap()
+        app.buttons["signInSwitch"].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.textFields["Name"].exists)
         attach(app, "Create an account")

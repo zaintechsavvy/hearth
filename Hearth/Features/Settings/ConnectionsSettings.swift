@@ -21,7 +21,7 @@ struct ConnectionsSettings: View {
                         }
                     } label: {
                         Label {
-                            TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : Connection.label(integration.kind)))
+                            TwoLine(title: integration.name, detail: integration.address ?? (integration.kind == "demo" ? "Simulated devices" : status?.hostsHearth == true ? "Hearth runs inside it" : Connection.label(integration.kind)))
                         } icon: {
                             Image(systemName: Connection.symbol(integration.kind))
                         }
