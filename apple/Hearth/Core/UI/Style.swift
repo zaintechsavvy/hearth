@@ -162,8 +162,59 @@ enum TileIcons {
     /// Whether a tile wearing this icon spins while on, which follows the icon shown rather than the device's kind.
     static func spins(_ icon: String) -> Bool { icon == "fan" }
 
-    /// Every icon a tile can be given, in the order the pickers offer them.
+    /// Every icon a tile can be given.
     static let names = symbols.keys.sorted()
+
+    /// The icons by what they are for, as the pickers offer them. `sprout` draws the same leaf as `leaf`, so only a tile
+    /// already wearing it shows it, as its current icon.
+    static let groups: [(title: String, icons: [String])] = [
+        ("Lights", ["lightbulb", "lamp", "lamp-desk", "lamp-floor", "lamp-ceiling", "sparkles", "star"]),
+        ("Fans & Climate", ["fan", "air-vent", "wind", "heater", "thermometer", "flame", "snowflake", "droplets"]),
+        ("Doors & Security", ["door", "door-closed", "garage", "lock", "lock-open", "blinds", "shield", "siren", "camera", "bell", "bell-ring", "activity"]),
+        ("Media", ["tv", "monitor", "speaker", "music", "play", "clapperboard", "gamepad", "megaphone"]),
+        ("Appliances", ["plug", "power", "zap", "battery", "gauge", "coffee", "cooking-pot", "refrigerator", "microwave", "washing-machine", "router", "wifi", "circle-dot"]),
+        ("Rooms", ["house", "bed", "sofa", "armchair", "bath", "shower"]),
+        ("Moments", ["sun", "moon", "clock", "timer", "hourglass", "calendar"]),
+        ("People & Pets", ["user", "users", "baby", "dog", "cat"]),
+        ("Garden & Travel", ["leaf", "flower", "car", "bus", "train"]),
+        ("Household", ["list-checks", "sticky-note", "shopping-cart", "package", "trash", "recycle", "pill"]),
+    ]
+
+    private static let keywords: [String: String] = [
+        "lamp": "table light", "lamp-desk": "light", "lamp-floor": "standing light", "lamp-ceiling": "chandelier pendant light", "air-vent": "air conditioner ac purifier humidifier", "wind": "breeze",
+        "heater": "radiator heat", "thermometer": "temperature thermostat", "flame": "fire fireplace smoke", "snowflake": "cold cool winter",
+        "droplets": "water leak humidity", "door": "entry open", "door-closed": "entry contact", "garage": "door", "lock": "door", "lock-open": "unlocked", "blinds": "shades curtains window cover",
+        "shield": "alarm security", "siren": "alarm", "camera": "video cctv", "bell": "chime notification", "bell-ring": "doorbell ring",
+        "activity": "motion presence occupancy", "tv": "television", "monitor": "computer screen display pc", "speaker": "sonos stereo audio",
+        "music": "song audio", "play": "start script", "clapperboard": "movie film cinema scene", "gamepad": "game console playstation xbox",
+        "megaphone": "announce", "plug": "outlet socket switch", "power": "on off button switch", "zap": "energy electricity bolt", "battery": "charge",
+        "gauge": "meter sensor", "coffee": "espresso kettle tea", "cooking-pot": "kitchen stove oven cooker pan", "refrigerator": "fridge freezer",
+        "washing-machine": "washer dryer laundry", "router": "modem network", "wifi": "network internet", "circle-dot": "vacuum robot",
+        "house": "home", "bed": "bedroom sleep", "sofa": "living room couch lounge", "armchair": "chair lounge", "bath": "bathroom bathtub",
+        "shower": "bathroom", "sun": "morning day sunrise", "moon": "night evening sleep bedtime", "sparkles": "party magic", "star": "favourite favorite",
+        "clock": "time", "hourglass": "wait", "calendar": "date schedule", "user": "person", "users": "people family household", "baby": "child kid nursery",
+        "leaf": "plant garden tree christmas", "flower": "plant garden", "car": "drive driveway", "bus": "transit", "train": "transit tram",
+        "list-checks": "todo tasks checklist", "sticky-note": "note", "shopping-cart": "groceries shopping list", "package": "parcel delivery box",
+        "trash": "bin garbage rubbish", "recycle": "bin", "pill": "medication medicine",
+    ]
+
+    /// An icon's name as people read it.
+    static func label(_ icon: String) -> String {
+        let words = icon.replacingOccurrences(of: "-", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// The groups holding only the icons whose name or keywords contain `query`, or failing that whole groups whose title
+    /// does, all of them for an empty query.
+    static func groups(matching query: String) -> [(title: String, icons: [String])] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        guard !words.isEmpty else { return groups }
+        let named: [(title: String, icons: [String])] = groups.compactMap { group in
+            let icons = group.icons.filter { "\(label($0)) \(keywords[$0] ?? "")".localizedStandardContains(words) }
+            return icons.isEmpty ? nil : (group.title, icons)
+        }
+        return named.isEmpty ? groups.filter { $0.title.localizedStandardContains(words) } : named
+    }
 
     private static let nameHints: [(String, String)] = [
         ("chandelier|pendant|ceiling", "lamp-ceiling"), ("desk lamp", "lamp-desk"), ("floor lamp|standing lamp", "lamp-floor"), ("lamp", "lamp"),
