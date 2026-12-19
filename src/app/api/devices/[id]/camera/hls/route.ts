@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { deviceProvider, readableError } from "@/lib/home";
 import { guestCanReach } from "@/lib/household";
+import { HlsUnsupportedError } from "@/lib/integrations/types";
 import { getHome } from "@/lib/session";
 import { LIGHT, lightRefusal } from "@/lib/light-mode";
 
-/** Starts an HLS stream and returns its playlist under this route, which relays every playlist and segment. */
+/** Starts an HLS stream and returns its playlist under this route, which relays every playlist and segment. 409 means the camera has no HLS, which the app answers by playing MJPEG. */
 export async function POST(_request: Request, { params }: RouteContext<"/api/devices/[id]/camera/hls">) {
   if (LIGHT) return lightRefusal();
   const home = await getHome();
@@ -17,6 +18,6 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/dev
     const upstream = await target.provider.cameraHls(target.nativeId);
     return NextResponse.json({ playlist: `/api/devices/${encodeURIComponent(decodeURIComponent(id))}/camera/hls/${upstream.slice("/api/hls/".length)}` });
   } catch (error) {
-    return NextResponse.json({ error: readableError(error) }, { status: 502 });
+    return NextResponse.json({ error: readableError(error) }, { status: error instanceof HlsUnsupportedError ? 409 : 502 });
   }
 }

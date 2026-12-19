@@ -7,7 +7,7 @@ import { homeAssistantToken, type HomeAssistantAccess } from "./home-assistant-a
 import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
 import { unreachableMessage } from "./reach";
 import { spotcastCall, wakeMethodOf } from "./spotcast";
-import { IntegrationError, SpeakerAsleepError, WebRtcUnsupportedError, countBy, type DeviceList, type HistoryPoint, type IceCandidate, type LogbookEntry, type IceServer, type MediaItem, type Provider, type SpotifyStart, type SpotifyWoken, type WebRtcAnswer } from "./types";
+import { HlsUnsupportedError, IntegrationError, SpeakerAsleepError, WebRtcUnsupportedError, countBy, type DeviceList, type HistoryPoint, type IceCandidate, type LogbookEntry, type IceServer, type MediaItem, type Provider, type SpotifyStart, type SpotifyWoken, type WebRtcAnswer } from "./types";
 
 export interface HassState {
   entity_id: string;
@@ -746,8 +746,9 @@ export class HomeAssistantProvider implements Provider {
   async cameraHls(entityId: string) {
     if (!entityId.startsWith("camera.")) throw new IntegrationError("That device is not a camera.");
     const capabilities = await this.live.request<{ frontend_stream_types?: string[] }>({ type: "camera/capabilities", entity_id: entityId }).catch(() => null);
-    if (capabilities && !capabilities.result.frontend_stream_types?.includes("hls")) throw new IntegrationError("Home Assistant does not offer live HLS for this camera.");
+    if (capabilities && !capabilities.result.frontend_stream_types?.includes("hls")) throw new HlsUnsupportedError("Home Assistant does not offer live HLS for this camera.");
     const stream = await this.live.request<{ url: string }>({ type: "camera/stream", entity_id: entityId, format: "hls" }).catch(error => {
+      if (error instanceof Error && /does not support play stream/i.test(error.message)) throw new HlsUnsupportedError("Home Assistant does not offer live HLS for this camera.");
       throw new IntegrationError(error instanceof Error ? `Home Assistant could not start a stream: ${error.message}` : "Home Assistant could not start a stream.");
     });
     if (!stream.result.url.startsWith("/api/hls/")) throw new IntegrationError("Home Assistant returned an unexpected stream address.");

@@ -34,7 +34,7 @@ export interface Provider {
   cameraWebRtcConfig?(nativeId: string): Promise<{ supported: boolean; iceServers: IceServer[] }>;
   /** Adds an RTSP camera to the integration itself, so it streams the way the integration's other cameras do. Returns the new camera's id. */
   addRtspCamera?(source: { url: string; username?: string; password?: string }, name: string): Promise<string>;
-  /** Starts an HLS stream for a camera and returns the playlist's path upstream, for `cameraHlsFetch`. */
+  /** Starts an HLS stream for a camera and returns the playlist's path upstream, for `cameraHlsFetch`. Throws `HlsUnsupportedError` when that camera has no HLS. */
   cameraHls?(nativeId: string): Promise<string>;
   /** What a media player played recently, and what it plays next when it knows. */
   mediaQueue?(nativeId: string, current: string | null, askQueue: boolean): Promise<{ recent: { title: string; artist: string | null; media: { id: string; type: string } | null }[]; next: { title: string; artist: string | null; media: { id: string; type: string } | null } | null }>;
@@ -169,6 +169,11 @@ export class SpeakerAsleepError extends IntegrationError {
 
 export class WebRtcUnsupportedError extends IntegrationError {
   override name = "WebRtcUnsupportedError";
+}
+
+/** The camera has no HLS at all, as opposed to one that failed to start, so a client moves on instead of retrying it. */
+export class HlsUnsupportedError extends IntegrationError {
+  override name = "HlsUnsupportedError";
 }
 
 export const INTEGRATION_LABELS: Record<IntegrationKind, string> = {
