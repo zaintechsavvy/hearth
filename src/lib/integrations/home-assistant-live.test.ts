@@ -106,6 +106,25 @@ describe("HomeAssistantLive", () => {
     live.close();
   });
 
+  it("loads every state again on reload, catching a change the mirror never heard", async () => {
+    const states = [{ entity_id: "cover.garage", state: "open", attributes: {} }];
+    const ha = fakeHomeAssistant("good-token", states);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const live = new HomeAssistantLive(`http://127.0.0.1:${ha.port()}`, "good-token");
+    const listener = vi.fn();
+    const stop = live.subscribe(listener);
+    await vi.waitFor(() => expect(live.state("cover.garage")?.state).toBe("open"));
+
+    states[0] = { ...states[0], state: "closed" };
+    const heard = listener.mock.calls.length;
+    await live.reload();
+    expect(live.state("cover.garage")?.state).toBe("closed");
+    expect(listener.mock.calls.length).toBeGreaterThan(heard);
+
+    stop();
+    live.close();
+  });
+
   it("lists every Cast speaker with its platform, files hidden ones as auxiliary, and wakes on media player changes", async () => {
     const speaker = (entity_id: string, friendly_name: string) => ({ entity_id, state: "off", attributes: { friendly_name, device_class: "speaker", supported_features: 152_463 } });
     const ha = fakeHomeAssistant("good-token", [speaker("media_player.bedroom_mini", "Bedroom mini"), speaker("media_player.old_mini", "Old mini")], [

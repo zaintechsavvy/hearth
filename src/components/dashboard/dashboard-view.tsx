@@ -640,10 +640,11 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
         onChange={patch => customizing && change(updateTile(tiles, customizing, patch))}
         rooms={home.rooms}
         whenDevices={home.devices.flatMap(device => statesOf(device).length && !device.auxiliary ? [{ value: device.id, name: [device.name, device.room].filter(Boolean).join(" · "), states: statesOf(device) }] : [])}
-        onIdentity={async change => {
+        onIdentity={async identity => {
           const id = editable?.identity?.id;
           if (!id) return;
-          await updateDevice(id, change);
+          if (identity.name !== undefined && customizing && customizingTile?.label) change(updateTile(tiles, customizing, { label: undefined }));
+          await updateDevice(id, identity);
           await refresh();
         }}
         onRemove={() => { if (customizing) change(removeTile(tiles, customizing)); setCustomizing(null); }}

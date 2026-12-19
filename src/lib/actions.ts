@@ -12,7 +12,7 @@ import { seal, unseal, unsealOrNull } from "@/lib/crypto";
 import { saveBackground } from "@/lib/background-sync";
 import { IMPORT_MODES, layoutExportSchema, mergePages } from "@/lib/dashboard/backup";
 import { demoTiles } from "@/lib/dashboard/demo-layout";
-import { type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, SCREEN_KINDS, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, orphanTiles, type TileHold } from "@/lib/dashboard/layout";
+import { type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, SCREEN_KINDS, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, orphanTiles, type TileHold, withoutTileNames } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
 import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, removedIntegration, scene } from "@/lib/db/schema";
@@ -561,8 +561,16 @@ export async function updateDevice(deviceId: string, change: unknown): Promise<A
     if (!(await ownsTarget(userId, deviceId))) throw new IntegrationError("That device is not in your home.");
     if (parsed.data.room) await rememberRoom(userId, parsed.data.room);
     await writeOverride(userId, deviceId, parsed.data);
+    if (parsed.data.name !== undefined) await dropTileNames(userId, deviceId);
     return OK;
   });
+}
+
+/** A renamed device goes by its new name on every tile too. */
+async function dropTileNames(userId: string, deviceId: string) {
+  const { pages } = await getPreferences(userId);
+  const next = withoutTileNames(pages, deviceId);
+  if (next !== pages) await savePreferences(userId, { pages: next, layout: next[0].layout });
 }
 
 async function rememberRoom(userId: string, room: string) {

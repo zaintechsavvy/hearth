@@ -83,3 +83,32 @@ describe("commands to an unavailable entity", () => {
     expect(calls).toEqual(["homeassistant/turn_off"]);
   });
 });
+
+describe("pulling to refresh", () => {
+  it("has Home Assistant read its doors and locks from the devices, so a garage closed by hand shows closed", async () => {
+    const polled: unknown[] = [];
+    let garage = "open";
+    vi.stubGlobal("fetch", async (input: URL, init?: RequestInit) => {
+      const { pathname } = new URL(input);
+      if (pathname === "/api/states") {
+        return Response.json([
+          { entity_id: "cover.garage", state: garage, attributes: { device_class: "garage", friendly_name: "Garage" } },
+          { entity_id: "lock.front", state: "locked", attributes: {} },
+          { entity_id: "light.hall", state: "off", attributes: {} },
+        ]);
+      }
+      if (pathname === "/api/config") return Response.json({ unit_system: { temperature: "°C" } });
+      if (pathname === "/api/services/homeassistant/update_entity") {
+        polled.push(JSON.parse(String(init?.body)).entity_id);
+        garage = "closed";
+        return Response.json([]);
+      }
+      return Response.json([]);
+    });
+    const home = provider();
+    await home.refresh();
+    expect(polled).toEqual([["cover.garage", "lock.front"]]);
+    const { devices } = await home.listDevices();
+    expect(devices.find(device => device.id === "ha:cover.garage")).toMatchObject({ kind: "cover", state: "closed" });
+  });
+});

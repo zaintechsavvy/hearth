@@ -6,7 +6,7 @@ import { commandChange } from "@/lib/activity-diff";
 import { unseal } from "@/lib/crypto";
 import { homeKitSnapshotTimes } from "@/lib/homekit-snapshots";
 import type { WidgetItem } from "@/lib/widgets/items";
-import { HOME_PAGE_ID, withoutOrphanTiles, type DashboardPage, type SavedTile } from "@/lib/dashboard/layout";
+import { HOME_PAGE_ID, tileNames, withoutOrphanTiles, type DashboardPage, type SavedTile } from "@/lib/dashboard/layout";
 import type { HearthScene } from "@/lib/scenes/types";
 import { parseDeviceId, type Device, type DeviceCommand, showAs, type SwitchableKind } from "@/lib/devices/types";
 import { createProvider } from "@/lib/integrations/registry";
@@ -85,6 +85,17 @@ function asDoorbell(device: Device): Device {
 }
 
 /** Hearth's names and rooms over the integration's, keeping the originals so they can be shown and restored. */
+/** A device named on its tile goes by that name everywhere, as in Activity, scenes and alerts, until it is renamed, which clears the tile's. */
+export function withTileNames(devices: Device[], names: ReadonlyMap<string, string>): Device[] {
+  return devices.map(device => {
+    const name = names.get(device.id);
+    if (!name || name === device.name) return device;
+    const named = { ...device, name, sourceName: device.sourceName ?? device.name };
+    delete named.nameGuessed;
+    return named;
+  });
+}
+
 export function applyOverride<T extends Device>(device: T, override: Override | undefined): T {
   if (!override) return device;
   const next = { ...(override.asDoorbell ? asDoorbell(device) : device) } as T;
@@ -171,14 +182,14 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   });
   const timed = withFanTimers(listed, timers);
   if (timed.ended.length) void forgetFanTimers(userId, timed.ended).catch(error => console.error(error));
-  const devices = timed.devices;
+  const connected = new Set(rows.map(row => row.id));
+  const pages = preferences.pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, connected) }));
+  const devices = withTileNames(timed.devices, tileNames(pages));
   const cameras = cameraRows.map(row => {
     const name = overrides.get(`camera:${row.id}`)?.name;
     return name ? { ...row, name, sourceName: row.name } : row;
   });
   const widgets = itemRows.map(row => ({ id: row.id, kind: row.kind, position: row.position, createdAt: row.createdAt.toISOString(), data: row.kind === "wifi" ? openWifi(row.data) : row.data }) as WidgetItem);
-  const connected = new Set(rows.map(row => row.id));
-  const pages = preferences.pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, connected) }));
   const times = preferences.location ? sunTimes(new Date(), preferences.location.latitude, preferences.location.longitude) : null;
   const sun = times ? { sunrise: times.sunrise.toISOString(), sunset: times.sunset.toISOString() } : null;
   return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots };
@@ -197,6 +208,12 @@ export async function runCommand(userId: string, id: string, command: DeviceComm
   // A hosted Hearth has no monitor watching for the change, so it writes down who made it; Activity fills in the name.
   const change = by && isServerless() ? commandChange(command) : null;
   if (change) await db.insert(activity).values({ userId, at: new Date(), deviceId: id, name: "", room: null, by, ...change }).catch(() => {});
+}
+
+/** Has each integration read its doors and locks again, for a person pulling to refresh; one that cannot is skipped. */
+export async function refreshHome(userId: string) {
+  const rows = await db.select().from(integration).where(eq(integration.userId, userId));
+  await Promise.all(rows.map(row => Promise.resolve().then(() => createProvider(row).refresh?.()).catch(error => console.error(`Refresh: ${row.name} did not reload`, error))));
 }
 
 /** The provider behind one of this person's devices, with the id that provider knows it by. */

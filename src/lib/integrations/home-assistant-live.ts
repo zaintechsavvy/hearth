@@ -236,6 +236,18 @@ export class HomeAssistantLive {
     }
   }
 
+  /** Loads every state again on the open connection, so a person asking for the home sees Home Assistant's own, whatever the mirror missed. */
+  async reload() {
+    if (!this.fresh()) return;
+    const { result } = await this.request<HassState[]>({ type: "get_states" });
+    this.states.clear();
+    for (const state of result) {
+      this.states.set(state.entity_id, state);
+      this.remember(state);
+    }
+    this.notify();
+  }
+
   private notify() {
     for (const listener of this.listeners) listener();
   }

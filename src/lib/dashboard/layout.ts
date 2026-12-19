@@ -107,7 +107,7 @@ export interface TileConfig {
   size: TileSize;
   icon?: TileIcon;
   color?: TileColor;
-  /** The tile's own name: for a tile not linked yet, or to call a linked device something else on this tile only. */
+  /** The tile's own name, for a tile not linked to a device. On a device's tile it names the device everywhere until the device is renamed, which clears it. */
   label?: string;
   options?: TileOptions;
   /** The template a phone draws, when one was picked there; without it a phone works one out from `size`. */
@@ -341,6 +341,26 @@ export function suggestedTiles(sources: TileSource[]): TileConfig[] {
       const size = source.kind === "thermostat" && !firstThermostat ? "2x2" : defaultSize(source.kind, source.adjustable);
       return { id: newTileId(), kind: source.kind, link: source.id, size };
     });
+}
+
+/** Names given to devices on their tiles, by device id, leaving out a device whose tiles disagree. */
+export function tileNames(pages: { layout: SavedTile[] }[]): Map<string, string> {
+  const names = new Map<string, string | null>();
+  for (const tile of pages.flatMap(page => page.layout)) {
+    if (tile.kind === undefined || !tile.link || /^(camera|scene|homekit|slot):/.test(tile.link)) continue;
+    const name = tile.label?.trim();
+    if (!name) continue;
+    const seen = names.get(tile.link);
+    names.set(tile.link, seen === undefined || seen === name ? name : null);
+  }
+  return new Map([...names].filter((entry): entry is [string, string] => entry[1] !== null));
+}
+
+/** Pages without the names their tiles give a device, once the device itself has been renamed; the same pages when none did. */
+export function withoutTileNames(pages: DashboardPage[], deviceId: string): DashboardPage[] {
+  const named = (tile: SavedTile): tile is TileConfig => tile.kind !== undefined && tile.link === deviceId && tile.label !== undefined;
+  if (!pages.some(page => page.layout.some(named))) return pages;
+  return pages.map(page => ({ ...page, layout: page.layout.map(tile => named(tile) ? { ...tile, label: undefined } : tile) }));
 }
 
 /**

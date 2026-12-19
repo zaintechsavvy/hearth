@@ -298,6 +298,9 @@ const wakeByServer = new Map<string, { at: number; actions: Set<string>; cast: S
 const WAKE_CALL_MS = 30_000;
 /** How long a forced poll of an unavailable entity may take before the command is given up. */
 const REACH_MS = 15_000;
+/** What a pull to refresh reads from the devices themselves, and how long it waits for them. */
+const REREAD = new Set(["cover", "lock"]);
+const REREAD_MS = 4000;
 /** When an unavailable entity is checked again after the poll, as gaps in milliseconds before each check. */
 const REACH_CHECKS_MS = [0, 750, 1000, 1250];
 /** Lists the Google Cast integration's media players, which the REST API cannot otherwise tell apart before the live socket opens. */
@@ -502,6 +505,17 @@ export class HomeAssistantProvider implements Provider {
 
   subscribe(onChange: () => void) {
     return this.live.subscribe(onChange);
+  }
+
+  /**
+   * Home Assistant only knows what an integration last reported, and one that polls, or a HomeKit accessory that
+   * dozes, can be minutes behind a door moved by hand; `update_entity` makes each read its device now.
+   */
+  async refresh() {
+    const states = this.live.snapshot() ?? await this.request<HassState[]>("api/states");
+    const doors = states.map(state => state.entity_id).filter(id => REREAD.has(id.split(".")[0]));
+    if (doors.length) await this.call("homeassistant", "update_entity", { entity_id: doors }, REREAD_MS).catch(() => {});
+    await this.live.reload();
   }
 
   /** Areas change rarely and cost a template render, so they are cached for a few minutes. */

@@ -22,6 +22,8 @@ export interface Provider {
   check(): Promise<void>;
   listDevices(): Promise<DeviceList>;
   execute(nativeId: string, command: DeviceCommand): Promise<void>;
+  /** Reads doors and locks from the devices themselves and reloads every state, for a person pulling to refresh. */
+  refresh?(): Promise<void>;
   /** Starts pushing changes for as long as someone listens. Calls `onChange` whenever any device may have changed. */
   subscribe?(onChange: () => void): () => void;
   /** A camera's live MJPEG stream or a single JPEG, for integrations that relay camera video. */
