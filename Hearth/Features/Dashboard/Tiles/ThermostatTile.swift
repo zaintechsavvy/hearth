@@ -27,12 +27,16 @@ extension Entity where State == Thermostat {
         return fields.mode == "dry" ? "Drying" : fields.mode == "fan" ? "Fan only" : "Holding"
     }
 
-    var indoor: String? {
-        guard let current = fields.current else { return nil }
+    /// What a tile shows under its large number: the room's reading under the set temperature, only the humidity
+    /// under the room's own reading.
+    func detail(showingTarget: Bool) -> String? {
+        guard showingTarget, let current = fields.current else { return fields.humidity.map { "\(Int($0.rounded()))% humidity" } }
         return "Indoor \(Temperature.format(current))°" + (fields.humidity.map { " · \(Int($0.rounded()))%" } ?? "")
     }
 
-    var status: String { base.available ? [actionText, indoor].compactMap(\.self).joined(separator: " · ") : actionText }
+    func status(showingTarget: Bool) -> String {
+        base.available ? [actionText, detail(showingTarget: showingTarget)].compactMap(\.self).joined(separator: " · ") : actionText
+    }
 
     var modeOrder: [String] { ["heat", "cool", "auto", "dry", "fan"].filter(fields.modes.contains) }
 
@@ -78,6 +82,9 @@ struct ThermostatTile: View {
     private var dialed: Bool { tile.size.rows >= 3 }
     private var short: Bool { layout == .compact && size.height <= 240 }
     private var target: Double? { setter.target(device) }
+    /// On, the set temperature is the large number with the room's under it; off, the room's own reading is.
+    private var showsTarget: Bool { !device.off && target != nil }
+    private var reading: Double? { showsTarget ? target : device.current }
     private var padding: CGFloat { min(24, max(12, size.width * 0.06)) }
     /// The web's wide dial panel: the dial takes 1.1 parts and the room's reading 1, with 16 points between.
     private var dialWidth: CGFloat { max(0, size.width - padding * 2 - 16) * 1.1 / 2.1 }
@@ -144,15 +151,15 @@ struct ThermostatTile: View {
             } onCommit: { value in
                 setter.set(value, device, store, reduce: reduce)
             } label: {
-                ThermostatReading(target: target, setting: setter.setting, action: device.actionText, detail: layout == .wide ? nil : device.indoor,
-                                  fan: layout == .wide ? nil : device.fanNote(Date()), off: device.off)
+                ThermostatReading(value: reading, setting: setter.setting, action: device.actionText, detail: layout == .wide ? nil : device.detail(showingTarget: showsTarget),
+                                  fan: layout == .wide ? nil : device.fanNote(Date()), dimmed: device.off)
             }
             .frame(width: layout == .wide ? dialWidth : nil)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("thermostat-dial")
             if layout == .wide {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let current = device.current {
+                    if showsTarget, let current = device.current {
                         Text("Indoor").font(.system(size: 14)).foregroundStyle(.secondary)
                         BigDegrees(value: current, size: min(72, max(36, size.height * 0.18)))
                     }
@@ -166,12 +173,12 @@ struct ThermostatTile: View {
     }
 
     private var readout: some View {
-        let reading = (layout == .wide ? min(112, max(48, size.height * 0.3)) : min(60, max(34, size.width * 0.22))) * (sizeClass == .compact ? 0.87 : 1)
+        let digits = (layout == .wide ? min(112, max(48, size.height * 0.3)) : min(60, max(34, size.width * 0.22))) * (sizeClass == .compact ? 0.87 : 1)
         return HStack(alignment: .center, spacing: layout == .wide ? 16 : 8) {
             VStack(alignment: .leading, spacing: layout == .wide ? 8 : 2) {
-                BigDegrees(value: target, size: reading)
+                BigDegrees(value: reading, size: digits)
                     .opacity(device.off ? 0.45 : 1)
-                    .accessibilityLabel("Target \(target.map(Temperature.format) ?? "unknown") degrees")
+                    .accessibilityLabel("\(showsTarget ? "Set to" : "Indoor") \(reading.map(Temperature.format) ?? "unknown") degrees")
                 status
                 if !short { fanLine }
             }
@@ -189,10 +196,11 @@ struct ThermostatTile: View {
             if let error = setter.error {
                 Text(error).foregroundStyle(.red)
             } else {
-                Text(setter.setting && target != nil ? "Setting to \(Temperature.format(target ?? 0))°" : device.status)
+                let text = setter.setting && target != nil ? "Setting to \(Temperature.format(target ?? 0))°" : device.status(showingTarget: showsTarget)
+                Text(text)
                     .foregroundStyle(.secondary)
                     .contentTransition(.opacity)
-                    .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: device.status)
+                    .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: text)
             }
         }
         .font(.system(size: layout == .wide ? sizeClass == .compact ? 14 : 16 : short ? 12 : size.width <= 200 ? 11 : 14))
@@ -265,12 +273,12 @@ struct BigDegrees: View {
 /// The dial's centre: what the thermostat is doing, the target, and the room's reading under it, sized as the web's
 /// shares of the dial.
 struct ThermostatReading: View {
-    var target: Double
+    var value: Double?
     var setting: Bool
     var action: String
     var detail: String?
     var fan: String?
-    var off: Bool
+    var dimmed: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -281,8 +289,8 @@ struct ThermostatReading: View {
                     .foregroundStyle(.secondary)
                     .contentTransition(.opacity)
                     .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: setting ? "Setting" : action)
-                BigDegrees(value: target, size: dial * 0.26)
-                    .opacity(off ? 0.45 : 1)
+                BigDegrees(value: value, size: dial * 0.26)
+                    .opacity(dimmed ? 0.45 : 1)
                 if let detail { Text(detail).font(.system(size: min(15, max(11, dial * 0.054)))).monospacedDigit().foregroundStyle(.secondary) }
                 if let fan { Label(fan, systemImage: "fan").font(.system(size: min(13, max(10, dial * 0.05)))).monospacedDigit().foregroundStyle(.secondary) }
             }
