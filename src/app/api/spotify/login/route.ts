@@ -1,38 +1,29 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { seal, unseal } from "@/lib/crypto";
+import { seal } from "@/lib/crypto";
 import { requestOrigin } from "@/lib/lan-origin";
-import { NATIVE_RETURN, SIGN_IN_COOKIE, authorizeUrl, pkcePair, redirectUri } from "@/lib/spotify/auth";
+import { SIGN_IN_COOKIE, acceptsRedirect, appOrigin, authorizeUrl, pkcePair, redirectUri } from "@/lib/spotify/auth";
 import { clientIdOf, spotifyLinkOf } from "@/lib/spotify/client";
 import { getHome } from "@/lib/session";
 
-/** The home a native app's sealed ticket from `/api/v1/spotify` stands for, while it lasts. */
-function ticketHome(ticket: string | null) {
-  try {
-    const value = ticket ? unseal<{ homeId: string; expires: number }>(ticket) : null;
-    return value && value.expires > Date.now() ? value.homeId : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * Starts signing in to Spotify with PKCE: the verifier waits in a sealed cookie for Spotify to send the person back.
- * The native app's browser has no session, so it comes with a ticket instead, and the answer goes back to the app.
+ * Starts signing in to Spotify from the web with PKCE: the verifier waits in a sealed cookie for Spotify to send the
+ * person back. Spotify sends no one back to plain http on a home network, so from there it points to the app instead.
  */
 export async function GET(request: Request) {
-  const native = ticketHome(new URL(request.url).searchParams.get("ticket"));
-  const home = native ? null : await getHome();
-  const homeId = native ?? home?.homeId;
-  if (!homeId) return NextResponse.redirect(new URL("/sign-in", request.url));
-  if (home && home.role !== "owner") return new Response(null, { status: 403 });
-  const clientId = clientIdOf(await spotifyLinkOf(homeId));
-  if (!clientId) return NextResponse.redirect(native ? `${NATIVE_RETURN}?spotify=client` : new URL("/settings?spotify=client#spotify", request.url));
+  const home = await getHome();
+  if (!home) return NextResponse.redirect(new URL("/sign-in", request.url));
+  if (home.role !== "owner") return new Response(null, { status: 403 });
+  const opened = requestOrigin(request);
+  const settings = (outcome: string) => NextResponse.redirect(new URL(`/settings?spotify=${outcome}#spotify`, appOrigin(opened)));
+  const clientId = clientIdOf(await spotifyLinkOf(home.homeId));
+  if (!clientId) return settings("client");
+  if (!acceptsRedirect(appOrigin(opened))) return settings("insecure");
   const { verifier, challenge } = pkcePair();
   const state = randomBytes(16).toString("base64url");
-  const redirect = redirectUri(requestOrigin(request));
+  const redirect = redirectUri(opened);
   const response = NextResponse.redirect(authorizeUrl({ clientId, redirectUri: redirect, challenge, state }));
-  response.cookies.set(SIGN_IN_COOKIE, seal({ state, verifier, homeId, clientId, redirect, native: Boolean(native) }), {
+  response.cookies.set(SIGN_IN_COOKIE, seal({ state, verifier, homeId: home.homeId, clientId, redirect }), {
     httpOnly: true, sameSite: "lax", secure: redirect.startsWith("https:"), path: "/api/spotify", maxAge: 600,
   });
   return response;

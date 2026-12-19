@@ -26,6 +26,7 @@ const OUTCOMES: Record<string, SpotifySettings["outcome"]> = {
   denied: { tone: "danger", title: "Spotify was not allowed", text: "Spotify was not allowed to share your library. Connect again and choose Agree." },
   expired: { tone: "danger", title: "That sign in ran out", text: "It took too long or came back to another Hearth. Connect again from here." },
   client: { tone: "danger", title: "Add a Client ID first", text: "Paste your Spotify app's Client ID in step 2, then connect." },
+  insecure: { tone: "danger", title: "Connect from the Hearth app", text: "Spotify only sends people back to an https address, so connect Spotify in the Hearth app's Settings." },
 };
 
 async function openedAt() {
@@ -82,7 +83,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/sett
       <AppearanceSection pages={pages} owner={owner} shareBackground={shareBackground} />
       <BackupSection />
       <WallSection />
-      <AccountSection user={{ name: user.name, email: user.email }} server={opened} awayAddress={data.awayAddress} />
+      <AccountSection user={{ name: user.name, email: user.email }} server={opened} away={{ address: data.awayAddress, detected: data.awayDetected, owner }} />
       </SettingsShell>
     </div>
   );

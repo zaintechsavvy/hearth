@@ -24,7 +24,10 @@ export interface SpotifySettings {
   fromEnv: boolean;
   account: string | null;
   linked: boolean;
+  /** Where Spotify sends the Hearth app back to. */
   redirectUri: string;
+  /** Where Spotify sends this browser back to, or null when Hearth has no address Spotify accepts and the app has to connect. */
+  webRedirectUri: string | null;
   /** Where Hearth was opened from, when Spotify sends people back somewhere else. */
   openedAt: string | null;
   /** How the last sign in went, from Spotify sending the person back. */
@@ -32,8 +35,9 @@ export interface SpotifySettings {
 }
 
 /**
- * Connecting Spotify as three steps, only the current one open: create the Spotify app with Hearth's Redirect URI,
- * paste its Client ID, then save it and sign in with one button. Once connected the steps fold away.
+ * Connecting Spotify as three steps, only the current one open: create the Spotify app with Hearth's Redirect URIs,
+ * paste its Client ID, then save it and sign in with one button, or in the app when Spotify cannot send this browser
+ * back. Once connected the steps fold away.
  */
 export function SpotifySection({ settings }: { settings: SpotifySettings }) {
   const router = useRouter();
@@ -44,10 +48,11 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
   const [typed, setTyped] = useState(settings.clientId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const editing = !saved || changing;
   const valid = isClientId(typed.trim());
-  const loopback = /^http:\/\/localhost\b/.test(settings.redirectUri);
+  const web = settings.webRedirectUri;
+  const uris = web ? [web, settings.redirectUri] : [settings.redirectUri];
 
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => { if (event.persisted) setPending(false); };
@@ -55,11 +60,11 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
     return () => window.removeEventListener("pageshow", restored);
   }, []);
 
-  const copy = async () => {
+  const copy = async (uri: string) => {
     setAppMade(true);
     try {
-      await navigator.clipboard.writeText(settings.redirectUri);
-      setCopied(true);
+      await navigator.clipboard.writeText(uri);
+      setCopied(uri);
     } catch {
       setError("Copying was blocked here. Select the address and copy it yourself.");
     }
@@ -68,6 +73,7 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
   /** The form goes to the sign in route itself; a new Client ID is saved first, then the form is sent on. */
   async function connect(event: FormEvent<HTMLFormElement>) {
     setError(null);
+    if (!web && (!editing || typed.trim() === settings.clientId)) return event.preventDefault();
     if (!editing || typed.trim() === settings.clientId) return setPending(true);
     event.preventDefault();
     const form = event.currentTarget;
@@ -77,19 +83,26 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
       setPending(false);
       return setError(result.error);
     }
-    form.submit();
+    if (web) return form.submit();
+    setPending(false);
+    setChanging(false);
+    router.refresh();
   }
 
   const redirect = (
     <>
-      <div className={own.uri}>
-        <code className={own.code}>{settings.redirectUri}</code>
-        <Button type="button" variant="secondary" size="sm" onClick={copy}>
-          <Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied ? "Copied" : "Copy"}
-        </Button>
-      </div>
-      {loopback && <p className={own.text}>Spotify does not accept localhost. Set BETTER_AUTH_URL to http://127.0.0.1 with this port, or to your https address, and open Hearth there.</p>}
-      {settings.openedAt && <p className={own.text}>Spotify sends you back to {new URL(settings.redirectUri).origin}, so open Hearth there to connect, not at {settings.openedAt}.</p>}
+      {uris.map(uri => (
+        <div key={uri} className={own.uri}>
+          <code className={own.code}>{uri}</code>
+          <Button type="button" variant="secondary" size="sm" onClick={() => copy(uri)} aria-label={`Copy ${uri}`}>
+            <Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied === uri ? "Copied" : "Copy"}
+          </Button>
+        </div>
+      ))}
+      {web
+        ? <p className={own.text}>The first is for this browser, the second for the Hearth app.</p>
+        : <p className={own.text}>Spotify only sends people back to an https address or 127.0.0.1, so connect from the Hearth app. The web plays it too once it is connected.</p>}
+      {web && settings.openedAt && <p className={own.text}>Spotify sends you back to {new URL(web).origin}, so open Hearth there to connect, not at {settings.openedAt}.</p>}
     </>
   );
   const clientSummary = (
@@ -101,10 +114,10 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
 
   const steps = (
     <ol className={own.steps}>
-      <SetupStep number={1} title="Create a Spotify app" state={appMade ? "done" : "current"} summary={<span className={own.summary}><code className={own.code}>{settings.redirectUri}</code><button type="button" className={own.quiet} onClick={copy}>{copied ? "Copied" : "Copy"}</button></span>}>
+      <SetupStep number={1} title="Create a Spotify app" state={appMade ? "done" : "current"} summary={<span className={own.summary}><code className={own.code}>{uris[0]}</code><button type="button" className={own.quiet} onClick={() => copy(uris[0])}>{copied === uris[0] ? "Copied" : "Copy"}</button></span>}>
         <p className={own.text}>
           Open <a className={own.link} href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a>, choose Create app,
-          tick Web API, and add this Redirect URI exactly.
+          tick Web API, and add {uris.length > 1 ? "these Redirect URIs" : "this Redirect URI"} exactly.
         </p>
         {redirect}
         <div className={own.actions}><Button type="button" variant="secondary" onClick={() => setAppMade(true)}>I added it</Button></div>
@@ -116,9 +129,11 @@ export function SpotifySection({ settings }: { settings: SpotifySettings }) {
           description={settings.linked ? "Changing it signs Spotify out." : undefined} />
       </SetupStep>
       <SetupStep number={3} title="Connect Spotify" state={appMade && (!editing || valid) ? "current" : "next"}>
-        <p className={own.text}>Spotify asks you to agree, then sends you back here.</p>
+        <p className={own.text}>{web ? "Spotify asks you to agree, then sends you back here." : "In the Hearth app, open Settings, then Spotify, and connect there."}</p>
         <div className={own.actions}>
-          <Button type="submit" loading={pending}>{editing && typed.trim() !== settings.clientId ? "Save and connect Spotify" : settings.linked ? "Reconnect Spotify" : "Connect Spotify"}</Button>
+          {(web || (editing && typed.trim() !== settings.clientId)) && (
+            <Button type="submit" loading={pending}>{!web ? "Save Client ID" : editing && typed.trim() !== settings.clientId ? "Save and connect Spotify" : settings.linked ? "Reconnect Spotify" : "Connect Spotify"}</Button>
+          )}
           {changing && <button type="button" className={own.quiet} onClick={() => { setChanging(false); setTyped(settings.clientId); setError(null); }}>Cancel</button>}
         </div>
       </SetupStep>

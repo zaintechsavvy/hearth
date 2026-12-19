@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { SPOTIFY_SCOPES, authorizeUrl, pkcePair, redirectUri } from "./auth";
+import { SPOTIFY_SCOPES, acceptsRedirect, authorizeUrl, pkcePair, redirectUri, webRedirectUri } from "./auth";
 
 describe("Spotify sign in", () => {
   it("makes a PKCE verifier and its S256 challenge", () => {
@@ -23,5 +23,22 @@ describe("Spotify sign in", () => {
     expect(redirectUri("http://127.0.0.1:3000", { BETTER_AUTH_URL: "https://hearth.example.com/" })).toBe("https://hearth.example.com/api/spotify/callback");
     expect(redirectUri("http://127.0.0.1:3000", { VERCEL_PROJECT_PRODUCTION_URL: "hearth.vercel.app" })).toBe("https://hearth.vercel.app/api/spotify/callback");
     expect(redirectUri("http://127.0.0.1:3000", {})).toBe("http://127.0.0.1:3000/api/spotify/callback");
+  });
+
+  it("accepts only redirects Spotify does: https and loopback IPs", () => {
+    expect(acceptsRedirect("https://hearth.tail1234.ts.net")).toBe(true);
+    expect(acceptsRedirect("http://127.0.0.1:3000")).toBe(true);
+    expect(acceptsRedirect("http://[::1]:3000")).toBe(true);
+    expect(acceptsRedirect("http://localhost:3000")).toBe(false);
+    expect(acceptsRedirect("http://10.0.0.83:3000")).toBe(false);
+    expect(acceptsRedirect("http://hearth.tail1234.ts.net:3000")).toBe(false);
+  });
+
+  it("sends the web back to an https away address from a home network, or leaves it to the app", () => {
+    const lan = { HEARTH_TRUST_LAN: "true" };
+    expect(webRedirectUri("https://hearth.example.com", null, {})).toBe("https://hearth.example.com/api/spotify/callback");
+    expect(webRedirectUri("http://10.0.0.83:3000", "https://home.tail1234.ts.net", lan)).toBe("https://home.tail1234.ts.net/api/spotify/callback");
+    expect(webRedirectUri("http://10.0.0.83:3000", "http://100.101.102.103:3000", lan)).toBeNull();
+    expect(webRedirectUri("http://10.0.0.83:3000", null, lan)).toBeNull();
   });
 });
