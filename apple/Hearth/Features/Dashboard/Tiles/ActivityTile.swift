@@ -41,12 +41,13 @@ struct ActivityTile: View {
     }
 
     private func rows(_ entries: [ActivityEntry], in size: CGSize) -> some View {
-        let spacing: CGFloat = 6
+        let spacing: CGFloat = 10
         let columns = size.width >= 440 ? 2 : 1
         let lines = max(0, Int((size.height + spacing) / (ActivityRow.tileHeight + spacing)))
         let shown = Array(entries.prefix(lines * columns))
         let narrow = size.width / CGFloat(columns) <= 200
-        return Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: spacing) {
+        let gap = lines > 1 ? min(16, (size.height - CGFloat(lines) * ActivityRow.tileHeight) / CGFloat(lines - 1)) : spacing
+        return Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: gap) {
             ForEach(Array(stride(from: 0, to: shown.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(start..<start + columns, id: \.self) { index in
