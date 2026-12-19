@@ -215,6 +215,10 @@ function open() {
       else void mutateKey(KEY, snapshot, { revalidate: false });
     });
     source.addEventListener("ping", () => { shared.heardAt = Date.now(); });
+    source.addEventListener("activity", () => {
+      shared.heardAt = Date.now();
+      for (const listener of activityListeners) listener();
+    });
     source.addEventListener("error", () => notifyLive(false));
     shared.source = source;
   }
@@ -249,6 +253,17 @@ function settle() {
     shared.held = null;
     void mutateKey(KEY, snapshot, { revalidate: false });
   }
+}
+
+const activityListeners = new Set<() => void>();
+
+/** Calls `reload` whenever the server writes a line to Activity, which the snapshot that told of the change came too soon to show. */
+export function useActivityWritten(reload: () => unknown) {
+  useEffect(() => {
+    const listener = () => void reload();
+    activityListeners.add(listener);
+    return () => void activityListeners.delete(listener);
+  }, [reload]);
 }
 
 /** The home: the signed-in person's, or the in-memory demo home inside `/demo`. */

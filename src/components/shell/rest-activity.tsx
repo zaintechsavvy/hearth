@@ -3,7 +3,7 @@
 import { useEffect, useState, type PointerEvent } from "react";
 import useSWR from "swr";
 import { activityIcon, activityLit } from "@/components/activity/activity-icon";
-import { useHome } from "@/components/dashboard/use-home";
+import { useActivityWritten, useHome } from "@/components/dashboard/use-home";
 import type { ActivityEntry } from "@/lib/activity-types";
 import styles from "./rest-activity.module.css";
 
@@ -21,6 +21,7 @@ export function RestActivity({ since }: { since: number }) {
   const { home } = useHome();
   const { data, mutate } = useSWR("/api/activity", fetchPage, { refreshInterval: 30_000 });
   useEffect(() => { void mutate(); }, [home?.devices, mutate]);
+  useActivityWritten(mutate);
   const [cleared, setCleared] = useState(0);
   const [drag, setDrag] = useState<{ from: number; by: number } | null>(null);
   const known = new Map((home?.devices ?? []).map(device => [device.id, device]));

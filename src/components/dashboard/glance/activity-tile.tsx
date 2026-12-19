@@ -10,6 +10,7 @@ import type { ActivityEntry } from "@/lib/activity-types";
 import type { TileConfig } from "@/lib/dashboard/layout";
 import type { Device } from "@/lib/devices/types";
 import { useDemoHome } from "../home-source";
+import { useActivityWritten } from "../use-home";
 import styles from "./glance.module.css";
 
 const fetchPage = async (url: string): Promise<{ entries: ActivityEntry[] }> => {
@@ -34,6 +35,7 @@ export function ActivityTile({ tile, devices, interactive = true }: { tile: Tile
   const opens = interactive && !demo;
   const { data, error, mutate } = useSWR("/api/activity", fetchPage, { refreshInterval: 60_000 });
   useEffect(() => { void mutate(); }, [devices, mutate]);
+  useActivityWritten(mutate);
   const known = new Map(devices.map(device => [device.id, device]));
   const entries = data?.entries ?? [];
   return (

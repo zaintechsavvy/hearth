@@ -35,7 +35,7 @@ const DISCOVER_MS = 60_000;
 const SWEEP_MS = 60_000;
 const TICK_MS = 30_000;
 /** The quickest a burst of pushed changes is evaluated again. */
-const SETTLE_MS = 800;
+const SETTLE_MS = 300;
 /** Integrations that cannot push are polled this often. */
 const POLL_MS = 30_000;
 

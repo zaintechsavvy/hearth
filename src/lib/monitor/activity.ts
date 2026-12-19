@@ -4,6 +4,7 @@ import { describeChange, type Change } from "@/lib/activity-diff";
 import { db } from "@/lib/db";
 import { activity } from "@/lib/db/schema";
 import type { Device } from "@/lib/devices/types";
+import { activityTopic, publish } from "@/lib/live/bus";
 import { creditFor } from "./attribution";
 import type { HomeChange } from "./monitor";
 
@@ -38,6 +39,7 @@ export async function logActivity({ userId, before, after, at }: HomeChange) {
     await db.insert(activity).values(changes.map(change => ({
       userId, at, deviceId: change.device.id, name: change.device.name, room: change.device.room, what: change.what, category: change.category, tone: change.tone, by: change.by,
     })));
+    publish(activityTopic(userId));
     for (const listener of listeners) await listener(userId, changes, at);
   }
   const now = at.getTime();
@@ -60,10 +62,11 @@ export async function logSeenChanges(userId: string, before: Map<string, Device>
     const when = device.changedAt ?? new Date(Math.floor(at.getTime() / 30_000) * 30_000).toISOString();
     return [{ userId, at: device.changedAt ? new Date(device.changedAt) : at, deviceId: device.id, name: device.name, room: device.room, ...change, by: null, dedupe: `${device.id}|${change.what}|${when}` }];
   });
-  if (rows.length) await db.insert(activity).values(rows).onConflictDoNothing();
+  if (rows.length && (await db.insert(activity).values(rows).onConflictDoNothing().returning({ id: activity.id })).length) publish(activityTopic(userId));
 }
 
 /** For things the monitor notices itself, such as an alert it sent. */
 export async function logEntry(userId: string, entry: { name: string; room?: string | null; what: string; category: Change["category"]; tone: Change["tone"]; deviceId?: string; by?: string }) {
   await db.insert(activity).values({ userId, at: new Date(), deviceId: entry.deviceId ?? null, name: entry.name, room: entry.room ?? null, what: entry.what, category: entry.category, tone: entry.tone, by: entry.by ?? null });
+  publish(activityTopic(userId));
 }

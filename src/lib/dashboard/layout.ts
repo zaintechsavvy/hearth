@@ -347,21 +347,42 @@ export function suggestedTiles(sources: TileSource[]): TileConfig[] {
     });
 }
 
-/**
- * Names given to devices on their tiles, by device id, leaving out a device whose tiles disagree. A name on an Apple
- * Home tile names its twin too, by tile id in `twins`, since that twin's changes are what Activity shows.
- */
-export function tileNames(pages: { layout: SavedTile[] }[], twins: Readonly<Record<string, string>> = {}): Map<string, string> {
-  const names = new Map<string, string | null>();
+/** Each device's tiles, by device id: the tiles linked to it, and the Apple Home tiles whose twin it is, by tile id in `twins`. */
+function deviceTiles(pages: readonly { layout: SavedTile[] }[], twins: Readonly<Record<string, string>>) {
+  const tiles = new Map<string, TileConfig[]>();
   for (const tile of pages.flatMap(page => page.layout)) {
     if (tile.kind === undefined || !tile.link || /^(camera|scene|slot):/.test(tile.link)) continue;
-    const name = tile.label?.trim();
     const id = tile.link.startsWith("homekit:") ? twins[tile.id] : tile.link;
-    if (!name || !id) continue;
-    const seen = names.get(id);
-    names.set(id, seen === undefined || seen === name ? name : null);
+    if (id) tiles.set(id, [...tiles.get(id) ?? [], tile]);
   }
-  return new Map([...names].filter((entry): entry is [string, string] => entry[1] !== null));
+  return tiles;
+}
+
+/** The one value a device's tiles agree on, ignoring tiles without one; null when they disagree. */
+const agreed = <T>(values: (T | undefined)[]) => {
+  const distinct = [...new Set(values.filter((value): value is T => value !== undefined))];
+  return distinct.length === 1 ? distinct[0] : null;
+};
+
+/**
+ * Names given to devices on their tiles, by device id, leaving out a device whose tiles disagree. A name on an Apple
+ * Home tile names its twin too, by tile id in `twins`, since that twin's changes are what Activity shows. A label that
+ * only repeats the device's own name, which a tile keeps after its name is cleared, takes no side.
+ */
+export function tileNames(pages: { layout: SavedTile[] }[], twins: Readonly<Record<string, string>> = {}, devices: readonly Pick<Device, "id" | "name" | "sourceName">[] = []): Map<string, string> {
+  const own = new Map(devices.map(device => [device.id, (device.sourceName ?? device.name).trim().toLocaleLowerCase()]));
+  return new Map([...deviceTiles(pages, twins)].flatMap(([id, tiles]) => {
+    const name = agreed(tiles.map(tile => tile.label?.trim() || undefined).filter(label => label?.toLocaleLowerCase() !== own.get(id)));
+    return name ? [[id, name] as const] : [];
+  }));
+}
+
+/** Icons picked for devices on their tiles, by device id, as `tileNames` gives names. */
+export function tileIcons(pages: readonly { layout: SavedTile[] }[], twins: Readonly<Record<string, string>> = {}): Map<string, TileIcon> {
+  return new Map([...deviceTiles(pages, twins)].flatMap(([id, tiles]) => {
+    const icon = agreed(tiles.map(tile => tile.icon));
+    return icon ? [[id, icon] as const] : [];
+  }));
 }
 
 /** Pages without the names their tiles give a device, once the device itself has been renamed; the same pages when none did. */

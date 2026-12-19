@@ -25,6 +25,8 @@ export interface DeviceHardware {
   serial: string | null;
   manufacturer: string | null;
   model: string | null;
+  /** The physical device's own name, before anyone renamed it in the integration. */
+  name?: string | null;
 }
 
 export interface Provider {

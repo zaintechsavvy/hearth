@@ -1,3 +1,5 @@
+import type { TileIcon } from "@/lib/dashboard/layout";
+
 export const ACTIVITY_CATEGORIES = ["lights", "doors", "sensors", "climate", "household", "automations", "system"] as const;
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number];
 
@@ -27,6 +29,8 @@ export interface ActivityEntry {
   by: string | null;
   /** Where a change made outside Hearth was made: "in Home Assistant", or "at the device". */
   via?: string | null;
+  /** The icon picked on the device's tile, when one was. */
+  icon?: TileIcon;
   /** A doorbell ring's picture from its camera, when one was kept. */
   picture?: string;
   /** Every device in a line that tells of several changing together, such as two lights turned on as one. */

@@ -8,7 +8,7 @@ import { Button } from "@/components/arc/button/button";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { DropdownMenu } from "@/components/arc/dropdown-menu/dropdown-menu";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
-import { useHome } from "@/components/dashboard/use-home";
+import { useActivityWritten, useHome } from "@/components/dashboard/use-home";
 import { Glass, glassClass } from "@/components/glass/glass";
 import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
 import { updateDevice } from "@/lib/actions";
@@ -56,6 +56,7 @@ export function ActivityView() {
     fetchPage,
     { refreshInterval: 30_000, revalidateFirstPage: true },
   );
+  useActivityWritten(mutate);
   const entries = data?.flatMap(page => page.entries) ?? [];
   const devices = new Map((home?.devices ?? []).map(device => [device.id, device]));
   const more = data?.at(-1)?.more ?? false;

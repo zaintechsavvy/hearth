@@ -6,8 +6,12 @@ import type { Device } from "@/lib/devices/types";
 
 const CATEGORY_ICONS: Record<ActivityCategory, LucideIcon> = { doors: DoorOpen, lights: Lightbulb, sensors: BellRing, climate: Thermometer, household: History, automations: Workflow, system: Cpu };
 
-/** The device's own icon where Hearth knows the device, so a television reads as one; otherwise one for what happened. */
+/**
+ * The icon picked on the device's tile, else the device's own icon where Hearth knows the device, so a television reads
+ * as one; otherwise one for what happened.
+ */
 export function activityIcon(entry: ActivityEntry, devices: Map<string, Device>): LucideIcon {
+  if (entry.icon) return entry.icon === "lock" && entry.what === "unlocked" ? LockOpen : TILE_ICON_COMPONENTS[entry.icon];
   if (entry.what === "unlocked") return LockOpen;
   if (entry.what === "locked" || entry.what === "jammed") return Lock;
   if (entry.what.includes("leak") || entry.what === "is dry again") return Droplets;

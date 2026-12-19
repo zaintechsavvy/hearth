@@ -13,7 +13,7 @@ import { deviceId, parseDeviceId, type Device, type DeviceCommand, showAs, type 
 import { createProvider } from "@/lib/integrations/registry";
 import { withFanTimers } from "@/lib/devices/fan-timers";
 import { fanTimersFor, forgetFanTimers, noteFanTimer } from "@/lib/fan-timers";
-import { integrationTopic, publish } from "@/lib/live/bus";
+import { activityTopic, integrationTopic, publish } from "@/lib/live/bus";
 import { IntegrationError, type IntegrationKind, type Provider } from "@/lib/integrations/types";
 import { noteCommand } from "@/lib/monitor/attribution";
 import { DEFAULT_ALERTS } from "@/lib/activity-types";
@@ -190,7 +190,7 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   const connected = new Set(rows.map(row => row.id));
   const pages = preferences.pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, connected) }));
   const twins = tileTwins(pages, timed.devices, await hardware);
-  const devices = withTileNames(timed.devices, tileNames(pages, twins));
+  const devices = withTileNames(timed.devices, tileNames(pages, twins, timed.devices));
   const cameras = cameraRows.map(row => {
     const name = overrides.get(`camera:${row.id}`)?.name;
     return name ? { ...row, name, sourceName: row.name } : row;
@@ -201,9 +201,9 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots, twins };
 }
 
-/** Each connection's hardware, asked for only while an Apple Home tile carries a serial number to match. */
+/** Each connection's hardware, asked for only while an Apple Home tile carries a serial number or its own name to match. */
 function hardwareFor(rows: { id: string; name: string }[], providers: Provider[], pages: DashboardPage[]): Promise<Hardware[]> {
-  const serials = pages.some(page => page.layout.some(tile => tile.kind !== undefined && tile.link?.startsWith("homekit:") && tile.link.includes("serial=")));
+  const serials = pages.some(page => page.layout.some(tile => tile.kind !== undefined && tile.link?.startsWith("homekit:") && /[?&](serial|own)=/.test(tile.link)));
   return serials ? listHardware(rows, providers) : Promise.resolve([]);
 }
 
@@ -236,7 +236,7 @@ export async function runCommand(userId: string, id: string, command: DeviceComm
   publish(integrationTopic(row.id));
   // A hosted Hearth has no monitor watching for the change, so it writes down who made it; Activity fills in the name.
   const change = by && isServerless() ? commandChange(command) : null;
-  if (change) await db.insert(activity).values({ userId, at: new Date(), deviceId: id, name: "", room: null, by, ...change }).catch(() => {});
+  if (change) await db.insert(activity).values({ userId, at: new Date(), deviceId: id, name: "", room: null, by, ...change }).then(() => publish(activityTopic(userId)), () => {});
 }
 
 /** Has each integration read its doors and locks again, for a person pulling to refresh; one that cannot is skipped. */

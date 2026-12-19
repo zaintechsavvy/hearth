@@ -28,8 +28,9 @@ const states = [
   { entity_id: "light.hue_lamp_2", state: "on", attributes: { friendly_name: "Hue lamp 2", supported_color_modes: ["onoff"] } },
   { entity_id: "switch.kitchen_plug", state: "off", attributes: { friendly_name: "Kitchen plug" } },
   { entity_id: "fan.ceiling_fan", state: "on", attributes: { friendly_name: "Ceiling fan" } },
+  { entity_id: "fan.bedroom_ceiling", state: "on", attributes: { friendly_name: "Bedroom ceiling fan" } },
 ];
-const areas: Record<string, string> = { "light.hue_lamp_2": "Den", "switch.kitchen_plug": "Kitchen", "fan.ceiling_fan": "Primary bedroom" };
+const areas: Record<string, string> = { "light.hue_lamp_2": "Den", "switch.kitchen_plug": "Kitchen", "fan.ceiling_fan": "Primary bedroom", "fan.bedroom_ceiling": "Upstairs" };
 /** The fan is in Home Assistant through HomeKit Controller, so its device carries the accessory's serial number. */
 const entityRegistry = [
   { entity_id: "light.hue_lamp_2", device_id: "d-lamp", name: null, original_name: "Hue lamp 2", has_entity_name: false, entity_category: null, hidden_by: null, platform: "hue" },
@@ -37,7 +38,7 @@ const entityRegistry = [
 ];
 const deviceRegistry = [
   { id: "d-lamp", name: "Hue lamp 2", name_by_user: null, serial_number: null, manufacturer: "Signify", model: "LCA001" },
-  { id: "d-fan", name: "Ceiling fan", name_by_user: null, serial_number: "SN-88412", manufacturer: "Acme", model: "F2" },
+  { id: "d-fan", name: "Acme Fan-88412", name_by_user: null, serial_number: "SN-88412", manufacturer: "Acme", model: "F2" },
 ];
 let logbook: { when: number; entity_id: string; name: string; state: string }[] = [];
 
@@ -156,6 +157,70 @@ describe("Activity on the Home Assistant the add-on runs inside", () => {
     expect(await saveLayout([{ id: "t1", kind: "cover", link: garageThere, size: "2x1", label: "Big door", options: { quiet: true } }], "home")).toEqual({ ok: true });
     expect(await garage(garageHere, "closed")).toEqual({ ok: true, recorded: false });
     expect((await lines()).some(line => line.startsWith("Big door") || line.startsWith("Garage door"))).toBe(false);
+  });
+
+  describe("an Apple Home tile renamed and given an icon in Hearth, for a device Home Assistant calls something else", () => {
+    const bedroomFan = `${connection}:fan.bedroom_ceiling`;
+    const tile = (link: string, options?: { twin?: string }) => saveLayout([{ id: "t1", kind: "fan", link, size: "2x1", label: "Zain's fan", icon: "wind", ...(options ? { options } : {}) }], "home");
+    const report = (link: string) => recordAppleHome(member, { link, name: "Fan", room: "Bedroom", kind: "fan", state: "on", mine: true });
+    const fanLines = async () => (await activityPage("home", { before: null, category: null, room: null })).entries.filter(entry => entry.what === "turned on" && /fan/i.test(entry.name));
+    const base = "homekit:5A1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C:5B2B3C4D-0D3E-4F5A-9B8C-7D6E5F4A3B2C?name=Fan&room=Bedroom&home=Home";
+
+    beforeEach(() => {
+      logbook.push({ when: Date.now() / 1000 - 2, entity_id: "fan.bedroom_ceiling", name: "Bedroom ceiling fan", state: "on" });
+      logbook.push({ when: Date.now() / 1000 - 40, entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "on" });
+    });
+
+    const expectOneLine = async (deviceId: string) => {
+      const shown = (await fanLines()).filter(entry => Date.now() - Date.parse(entry.at) < 20_000);
+      expect(shown.map(entry => ({ name: entry.name, icon: entry.icon, deviceId: entry.deviceId }))).toEqual([{ name: "Zain's fan", icon: "wind", deviceId }]);
+    };
+
+    it("matches it by the name HomeKit Bridge gave the accessory, the entity's, and shows one line under the tile's name and icon", async () => {
+      const link = `${base}&own=Bedroom%20ceiling%20fan&maker=Home%20Assistant%20Fan&model=Fan`;
+      expect(await tile(link)).toEqual({ ok: true });
+      expect(await report(link)).toEqual({ ok: true, recorded: false });
+      await expectOneLine(bedroomFan);
+    });
+
+    it("matches it by the name the accessory gives itself, which HomeKit Controller gives the device in Home Assistant's registry", async () => {
+      const link = `${base}&own=Acme%20Fan-88412&maker=Acme&model=F2`;
+      expect(await tile(link)).toEqual({ ok: true });
+      expect(await report(link)).toEqual({ ok: true, recorded: false });
+      const shown = (await fanLines()).map(entry => ({ name: entry.name, icon: entry.icon, deviceId: entry.deviceId }));
+      expect(shown).toContainEqual({ name: "Zain's fan", icon: "wind", deviceId: fanId });
+      expect(shown.some(entry => entry.name === "Ceiling fan")).toBe(false);
+    });
+
+    it("matches it by HomeKit Bridge's serial number, the entity's id, in a link that carries one", async () => {
+      const link = `${base}&serial=fan.bedroom_ceiling&maker=Home%20Assistant&model=Fan`;
+      expect(await tile(link)).toEqual({ ok: true });
+      await expectOneLine(bedroomFan);
+      expect(await report(link)).toEqual({ ok: true, recorded: false });
+      await expectOneLine(bedroomFan);
+      expect((await fanLines())[0].by).toBe("Sam");
+    });
+
+    it("matches it by the accessory's serial number in Home Assistant's device registry, in a link that carries one", async () => {
+      expect(await tile(appleFan)).toEqual({ ok: true });
+      expect(await report(appleFan)).toEqual({ ok: true, recorded: false });
+      const shown = (await fanLines()).map(entry => ({ name: entry.name, icon: entry.icon, deviceId: entry.deviceId }));
+      expect(shown).toContainEqual({ name: "Zain's fan", icon: "wind", deviceId: fanId });
+      expect(shown.some(entry => entry.name === "Ceiling fan")).toBe(false);
+    });
+
+    it("takes the device picked by hand when the link has no serial number", async () => {
+      expect(await tile(base, { twin: bedroomFan })).toEqual({ ok: true });
+      expect(await report(base)).toEqual({ ok: true, recorded: false });
+      await expectOneLine(bedroomFan);
+    });
+
+    it("tells a change the app and Home Assistant both saw once, under the tile's name, when no twin is found", async () => {
+      expect(await tile(base)).toEqual({ ok: true });
+      expect(await report(base)).toEqual({ ok: true, recorded: true });
+      const shown = (await fanLines()).filter(entry => Date.now() - Date.parse(entry.at) < 20_000);
+      expect(shown.map(entry => ({ name: entry.name, icon: entry.icon, by: entry.by }))).toEqual([{ name: "Zain's fan", icon: "wind", by: "Sam" }]);
+    });
   });
 
   it("leaves a change to an Apple Home device with a twin to the twin's own Activity", async () => {

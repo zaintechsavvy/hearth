@@ -5,7 +5,8 @@ import { settle, withCurrentName } from "@/lib/activity-settle";
 import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
 import { db } from "@/lib/db";
 import { activity, deviceOverride, integration } from "@/lib/db/schema";
-import { appleHomeActivity } from "@/lib/dashboard/apple-home";
+import { appleHomeActivity, withoutEchoes } from "@/lib/dashboard/apple-home";
+import { tileIcons, type TileIcon } from "@/lib/dashboard/layout";
 import { deviceId, type Device } from "@/lib/devices/types";
 import { loadHome } from "@/lib/home";
 import { RING_MATCH_MS, ringPicturesBetween } from "@/lib/doorbell";
@@ -74,7 +75,8 @@ export async function activityPage(homeId: string, filter: Filter): Promise<Acti
     const apple = appleHomeActivity(home?.pages ?? []);
     const known = new Map<string, Named>([...apple.names, ...(home?.devices ?? []).map(device => [device.id, device] as const)]);
     const entries = page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, known));
-    return { entries: await withPictures(homeId, settle(collapse(entries), new Set([...await mutedDevices(homeId), ...apple.quiet]))), more: page.length === PAGE };
+    const icons = new Map([...apple.icons, ...tileIcons(home?.pages ?? [], home?.twins)]);
+    return { entries: withIcons(await withPictures(homeId, settle(collapse(entries), new Set([...await mutedDevices(homeId), ...apple.quiet]))), icons), more: page.length === PAGE };
   }
 
   const home = await loadHome(homeId);
@@ -82,11 +84,12 @@ export async function activityPage(homeId: string, filter: Filter): Promise<Acti
   const apple = appleHomeActivity(home.pages);
   const named = new Map<string, Named>([...apple.names, ...devices]);
   const muted = new Set([...home.devices.filter(device => device.quiet).map(device => device.id), ...apple.quiet]);
+  const icons = new Map([...apple.icons, ...tileIcons(home.pages, home.twins)]);
   let to = filter.before ?? new Date();
   for (let window = 1; ; window++) {
     const page = await windowPage(homeId, filters, sources, devices, { category, room }, to, named);
-    const entries = settle(page.entries, muted);
-    if (entries.length || !page.more || window === MAX_WINDOWS || page.partial) return { ...page, entries: await withPictures(homeId, entries) };
+    const entries = settle(withoutEchoes(page.entries, home.pages, devices, home.twins), muted);
+    if (entries.length || !page.more || window === MAX_WINDOWS || page.partial) return { ...page, entries: withIcons(await withPictures(homeId, entries), icons) };
     to = new Date(page.next!);
   }
 }
@@ -175,6 +178,14 @@ async function mutedDevices(homeId: string) {
 /** One change written down twice, by the command Hearth sent and by a screen that saw it happen, shows once, with who did it. */
 function collapse(entries: ActivityEntry[]) {
   return entries.filter(entry => entry.by !== null || !entries.some(other => other !== entry && other.by !== null && other.deviceId !== null && other.deviceId === entry.deviceId && other.what === entry.what && Math.abs(Date.parse(other.at) - Date.parse(entry.at)) < SAME_CHANGE_MS));
+}
+
+/** Gives each line about one device the icon picked on its tile, so Activity shows what the tile shows. */
+function withIcons(entries: ActivityEntry[], icons: ReadonlyMap<string, TileIcon>): ActivityEntry[] {
+  return entries.map(entry => {
+    const icon = entry.deviceId && !(entry.deviceIds && entry.deviceIds.length > 1) ? icons.get(entry.deviceId) : undefined;
+    return icon ? { ...entry, icon } : entry;
+  });
 }
 
 /** Puts each doorbell ring's kept picture beside it. */

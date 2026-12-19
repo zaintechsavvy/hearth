@@ -58,7 +58,7 @@ export function hardwareOf(entities: readonly Pick<EntityEntry, "entity_id" | "d
   const byId = new Map(devices.map(device => [device.id, device]));
   return entities.flatMap(entity => {
     const device = entity.device_id ? byId.get(entity.device_id) : undefined;
-    return device ? [{ nativeId: entity.entity_id, device: device.id, serial: device.serial_number || null, manufacturer: device.manufacturer || null, model: device.model || null }] : [];
+    return device ? [{ nativeId: entity.entity_id, device: device.id, serial: device.serial_number || null, manufacturer: device.manufacturer || null, model: device.model || null, name: device.name || null }] : [];
   });
 }
 

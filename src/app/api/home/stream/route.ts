@@ -4,7 +4,7 @@ import { integration } from "@/lib/db/schema";
 import { loadHome, type HomeSnapshot } from "@/lib/home";
 import { guestView } from "@/lib/household";
 import { createProvider } from "@/lib/integrations/registry";
-import { integrationTopic, listen, userTopic } from "@/lib/live/bus";
+import { activityTopic, integrationTopic, listen, userTopic } from "@/lib/live/bus";
 import { getHome } from "@/lib/session";
 import { isServerless } from "@/lib/setup-check";
 import { LIGHT, lightRefusal } from "@/lib/light-mode";
@@ -24,7 +24,8 @@ const SERVERLESS_LIFETIME_MS = 285_000;
 
 /**
  * Server-Sent Events: a snapshot on connect, then a new one whenever an integration pushes a change, a command
- * runs, or settings change. Snapshots are throttled so a burst of updates becomes one message.
+ * runs, or settings change. Snapshots are throttled so a burst of updates becomes one message. An `activity` event says
+ * a line was written to Activity, which a snapshot sent earlier could not show yet.
  */
 export async function GET(request: Request) {
   if (LIGHT) return lightRefusal();
@@ -111,6 +112,7 @@ export async function GET(request: Request) {
       };
 
       cleanups.push(listen(userTopic(home.homeId), () => void watchIntegrations().then(schedule)));
+      cleanups.push(listen(activityTopic(home.homeId), () => write("event: activity\ndata: \n\n")));
       const heartbeat = setInterval(() => write("event: ping\ndata: \n\n"), HEARTBEAT_MS);
       cleanups.push(() => clearInterval(heartbeat), () => clearTimeout(timer));
       request.signal.addEventListener("abort", () => {
