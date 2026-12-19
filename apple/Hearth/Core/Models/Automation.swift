@@ -67,6 +67,8 @@ struct Automation: Codable, Hashable, Sendable, Identifiable {
     /// What `saveAutomation` takes.
     struct Input: Codable {
         var name: String
+        var icon: String?
+        var color: String?
         var enabled: Bool
         var trigger: Trigger
         var conditions: [Condition]
@@ -75,6 +77,8 @@ struct Automation: Codable, Hashable, Sendable, Identifiable {
 
     var id: String
     var name: String
+    var icon: String?
+    var color: String?
     var enabled: Bool
     var trigger: Trigger
     var conditions: [Condition] = []
@@ -82,7 +86,7 @@ struct Automation: Codable, Hashable, Sendable, Identifiable {
     var lastRun: String?
     var snoozedUntil: String?
 
-    var input: Input { Input(name: name, enabled: enabled, trigger: trigger, conditions: conditions, actions: actions) }
+    var input: Input { Input(name: name, icon: icon, color: color, enabled: enabled, trigger: trigger, conditions: conditions, actions: actions) }
     var isNew: Bool { id.isEmpty }
 }
 

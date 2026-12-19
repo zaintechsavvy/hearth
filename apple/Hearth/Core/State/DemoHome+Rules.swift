@@ -11,7 +11,7 @@ extension DemoHome {
                 guard let input = arg(0)?.decode(Automation.Input.self) else { throw APIError(status: 400, message: "That automation is not valid.") }
                 try home.checkSafe(input.actions.compactMap { action in action.deviceId.flatMap { id in action.command.map { (id, $0) } } }, "automations")
                 let saved = args.count > 1 ? id : UUID().uuidString
-                let rule = Automation(id: saved, name: input.name, enabled: input.enabled, trigger: input.trigger, conditions: input.conditions, actions: input.actions,
+                let rule = Automation(id: saved, name: input.name, icon: input.icon, color: input.color, enabled: input.enabled, trigger: input.trigger, conditions: input.conditions, actions: input.actions,
                                       lastRun: home.automations.first { $0.id == saved }?.lastRun)
                 if let index = home.automations.firstIndex(where: { $0.id == saved }) { home.automations[index] = rule } else { home.automations.insert(rule, at: 0) }
                 return DemoReply(id: saved)
@@ -31,9 +31,9 @@ extension DemoHome {
             case "createScene", "updateScene":
                 let creating = name == "createScene"
                 guard let input = arg(creating ? 0 : 1)?.decode(SceneInput.self) else { throw APIError(status: 400, message: "That scene is not valid.") }
-                try home.checkSafe(input.actions.compactMap { action in action.command.map { (action.deviceId, $0) } }, "scenes")
+                try home.checkSafe(input.actions.compactMap { action in Device.isHomeKit(action.deviceId) ? nil : action.command.map { (action.deviceId, $0) } }, "scenes")
                 let saved = creating ? UUID().uuidString : id
-                let scene = HearthScene(id: saved, name: input.name, icon: input.icon, actions: input.actions)
+                let scene = HearthScene(id: saved, name: input.name, icon: input.icon, color: input.color, actions: input.actions)
                 var scenes = home.snapshot.scenes
                 if let index = scenes.firstIndex(where: { $0.id == saved }) { scenes[index] = scene } else { scenes.append(scene) }
                 home.setScenes(scenes)
