@@ -80,7 +80,7 @@ struct CameraChip: View {
         .font(.footnote)
         .padding(.horizontal, 11)
         .frame(height: 30)
-        .glassEffect(.regular, in: .capsule)
+        .modifier(CaptionGlass())
         .accessibilityElement(children: .combine)
     }
 
@@ -100,6 +100,20 @@ struct CameraChip: View {
         case .picture:
             if feed.isDemo { "Sample" } else if feed.liveUnavailable { "Live unavailable" } else if feed.retrieving { "Retrieving…" } else if case .every(let every) = feed.stills { every < 60 ? "Every \(Int(every)) s" : "Every \(Int((every / 60).rounded())) min" } else { "Last picture" }
         case .offline: "No video"
+        }
+    }
+}
+
+/// A capsule of glass behind a caption on the picture. Liquid Glass reshapes itself under the editing wobble's rotation,
+/// so while tiles are being arranged the capsule is frosted instead and holds its shape.
+struct CaptionGlass: ViewModifier {
+    @Environment(\.tilesEditing) private var editing
+
+    func body(content: Content) -> some View {
+        if editing {
+            content.background(.thinMaterial, in: .capsule)
+        } else {
+            content.glassEffect(.regular, in: .capsule)
         }
     }
 }

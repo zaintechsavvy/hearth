@@ -14,6 +14,7 @@ struct TileSettingsSheet: View {
     @State private var creatingScene = false
     @State private var choosing: Bool
     @State private var advanced = false
+    @State private var inActivity = true
 
     private static let row = RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.05))
     private static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
@@ -68,6 +69,7 @@ struct TileSettingsSheet: View {
                     }
                 }
                 .onAppear { name = device.map { $0.isHomeKit ? editor.tile(tileId)?.label ?? $0.name : $0.name } ?? "" }
+                .task(id: device?.id) { inActivity = !editor.store.muted.contains { $0.id == device?.id } }
                 .onDisappear { if let device { editor.rename(tileId, device: device, to: name) } }
             }
         }
@@ -192,6 +194,7 @@ struct TileSettingsSheet: View {
                 if let device { section("Colour") { colors(tile.color ?? TileIcons.defaultStyle(device).color) } }
                 if tile.kind == "camera" { section("Video") { video(tile) } }
                 if device != nil { section("On this tile") { toggles(tile) } }
+                if let device, !device.isHomeKit { section("Activity") { activity(device) } }
                 section("Show when") { showWhen(tile) }
                 if tile.kind == "scene" {
                     Button("New scene", systemImage: "plus") { creatingScene = true }
@@ -302,6 +305,28 @@ struct TileSettingsSheet: View {
         }
         .padding(.horizontal, 16)
         .background(Self.row)
+    }
+
+    /// Keeps the device's changes out of Activity, the Activity tile and widget for everyone at home, as muting does.
+    private func activity(_ device: Device) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Show in Activity", isOn: Binding(get: { inActivity }, set: { on in
+                Haptics.tick()
+                inActivity = on
+                let store = editor.store
+                Task {
+                    do { try await store.setQuiet([device.id], !on) } catch {
+                        Haptics.error()
+                        inActivity = !on
+                    }
+                }
+            }))
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .background(Self.row)
+            .accessibilityIdentifier("show-in-activity")
+            Text("For everyone at home. Alerts still come.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+        }
     }
 
     private func remove(_ title: String) -> some View {
