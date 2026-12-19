@@ -77,8 +77,9 @@ struct AddTileSheet: View {
 
     private func note(_ kind: String) -> String {
         guard Self.deviceKinds.contains(kind) else { return KindInfo.notes[kind] ?? "" }
-        let count = DeviceList.candidates(kind, snapshot: snapshot).count
-        return count == 0 ? "None connected yet" : count == 1 ? "1 available" : "\(count) available"
+        let candidates = DeviceList.candidates(kind, snapshot: snapshot)
+        let count = candidates.filter(\.available).count
+        return candidates.isEmpty ? "None connected yet" : count == 0 ? "None responding" : count == 1 ? "1 available" : "\(count) available"
     }
 
     private func add(kind: String, link: String?) {
@@ -142,6 +143,7 @@ struct DeviceList: View {
         var detail: String
         var icon: String
         var color: String
+        var available = true
     }
 
     let kind: String?
@@ -152,6 +154,7 @@ struct DeviceList: View {
     var identifier: DeviceIdentifier?
     var source = DeviceSourceFilter.all
     let choose: (String, String) -> Void
+    @State private var showingSilent = false
 
     /// The devices behind a kind's candidates, or behind every device kind's.
     static func devices(_ kind: String?, snapshot: HomeSnapshot) -> [Device] {
@@ -168,7 +171,7 @@ struct DeviceList: View {
         if kind == "camera" {
             list += snapshot.cameras.map { Candidate(id: "camera:\($0.id)", kind: kind, name: $0.name, detail: "RTSP camera", icon: "camera", color: "graphite") }
             list += HomeKitCameras.shared.cameras.map {
-                Candidate(id: HomeKitCameras.link($0), kind: kind, name: $0.name, room: $0.room, detail: ["Apple Home", $0.home].compactMap(\.self).joined(separator: " · "), icon: "camera", color: "graphite")
+                Candidate(id: HomeKitCameras.link($0), kind: kind, name: $0.name, room: $0.room, detail: ["Apple Home", $0.home].compactMap(\.self).joined(separator: " · "), icon: "camera", color: "graphite", available: $0.reachable)
             }
         }
         let kinds = KindInfo.devices(for: kind)
@@ -178,7 +181,7 @@ struct DeviceList: View {
                 if kind == "event", sensor.sensorClass != "other" || device.name.range(of: "bell|ding|chime|ring", options: [.regularExpression, .caseInsensitive]) == nil { continue }
             }
             let style = TileIcons.defaultStyle(device)
-            list.append(Candidate(id: device.id, kind: kind, name: device.name, room: device.room, detail: [device.isHomeKit ? "Apple Home" : "", KindInfo.label(device.kind), device.state.text].filter { !$0.isEmpty }.joined(separator: " · "), icon: style.icon, color: style.color))
+            list.append(Candidate(id: device.id, kind: kind, name: device.name, room: device.room, detail: [device.isHomeKit ? "Apple Home" : "", KindInfo.label(device.kind), device.state.text].filter { !$0.isEmpty }.joined(separator: " · "), icon: style.icon, color: style.color, available: device.available))
         }
         return list
     }
@@ -193,19 +196,26 @@ struct DeviceList: View {
         }
     }
 
+    /// Outside a search, devices that are not responding wait behind a toggle at the end, unless one is linked.
     var body: some View {
-        let matching = matching
+        let all = matching
+        let silent = query.isEmpty ? all.filter { !$0.available && $0.id != current } : []
+        let matching = silent.isEmpty ? all : all.filter { candidate in !silent.contains { $0.id == candidate.id } }
         let found = identifier?.identified(matching) ?? []
         let order = snapshot.rooms
         let spotify = matching.filter { item in isSpotify(item) && !found.contains { $0.id == item.id } }
         let grouped = Dictionary(grouping: matching.filter { item in !isSpotify(item) && !found.contains { $0.id == item.id } }) { $0.room ?? "No room" }.mapValues { $0.sorted { $0.name < $1.name } }
         let rooms = grouped.keys.sorted { (order.firstIndex(of: $0) ?? .max, $0) < (order.firstIndex(of: $1) ?? .max, $1) }
-        if matching.isEmpty {
+        if all.isEmpty {
             ContentUnavailableView.search(text: query)
         }
         if !found.isEmpty { group("Identified", found) }
         if !spotify.isEmpty { group("Spotify", spotify) }
         ForEach(rooms, id: \.self) { room in group(room, grouped[room, default: []]) }
+        if !silent.isEmpty {
+            NotRespondingToggle(count: silent.count, shown: $showingSilent)
+            if showingSilent { group("Not responding", silent.sorted { $0.name < $1.name }).transition(.opacity) }
+        }
     }
 
     private func isSpotify(_ candidate: Candidate) -> Bool {
@@ -231,15 +241,19 @@ struct DeviceList: View {
         let placed = editor.tiles.contains { $0.link == candidate.id }
         return Button { choose(candidate.kind, candidate.id) } label: {
             HStack(spacing: 12) {
-                if isSpotify(candidate) {
-                    SpotifyMark().frame(width: 32, height: 32)
-                } else {
-                    TilePreviewIcon(icon: candidate.icon, color: candidate.color)
+                Group {
+                    if isSpotify(candidate) {
+                        SpotifyMark().frame(width: 32, height: 32)
+                    } else {
+                        TilePreviewIcon(icon: candidate.icon, color: candidate.color)
+                    }
                 }
+                .opacity(candidate.available ? 1 : 0.5)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(candidate.name).font(.body.weight(.medium)).foregroundStyle(.primary)
-                    Text(candidate.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Text(candidate.available ? candidate.detail : "No response").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
+                .opacity(candidate.available ? 1 : 0.6)
                 Spacer(minLength: 8)
                 if candidate.id == current {
                     Text("Linked").font(.caption.weight(.medium)).foregroundStyle(.secondary)
