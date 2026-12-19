@@ -8,11 +8,19 @@ import { ConfirmMorph } from "@/components/arc/confirm-morph/confirm-morph";
 import { InlineEdit } from "@/components/arc/inline-edit/inline-edit";
 import { Glass } from "@/components/glass/glass";
 import { useWifiQr } from "@/components/dashboard/household/use-wifi-qr";
+import { saveAwayAddress } from "@/lib/actions";
 import { authClient } from "@/lib/auth-client";
 import styles from "./connections.module.css";
 import { SettingsSection } from "./settings-section";
 
-export function AccountSection({ user, server, awayAddress }: { user: { name: string; email: string }; server: string; awayAddress: string | null }) {
+export interface AwaySettings {
+  /** The address the app uses when home is out of reach: the one the owner typed, else the one Hearth found. */
+  address: string | null;
+  detected: string | null;
+  owner: boolean;
+}
+
+export function AccountSection({ user, server, away }: { user: { name: string; email: string }; server: string; away: AwaySettings }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const pairing = useWifiQr(`hearth://connect?${new URLSearchParams({ server })}`, 480);
@@ -52,13 +60,18 @@ export function AccountSection({ user, server, awayAddress }: { user: { name: st
         <div className={styles.row}>
           <div className={styles.rowText}>
             <span className={styles.rowTitle}>Away from home</span>
-            {awayAddress
-              ? <code className={styles.inviteCode}>{awayAddress}</code>
-              : <span className={styles.rowMeta}>Install the Tailscale add-on in Home Assistant and Hearth finds an address that works anywhere.</span>}
+            {away.owner ? (
+              <InlineEdit variant="body" className={styles.inviteCode} label="Away address" value={away.address ?? ""} placeholder="Add an address" onSave={async next => {
+                const result = await saveAwayAddress(next.trim() === away.detected ? "" : next);
+                if (!result.ok) throw new Error(result.error);
+                router.refresh();
+              }} />
+            ) : away.address && <code className={styles.inviteCode}>{away.address}</code>}
+            <span className={styles.rowMeta}>{awayNote(away)}</span>
           </div>
-          {awayAddress && (
+          {away.address && (
             <div className={styles.rowActions}>
-              <Button variant="secondary" size="sm" onClick={async () => { await navigator.clipboard.writeText(awayAddress); setCopied(true); }}><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied ? "Copied" : "Copy"}</Button>
+              <Button variant="secondary" size="sm" onClick={async () => { await navigator.clipboard.writeText(away.address ?? ""); setCopied(true); }}><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> {copied ? "Copied" : "Copy"}</Button>
             </div>
           )}
         </div>
@@ -79,4 +92,10 @@ export function AccountSection({ user, server, awayAddress }: { user: { name: st
       </Glass>
     </SettingsSection>
   );
+}
+
+function awayNote({ address, detected, owner }: AwaySettings) {
+  if (!address) return `Install the Tailscale add-on in Home Assistant and Hearth finds an address that works anywhere${owner ? ", or add your own" : ""}.`;
+  if (address === detected) return owner ? "Found through Tailscale. Change it if you reach home another way." : "Found through Tailscale.";
+  return detected && owner ? `Clear it to use the address Hearth finds, ${detected}.` : "The Hearth app uses this when home is out of reach.";
 }

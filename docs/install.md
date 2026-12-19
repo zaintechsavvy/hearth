@@ -80,7 +80,7 @@ Docker reads these from `.env`, next to `compose.yml`; Vercel from the project's
 | `DATABASE_PATH` | `data/pglite` | Where the embedded PGlite keeps its files. The image sets `/data/pglite`. |
 | `STREAM_RELAY_URL` | `http://localhost:1984` | The go2rtc relay for RTSP cameras. Compose sets it to the bundled relay. Each person can override it in **Settings**, **Connections**. |
 | `TRANSITLAND_URL` | `https://transit.example.com` | A self-hosted Transitland server for the departures tile. Leave unset for transit.land. |
-| `SPOTIFY_CLIENT_ID` | `0123456789abcdef0123456789abcdef` | Optional. Your Spotify app's Client ID; it can be pasted in Settings instead. Register `<BETTER_AUTH_URL>/api/spotify/callback` as its Redirect URI. |
+| `SPOTIFY_CLIENT_ID` | `0123456789abcdef0123456789abcdef` | Optional. Your Spotify app's Client ID; it can be pasted in Settings instead. Register `hearth-spotify://callback` as a Redirect URI for the app, and `<BETTER_AUTH_URL>/api/spotify/callback` for the web when that is https. Spotify accepts no plain http address but `127.0.0.1`. |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | From the Upstash console | Vercel only. Upstash QStash ends device timers there. A server that stays on needs none. |
 | `QSTASH_URL` | `https://qstash.upstash.io` | Only if the Upstash console shows a different QStash address. |
 | `CRON_SECRET` | `replace-with-output-of-openssl-rand-hex-32` | Vercel only. Lets the scheduled sweep look at every home; see [docs/vercel.md](vercel.md). |

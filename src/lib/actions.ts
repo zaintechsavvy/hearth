@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { CameraSource } from "@/lib/cameras/stream-relay";
 import { StreamRelay, relayStreamName } from "@/lib/cameras/stream-relay";
+import { awaySettingKey, normalizeAway } from "@/lib/away-address";
 import { ASSISTANT_PROVIDER_IDS, ASSISTANT_PROVIDERS, matchModel, providerOfKey, type AssistantProvider } from "@/lib/assistant/providers";
 import { checkAssistantKey } from "@/lib/assistant/run";
 import { seal, unseal, unsealOrNull } from "@/lib/crypto";
@@ -15,7 +16,7 @@ import { demoTiles } from "@/lib/dashboard/demo-layout";
 import { type DashboardPage, DEVICE_STATES, HOME_PAGE_ID, SCREEN_KINDS, TILE_COLORS, TILE_ICONS, TILE_KINDS, TILE_SIZES, TILE_VARIANTS, orphanTiles, type TileHold, withoutTileNames } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { db } from "@/lib/db";
-import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, removedIntegration, scene } from "@/lib/db/schema";
+import { assistant, automation, calendar, camera, deviceOverride, integration, preference, reminder, removedIntegration, scene, serverSetting } from "@/lib/db/schema";
 import { automationInput } from "@/lib/automations/types";
 import { isSensitive, SWITCHABLE_KINDS, type SwitchableKind } from "@/lib/devices/types";
 import { runAutomationNow } from "@/lib/monitor/automations";
@@ -183,6 +184,19 @@ export async function removeCamera(id: string): Promise<ActionResult> {
 async function savePreferences(userId: string, patch: Partial<typeof preference.$inferInsert>) {
   const current = await getPreferences(userId);
   await db.insert(preference).values({ userId, ...current, ...patch }).onConflictDoUpdate({ target: preference.userId, set: patch });
+}
+
+/** Saves the address that reaches this Hearth away from home, or with an empty one goes back to the address Hearth finds. */
+export async function saveAwayAddress(value: string): Promise<ActionResult> {
+  const away = normalizeAway(value);
+  if (value.trim() && !away) return { ok: false, error: "Enter an address, like https://hearth.tail1234.ts.net" };
+  return authed(async homeId => {
+    const key = awaySettingKey(homeId);
+    if (away) await db.insert(serverSetting).values({ key, value: away }).onConflictDoUpdate({ target: serverSetting.key, set: { value: away } });
+    else await db.delete(serverSetting).where(eq(serverSetting.key, key));
+    revalidatePath("/settings");
+    return OK;
+  }, "owner");
 }
 
 export async function saveStreamRelay(url: string): Promise<ActionResult> {

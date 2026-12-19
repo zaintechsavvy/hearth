@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awayOrigin, tailnetOrigin, tailscaleIp } from "./away-address";
+import { awayOrigin, normalizeAway, tailnetHost, tailnetOrigin, tailscaleIp } from "./away-address";
 
 const lan = { name: "enp2s0", ipv4: [{ address: "192.168.1.20" }] };
 const docker = { name: "docker0", ipv4: [{ address: "172.30.32.1" }] };
@@ -23,11 +23,28 @@ describe("away addresses", () => {
     expect(tailscaleIp([])).toBeNull();
   });
 
-  it("uses the port Hearth was opened at, or 3000", () => {
-    expect(awayOrigin("100.101.102.103", "http://192.168.1.20:8080")).toBe("http://100.101.102.103:8080");
-    expect(awayOrigin("100.101.102.103", "http://homeassistant.local:3000")).toBe("http://100.101.102.103:3000");
-    expect(awayOrigin("100.101.102.103", "https://hearth.example.com")).toBe("http://100.101.102.103:3000");
-    expect(awayOrigin("100.101.102.103", "not a url")).toBe("http://100.101.102.103:3000");
+  it("uses https where Tailscale Serve offers Hearth, else the port Hearth was opened at, or 3000", () => {
+    const name = { host: "home.tail1234.ts.net", secure: false };
+    expect(awayOrigin({ ...name, secure: true }, "http://192.168.1.20:8080")).toBe("https://home.tail1234.ts.net");
+    expect(awayOrigin(name, "http://192.168.1.20:8080")).toBe("http://home.tail1234.ts.net:8080");
+    expect(awayOrigin({ host: "100.101.102.103", secure: false }, "http://homeassistant.local:3000")).toBe("http://100.101.102.103:3000");
+    expect(awayOrigin(name, "https://hearth.example.com")).toBe("http://home.tail1234.ts.net:3000");
+    expect(awayOrigin(name, "not a url")).toBe("http://home.tail1234.ts.net:3000");
+  });
+
+  it("names the tailnet address by MagicDNS, checking that Hearth answers on https there", async () => {
+    const lookup = async () => "home.tail1234.ts.net";
+    expect(await tailnetHost("100.101.102.103", { lookup, probe: async () => true })).toEqual({ host: "home.tail1234.ts.net", secure: true });
+    expect(await tailnetHost("100.101.102.103", { lookup, probe: async () => false })).toEqual({ host: "home.tail1234.ts.net", secure: false });
+    expect(await tailnetHost("100.101.102.103", { lookup: async () => null, probe: async () => true })).toEqual({ host: "100.101.102.103", secure: false });
+    expect(await tailnetHost("100.101.102.103", { lookup: async () => { throw new Error("no resolver"); } })).toEqual({ host: "100.101.102.103", secure: false });
+  });
+
+  it("reads a typed away address as an origin", () => {
+    expect(normalizeAway(" https://home.tail1234.ts.net/dashboard ")).toBe("https://home.tail1234.ts.net");
+    expect(normalizeAway("home.tail1234.ts.net:3000")).toBe("http://home.tail1234.ts.net:3000");
+    expect(normalizeAway("ftp://home")).toBeNull();
+    expect(normalizeAway("")).toBeNull();
   });
 
   it("takes an address already on the tailnet as the away address", () => {
