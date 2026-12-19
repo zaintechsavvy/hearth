@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeAssistantCommandError } from "./home-assistant-live";
+import { SUPERVISOR_URL } from "./supervisor";
 import { HlsUnsupportedError } from "./types";
 
 const request = vi.fn();
@@ -44,5 +45,37 @@ describe("HomeAssistantProvider.cameraHls", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(HlsUnsupportedError);
     expect((error as Error).message).toBe("Home Assistant could not start a stream: Stream never started");
+  });
+});
+
+describe("HomeAssistantProvider through the Supervisor", () => {
+  const supervised = new HomeAssistantProvider("supervisor-home", { url: SUPERVISOR_URL, supervisor: true });
+  const fetch = vi.fn(async () => new Response("#EXTM3U"));
+
+  beforeEach(() => {
+    fetch.mockClear();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubEnv("SUPERVISOR_TOKEN", "supervisor-token");
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("sends the Supervisor its token with every HLS playlist and segment, which its proxy refuses without", async () => {
+    await supervised.cameraHlsFetch("/api/hls/abc/playlist.m3u8", "?_HLS_msn=4", AbortSignal.timeout(1000));
+    expect(fetch).toHaveBeenCalledWith(new URL("http://supervisor/core/api/hls/abc/playlist.m3u8?_HLS_msn=4"), expect.objectContaining({ headers: { Authorization: "Bearer supervisor-token" } }));
+  });
+
+  it("refuses MJPEG, which the Supervisor would hold until it times out, but still relays a snapshot", async () => {
+    await expect(supervised.camera("camera.porch", "stream", AbortSignal.timeout(1000))).rejects.toThrow("The Supervisor cannot relay MJPEG from Home Assistant.");
+    expect(fetch).not.toHaveBeenCalled();
+    await supervised.camera("camera.porch", "snapshot", AbortSignal.timeout(1000));
+    expect(fetch).toHaveBeenCalledWith(new URL("http://supervisor/core/api/camera_proxy/camera.porch"), expect.objectContaining({ headers: { Authorization: "Bearer supervisor-token" } }));
+  });
+
+  it("still sends a Home Assistant reached by address its token for HLS", async () => {
+    await provider.cameraHlsFetch("/api/hls/abc/master_playlist.m3u8", "", AbortSignal.timeout(1000));
+    expect(fetch).toHaveBeenCalledWith(new URL("http://ha.test:8123/api/hls/abc/master_playlist.m3u8"), expect.objectContaining({ headers: { Authorization: "Bearer token" } }));
   });
 });

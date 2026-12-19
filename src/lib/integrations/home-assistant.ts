@@ -495,11 +495,14 @@ export class HomeAssistantProvider implements Provider {
   private readonly base: URL;
   private readonly token: () => Promise<string>;
   private readonly live: HomeAssistantLive;
+  /** Reached through the Supervisor's proxy, which wants its token on every request and holds each answer until it ends. */
+  private readonly supervisor: boolean;
   private static readonly areaCache = new Map<string, { at: number; areas: Map<string, string> }>();
 
   constructor(private readonly integrationId: string, config: HomeAssistantAccess) {
     this.base = new URL(config.url.endsWith("/") ? config.url : `${config.url}/`);
     this.token = homeAssistantToken(config);
+    this.supervisor = "supervisor" in config;
     this.live = homeAssistantLive(this.base.toString(), this.token, integrationId);
   }
 
@@ -581,9 +584,13 @@ export class HomeAssistantProvider implements Provider {
     return { devices, unsupported: countBy(skipped) } satisfies DeviceList;
   }
 
-  /** Home Assistant already turns every camera it knows into MJPEG and JPEG, whatever the camera speaks. */
+  /**
+   * Home Assistant already turns every camera it knows into MJPEG and JPEG, whatever the camera speaks. The Supervisor
+   * buffers an answer until it ends, so through it MJPEG, which never ends, is refused rather than held for minutes.
+   */
   async camera(entityId: string, mode: "stream" | "snapshot", signal: AbortSignal) {
     if (!entityId.startsWith("camera.")) throw new IntegrationError("That device is not a camera.");
+    if (mode === "stream" && this.supervisor) throw new IntegrationError("The Supervisor cannot relay MJPEG from Home Assistant.");
     const token = await this.token();
     try {
       return await fetch(new URL(`api/${mode === "stream" ? "camera_proxy_stream" : "camera_proxy"}/${entityId}`, this.base), {
@@ -968,10 +975,12 @@ export class HomeAssistantProvider implements Provider {
     });
   }
 
+  /** Home Assistant's HLS needs no sign in, but the Supervisor's proxy refuses any request without its token. */
   async cameraHlsFetch(path: string, search: string, signal: AbortSignal) {
     if (!path.startsWith("/api/hls/")) throw new IntegrationError("Not a stream address.");
+    const token = await this.token();
     try {
-      return await fetch(new URL(`${path.slice(1)}${search}`, this.base), { cache: "no-store", signal });
+      return await fetch(new URL(`${path.slice(1)}${search}`, this.base), { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal });
     } catch {
       throw new IntegrationError(unreachableMessage("Home Assistant", this.base));
     }
