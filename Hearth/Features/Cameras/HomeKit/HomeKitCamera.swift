@@ -8,7 +8,8 @@ import OSLog
 @Observable
 final class HomeKitCamera: NSObject, Identifiable {
     private static let snapshotTimeout: Duration = .seconds(20)
-    private static let restartAfter: Duration = .seconds(10)
+    /// How long to wait before starting a stream again after each failed start in a row.
+    private static let restartAfter: [Duration] = [.seconds(1), .seconds(5), .seconds(15), .seconds(30)]
     nonisolated private static let log = Logger(subsystem: "Hearth", category: "HomeKitCamera")
 
     let id: String
@@ -21,6 +22,8 @@ final class HomeKitCamera: NSObject, Identifiable {
     private(set) var isDoorbell = false
     private(set) var stream: HMCameraStream?
     private(set) var snapshot: HMCameraSnapshot?
+    /// Streams that failed to start in a row since anyone began watching.
+    private(set) var failures = 0
     var listening = false {
         didSet { if listening != oldValue { applyAudio() } }
     }
@@ -32,6 +35,7 @@ final class HomeKitCamera: NSObject, Identifiable {
     @ObservationIgnored private var watchers = 0
     @ObservationIgnored private var waiting: [CheckedContinuation<Bool, Never>] = []
     @ObservationIgnored private var asked = 0
+    @ObservationIgnored private var restart: Task<Void, Never>?
 
     init(profile: HMCameraProfile, home: HMHome) {
         id = profile.accessory?.uniqueIdentifier.uuidString ?? profile.uniqueIdentifier.uuidString
@@ -72,16 +76,24 @@ final class HomeKitCamera: NSObject, Identifiable {
 
     func watch() {
         watchers += 1
-        if watchers == 1, !CameraFeed.resting { profile?.streamControl?.startStream() }
+        if watchers == 1, !CameraFeed.resting { start() }
     }
 
     func unwatch() {
         watchers = max(0, watchers - 1)
         guard watchers == 0 else { return }
+        restart?.cancel()
         profile?.streamControl?.stopStream()
         stream = nil
+        failures = 0
         listening = false
         talking = false
+    }
+
+    private func start() {
+        guard let control = profile?.streamControl else { return Self.log.error("\(self.name, privacy: .public) has no stream control") }
+        Self.log.info("Starting \(self.name, privacy: .public)'s stream, state \(control.streamState.rawValue)")
+        control.startStream()
     }
 
     /// Stops the stream while the wall rests and starts it again for anyone still watching once it wakes.
@@ -91,21 +103,34 @@ final class HomeKitCamera: NSObject, Identifiable {
             control.stopStream()
             stream = nil
         } else if stream == nil {
-            control.startStream()
+            start()
         }
     }
 
     private func started(_ control: HMCameraStreamControl) {
         guard watchers > 0, !CameraFeed.resting else { return control.stopStream() }
+        Self.log.info("\(self.name, privacy: .public)'s stream started")
+        failures = 0
         stream = control.cameraStream
         applyAudio()
     }
 
-    private func stopped(_ control: HMCameraStreamControl) {
+    /// A stream that stops while someone watches starts again, waiting longer after each start that fails.
+    private func stopped(_ control: HMCameraStreamControl, error: (any Error)?) {
+        let wasStreaming = stream != nil
         stream = nil
-        Task {
-            try? await Task.sleep(for: Self.restartAfter)
-            if watchers > 0, stream == nil, reachable, !CameraFeed.resting { control.startStream() }
+        if let error {
+            Self.log.error("\(self.name, privacy: .public)'s stream stopped: \(error.localizedDescription, privacy: .public)")
+        } else {
+            Self.log.info("\(self.name, privacy: .public)'s stream stopped")
+        }
+        guard watchers > 0, !CameraFeed.resting else { return }
+        if !wasStreaming { failures += 1 }
+        let wait = Self.restartAfter[min(wasStreaming ? 0 : failures, Self.restartAfter.count - 1)]
+        restart?.cancel()
+        restart = Task {
+            try? await Task.sleep(for: wait)
+            if !Task.isCancelled, watchers > 0, stream == nil, reachable, !CameraFeed.resting { start() }
         }
     }
 
@@ -165,7 +190,7 @@ extension HomeKitCamera: HMCameraStreamControlDelegate, HMCameraSnapshotControlD
     }
 
     nonisolated func cameraStreamControl(_ control: HMCameraStreamControl, didStopStreamWithError error: (any Error)?) {
-        Task { @MainActor in stopped(control) }
+        Task { @MainActor in stopped(control, error: error) }
     }
 
     nonisolated func cameraSnapshotControl(_ control: HMCameraSnapshotControl, didTake snapshot: HMCameraSnapshot?, error: (any Error)?) {

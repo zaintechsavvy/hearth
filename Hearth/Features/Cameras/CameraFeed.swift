@@ -3,14 +3,16 @@ import AVKit
 import CoreImage
 import HomeKit
 import Observation
+import OSLog
 import Photos
 import UIKit
 
 /// One camera's picture, as `integration-camera-tile.tsx` plays it: live HLS relayed through Hearth once a frame has
-/// actually played, falling back to a fresh still every two seconds that tries live again every two minutes. On `stills`,
-/// it shows a still taken on a timer or each time `refresh()` is called instead, and plays live for two minutes after
-/// `watch()`. An Apple Home camera
-/// streams through HomeKit the same way, shown by `HMCameraView` rather than a player.
+/// actually played, or for an integration's camera without HLS, the MJPEG Home Assistant makes of it once it moves.
+/// When neither plays it shows a fresh still every two seconds, says live is unavailable, and tries live again after
+/// 10 s, 30 s, then every two minutes. On `stills`, it shows a still taken on a timer or each time `refresh()` is called
+/// instead, and plays live for two minutes after `watch()` and for as long as the full screen view holds it. An Apple
+/// Home camera streams through HomeKit the same way, shown by `HMCameraView` rather than a player.
 @MainActor
 @Observable
 final class CameraFeed {
@@ -32,6 +34,13 @@ final class CameraFeed {
     private static let reconnects = 3
     private static let pictureEvery: Duration = .seconds(2)
     private static let retryLive: TimeInterval = 120
+    private static let retrySoon: [TimeInterval] = [10, 30]
+    private static let mjpegMotion: TimeInterval = 10
+    private static let mjpegChanges = 3
+    private static let mjpegStill: TimeInterval = 15
+    private static let homeKitPatience: Duration = .seconds(30)
+    private static let homeKitStillEvery: Duration = .seconds(10)
+    nonisolated private static let log = Logger(subsystem: "Hearth", category: "CameraFeed")
     private static let pictureFailures = 3
     private static let watchFor: Duration = .seconds(120)
     private static let frameContext = CIContext()
@@ -47,7 +56,11 @@ final class CameraFeed {
     let source: CameraSource
     let stills: Stills?
     let homeKit: HomeKitCamera?
-    private(set) var status: Status = .connecting
+    private(set) var status: Status = .connecting {
+        didSet { if status != .picture { liveUnavailable = false } }
+    }
+    /// Set while stills stand in for live video that would not play.
+    private(set) var liveUnavailable = false
     private(set) var still: UIImage?
     private(set) var player: AVPlayer?
     private(set) var watching = false
@@ -84,6 +97,8 @@ final class CameraFeed {
     @ObservationIgnored private var pip: AVPictureInPictureController?
     @ObservationIgnored private var pipDelegate: PictureInPictureDelegate?
     @ObservationIgnored private var watchTimer: Task<Void, Never>?
+    /// Set while the full screen view shows the feed, which keeps a camera on stills live until it closes.
+    @ObservationIgnored private var held = false
     @ObservationIgnored private var frames: AVPlayerItemVideoOutput?
     /// The camera view showing what the feed shows now, which saving draws, as HomeKit hands out no image data.
     @ObservationIgnored weak var homeKitView: HMCameraView?
@@ -136,23 +151,40 @@ final class CameraFeed {
             return
         }
         defer { if !pictureInPicture { end() } }
+        var failures = 0
         while !Task.isCancelled {
             if status != .picture { status = .connecting }
             _ = await loadStill(client)
-            var drops = 0
-            while drops <= Self.reconnects, !Task.isCancelled {
-                do {
-                    try await playLive(client)
-                    drops += 1
-                } catch {
-                    break
-                }
-            }
+            failures = await playAnyLive(client) ? 0 : failures + 1
             end()
             guard !Task.isCancelled else { return }
-            await pictures(client, every: Self.pictureEvery, until: Date().addingTimeInterval(Self.retryLive))
+            if still != nil { status = .picture }
+            liveUnavailable = true
+            let wait = failures == 0 ? Self.retrySoon[0] : Self.retrySoon.indices.contains(failures - 1) ? Self.retrySoon[failures - 1] : Self.retryLive
+            await pictures(client, every: Self.pictureEvery, until: Date().addingTimeInterval(wait))
             guard status != .offline else { return }
         }
+    }
+
+    /// Plays HLS, or MJPEG for an integration's camera whose HLS fails, reconnecting when the video freezes. False
+    /// when neither ever played.
+    private func playAnyLive(_ client: APIClient) async -> Bool {
+        var played = false, drops = 0, mjpeg = false
+        while drops <= Self.reconnects, !Task.isCancelled {
+            do {
+                if mjpeg { try await playMJPEG(client) } else { try await playLive(client) }
+                played = true
+                drops += 1
+            } catch {
+                guard !Task.isCancelled else { break }
+                Self.log.notice("\(self.source.name, privacy: .public) did not play \(mjpeg ? "MJPEG" : "HLS", privacy: .public): \(error.localizedDescription, privacy: .public)")
+                end()
+                if status == .live { status = still != nil ? .picture : .connecting }
+                guard !mjpeg, case .device = source.origin else { break }
+                mjpeg = true
+            }
+        }
+        return played
     }
 
     /// Loads a first picture, decoded off the main thread, before the tile first scrolls into view.
@@ -189,12 +221,16 @@ final class CameraFeed {
         attempt += 1
     }
 
-    /// A camera on stills plays live for two minutes, then settles back.
+    /// A camera on stills plays live for two minutes, then settles back, or once the full screen view holding it closes.
     func watch() {
-        guard stills != nil, !watching else { return }
-        watching = true
-        status = .connecting
-        attempt += 1
+        guard stills != nil else { return }
+        if !watching {
+            watching = true
+            status = .connecting
+            attempt += 1
+        }
+        watchTimer?.cancel()
+        guard !held else { return }
         watchTimer = Task { [weak self] in
             try? await Task.sleep(for: Self.watchFor)
             guard !Task.isCancelled else { return }
@@ -202,9 +238,15 @@ final class CameraFeed {
         }
     }
 
-    /// A camera on stills playing live goes back to its stills, holding the last live frame, unless it is in Picture in Picture.
+    /// Keeps a camera on stills live while the full screen view shows it.
+    func hold(_ held: Bool) {
+        self.held = held
+        if held || watching { watch() }
+    }
+
+    /// A camera on stills playing live goes back to its stills, holding the last live frame, unless it is full screen or in Picture in Picture.
     func settle() {
-        guard watching, !pictureInPicture else { return }
+        guard watching, !pictureInPicture, !held else { return }
         watchTimer?.cancel()
         watching = false
         if status == .live, let frame = liveFrame() {
@@ -282,10 +324,21 @@ final class CameraFeed {
         }
         camera.watch()
         defer { camera.unwatch() }
+        var waiting = ContinuousClock.now, refreshed = ContinuousClock.now
         if camera.snapshot == nil { Task { _ = await camera.takeSnapshot() } }
         while !Task.isCancelled {
             status = camera.stream != nil ? .live : !camera.reachable ? .offline : camera.snapshot != nil ? .picture : .connecting
             if status == .offline { return }
+            let now = ContinuousClock.now
+            if status == .live {
+                waiting = now
+            } else if !Self.resting, UIApplication.shared.applicationState == .active {
+                if status == .picture { liveUnavailable = camera.failures >= 2 || now - waiting > Self.homeKitPatience }
+                if now - refreshed > Self.homeKitStillEvery {
+                    refreshed = now
+                    Task { _ = await camera.takeSnapshot() }
+                }
+            }
             try? await Task.sleep(for: .milliseconds(400))
         }
     }
@@ -346,6 +399,55 @@ final class CameraFeed {
                 player.play()
             }
         }
+    }
+
+    /// Shows the MJPEG Home Assistant makes of a camera, live once the picture keeps changing, which it never does for a
+    /// camera that only keeps stills. Returns once it freezes; throws when it never moves.
+    private func playMJPEG(_ client: APIClient) async throws {
+        var moving = false
+        while !Task.isCancelled {
+            do {
+                try await readMJPEG(client) { moving = true }
+            } catch {
+                if moving { return }
+                throw error
+            }
+            await Self.untilAwake()
+        }
+    }
+
+    /// Reads MJPEG, returning only when the wall rests or the app leaves the front; it throws when the stream ends,
+    /// freezes or never moves. HTTP's idle timeout ends one that stops sending.
+    private func readMJPEG(_ client: APIClient, moved: () -> Void) async throws {
+        guard case .device(let id) = source.origin else { throw Failure(errorDescription: "Only an integration's camera has MJPEG.") }
+        let (url, headers) = client.playable("/api/devices/\(APIClient.escape(id))/camera")
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.mjpegMotion)
+        headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw Failure(errorDescription: "Hearth answered with \(code).") }
+        var splitter = JPEGSplitter(), last: Data?, changes: [Date] = []
+        let opened = Date()
+        var changed = opened
+        for try await byte in bytes {
+            guard let frame = splitter.append(byte) else { continue }
+            if Self.resting || UIApplication.shared.applicationState != .active { return }
+            let now = Date()
+            if frame != last, let image = await Task.detached(operation: { UIImage(data: frame)?.preparingForDisplay() }).value {
+                last = frame
+                changed = now
+                still = image
+                frozen = false
+                changes = changes.filter { now.timeIntervalSince($0) < Self.mjpegMotion } + [now]
+                if status != .live, changes.count >= Self.mjpegChanges {
+                    status = .live
+                    moved()
+                }
+            }
+            if status == .live, now.timeIntervalSince(changed) > Self.mjpegStill { throw Failure(errorDescription: "The MJPEG stream froze.") }
+            if status != .live, now.timeIntervalSince(opened) > Self.mjpegMotion { throw Failure(errorDescription: "Home Assistant only repeats the camera's last picture.") }
+        }
+        throw Failure(errorDescription: "The MJPEG stream ended.")
     }
 
     private func end() {
@@ -492,5 +594,31 @@ private final class PictureInPictureDelegate: NSObject, AVPictureInPictureContro
     func pictureInPictureController(_ controller: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void) {
         restore()
         completion(true)
+    }
+}
+
+/// Cuts the JPEGs out of an MJPEG stream by their start and end markers, whatever boundary separates them.
+private struct JPEGSplitter {
+    private static let largest = 8_000_000
+    private var frame: [UInt8] = []
+    private var inFrame = false
+    private var previous: UInt8 = 0
+
+    mutating func append(_ byte: UInt8) -> Data? {
+        defer { previous = byte }
+        guard inFrame else {
+            if previous == 0xFF, byte == 0xD8 {
+                inFrame = true
+                frame = [0xFF, 0xD8]
+            }
+            return nil
+        }
+        frame.append(byte)
+        if previous == 0xFF, byte == 0xD9 {
+            inFrame = false
+            return Data(frame)
+        }
+        if frame.count > Self.largest { inFrame = false }
+        return nil
     }
 }

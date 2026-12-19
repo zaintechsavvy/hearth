@@ -98,7 +98,7 @@ struct CameraChip: View {
         case .connecting: "Connecting"
         case .live: "Live"
         case .picture:
-            if feed.isDemo { "Sample" } else if feed.retrieving { "Retrieving…" } else if case .every(let every) = feed.stills { every < 60 ? "Every \(Int(every)) s" : "Every \(Int((every / 60).rounded())) min" } else { "Last picture" }
+            if feed.isDemo { "Sample" } else if feed.liveUnavailable { "Live unavailable" } else if feed.retrieving { "Retrieving…" } else if case .every(let every) = feed.stills { every < 60 ? "Every \(Int(every)) s" : "Every \(Int((every / 60).rounded())) min" } else { "Last picture" }
         case .offline: "No video"
         }
     }
