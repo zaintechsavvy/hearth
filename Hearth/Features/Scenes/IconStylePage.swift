@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// The icon and colour of a scene or an automation, chosen as Reminders chooses a list's: the icon as it will look, a row of
-/// colours under it, then the icons by what they are for. `icon` is nil for an automation still wearing its trigger's
-/// symbol, `fallback`.
+/// colours under it, then the icons by what they are for, moments and rooms first, searchable. `icon` is nil for an
+/// automation still wearing its trigger's symbol, `fallback`.
 struct IconStylePage: View {
     @Binding var icon: String?
     @Binding var color: String
     var fallback = TileIcons.symbol(HearthScene.defaultIcon)
     var shape: MarkShape = .circle
-    @Environment(\.colorScheme) private var scheme
+    @State private var query = ""
 
     enum MarkShape {
         case circle, badge
@@ -19,34 +19,39 @@ struct IconStylePage: View {
     }
 
     static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
-    static let groups: [(title: String, icons: [String])] = [
-        ("Moments", ["sun", "moon", "sparkles", "star", "house", "bed", "sofa", "coffee", "clapperboard", "clock"]),
-        ("Activities", ["tv", "music", "speaker", "gamepad", "cooking-pot", "bath", "car", "dog", "leaf", "users"]),
-        ("Around the Home", ["lightbulb", "lamp", "lamp-floor", "lamp-ceiling", "fan", "heater", "snowflake", "flame", "blinds", "droplets"]),
-        ("Safety", ["shield", "lock", "door-closed", "garage", "bell", "siren", "camera", "power"]),
-    ]
+    private static let first: Set<String> = ["Moments", "Rooms"]
+
+    private var groups: [(title: String, icons: [String])] {
+        let all = TileIcons.groups(matching: query)
+        return all.filter { Self.first.contains($0.title) }.sorted { $0.title < $1.title } + all.filter { !Self.first.contains($0.title) }
+    }
 
     var body: some View {
+        let groups = groups
         Form {
-            Section {
-                VStack(spacing: Space.l) {
-                    IconStyleMark(symbol: icon.map(TileIcons.symbol) ?? fallback, color: color, size: 88, shape: shape)
-                        .accessibilityHidden(true)
-                    HStack(spacing: 0) {
-                        ForEach(Self.colors, id: \.self) { swatch($0).frame(maxWidth: .infinity) }
+            if query.isEmpty {
+                Section {
+                    VStack(spacing: Space.l) {
+                        IconStyleMark(symbol: icon.map(TileIcons.symbol) ?? fallback, color: color, size: 88, shape: shape)
+                            .accessibilityHidden(true)
+                        HStack(spacing: 0) {
+                            ForEach(Self.colors, id: \.self) { swatch($0).frame(maxWidth: .infinity) }
+                        }
                     }
+                    .padding(.vertical, Space.s)
                 }
-                .padding(.vertical, Space.s)
             }
-            ForEach(Self.groups, id: \.title) { group in
+            ForEach(groups, id: \.title) { group in
                 Section(group.title) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: 5), spacing: Space.s) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: 6), spacing: Space.s) {
                         ForEach(group.icons, id: \.self) { option($0) }
                     }
                     .padding(.vertical, Space.xs)
                 }
             }
         }
+        .overlay { if groups.isEmpty { ContentUnavailableView.search(text: query) } }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search icons")
         .calmChange(color)
         .navigationTitle("Icon")
         .navigationBarTitleDisplayMode(.inline)
@@ -93,7 +98,7 @@ struct IconStylePage: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(name.replacingOccurrences(of: "-", with: " ").capitalizedFirst)
+        .accessibilityLabel(TileIcons.label(name))
         .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier("icon-\(name)")
     }

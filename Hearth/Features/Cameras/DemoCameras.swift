@@ -10,6 +10,7 @@ enum DemoCameras {
         .other(kind: "camera", DeviceBase(id: "demo:front-camera", integrationId: "demo", name: "Front door", room: "Entry", available: true)),
         .other(kind: "camera", DeviceBase(id: "demo:driveway-camera", integrationId: "demo", name: "Driveway", room: "Outside", available: true)),
         .other(kind: "camera", DeviceBase(id: "demo:backyard-camera", integrationId: "demo", name: "Backyard", room: "Outside", available: true)),
+        .other(kind: "camera", DeviceBase(id: "demo:side-gate-camera", integrationId: "demo", name: "Side gate", room: "Outside", available: false)),
         .event(Entity(base: DeviceBase(id: doorbell, integrationId: "demo", name: "Doorbell", room: "Entry", available: true),
                       state: Event(eventClass: "doorbell", last: ISO8601.string(Date().addingTimeInterval(-47 * 60)), camera: "demo:front-camera"))),
     ]

@@ -16,8 +16,8 @@ final class DemoHome {
         func base(_ id: String, _ name: String, _ room: String?, available: Bool = true) -> DeviceBase {
             DeviceBase(id: "\(integration):\(id)", integrationId: integration, name: name, room: room, available: available)
         }
-        func light(_ id: String, _ name: String, _ room: String, on: Bool, brightness: Double, dimmable: Bool = true, hue: Double? = nil) -> Device {
-            .light(Entity(base: base(id, name, room), state: Light(on: on, dimmable: dimmable, brightness: brightness, supportsColor: dimmable, color: hue.map { HueSaturation(hue: $0, saturation: 60) }, colorMode: hue == nil ? (dimmable ? "white" : nil) : "color", temperatureRange: dimmable ? KelvinRange(min: 2200, max: 6500) : nil, temperature: dimmable ? 2700 : nil)))
+        func light(_ id: String, _ name: String, _ room: String, on: Bool, brightness: Double, dimmable: Bool = true, hue: Double? = nil, available: Bool = true) -> Device {
+            .light(Entity(base: base(id, name, room, available: available), state: Light(on: on, dimmable: dimmable, brightness: brightness, supportsColor: dimmable, color: hue.map { HueSaturation(hue: $0, saturation: 60) }, colorMode: hue == nil ? (dimmable ? "white" : nil) : "color", temperatureRange: dimmable ? KelvinRange(min: 2200, max: 6500) : nil, temperature: dimmable ? 2700 : nil)))
         }
         let areas = [Self.everyday, Self.household, Self.gadgets]
         let devices: [Device] = areas.flatMap(\.devices) + [
@@ -26,6 +26,7 @@ final class DemoHome {
             light("kitchen-pendants", "Pendants", "Kitchen", on: true, brightness: 80),
             light("living-lamp", "Floor lamp", "Living room", on: true, brightness: 45),
             light("porch", "Porch light", "Outside", on: false, brightness: 0, dimmable: false),
+            light("string-lights", "String lights", "Outside", on: false, brightness: 0, dimmable: false, available: false),
             light("bedside", "Bedside lamp", "Bedroom", on: false, brightness: 0, hue: 265),
             light("dining", "Dining chandelier", "Dining room", on: true, brightness: 62),
             light("main-chandelier", "Main chandelier", "Living room", on: true, brightness: 70),

@@ -346,7 +346,8 @@ private struct SceneDeviceSheet: View {
 }
 
 /// Every device a scene can set, by room in the home's order and searchable, ticked on and off together. Settings and
-/// diagnostics entities sit at the end of their room, as on the web.
+/// diagnostics entities sit at the end of their room, as on the web. Outside a search, devices that are not responding and
+/// not ticked wait behind a toggle at the end.
 private struct SceneDevicePicker: View {
     let devices: [Device]
     let rooms: [String]
@@ -356,12 +357,15 @@ private struct SceneDevicePicker: View {
     @State private var query = ""
     @State private var source = DeviceSourceFilter.all
     @State private var identifier = DeviceIdentifier()
+    @State private var showingSilent = false
+    private let included: Set<String>
 
     init(devices: [Device], rooms: [String], included: Set<String>, done: @escaping (Set<String>) -> Void) {
         self.devices = devices
         self.rooms = rooms
         self.done = done
         _picked = State(initialValue: included)
+        self.included = included
     }
 
     private var shown: [Device] {
@@ -372,7 +376,9 @@ private struct SceneDevicePicker: View {
     }
 
     var body: some View {
-        let shown = shown
+        let all = shown
+        let silent = query.isEmpty ? all.filter { !$0.available && !included.contains($0.id) } : []
+        let shown = silent.isEmpty ? all : all.filter { device in !silent.contains { $0.id == device.id } }
         let found = identifier.identified(shown)
         let grouped = Dictionary(grouping: shown.filter { !identifier.found.contains($0.id) }) { $0.room ?? "No Room" }
         let order = grouped.keys.sorted { (rooms.firstIndex(of: $0) ?? ($0 == "No Room" ? .max : .max - 1), $0) < (rooms.firstIndex(of: $1) ?? ($1 == "No Room" ? .max : .max - 1), $1) }
@@ -392,9 +398,18 @@ private struct SceneDevicePicker: View {
                 ForEach(order, id: \.self) { room in
                     Section(room) { ForEach(grouped[room, default: []].sorted { ($0.base.isAuxiliary == true ? 1 : 0, $0.name) < ($1.base.isAuxiliary == true ? 1 : 0, $1.name) }) { row($0) } }
                 }
+                if !silent.isEmpty {
+                    Section {
+                        NotRespondingToggle(count: silent.count, shown: $showingSilent)
+                    }
+                    .listRowBackground(Color.clear)
+                    if showingSilent {
+                        Section("Not Responding") { ForEach(silent.sorted { $0.name < $1.name }) { row($0) } }
+                    }
+                }
             }
             .identifying(identifier, among: devices)
-            .overlay { if shown.isEmpty { ContentUnavailableView.search(text: query) } }
+            .overlay { if all.isEmpty { ContentUnavailableView.search(text: query) } }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, room or kind")
             .navigationTitle(picked.isEmpty ? "Devices" : "\(picked.count) Selected")
             .navigationBarTitleDisplayMode(.inline)
@@ -434,6 +449,7 @@ private struct SceneDevicePicker: View {
                     Text(device.name).foregroundStyle(.primary).lineLimit(1)
                     Text(detail(device)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
+                .opacity(device.available ? 1 : 0.6)
                 Spacer(minLength: Space.xs)
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
