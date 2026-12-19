@@ -67,7 +67,7 @@ struct WidgetTile: Hashable, Identifiable, Sendable {
         symbol = item.symbol
         state = "Run"
         active = false
-        color = "violet"
+        color = scene.color ?? HearthScene.defaultColor
         style = .scene
         action = .scene(item)
     }

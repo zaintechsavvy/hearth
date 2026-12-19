@@ -31,6 +31,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private(set) var access: HomeKitCameras.Access = .off
     private(set) var loaded = false
+    /// Still reading Apple Home after launch, so a tile whose device is not found yet should wait rather than ask for a device.
+    var settling: Bool { enabled && !loaded && access != .denied && access != .restricted }
     /// Every device found, of which Hearth shows those not in `hidden`.
     private(set) var choices: [Choice] = [] {
         didSet { publish() }
@@ -210,6 +212,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         }
         return choice.id
     }
+
+    func link(_ id: String) -> String { shown[id].map(Self.link) ?? id }
 
     /// The id on this device of the device a link stands for: the same id, a match remembered here, then the shown
     /// device the link's names narrow to one, from home, room, accessory and service down to the accessory alone, then

@@ -61,7 +61,7 @@ struct HomeView: View {
                         if wall.settings.enabled {
                             WallHeader(title: title, subtitle: subtitle, safeTop: safeTop) { HeaderStatus() }
                         } else {
-                            HomeHeader(title: title, subtitle: subtitle) { HeaderStatus() } trailing: { options }
+                            HomeHeader(title: title, subtitle: subtitle) { HeaderStatus() } bar: { bar }
                         }
                     }
                     if setupShown {
@@ -313,18 +313,22 @@ struct HomeView: View {
         let date = wall.settings.enabled ? WallClock.now.formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
         guard let devices = store.snapshot?.devices else { return date ?? "" }
         let lights = devices.filter { $0.kind == "light" && $0.isOn && HeaderLights.shared.counts($0) }.count
-        let pageName = !wall.settings.enabled && (store.snapshot?.pages.count ?? 0) > 1 ? page?.name : nil
-        var parts = [pageName, date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
+        var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
         if let current = devices.lazy.compactMap({ if case .thermostat(let e) = $0 { e.current } else { nil } }).first {
             parts.append("\(Temperature.format(current))° inside")
         }
         return parts.joined(separator: " · ")
     }
 
-    /// Beside the greeting: Done while editing, otherwise the options, which also switch pages when there are several.
-    @ViewBuilder private var options: some View {
-        if store.snapshot != nil {
-            Group {
+    /// Above the greeting: the page menu on the left and the options on the right, which Done replaces while editing.
+    @ViewBuilder private var bar: some View {
+        if let pages = store.snapshot?.pages {
+            HStack {
+                if editor == nil, let page {
+                    PageMenu(pages: pages, current: page.id) { id in withAnimation(Tiles.spring) { pageId = id } }
+                        .transition(.opacity)
+                }
+                Spacer(minLength: 0)
                 if editor != nil {
                     Button { finishEditing() } label: {
                         Text("Done").font(.subheadline.weight(.semibold))
@@ -333,18 +337,11 @@ struct HomeView: View {
                             .glassEffect(.regular.interactive(), in: .capsule)
                     }
                     .buttonStyle(.plain)
+                    .transition(.opacity)
                 } else {
                     Menu {
-                        if let pages = store.snapshot?.pages, pages.count > 1 {
-                            Picker("Pages", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
-                                ForEach(pages) { Text($0.name).tag($0.id) }
-                            }
-                            .pickerStyle(.inline)
-                        }
-                        Section {
-                            Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
-                            Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
-                        }
+                        Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
+                        Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.subheadline.weight(.semibold))
@@ -352,9 +349,9 @@ struct HomeView: View {
                             .glassEffect(.regular.interactive(), in: .circle)
                     }
                     .accessibilityLabel("Home options")
+                    .transition(.opacity)
                 }
             }
-            .transition(.opacity)
             .animation(Motion.fade, value: editor == nil)
         }
     }
@@ -381,7 +378,7 @@ struct HomeView: View {
             ContentUnavailableView {
                 Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
             } description: {
-                Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : "Open the menu at the top and choose Edit Home Screen to add tiles, or start from a template.")
+                Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : "Tap ••• at the top and choose Edit Home Screen to add tiles, or start from a template.")
             }
             .padding(.top, 60)
         }

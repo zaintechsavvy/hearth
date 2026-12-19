@@ -159,7 +159,7 @@ struct DeviceList: View {
     static func candidates(_ kind: String, snapshot: HomeSnapshot) -> [Candidate] {
         var list: [Candidate] = []
         if kind == "scene" {
-            list += snapshot.scenes.map { Candidate(id: "scene:\($0.id)", kind: kind, name: $0.name, detail: "\($0.actions.count) \($0.actions.count == 1 ? "action" : "actions")", icon: $0.icon ?? "clapperboard", color: "violet") }
+            list += snapshot.scenes.map { Candidate(id: "scene:\($0.id)", kind: kind, name: $0.name, detail: "\($0.actions.count) \($0.actions.count == 1 ? "action" : "actions")", icon: $0.icon ?? HearthScene.defaultIcon, color: $0.color ?? HearthScene.defaultColor) }
         }
         if kind == "camera" {
             list += snapshot.cameras.map { Candidate(id: "camera:\($0.id)", kind: kind, name: $0.name, detail: "RTSP camera", icon: "camera", color: "graphite") }
@@ -192,13 +192,20 @@ struct DeviceList: View {
         let matching = matching
         let found = identifier?.identified(matching) ?? []
         let order = snapshot.rooms
-        let grouped = Dictionary(grouping: matching.filter { item in !found.contains { $0.id == item.id } }) { $0.room ?? "No room" }.mapValues { $0.sorted { $0.name < $1.name } }
+        let spotify = matching.filter { item in isSpotify(item) && !found.contains { $0.id == item.id } }
+        let grouped = Dictionary(grouping: matching.filter { item in !isSpotify(item) && !found.contains { $0.id == item.id } }) { $0.room ?? "No room" }.mapValues { $0.sorted { $0.name < $1.name } }
         let rooms = grouped.keys.sorted { (order.firstIndex(of: $0) ?? .max, $0) < (order.firstIndex(of: $1) ?? .max, $1) }
         if matching.isEmpty {
             ContentUnavailableView.search(text: query)
         }
         if !found.isEmpty { group("Identified", found) }
+        if !spotify.isEmpty { group("Spotify", spotify) }
         ForEach(rooms, id: \.self) { room in group(room, grouped[room, default: []]) }
+    }
+
+    private func isSpotify(_ candidate: Candidate) -> Bool {
+        if case .mediaPlayer(let player) = snapshot.device(candidate.id) { return player.fields.platform == "spotify" }
+        return false
     }
 
     private func group(_ title: String, _ items: [Candidate]) -> some View {
@@ -219,7 +226,11 @@ struct DeviceList: View {
         let placed = editor.tiles.contains { $0.link == candidate.id }
         return Button { choose(candidate.kind, candidate.id) } label: {
             HStack(spacing: 12) {
-                TilePreviewIcon(icon: candidate.icon, color: candidate.color)
+                if isSpotify(candidate) {
+                    SpotifyMark().frame(width: 32, height: 32)
+                } else {
+                    TilePreviewIcon(icon: candidate.icon, color: candidate.color)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(candidate.name).font(.body.weight(.medium)).foregroundStyle(.primary)
                     Text(candidate.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)

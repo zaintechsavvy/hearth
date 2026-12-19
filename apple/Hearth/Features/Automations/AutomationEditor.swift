@@ -15,7 +15,7 @@ struct AutomationEditor: View {
     @State private var start: Start?
     @FocusState private var naming: Bool
 
-    private enum Page: Hashable { case details, actions, summary, step(Int) }
+    private enum Page: Hashable { case details, actions, summary, style, step(Int) }
 
     /// What can start a rule, as the first page of a new one offers it. Devices split as Home's do: one someone controls,
     /// or a sensor or button noticing something.
@@ -130,7 +130,10 @@ struct AutomationEditor: View {
 
     private var editPage: some View {
         Form {
-            Section { nameField }
+            Section {
+                nameField
+                styleRow
+            }
             Section {
                 Picker("Starts", selection: Binding(get: { rule.trigger.type }, set: pickTrigger)) {
                     Text("Time").tag("time")
@@ -212,6 +215,7 @@ struct AutomationEditor: View {
                         .submitLabel(.done)
                         .focused($naming)
                         .accessibilityIdentifier("automationName")
+                    styleRow
                 } header: {
                     Text("Name")
                 }
@@ -243,6 +247,10 @@ struct AutomationEditor: View {
                 }
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { doneButton } }
+        case .style:
+            let trigger = AutomationBadge.style(rule.trigger, devices: devices)
+            IconStylePage(icon: $rule.icon, color: Binding(get: { rule.color ?? trigger.color }, set: { rule.color = $0 }), fallback: trigger.symbol, shape: .badge)
+                .onAppear { naming = false }
         case .step(let index):
             Form {
                 step(index)
@@ -291,6 +299,15 @@ struct AutomationEditor: View {
                 .accessibilityIdentifier("automationSummary")
         }
         .padding(.vertical, Space.xxs)
+    }
+
+    /// The badge the rule wears in the list, which opens its icon and colour.
+    private var styleRow: some View {
+        NavigationLink(value: Page.style) {
+            LabeledContent("Icon") { AutomationBadge(rule: rule, devices: devices) }
+        }
+        .accessibilityLabel("Icon and Colour")
+        .accessibilityIdentifier("automation-icon")
     }
 
     private func errorSection(_ error: String) -> some View {
