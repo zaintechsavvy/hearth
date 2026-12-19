@@ -23,15 +23,20 @@ struct ActivityView: View {
 
     private static let filters: [(String?, String)] = [(nil, "All"), ("doors", "Doors and locks"), ("lights", "Lights"), ("sensors", "Sensors"), ("climate", "Climate"), ("automations", "Automations"), ("system", "System")]
 
-    private var days: [(day: Date, entries: [ActivityEntry])] {
+    /// Each day's lines, with changes sent from here shown before the server tells of them, each under its tile's name.
+    private func days(_ tiles: ActivityTiles) -> [(day: Date, entries: [ActivityEntry])] {
         let calendar = Calendar.current
-        return Dictionary(grouping: ActivityGrouping.group(entries)) { calendar.startOfDay(for: $0.date) }
+        let sent = store.withSent(entries, tiles: tiles, by: app.account?.firstName).filter { line in
+            !line.id.hasPrefix("sent:") || ((category ?? line.category) == line.category && (room ?? line.room) == line.room)
+        }
+        return Dictionary(grouping: ActivityGrouping.group(sent).map(tiles.named)) { calendar.startOfDay(for: $0.date) }
             .map { ($0.key, $0.value.sorted { $0.date > $1.date }) }
             .sorted { $0.day > $1.day }
     }
 
     var body: some View {
-        NavigationStack {
+        let tiles = ActivityTiles(store.snapshot, homeKit: store.homeKit)
+        return NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Space.l) {
                     HStack(alignment: .center) {
@@ -50,7 +55,7 @@ struct ActivityView: View {
                         .padding(.top, Space.xxl)
                             .onBackground()
                             .transition(Motion.arrive)
-                    } else if loaded && entries.isEmpty {
+                    } else if loaded && entries.isEmpty && store.sentLines.isEmpty {
                         ContentUnavailableView("Nothing yet", systemImage: "clock", description: Text("Unlock a door, switch a light, or open the garage, and it shows up here."))
                             .padding(.top, Space.xxl)
                             .onBackground()
@@ -58,7 +63,7 @@ struct ActivityView: View {
                     } else if !loaded {
                         SkeletonRows().padding(.horizontal, Space.m).padding(.vertical, Space.xxs).background { DayPanel() }.transition(.opacity)
                     }
-                    ForEach(days, id: \.day) { day in
+                    ForEach(days(tiles), id: \.day) { day in
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(label(day.day))
                                 .font(.title3.weight(.medium))
@@ -68,7 +73,7 @@ struct ActivityView: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 ForEach(day.entries) { entry in
                                     if entry.id != day.entries.first?.id { Divider().padding(.leading, 32) }
-                                    row(entry).transition(.opacity)
+                                    row(entry, tiles: tiles).transition(.opacity)
                                 }
                             }
                             .padding(.horizontal, Space.m)
@@ -93,7 +98,7 @@ struct ActivityView: View {
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
             .refreshes { await load(more: false) }
-            .task(id: "\(store.changes)|\(category ?? "")|\(room ?? "")") { await load(more: false) }
+            .task(id: "\(store.changes)|\(store.activityChanges)|\(category ?? "")|\(room ?? "")") { await load(more: false) }
             .safeAreaInset(edge: .bottom) {
                 if let undo {
                     UndoBar(label: "\(undo.name) \(undo.quiet ? "muted" : "shown again")") { quiet(undo.ids, name: undo.name, !undo.quiet, offer: false) }
@@ -151,7 +156,7 @@ struct ActivityView: View {
         }
     }
 
-    private func row(_ entry: ActivityEntry) -> some View {
+    private func row(_ entry: ActivityEntry, tiles: ActivityTiles) -> some View {
         let device = store.snapshot?.device(entry.deviceId)
         let group = entry.group ?? []
         let members = group.isEmpty ? entry.members ?? [] : []
@@ -168,7 +173,7 @@ struct ActivityView: View {
                     muting = entry.id
                 }
             } label: {
-                ActivityRow(entry: entry, device: device, expanded: opens ? open : nil).contentShape(.rect)
+                ActivityRow(entry: entry, device: tiles.device(entry), tileIcon: tiles.icon(entry), expanded: opens ? open : nil).contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityHint(opens ? (open ? "Hides each change" : "Shows each change") : device != nil ? "Shows ways to mute it" : "")

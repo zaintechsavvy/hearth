@@ -8,10 +8,12 @@ import UIKit
 /// and makes its home manager, which asks for permission, only once switched on. The server never sees these devices.
 ///
 /// HomeKit gives each device its own identifiers for the same accessory, so the layout the server keeps links them as
-/// `homekit:<accessory>:<service>?name=…&room=…&home=…`, adding the service's name and type when the accessory has
-/// several, and the accessory's serial number, maker and model so the server can find the same accessory in Home
-/// Assistant. `localized` swaps each link this device can match for its own id, and `portable` swaps them back on
-/// saving, keeping a link made on another device as it was so devices never take turns rewriting it.
+/// `homekit:<accessory>:<service>?name=…&room=…&own=…&home=…`, adding the service's name and type when the accessory has
+/// several, and the name the accessory gives itself, its maker and model, so the server can find the same accessory in
+/// Home Assistant however either was renamed: HomeKit has not given apps serial numbers since iOS 11. A link too long
+/// drops fields from the end, so the accessory's own name comes before the rest. `localized` swaps each link this device
+/// can match for its own id, and `portable` swaps them back on saving, keeping a link made on another device as it was
+/// so devices never take turns rewriting it.
 ///
 /// The server's Activity cannot see these devices either, so each change seen while the app is open is reported to it.
 @MainActor
@@ -45,7 +47,12 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     var settling: Bool { enabled && !loaded && access != .denied && access != .restricted }
     /// Every device found, of which Hearth shows those not in `hidden`.
     private(set) var choices: [Choice] = [] {
-        didSet { publish() }
+        didSet {
+            let before = devices
+            publish()
+            // The accessory's own name, read after launch, changes no device but every link made from it, which the server needs to find the twin.
+            if devices == before, choices.map(\.own) != oldValue.map(\.own) { store?.homeKitChanged() }
+        }
     }
 
     /// The keys of the devices left out of Hearth, so a device is shown until it is deselected.
@@ -133,10 +140,10 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
             for accessory in home.accessories {
                 accessory.delegate = self
                 for service in accessory.services where Self.kinds.contains(service.serviceType) { read(service) }
-                if let serial = accessory.information?.characteristic(HMCharacteristicTypeSerialNumber), serial.value == nil,
-                   serial.properties.contains(HMCharacteristicPropertyReadable) {
+                if let own = accessory.information?.characteristic(HMCharacteristicTypeName), own.value == nil,
+                   own.properties.contains(HMCharacteristicPropertyReadable) {
                     let id = accessory.uniqueIdentifier
-                    serial.readValue { [weak self] error in Task { @MainActor in self?.answered(id, error) } }
+                    own.readValue { [weak self] error in Task { @MainActor in self?.answered(id, error) } }
                 }
             }
         }
@@ -176,7 +183,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
                 return accessory.services.compactMap { service in
                     Self.device(service, of: accessory, room: room, available: available(accessory)).map {
                         Choice(device: $0, home: home.name, accessory: accessory.name, service: service.name, type: Self.short(service.serviceType), shared: shared,
-                               serial: hardware.serial, maker: hardware.maker, model: hardware.model)
+                               own: hardware.own, maker: hardware.maker, model: hardware.model)
                     }
                 }
             }
@@ -224,14 +231,15 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         }
     }
 
-    /// The accessory's serial number, maker and model, from its Accessory Information service; any of them may be missing.
-    private static func hardware(_ accessory: HMAccessory) -> (serial: String?, maker: String?, model: String?) {
+    /// The name the accessory gives itself, which renaming it in Apple Home leaves alone, its maker and model, from its
+    /// Accessory Information service; any of them may be missing.
+    private static func hardware(_ accessory: HMAccessory) -> (own: String?, maker: String?, model: String?) {
         let text = { (type: String) -> String? in
             guard let value = (accessory.information?.characteristic(type)?.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
             return value.isEmpty ? nil : value
         }
         let maker = accessory.manufacturer?.trimmingCharacters(in: .whitespacesAndNewlines), model = accessory.model?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (text(HMCharacteristicTypeSerialNumber), maker?.isEmpty == false ? maker : text(HMCharacteristicTypeManufacturer),
+        return (text(HMCharacteristicTypeName), maker?.isEmpty == false ? maker : text(HMCharacteristicTypeManufacturer),
                 model?.isEmpty == false ? model : text(HMCharacteristicTypeModel))
     }
 
@@ -293,7 +301,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let type: String
         /// Whether the accessory has other services Hearth shows, such as the outlets of a strip.
         let shared: Bool
-        let serial: String?
+        let own: String?
         let maker: String?
         let model: String?
 
@@ -320,7 +328,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     static func link(_ choice: Choice) -> String {
         let fields = [("name", choice.accessory), ("service", choice.shared ? choice.service : nil), ("type", choice.shared ? choice.type : nil),
-                      ("room", choice.device.room), ("home", choice.home), ("serial", choice.serial), ("maker", choice.maker), ("model", choice.model)]
+                      ("room", choice.device.room), ("own", choice.own), ("home", choice.home), ("maker", choice.maker), ("model", choice.model)]
             .compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
         for count in stride(from: fields.count, to: 0, by: -1) {
             var components = URLComponents()
@@ -385,8 +393,22 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private func portable(_ link: String?, was: String?, label: String? = nil) -> String? {
         if Self.id(link) == nil, let id = HomeKitCameras.id(link), let camera = HomeKitCameras.shared.camera(id), camera.sample == nil { return HomeKitCameras.link(camera) }
         guard let local = resolve(link, label: label), let choice = shown[local] else { return link }
-        if let was, Self.id(was) != local, resolve(was, label: label) == local { return was }
+        if let was, Self.id(was) != local, resolve(was, label: label) == local { return Self.withHardware(was, of: choice) }
         return Self.link(choice)
+    }
+
+    /// A link made on another device, with the accessory's own name, maker and model it lacks, which are the same on every device.
+    private static func withHardware(_ link: String, of choice: Choice) -> String {
+        guard fields(link)["own"] == nil, choice.own != nil, var components = URLComponents(string: link) else { return link }
+        var items = components.queryItems ?? []
+        for (key, value) in [("own", choice.own), ("maker", choice.maker), ("model", choice.model)] {
+            guard let value, !items.contains(where: { $0.name == key }) else { continue }
+            components.queryItems = items + [URLQueryItem(name: key, value: value)]
+            guard let longer = components.string, longer.count <= longestLink else { break }
+            items = components.queryItems ?? items
+        }
+        components.queryItems = items
+        return components.string ?? link
     }
 
     /// Saves again each page the server keeps with a link to one of this device's own devices or cameras that lacks its
@@ -400,7 +422,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         }
     }
 
-    private static func fields(_ link: String) -> [String: String] {
+    static func fields(_ link: String) -> [String: String] {
         guard let start = link.firstIndex(of: "?"), let items = URLComponents(string: String(link[start...]))?.queryItems else { return [:] }
         return Dictionary(items.compactMap { item in item.value.flatMap { $0.isEmpty ? nil : (item.name, $0) } }, uniquingKeysWith: { first, _ in first })
     }
