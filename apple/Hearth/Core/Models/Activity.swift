@@ -11,6 +11,8 @@ struct ActivityEntry: Codable, Hashable, Sendable, Identifiable {
     var tone: String
     var by: String?
     var via: String?
+    /// The icon picked on the device's tile, as the server found it.
+    var icon: String?
     var group: [ActivityEntry]?
     var deviceIds: [String]?
     /// Each device in a line of several changing together and when it changed, newest first.
