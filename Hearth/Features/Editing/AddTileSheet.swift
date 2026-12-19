@@ -159,7 +159,7 @@ struct DeviceList: View {
     static func candidates(_ kind: String, snapshot: HomeSnapshot) -> [Candidate] {
         var list: [Candidate] = []
         if kind == "scene" {
-            list += snapshot.scenes.map { Candidate(id: "scene:\($0.id)", kind: kind, name: $0.name, detail: "\($0.actions.count) \($0.actions.count == 1 ? "action" : "actions")", icon: $0.icon ?? "clapperboard", color: "violet") }
+            list += snapshot.scenes.map { Candidate(id: "scene:\($0.id)", kind: kind, name: $0.name, detail: "\($0.actions.count) \($0.actions.count == 1 ? "action" : "actions")", icon: $0.icon ?? HearthScene.defaultIcon, color: $0.color ?? HearthScene.defaultColor) }
         }
         if kind == "camera" {
             list += snapshot.cameras.map { Candidate(id: "camera:\($0.id)", kind: kind, name: $0.name, detail: "RTSP camera", icon: "camera", color: "graphite") }

@@ -66,13 +66,18 @@ struct HearthScene: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var name: String
     var icon: String?
+    var color: String?
     var actions: [SceneAction]
+
+    static let defaultIcon = "clapperboard"
+    static let defaultColor = "violet"
 }
 
 /// What `createScene` and `updateScene` take.
 struct SceneInput: Codable {
     var name: String
     var icon: String?
+    var color: String?
     var actions: [SceneAction]
 }
 

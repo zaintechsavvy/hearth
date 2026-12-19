@@ -213,6 +213,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         return choice.id
     }
 
+    func link(_ id: String) -> String { shown[id].map(Self.link) ?? id }
+
     /// The id on this device of the device a link stands for: the same id, a match remembered here, then the shown
     /// device the link's names narrow to one, from home, room, accessory and service down to the accessory alone, then
     /// the one the tile's label names. A new match is remembered, so a later rename keeps it.

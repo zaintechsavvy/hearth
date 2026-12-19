@@ -9,7 +9,7 @@ struct SceneTile: View {
     @State private var status: String?
 
     private var symbol: String { TileIcons.symbol(tile.icon ?? scene.icon ?? "clapperboard") }
-    private var tint: Color { Color.tile(tile.color ?? "violet") }
+    private var tint: Color { Color.tile(tile.color ?? scene.color ?? HearthScene.defaultColor) }
     private var tone: TileTone { running || status == "Done" ? .on : .rest }
     private var count: Int { Set(scene.actions.map(\.deviceId)).count }
     private var meta: String { running ? "Running" : status ?? "\(count) \(count == 1 ? "device" : "devices")" }

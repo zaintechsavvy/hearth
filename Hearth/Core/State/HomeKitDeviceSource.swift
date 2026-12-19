@@ -8,12 +8,19 @@ protocol HomeKitDeviceSource: AnyObject {
     func localized(_ snapshot: HomeSnapshot) -> HomeSnapshot
     func portable(_ layout: [SavedTile], stored: [SavedTile]) -> [SavedTile]
     func migrate(_ reported: HomeSnapshot)
+    /// This device's id for the Apple Home device a link made here or on another device stands for.
+    func resolve(_ link: String?, label: String?) -> String?
+    /// The link a scene keeps for one of this device's Apple Home devices, which other devices can match.
+    func link(_ id: String) -> String
 }
 
 extension Device {
     static let homeKitIntegration = "homekit"
 
     var isHomeKit: Bool { base.integrationId == Self.homeKitIntegration }
+
+    /// Whether a device id or link names an Apple Home device, which only this app can reach.
+    static func isHomeKit(_ id: String) -> Bool { id.hasPrefix(homeKitIntegration + ":") }
 }
 
 extension HomeSnapshot {
