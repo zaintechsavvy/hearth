@@ -1,23 +1,28 @@
 import SwiftUI
 
-/// Rules that run the home on their own, and the scenes they and the dashboard can run, as rows on the settings backdrop.
+/// Rules that run the home on their own, as cards with their switches, and the scenes they and the dashboard can run, as
+/// tiles, the way the Home app shows both.
 struct AutomationsView: View {
     @Environment(HomeStore.self) private var store
     @State private var listing: AutomationList?
     @State private var error: String?
     @State private var editing: Automation?
     @State private var scene: SceneDraft?
+    @State private var deleting: HearthScene?
     @State private var failure: String?
 
     private var devices: [Device] { (store.snapshot?.devices ?? []).filter { !$0.isHomeKit } }
     private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
 
     var body: some View {
-        GlassForm {
-            rules
-            if listing != nil { scenesSection }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                rules
+                if listing != nil { scenesSection }
+            }
+            .padding(.top, Space.xs)
         }
-        .listSectionSpacing(Space.l)
+        .glassBackdrop()
         .calmChange(listing?.automations.map(\.id))
         .calmChange(scenes.map(\.id))
         .refreshes { await load() }
@@ -27,6 +32,9 @@ struct AutomationsView: View {
         }
         .sheet(item: $scene) { draft in
             SceneEditor(scene: draft.scene).environment(store)
+        }
+        .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { item in
+            Button("Delete", role: .destructive) { Haptics.tap(); act("deleteScene", [.string(item.id)]) }
         }
         .alert("Could not do that", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -42,50 +50,42 @@ struct AutomationsView: View {
         }
     }
 
-    static let blank = Automation(id: "", name: "New Automation", enabled: true, trigger: .time(), actions: [Automation.Action(type: "notify", title: "Good morning", body: "")])
+    static let blank = Automation(id: "", name: "", enabled: true, trigger: .time(), actions: [])
 
     @ViewBuilder private var rules: some View {
-        Section {
-            if let error, listing == nil {
-                Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
-            } else if let listing {
-                ForEach(listing.automations) { rule in
-                    AutomationRow(rule: rule, when: AutomationOptions.when(rule, devices: devices), open: { editing = rule }, act: act)
+        Group {
+            GlassHeader("Automations").padding(.horizontal, Space.xxs)
+            VStack(spacing: Space.xs) {
+                if let error, listing == nil {
+                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(Space.m).panel()
+                } else if let listing {
+                    ForEach(listing.automations) { rule in
+                        AutomationCard(rule: rule, devices: devices, when: AutomationOptions.when(rule, devices: devices), open: { editing = rule }, act: act)
+                    }
+                } else {
+                    SkeletonRows(count: 3, icon: false).padding(.horizontal, Space.m).panel()
                 }
-            } else {
-                SkeletonRows(count: 3, icon: false)
+                NewTile(title: "New Automation") { editing = Self.blank }.accessibilityIdentifier("newAutomation")
             }
-            AddRow(title: "New Automation") { editing = Self.blank }.accessibilityIdentifier("newAutomation")
-        } header: {
-            GlassHeader("Automations")
-        } footer: {
-            if listing?.automations.isEmpty == true { GlassFooter("An automation runs on its own, such as the porch light at sunset.") }
+            if listing?.automations.isEmpty == true { GlassFooter("An automation runs on its own, such as the porch light at sunset.").padding(.horizontal, Space.xxs) }
         }
     }
 
     private var scenesSection: some View {
-        Section {
-            ForEach(scenes) { item in
-                let count = Set(item.actions.map(\.deviceId)).count
-                Button { scene = SceneDraft(scene: item) } label: {
-                    LabeledContent {
-                        Text(count == 1 ? "1 device" : "\(count) devices").foregroundStyle(.secondary)
-                    } label: {
-                        Label(item.name, systemImage: TileIcons.symbol(item.icon ?? "clapperboard"))
-                    }
-                    .contentShape(.rect)
+        Group {
+            GlassHeader("Scenes").padding(.horizontal, Space.xxs)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Space.xs)], spacing: Space.xs) {
+                ForEach(scenes) { item in
+                    SceneCard(scene: item) { scene = SceneDraft(scene: item) }
+                        .contextMenu {
+                            Button("Run", systemImage: "play") { run(item) }
+                            Button("Edit", systemImage: "pencil") { scene = SceneDraft(scene: item) }
+                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }
+                        }
                 }
-                .foregroundStyle(.primary)
-                .contextMenu {
-                    Button("Edit", systemImage: "pencil") { scene = SceneDraft(scene: item) }
-                    Button("Delete", systemImage: "trash", role: .destructive) { Haptics.tap(); act("deleteScene", [.string(item.id)]) }
-                }
+                NewTile(title: "New Scene") { scene = SceneDraft(scene: nil) }.accessibilityIdentifier("newScene")
             }
-            AddRow(title: "New Scene") { scene = SceneDraft(scene: nil) }.accessibilityIdentifier("newScene")
-        } header: {
-            GlassHeader("Scenes")
-        } footer: {
-            if scenes.isEmpty { GlassFooter("A scene sets several things at once, such as every light off for the night.") }
+            if scenes.isEmpty { GlassFooter("A scene sets several things at once, such as every light off for the night.").padding(.horizontal, Space.xxs) }
         }
     }
 
@@ -96,6 +96,19 @@ struct AutomationsView: View {
             error = nil
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    private func run(_ item: HearthScene) {
+        Haptics.tap()
+        Task {
+            do {
+                let result = try await store.run(item)
+                if result.failed.isEmpty { Haptics.success() } else { failure = "\(ListFormatter.localizedString(byJoining: result.failed.map(\.name))) did not respond." }
+            } catch {
+                Haptics.error()
+                failure = error.localizedDescription
+            }
         }
     }
 
@@ -117,50 +130,86 @@ struct SceneDraft: Identifiable {
     var id: String { scene?.id ?? "new" }
 }
 
-/// An automation as its name, when it starts or how long it is snoozed, and its switch. The rest lives in its editor.
-private struct AutomationRow: View {
+/// A symbol on a small coloured square, as Home marks what starts an automation.
+struct AutomationBadge: View {
+    let symbol: String
+    let color: Color
+    var muted = false
+    @ScaledMetric(relativeTo: .body) private var size = 36.0
+
+    init(symbol: String, color: Color, muted: Bool = false) {
+        self.symbol = symbol
+        self.color = color
+        self.muted = muted
+    }
+
+    /// What starts a rule: a clock, the sun, a sensor or button noticing something, or a device someone controls.
+    init(trigger: Automation.Trigger, devices: [Device], muted: Bool = false) {
+        switch trigger.type {
+        case "time": self.init(symbol: "clock.fill", color: .tile("orange"), muted: muted)
+        case "sun": self.init(symbol: trigger.event == "sunrise" ? "sunrise.fill" : "sunset.fill", color: .tile("amber"), muted: muted)
+        default:
+            let sensed = devices.first { $0.id == trigger.deviceId }.map(Self.senses) ?? false
+            self.init(symbol: sensed ? "sensor.fill" : "lightswitch.on.fill", color: .tile(sensed ? "teal" : "blue"), muted: muted)
+        }
+    }
+
+    /// Whether a device notices things rather than being controlled, as Home splits what starts an automation.
+    nonisolated static func senses(_ device: Device) -> Bool {
+        switch device {
+        case .binarySensor, .sensor, .event, .thermostat: true
+        default: false
+        }
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.48, weight: .medium))
+            .foregroundStyle(muted ? Color.secondary : .white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(muted ? AnyShapeStyle(SettingsInk.well) : AnyShapeStyle(color.gradient)))
+            .accessibilityHidden(true)
+    }
+}
+
+/// An automation as a card: what starts it, its name over when it runs or how long it is snoozed, and its switch.
+private struct AutomationCard: View {
     let rule: Automation
+    let devices: [Device]
     let when: String
     let open: () -> Void
     let act: (String, [JSONValue]) -> Void
     @State private var enabled: Bool
-    @ScaledMetric(relativeTo: .body) private var column = 28.0
 
-    init(rule: Automation, when: String, open: @escaping () -> Void, act: @escaping (String, [JSONValue]) -> Void) {
+    init(rule: Automation, devices: [Device], when: String, open: @escaping () -> Void, act: @escaping (String, [JSONValue]) -> Void) {
         self.rule = rule
+        self.devices = devices
         self.when = when
         self.open = open
         self.act = act
         _enabled = State(initialValue: rule.enabled)
     }
 
-    private var symbol: String {
-        switch rule.trigger.type {
-        case "time": "clock"
-        case "sun": rule.trigger.event == "sunrise" ? "sunrise" : "sunset"
-        default: "sensor"
-        }
-    }
-
     private var snoozed: Date? { rule.enabled ? rule.snoozedUntil.flatMap(ISO8601.parse).flatMap { $0 > Date() ? $0 : nil } : nil }
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: column).accessibilityHidden(true)
             Button(action: open) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(rule.name).lineLimit(1)
-                    Group {
-                        if let snoozed { Text("Snoozed until \(Self.words(snoozed))").foregroundStyle(Color.activityWarning) } else { Text(when).foregroundStyle(.secondary) }
+                HStack(spacing: Space.s) {
+                    AutomationBadge(trigger: rule.trigger, devices: devices, muted: !enabled)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(rule.name).font(.body.weight(.medium)).lineLimit(1)
+                        Group {
+                            if let snoozed { Text("Snoozed until \(Self.words(snoozed))").foregroundStyle(Color.activityWarning) } else { Text(when).foregroundStyle(.secondary) }
+                        }
+                        .font(.subheadline)
+                        .lineLimit(1)
                     }
-                    .font(.subheadline)
-                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             .accessibilityLabel(rule.name)
             .accessibilityValue(snoozed.map { "Snoozed until \(Self.words($0))" } ?? when)
             .contextMenu {
@@ -180,8 +229,9 @@ private struct AutomationRow: View {
                 .fixedSize()
                 .accessibilityLabel(rule.name)
         }
-        .padding(.vertical, Space.xxs)
-        .opacity(enabled ? 1 : 0.55)
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.s)
+        .tileSurface(.rest, radius: Radius.row)
         .onChange(of: enabled) { _, value in
             guard value != rule.enabled else { return }
             act("setAutomationEnabled", [.string(rule.id), .bool(value)])
@@ -196,5 +246,56 @@ private struct AutomationRow: View {
     private func snooze(_ until: Date) {
         Haptics.tap()
         act("snoozeAutomation", [.string(rule.id), .string(ISO8601.string(until))])
+    }
+}
+
+/// A scene as a tile, its icon and name over how many devices it sets, which opens its editor.
+private struct SceneCard: View {
+    let scene: HearthScene
+    let open: () -> Void
+
+    var body: some View {
+        let count = Set(scene.actions.map(\.deviceId)).count
+        Button(action: open) {
+            HStack(spacing: Space.s) {
+                Image(systemName: TileIcons.symbol(scene.icon ?? "clapperboard"))
+                    .font(.title3)
+                    .foregroundStyle(Color.tile("violet"))
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(SettingsInk.well))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(scene.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(count == 1 ? "1 device" : "\(count) devices").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.s)
+            .frame(height: 64)
+            .tileSurface(.rest, radius: Radius.row)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(scene.name)
+        .accessibilityValue(count == 1 ? "1 device" : "\(count) devices")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The tile that adds an automation or a scene, a dashed outline beside the real ones.
+private struct NewTile: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: "plus")
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary.opacity(0.7))
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background(Radius.card(Radius.row).strokeBorder(Color.primary.opacity(0.22), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
+                .contentShape(Radius.card(Radius.row))
+        }
+        .buttonStyle(PressStyle())
     }
 }

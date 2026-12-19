@@ -53,6 +53,8 @@ enum Space {
 enum Radius {
     static let card: CGFloat = 26
     static let large: CGFloat = 32
+    /// A card holding a single row, rounded less than a tile so a short one does not read as a pill.
+    static let row: CGFloat = 20
     static let field: CGFloat = 14
     static let small: CGFloat = 10
 
