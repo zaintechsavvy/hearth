@@ -14,7 +14,7 @@ struct ActivityRow: View {
     /// Set for a line standing for several changes, which opens to list each.
     var expanded: Bool?
 
-    static let tileHeight: CGFloat = 24
+    static let tileHeight: CGFloat = 28
 
     private static let categoryIcons = ["doors": "door.left.hand.open", "lights": "lightbulb", "sensors": "bell.and.waves.left.and.right", "climate": "thermometer.medium", "household": "clock.arrow.circlepath", "automations": "point.3.filled.connected.trianglepath.dotted", "system": "cpu"]
 
@@ -55,7 +55,7 @@ struct ActivityRow: View {
             if showsIcon { icon }
             line.frame(maxWidth: .infinity, alignment: .leading)
             Text([showsIcon ? entry.by : nil, RelativeTime.clock(entry.date)].compactMap(\.self).joined(separator: " · "))
-                .font(.system(size: 12))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -97,7 +97,7 @@ struct ActivityRow: View {
         switch style {
         case .tile:
             image
-                .font(.system(size: 11))
+                .font(.system(size: 13))
                 .frame(width: Self.tileHeight, height: Self.tileHeight)
                 .background(Circle().fill(tint?.opacity(0.2) ?? Color.gray.opacity(0.1)))
         case .page:
@@ -108,7 +108,7 @@ struct ActivityRow: View {
     private var line: some View {
         let what = style == .tile ? Text(entry.what).foregroundStyle(.secondary) : Text(entry.what)
         return Text("\(Text(entry.name).fontWeight(.medium)) \(what)")
-            .font(style == .tile ? .system(size: 14) : .subheadline)
+            .font(style == .tile ? .system(size: 15) : .subheadline)
             .lineLimit(style == .tile ? 1 : nil)
             .fixedSize(horizontal: false, vertical: style == .page)
     }
