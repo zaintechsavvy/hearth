@@ -15,14 +15,14 @@ describe("rtspSource", () => {
 describe("StreamRelay HLS", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("asks go2rtc for fMP4 HLS and its parts under api/hls", async () => {
+  it("asks go2rtc for fMP4 HLS that keeps camera sound, and its parts under api/hls", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(""));
     vi.stubGlobal("fetch", fetch);
     const relay = new StreamRelay("http://relay.local:1984");
     await relay.hls("hearth_abc");
     await relay.hlsPart("segment.m4s", new URLSearchParams({ id: "x1", n: "4" }));
     expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
-      "http://relay.local:1984/api/stream.m3u8?src=hearth_abc&mp4=",
+      "http://relay.local:1984/api/stream.m3u8?src=hearth_abc&mp4=flac",
       "http://relay.local:1984/api/hls/segment.m4s?id=x1&n=4",
     ]);
   });
