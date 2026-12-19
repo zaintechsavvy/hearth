@@ -7,13 +7,14 @@ import { unseal } from "@/lib/crypto";
 import { homeKitSnapshotTimes } from "@/lib/homekit-snapshots";
 import type { WidgetItem } from "@/lib/widgets/items";
 import { HOME_PAGE_ID, tileNames, withoutOrphanTiles, type DashboardPage, type SavedTile } from "@/lib/dashboard/layout";
+import { tileTwins, type Hardware } from "@/lib/dashboard/apple-home";
 import type { HearthScene } from "@/lib/scenes/types";
-import { parseDeviceId, type Device, type DeviceCommand, showAs, type SwitchableKind } from "@/lib/devices/types";
+import { deviceId, parseDeviceId, type Device, type DeviceCommand, showAs, type SwitchableKind } from "@/lib/devices/types";
 import { createProvider } from "@/lib/integrations/registry";
 import { withFanTimers } from "@/lib/devices/fan-timers";
 import { fanTimersFor, forgetFanTimers, noteFanTimer } from "@/lib/fan-timers";
 import { integrationTopic, publish } from "@/lib/live/bus";
-import { IntegrationError, type IntegrationKind } from "@/lib/integrations/types";
+import { IntegrationError, type IntegrationKind, type Provider } from "@/lib/integrations/types";
 import { noteCommand } from "@/lib/monitor/attribution";
 import { DEFAULT_ALERTS } from "@/lib/activity-types";
 import { DEFAULT_SECURITY, type OpenMethod } from "@/lib/security-types";
@@ -68,6 +69,8 @@ export interface HomeSnapshot {
   spotifyLinked: boolean;
   /** When the Hearth app last sent a picture of each Apple Home camera, by the id in its tile's `homekit:` link. */
   homekitSnapshots: Record<string, string>;
+  /** The device a connection has for each Apple Home tile's accessory, by tile id. */
+  twins: Record<string, string>;
 }
 
 type Override = { name: string | null; room: string | null; kind?: SwitchableKind | null; camera?: string | null; quiet?: boolean; hideListen?: boolean; hideTalk?: boolean; asDoorbell?: boolean };
@@ -167,7 +170,9 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
     homeKitSnapshotTimes(userId),
   ]);
   const overrides = new Map(overrideRows.map(row => [row.deviceId, row]));
-  const results = await Promise.allSettled(rows.map(row => Promise.resolve().then(() => withTimeout(createProvider(row).listDevices(), LIST_TIMEOUT_MS, `${row.name} took too long to answer.`))));
+  const providers = rows.map(row => createProvider(row));
+  const hardware = hardwareFor(rows, providers, preferences.pages);
+  const results = await Promise.allSettled(rows.map((row, index) => Promise.resolve().then(() => withTimeout(providers[index].listDevices(), LIST_TIMEOUT_MS, `${row.name} took too long to answer.`))));
   const listed: Device[] = [];
   const integrations = rows.map((row, index): IntegrationStatus => {
     const result = results[index];
@@ -184,7 +189,8 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   if (timed.ended.length) void forgetFanTimers(userId, timed.ended).catch(error => console.error(error));
   const connected = new Set(rows.map(row => row.id));
   const pages = preferences.pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, connected) }));
-  const devices = withTileNames(timed.devices, tileNames(pages, timed.devices));
+  const twins = tileTwins(pages, timed.devices, await hardware);
+  const devices = withTileNames(timed.devices, tileNames(pages, twins));
   const cameras = cameraRows.map(row => {
     const name = overrides.get(`camera:${row.id}`)?.name;
     return name ? { ...row, name, sourceName: row.name } : row;
@@ -192,7 +198,30 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   const widgets = itemRows.map(row => ({ id: row.id, kind: row.kind, position: row.position, createdAt: row.createdAt.toISOString(), data: row.kind === "wifi" ? openWifi(row.data) : row.data }) as WidgetItem);
   const times = preferences.location ? sunTimes(new Date(), preferences.location.latitude, preferences.location.longitude) : null;
   const sun = times ? { sunrise: times.sunrise.toISOString(), sunset: times.sunset.toISOString() } : null;
-  return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots };
+  return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots, twins };
+}
+
+/** Each connection's hardware, asked for only while an Apple Home tile carries a serial number to match. */
+function hardwareFor(rows: { id: string; name: string }[], providers: Provider[], pages: DashboardPage[]): Promise<Hardware[]> {
+  const serials = pages.some(page => page.layout.some(tile => tile.kind !== undefined && tile.link?.startsWith("homekit:") && tile.link.includes("serial=")));
+  return serials ? listHardware(rows, providers) : Promise.resolve([]);
+}
+
+/** A connection that cannot list its hardware is left out. */
+async function listHardware(rows: { id: string; name: string }[], providers: Provider[]): Promise<Hardware[]> {
+  const lists = await Promise.all(providers.map((provider, index) => provider.hardware
+    ? withTimeout(provider.hardware(), LIST_TIMEOUT_MS, `${rows[index].name} took too long to answer.`).catch(error => {
+      console.error(`Apple Home twins: ${rows[index].name} did not list its hardware: ${error instanceof Error ? error.message : error}`);
+      return [];
+    })
+    : []));
+  return lists.flatMap((list, index) => list.map(({ nativeId, ...item }) => ({ ...item, id: deviceId(rows[index].id, nativeId) })));
+}
+
+/** The hardware behind every device of each of the home's connections. */
+export async function homeHardware(userId: string) {
+  const rows = await db.select().from(integration).where(eq(integration.userId, userId));
+  return listHardware(rows, rows.map(row => createProvider(row)));
 }
 
 /** Sends a device a command. `by` says who, for the activity log: a person, the assistant, a scene, or an automation. */

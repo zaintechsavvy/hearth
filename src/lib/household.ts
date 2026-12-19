@@ -58,6 +58,7 @@ export function guestView(home: HomeSnapshot, allowed: string[]): HomeSnapshot {
     widgets: home.widgets.filter(item => kinds.has(widgetKind[item.kind] as never)),
     spotifyLinked: false,
     homekitSnapshots: {},
+    twins: {},
   };
 }
 

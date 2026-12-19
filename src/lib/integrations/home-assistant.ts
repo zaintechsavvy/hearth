@@ -4,10 +4,10 @@ import {
 import { tailscaleIp, type NetworkAdapter } from "@/lib/away-address";
 import { ASSISTANT_TYPES, assistantLibrary, assistantSearch } from "@/lib/music/assistant";
 import { homeAssistantToken, type HomeAssistantAccess } from "./home-assistant-auth";
-import { HomeAssistantCommandError, homeAssistantLive, type HomeAssistantLive } from "./home-assistant-live";
+import { HomeAssistantCommandError, hardwareOf, homeAssistantLive, type DeviceEntry, type EntityEntry, type HomeAssistantLive } from "./home-assistant-live";
 import { unreachableMessage } from "./reach";
 import { spotcastCall, wakeMethodOf } from "./spotcast";
-import { HlsUnsupportedError, IntegrationError, SpeakerAsleepError, WebRtcUnsupportedError, countBy, type DeviceList, type HistoryPoint, type IceCandidate, type LogbookEntry, type IceServer, type MediaItem, type Provider, type SpotifyStart, type SpotifyWoken, type WebRtcAnswer } from "./types";
+import { HlsUnsupportedError, IntegrationError, SpeakerAsleepError, WebRtcUnsupportedError, countBy, type DeviceHardware, type DeviceList, type HistoryPoint, type IceCandidate, type LogbookEntry, type IceServer, type MediaItem, type Provider, type SpotifyStart, type SpotifyWoken, type WebRtcAnswer } from "./types";
 
 export interface HassState {
   entity_id: string;
@@ -496,6 +496,7 @@ export class HomeAssistantProvider implements Provider {
   private readonly token: () => Promise<string>;
   private readonly live: HomeAssistantLive;
   private static readonly areaCache = new Map<string, { at: number; areas: Map<string, string> }>();
+  private static readonly hardwareCache = new Map<string, { at: number; hardware: DeviceHardware[] }>();
 
   constructor(private readonly integrationId: string, config: HomeAssistantAccess) {
     this.base = new URL(config.url.endsWith("/") ? config.url : `${config.url}/`);
@@ -525,6 +526,24 @@ export class HomeAssistantProvider implements Provider {
     const areas = await this.request<string>("api/template", { method: "POST", body: JSON.stringify({ template: AREA_TEMPLATE }) }, "text").then(parseAreas, () => new Map<string, string>());
     HomeAssistantProvider.areaCache.set(this.integrationId, { at: Date.now(), areas });
     return areas;
+  }
+
+  /**
+   * The open connection's registries when it has them, which follow every change; otherwise both registries asked for
+   * once and kept for a few minutes, as hardware rarely changes.
+   */
+  async hardware() {
+    const mirrored = this.live.hardware();
+    if (mirrored) return mirrored;
+    const cached = HomeAssistantProvider.hardwareCache.get(this.integrationId);
+    if (cached && Date.now() - cached.at < 300_000) return cached.hardware;
+    const [entities, devices] = await Promise.all([
+      this.live.request<EntityEntry[]>({ type: "config/entity_registry/list" }),
+      this.live.request<DeviceEntry[]>({ type: "config/device_registry/list" }),
+    ]);
+    const hardware = hardwareOf(entities.result, devices.result);
+    HomeAssistantProvider.hardwareCache.set(this.integrationId, { at: Date.now(), hardware });
+    return hardware;
   }
 
   private async request<T>(path: string, init?: RequestInit, parse: "json" | "text" = "json"): Promise<T> {

@@ -69,6 +69,10 @@ export interface TileOptions {
   controls?: string[];
   /** The second template of a size that has two, such as a music tile's up next beside its player. */
   variant?: TileVariant;
+  /** Apple Home tiles: the device a connection has for the same accessory, picked by hand, or an empty string for none; absent, it is found. */
+  twin?: string;
+  /** Apple Home tiles with no such device: left out of Activity. */
+  quiet?: boolean;
 }
 
 export const TILE_VARIANTS = ["upnext", "recent"] as const;
@@ -345,47 +349,19 @@ export function suggestedTiles(sources: TileSource[]): TileConfig[] {
 
 /**
  * Names given to devices on their tiles, by device id, leaving out a device whose tiles disagree. A name on an Apple
- * Home tile names its twin among `devices` too, since that twin's changes are what Activity shows.
+ * Home tile names its twin too, by tile id in `twins`, since that twin's changes are what Activity shows.
  */
-export function tileNames(pages: { layout: SavedTile[] }[], devices: readonly Device[]): Map<string, string> {
+export function tileNames(pages: { layout: SavedTile[] }[], twins: Readonly<Record<string, string>> = {}): Map<string, string> {
   const names = new Map<string, string | null>();
   for (const tile of pages.flatMap(page => page.layout)) {
     if (tile.kind === undefined || !tile.link || /^(camera|scene|slot):/.test(tile.link)) continue;
     const name = tile.label?.trim();
-    const id = tile.link.startsWith("homekit:") ? homeKitTwin(tile.link, tile.kind, devices)?.id : tile.link;
+    const id = tile.link.startsWith("homekit:") ? twins[tile.id] : tile.link;
     if (!name || !id) continue;
     const seen = names.get(id);
     names.set(id, seen === undefined || seen === name ? name : null);
   }
   return new Map([...names].filter((entry): entry is [string, string] => entry[1] !== null));
-}
-
-const ON_OFF: ReadonlySet<string> = new Set(["light", "switch", "fan"]);
-const sameText = (a: string | null | undefined, b: string | null) => (a ?? "").localeCompare(b ?? "", undefined, { sensitivity: "accent" }) === 0;
-
-/**
- * The device a connection such as Home Assistant has for the Apple Home accessory a tile links to
- * (`homekit:<accessory>:<service>?name=…&service=…&room=…`, written by the Hearth app): the only one of a like kind with
- * the same name in the same room, by the connection's names or Hearth's.
- */
-export function homeKitTwin(link: string, kind: TileKind, devices: readonly Device[]): Device | undefined {
-  const query = link.indexOf("?");
-  if (query < 0 || !/^homekit:[^:?]+:[^:?]+\?/.test(link)) return undefined;
-  const fields = new Map(link.slice(query + 1).split("&").map(pair => {
-    const [key, value = ""] = pair.split("=");
-    try {
-      return [key, decodeURIComponent(value)] as const;
-    } catch {
-      return [key, ""] as const;
-    }
-  }));
-  const name = fields.get("service") || fields.get("name");
-  if (!name) return undefined;
-  const room = fields.get("room") || null;
-  const twins = devices.filter(device => !device.auxiliary && (device.kind === kind || (ON_OFF.has(device.kind) && ON_OFF.has(kind)))
-    && [device.name, device.sourceName].some(own => own !== undefined && sameText(own, name))
-    && [device.room, device.sourceRoom].some(own => own !== undefined && sameText(own, room)));
-  return twins.length === 1 ? twins[0] : undefined;
 }
 
 /** Pages without the names their tiles give a device, once the device itself has been renamed; the same pages when none did. */
