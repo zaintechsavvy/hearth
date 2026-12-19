@@ -1,5 +1,6 @@
 import HomeKit
 import Observation
+import OSLog
 
 /// One camera in Apple Home, or the demo home's sample. HomeKit gives each camera a single stream and snapshot control,
 /// so every feed showing it shares this: the stream runs while anyone watches, and a snapshot asked for twice is taken once.
@@ -8,6 +9,7 @@ import Observation
 final class HomeKitCamera: NSObject, Identifiable {
     private static let snapshotTimeout: Duration = .seconds(20)
     private static let restartAfter: Duration = .seconds(10)
+    nonisolated private static let log = Logger(subsystem: "Hearth", category: "HomeKitCamera")
 
     let id: String
     let sample: String?
@@ -20,11 +22,11 @@ final class HomeKitCamera: NSObject, Identifiable {
     private(set) var stream: HMCameraStream?
     private(set) var snapshot: HMCameraSnapshot?
     var listening = false {
-        didSet { applyAudio() }
+        didSet { if listening != oldValue { applyAudio() } }
     }
     /// Sends this device's microphone to the camera's speaker, which also plays the camera's sound.
     var talking = false {
-        didSet { applyAudio() }
+        didSet { if talking != oldValue { applyAudio() } }
     }
 
     @ObservationIgnored private var watchers = 0
@@ -107,8 +109,28 @@ final class HomeKitCamera: NSObject, Identifiable {
         }
     }
 
+    /// The stream starts muted. Hearing it also unmutes the camera's microphone, and talking its speaker, as the Home app
+    /// does: a camera whose microphone was left muted streams silence.
     private func applyAudio() {
-        stream?.updateAudioStreamSetting(talking ? .bidirectionalAudioAllowed : listening ? .incomingAudioAllowed : .muted) { _ in }
+        guard let stream else { return }
+        let setting: HMCameraAudioStreamSetting = talking ? .bidirectionalAudioAllowed : listening ? .incomingAudioAllowed : .muted
+        let name = name
+        stream.updateAudioStreamSetting(setting) { error in
+            if let error { Self.log.warning("Could not set \(name, privacy: .public)'s sound to \(setting.rawValue): \(error.localizedDescription, privacy: .public)") }
+        }
+        if listening { unmute(profile?.microphoneControl, "microphone") }
+        if talking { unmute(profile?.speakerControl, "speaker") }
+    }
+
+    private func unmute(_ control: HMCameraAudioControl?, _ part: String) {
+        guard let mute = control?.mute, mute.properties.contains(HMCharacteristicPropertyWritable) else { return }
+        let name = name
+        mute.readValue { error in
+            guard error == nil, mute.value as? Bool == true else { return }
+            mute.writeValue(false) { error in
+                if let error { Self.log.warning("Could not unmute \(name, privacy: .public)'s \(part, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+            }
+        }
     }
 
     // MARK: Snapshots
