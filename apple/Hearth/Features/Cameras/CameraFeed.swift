@@ -61,8 +61,13 @@ final class CameraFeed {
         didSet {
             player?.isMuted = !listening
             homeKit?.listening = listening
-            if listening { Self.activateAudio(mixing: false) }
+            if listening, !isDemo, !talking { Self.activateAudio(mixing: false) }
+            if !listening { talking = false }
         }
+    }
+    /// Talking back, which only an Apple Home camera with a speaker can do; the demo home's cameras pretend to.
+    private(set) var talking = false {
+        didSet { homeKit?.talking = talking }
     }
 
     @ObservationIgnored private let backend: Backend
@@ -91,7 +96,8 @@ final class CameraFeed {
         if case .server(let client) = backend, !isDemo, homeKit == nil { client } else { nil }
     }
 
-    var canListen: Bool { homeKit.map(\.canListen) ?? !isDemo }
+    var canListen: Bool { isDemo || homeKit.map(\.canListen) ?? true }
+    var canTalk: Bool { isDemo || homeKit?.canTalk == true }
     var pictureInPicturePossible: Bool { player != nil && status == .live && AVPictureInPictureController.isPictureInPictureSupported() }
 
     // MARK: Running
@@ -348,6 +354,23 @@ final class CameraFeed {
         guard let frames, let buffer = frames.copyPixelBuffer(forItemTime: frames.itemTime(forHostTime: CACurrentMediaTime()), itemTimeForDisplay: nil) else { return nil }
         let image = CIImage(cvPixelBuffer: buffer)
         return Self.frameContext.createCGImage(image, from: image.extent).map { UIImage(cgImage: $0) }
+    }
+
+    /// Starts or stops talking through the camera once the microphone may be used, hearing the camera while talking.
+    func toggleTalking() async throws {
+        guard !talking else {
+            talking = false
+            return
+        }
+        if !isDemo {
+            guard await AVAudioApplication.requestRecordPermission() else { throw Failure(errorDescription: "Allow Hearth to use the microphone in Settings, then try again.") }
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
+            try session.setActive(true)
+            Self.audioActive = true
+        }
+        talking = true
+        listening = true
     }
 
     // MARK: Saving

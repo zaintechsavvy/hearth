@@ -280,7 +280,9 @@ struct TileSettingsSheet: View {
                         Text("Every 5 min").tag(Double?.some(300))
                     }
                     .pickerStyle(.menu)
+                    .fixedSize()
                 }
+                .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 50)
                 .background(Self.row)
