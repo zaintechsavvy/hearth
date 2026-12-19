@@ -63,7 +63,7 @@ struct SceneEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { identity.listRowInsets(.vertical, Space.xs) }
+                Section { identity.listRowInsets(.vertical, 0) }
                 devicesSections
                 if !chosen.isEmpty {
                     Section {
@@ -136,8 +136,10 @@ struct SceneEditor: View {
             TextField("Scene name", text: $name)
                 .textInputAutocapitalization(.words)
                 .submitLabel(.done)
+                .frame(maxHeight: .infinity)
                 .accessibilityIdentifier("sceneName")
         }
+        .frame(height: 56)
     }
 
     @ViewBuilder private var devicesSections: some View {
@@ -377,9 +379,12 @@ private struct SceneDevicePicker: View {
         NavigationStack {
             List {
                 Section {
-                    IdentifyControls(identifier: identifier)
-                } header: {
-                    if DeviceSourceFilter.applies(to: devices.map(\.isHomeKit)) { DeviceSourcePicker(selection: $source).padding(.bottom, Space.xs) }
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        if DeviceSourceFilter.applies(to: devices.map(\.isHomeKit)) { DeviceSourcePicker(selection: $source) }
+                        IdentifyControls(identifier: identifier)
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
                 if !found.isEmpty {
                     Section("Identified") { ForEach(found) { row($0) } }

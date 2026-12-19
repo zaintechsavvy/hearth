@@ -60,7 +60,7 @@ private struct CameraTileContent: View {
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14)
                         .frame(height: 34)
-                        .glassEffect(.regular, in: .capsule)
+                        .modifier(CaptionGlass())
                         .allowsHitTesting(false)
                 }
             }

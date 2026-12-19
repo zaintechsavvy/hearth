@@ -14,6 +14,7 @@ struct TileSettingsSheet: View {
     @State private var creatingScene = false
     @State private var choosing: Bool
     @State private var advanced = false
+    @State private var inActivity = true
 
     private static let row = RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.05))
     private static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
@@ -24,7 +25,9 @@ struct TileSettingsSheet: View {
         self.editor = editor
         self.snapshot = snapshot
         self.phone = phone
-        _choosing = State(initialValue: editor.tile(tileId)?.slot != nil)
+        let tile = editor.tile(tileId)
+        _choosing = State(initialValue: tile?.slot != nil)
+        _name = State(initialValue: snapshot.device(tile?.link).map { $0.isHomeKit ? tile?.label ?? $0.name : $0.name } ?? "")
     }
 
     var body: some View {
@@ -37,7 +40,7 @@ struct TileSettingsSheet: View {
                         preview(tile)
                         if tile.slot != nil || AddTileSheet.deviceKinds.contains(tile.kind) { section("Device") { link(tile) } }
                         if let device {
-                            section("Name") { nameField(device) }
+                            section("Name") { nameField(device, original: original(of: device, on: tile)) }
                             section("Icon") { icon(tile, device: device) }
                         }
                         if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 {
@@ -67,7 +70,7 @@ struct TileSettingsSheet: View {
                             .accessibilityIdentifier("settings-done")
                     }
                 }
-                .onAppear { name = device.map { $0.isHomeKit ? editor.tile(tileId)?.label ?? $0.name : $0.name } ?? "" }
+                .task(id: device?.id) { inActivity = !editor.store.muted.contains { $0.id == device?.id } }
                 .onDisappear { if let device { editor.rename(tileId, device: device, to: name) } }
             }
         }
@@ -117,11 +120,24 @@ struct TileSettingsSheet: View {
         .background(Self.row)
     }
 
+    /// The device by the name Hearth gives it, with the name it has in its integration beneath when the two differ.
     private func link(_ tile: Tile) -> some View {
         let unlinked = tile.link == nil || tile.slot != nil
+        let device = unlinked ? nil : snapshot.device(tile.link)
+        let original = device.flatMap { original(of: $0, on: tile) }
         return Button { choosing = true } label: {
             rowLabel(unlinked ? "Choose" : "Change") {
-                Text(linkedName(tile) ?? "None").font(.body.weight(.medium)).foregroundStyle(unlinked ? .secondary : .primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(device.map { $0.isHomeKit ? tile.label ?? $0.name : $0.name } ?? linkedName(tile) ?? "None")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(unlinked ? .secondary : .primary)
+                    if let device, let original {
+                        Text("\(original) in \(device.isHomeKit ? "Apple Home" : snapshot.integrations.first { $0.id == device.base.integrationId }?.name ?? "its app")")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
             }
         }
         .buttonStyle(.plain)
@@ -137,18 +153,25 @@ struct TileSettingsSheet: View {
         return tile
     }
 
-    /// Renames the device everywhere in Hearth, Activity included, not this tile alone.
-    private func nameField(_ device: Device) -> some View {
+    /// The name a device has in its integration, or in Apple Home, when Hearth calls it something else.
+    private func original(of device: Device, on tile: Tile) -> String? {
+        if device.isHomeKit { return tile.label.flatMap { $0 == device.name ? nil : device.name } }
+        return device.base.sourceName
+    }
+
+    /// Renames the device everywhere in Hearth, Activity included, not this tile alone. An Apple Home device's name is
+    /// its tile's, which the server also gives the device Home Assistant has for the same accessory.
+    private func nameField(_ device: Device, original: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField(device.base.sourceName ?? device.name, text: $name)
+            TextField(original ?? device.name, text: $name)
                 .submitLabel(.done)
                 .onSubmit { editor.rename(tileId, device: device, to: name) }
                 .accessibilityLabel("Name")
                 .padding(.horizontal, 16)
                 .frame(minHeight: 50)
                 .background(Self.row)
-            if let source = device.base.sourceName {
-                Text("Clear it to use \(source) again.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+            if let original {
+                Text("Clear it to use \(original) again.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
             }
         }
     }
@@ -192,6 +215,7 @@ struct TileSettingsSheet: View {
                 if let device { section("Colour") { colors(tile.color ?? TileIcons.defaultStyle(device).color) } }
                 if tile.kind == "camera" { section("Video") { video(tile) } }
                 if device != nil { section("On this tile") { toggles(tile) } }
+                if let device, !device.isHomeKit { section("Activity") { activity(device) } }
                 section("Show when") { showWhen(tile) }
                 if tile.kind == "scene" {
                     Button("New scene", systemImage: "plus") { creatingScene = true }
@@ -302,6 +326,28 @@ struct TileSettingsSheet: View {
         }
         .padding(.horizontal, 16)
         .background(Self.row)
+    }
+
+    /// Keeps the device's changes out of Activity, the Activity tile and widget for everyone at home, as muting does.
+    private func activity(_ device: Device) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Show in Activity", isOn: Binding(get: { inActivity }, set: { on in
+                Haptics.tick()
+                inActivity = on
+                let store = editor.store
+                Task {
+                    do { try await store.setQuiet([device.id], !on) } catch {
+                        Haptics.error()
+                        inActivity = !on
+                    }
+                }
+            }))
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .background(Self.row)
+            .accessibilityIdentifier("show-in-activity")
+            Text("For everyone at home. Alerts still come.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+        }
     }
 
     private func remove(_ title: String) -> some View {
