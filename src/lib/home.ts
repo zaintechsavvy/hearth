@@ -84,7 +84,6 @@ function asDoorbell(device: Device): Device {
   return { id, integrationId, name, nameGuessed, room, available, auxiliary, changedAt, quiet, kind: "event", eventClass: "doorbell", last: doorbellOn.get(id) ?? changedAt ?? null, doorbellFrom: "binary_sensor" };
 }
 
-/** Hearth's names and rooms over the integration's, keeping the originals so they can be shown and restored. */
 /** A device named on its tile goes by that name everywhere, as in Activity, scenes and alerts, until it is renamed, which clears the tile's. */
 export function withTileNames(devices: Device[], names: ReadonlyMap<string, string>): Device[] {
   return devices.map(device => {
@@ -96,6 +95,7 @@ export function withTileNames(devices: Device[], names: ReadonlyMap<string, stri
   });
 }
 
+/** Hearth's names and rooms over the integration's, keeping the originals so they can be shown and restored. */
 export function applyOverride<T extends Device>(device: T, override: Override | undefined): T {
   if (!override) return device;
   const next = { ...(override.asDoorbell ? asDoorbell(device) : device) } as T;
@@ -184,7 +184,7 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   if (timed.ended.length) void forgetFanTimers(userId, timed.ended).catch(error => console.error(error));
   const connected = new Set(rows.map(row => row.id));
   const pages = preferences.pages.map(page => ({ ...page, layout: withoutOrphanTiles(page.layout, connected) }));
-  const devices = withTileNames(timed.devices, tileNames(pages));
+  const devices = withTileNames(timed.devices, tileNames(pages, timed.devices));
   const cameras = cameraRows.map(row => {
     const name = overrides.get(`camera:${row.id}`)?.name;
     return name ? { ...row, name, sourceName: row.name } : row;
