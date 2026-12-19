@@ -14,6 +14,8 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var transitSample: Bool?
     var bedtime: Bedtime?
     var sun: SunTimes?
+    /// The device a connection has for each Apple Home tile's accessory, by tile id.
+    var twins: [String: String]?
 
     func device(_ id: String?) -> Device? {
         guard let id else { return nil }

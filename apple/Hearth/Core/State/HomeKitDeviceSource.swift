@@ -14,6 +14,19 @@ protocol HomeKitDeviceSource: AnyObject {
     func link(_ id: String) -> String
 }
 
+/// A change this device saw on an Apple Home device, for the server's Activity, which cannot see Apple Home.
+struct AppleHomeChange: Encodable, Sendable {
+    var link: String
+    var name: String
+    var room: String?
+    /// light, switch, fan, lock, garage, blind or door.
+    var kind: String
+    /// on, off, locked, unlocked, jammed, open or closed.
+    var state: String
+    /// The person signed in here made it, from this app.
+    var mine: Bool
+}
+
 extension Device {
     static let homeKitIntegration = "homekit"
 
