@@ -1,5 +1,5 @@
 import { hsToHex } from "@/lib/devices/color";
-import type { TileIcon } from "@/lib/dashboard/layout";
+import type { TileColor, TileIcon } from "@/lib/dashboard/layout";
 import { applyCommand, type Device, type DeviceCommand } from "@/lib/devices/types";
 import { fanDuration } from "@/lib/devices/fan-timer";
 
@@ -12,7 +12,17 @@ export interface HearthScene {
   id: string;
   name: string;
   icon: TileIcon | null;
+  color: TileColor | null;
   actions: SceneAction[];
+}
+
+/** Apple Home devices are reached only by the Hearth app, so their steps are links the server keeps but never runs. */
+export const isHomeKitStep = (deviceId: string) => deviceId.startsWith("homekit:");
+
+/** The accessory or service name an Apple Home link was saved with. */
+export function homeKitStepName(deviceId: string) {
+  const query = new URLSearchParams(deviceId.slice(deviceId.indexOf("?") + 1));
+  return deviceId.includes("?") ? query.get("service") || query.get("name") : null;
 }
 
 export const sceneTileId = (sceneId: string) => `scene:${sceneId}`;
@@ -38,13 +48,19 @@ export function captureState(device: Device): DeviceCommand[] {
       const entry = device.coverClass === "garage" || device.coverClass === "door" || device.coverClass === "gate";
       return !entry && device.canSetPosition && device.position !== null ? [{ type: "coverPosition", value: device.position }] : [{ type: "cover", action: "close" }];
     }
+    case "scene":
+      return [{ type: "activate" }];
+    case "media_player":
+      return device.can.pause ? [{ type: "media", action: device.state === "playing" && device.can.play ? "play" : "pause" }] : [];
+    case "vacuum":
+      return device.can.start && device.state === "cleaning" ? [{ type: "vacuum", action: "start" }] : device.can.dock ? [{ type: "vacuum", action: "dock" }] : [];
     default:
       return [];
   }
 }
 
-/** Devices a scene can include. Locks always lock and doors always close, so a scene cannot open the home. */
-export const sceneable = (device: Device) => device.available && captureState(device).length > 0;
+/** Devices a scene can include, offline ones too, so a scene can be made while one is unreachable. Locks always lock and doors always close, so a scene cannot open the home. */
+export const sceneable = (device: Device) => captureState(device).length > 0;
 
 export function describeAction(device: Device, command: DeviceCommand) {
   switch (command.type) {

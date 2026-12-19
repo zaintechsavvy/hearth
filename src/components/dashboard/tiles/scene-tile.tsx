@@ -20,7 +20,7 @@ export function SceneTile({ scene, config, onRun, interactive = true }: SceneTil
   const [status, setStatus] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const Icon = TILE_ICON_COMPONENTS[config.icon ?? scene.icon ?? "clapperboard"];
-  const color = config.color ?? "violet";
+  const color = config.color ?? scene.color ?? "violet";
 
   useEffect(() => {
     if (!status) return;

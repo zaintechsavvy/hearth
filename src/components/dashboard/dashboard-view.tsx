@@ -393,7 +393,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     const list: Candidate[] = [];
     if (kind === "scene") {
       for (const [id, scene] of scenes) {
-        list.push({ id, name: scene.name, room: null, detail: `${scene.actions.length} ${scene.actions.length === 1 ? "action" : "actions"}`, source: "Hearth", icon: scene.icon ?? "clapperboard", color: "violet", available: true, placed: placed.has(id) });
+        list.push({ id, name: scene.name, room: null, detail: `${scene.actions.length} ${scene.actions.length === 1 ? "action" : "actions"}`, source: "Hearth", icon: scene.icon ?? "clapperboard", color: scene.color ?? "violet", available: true, placed: placed.has(id) });
       }
     }
     if (kind === "camera") {
