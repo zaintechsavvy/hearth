@@ -47,7 +47,7 @@ describe("FrigateProvider", () => {
     await provider.cameraHlsFetch(playlist, "", AbortSignal.timeout(1000));
     await provider.cameraHlsFetch("/api/hls/driveway/hls/segment.m4s", "?id=x1&n=4&src=other", AbortSignal.timeout(1000));
     expect(fetch.mock.calls.map(([url]) => String(url)).filter(url => url.includes("go2rtc"))).toEqual([
-      "http://nvr.test:5000/api/go2rtc/stream.m3u8?src=driveway_main&mp4=",
+      "http://nvr.test:5000/api/go2rtc/stream.m3u8?src=driveway_main&mp4=flac",
       "http://nvr.test:5000/api/go2rtc/hls/segment.m4s?id=x1&n=4",
     ]);
     await expect(provider.cameraHlsFetch("/api/hls/driveway/hls/../config", "", AbortSignal.timeout(1000))).rejects.toThrow("Not a stream address.");

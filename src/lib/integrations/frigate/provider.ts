@@ -148,7 +148,7 @@ export class FrigateProvider implements Provider {
     return { answer: body.sdp, candidates: [], close: () => {}, onCandidate: () => {}, ended: new Promise(() => {}) };
   }
 
-  /** go2rtc's fMP4 HLS. The camera rides in the path, so the playlists' relative `hls/<part>` addresses come back through `cameraHlsFetch`. */
+  /** go2rtc's fMP4 HLS, with G.711 and PCM sound repacked as FLAC as `StreamRelay.hls` asks. The camera rides in the path, so the playlists' relative `hls/<part>` addresses come back through `cameraHlsFetch`. */
   async cameraHls(nativeId: string) {
     await this.restream(nativeId);
     return `/api/hls/${nativeId}/stream.m3u8`;
@@ -158,7 +158,7 @@ export class FrigateProvider implements Provider {
     const [camera, ...rest] = path.startsWith("/api/hls/") ? path.slice("/api/hls/".length).split("/") : [];
     if (!camera || !CAMERA_NAME.test(camera)) throw new IntegrationError("Not a stream address.");
     if (rest.length === 1 && rest[0] === "stream.m3u8") {
-      return this.fetch(`api/go2rtc/stream.m3u8?${new URLSearchParams({ src: await this.restream(camera), mp4: "" })}`, { signal });
+      return this.fetch(`api/go2rtc/stream.m3u8?${new URLSearchParams({ src: await this.restream(camera), mp4: "flac" })}`, { signal });
     }
     if (rest.length !== 2 || rest[0] !== "hls" || !HLS_PART.test(rest[1])) throw new IntegrationError("Not a stream address.");
     const query = new URLSearchParams(search);

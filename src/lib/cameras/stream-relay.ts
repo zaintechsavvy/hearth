@@ -64,9 +64,13 @@ export class StreamRelay {
     return body.sdp;
   }
 
-  /** Starts an HLS session, as fMP4 so H.265 and AAC play too. Its playlists name every part relative to `api/hls/`. */
+  /**
+   * Starts an HLS session, as fMP4 so H.265 plays too. `mp4=flac` keeps AAC and has go2rtc repack the G.711 and PCM
+   * most cameras send as FLAC, which HLS on Apple devices plays, where plain `mp4` leaves older go2rtc releases to drop
+   * that sound. Its playlists name every part relative to `api/hls/`.
+   */
   hls(name: string) {
-    return this.fetch(`api/stream.m3u8?${new URLSearchParams({ src: name, mp4: "" })}`);
+    return this.fetch(`api/stream.m3u8?${new URLSearchParams({ src: name, mp4: "flac" })}`);
   }
 
   hlsPart(file: string, search: URLSearchParams) {
