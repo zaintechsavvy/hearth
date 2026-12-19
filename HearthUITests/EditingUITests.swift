@@ -151,10 +151,14 @@ final class EditingUITests: XCTestCase {
     func testCreateSceneFromSceneTileLinksIt() {
         edit()
         tile("tile-scene:good-night").tap()
+        let advanced = app.buttons["tile-advanced"]
+        XCTAssertTrue(advanced.waitForExistence(timeout: 3))
+        advanced.tap()
         let create = app.buttons["create-scene"]
         XCTAssertTrue(create.waitForExistence(timeout: 3))
+        for _ in 0..<4 where !create.isHittable { app.swipeUp() }
         create.tap()
-        let name = app.textFields["Movie night"]
+        let name = app.textFields["sceneName"]
         XCTAssertTrue(name.waitForExistence(timeout: 3))
         name.tap()
         name.typeText("Wind down")
@@ -163,9 +167,9 @@ final class EditingUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.tap()
         search.typeText("Ceiling")
-        let fan = app.buttons["scene-pick-demo:bedroom-fan"]
-        XCTAssertTrue(fan.waitForExistence(timeout: 3))
-        fan.tap()
+        let pick = app.buttons["scene-pick-demo:bedroom-fan"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 3))
+        pick.tap()
         app.buttons[UIDevice.current.userInterfaceIdiom == .pad ? "Clear text" : "Close"].tap()
         for device in ["dining", "living-lamp", "thermostat"] {
             let row = app.buttons["scene-pick-demo:\(device)"]
@@ -174,11 +178,17 @@ final class EditingUITests: XCTestCase {
         }
         snap("scene-devices")
         app.buttons["scene-devices-done"].tap()
-        let off = app.segmentedControls["scene-power-demo:bedroom-fan"].buttons["Off"]
-        for _ in 0..<4 where !off.isHittable { app.swipeUp() }
-        off.tap()
+        let fan = app.buttons["scene-tile-demo:bedroom-fan"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 3))
         snap("scene-editor")
-        app.buttons["Create"].tap()
+        fan.press(forDuration: 0.8)
+        let off = app.segmentedControls["scene-power-demo:bedroom-fan"].buttons["Off"]
+        XCTAssertTrue(off.waitForExistence(timeout: 3))
+        off.tap()
+        snap("scene-device")
+        app.buttons["scene-device-done"].tap()
+        XCTAssertEqual(fan.value as? String, "Off")
+        app.buttons["saveScene"].tap()
         XCTAssertTrue(app.staticTexts["Wind down"].waitForExistence(timeout: 5))
         snap("scene-linked")
     }

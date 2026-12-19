@@ -318,26 +318,42 @@ final class HearthFlowsUITests: XCTestCase {
         let new = app.buttons["newAutomation"]
         XCTAssertTrue(new.waitForExistence(timeout: 15))
         new.tap()
-        let name = app.textFields["automationName"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap()
-        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Kettle reminder")
-        XCTAssertTrue(app.buttons["automationTrigger"].exists)
-        XCTAssertTrue(text(app, "At 7:00").exists)
-        attach(app, "Automation editor")
+        let time = app.buttons["start-time"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5))
+        attach(app, "What starts it")
+        time.tap()
         let weekdays = app.buttons["Weekdays"]
-        app.buttons["automationDays"].tap()
-        if !weekdays.waitForExistence(timeout: 3) { app.buttons["automationDays"].tap() }
+        let days = app.buttons["automationDays"]
+        XCTAssertTrue(days.waitForExistence(timeout: 3))
+        days.tap()
+        if !weekdays.waitForExistence(timeout: 3) { days.tap() }
         XCTAssertTrue(weekdays.waitForExistence(timeout: 3))
         weekdays.tap()
         app.navigationBars["Repeat"].buttons.firstMatch.tap()
-        XCTAssertTrue(text(app, "on weekdays").waitForExistence(timeout: 3))
+        XCTAssertTrue(text(app, "On weekdays").waitForExistence(timeout: 3))
         app.buttons["addCondition"].tap()
         let dark = app.buttons["After dark"]
         XCTAssertTrue(dark.waitForExistence(timeout: 3))
         dark.tap()
         XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 3))
-        attach(app, "Automation editor with a condition")
+        attach(app, "Time of day with a condition")
+        app.buttons["automationNext"].tap()
+        let alert = app.buttons["first-notify"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.tap()
+        let title = app.textFields["Title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        title.tap()
+        title.typeText("Kettle")
+        app.buttons["stepDone"].tap()
+        app.buttons["automationNext"].tap()
+        let name = app.textFields["automationName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(text(app, "At 7:00").exists)
+        XCTAssertTrue(text(app, "Only after dark").exists)
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "Kettle reminder")
+        attach(app, "Summary")
         app.buttons["saveAutomation"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kettle reminder")).firstMatch.waitForExistence(timeout: 5))
     }

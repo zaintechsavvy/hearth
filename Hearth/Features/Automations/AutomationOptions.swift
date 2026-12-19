@@ -148,6 +148,19 @@ enum AutomationOptions {
         }
     }
 
+    /// A condition as a line under when a rule starts: "Only after dark", "Only while Front door is locked".
+    static func conditionWords(_ condition: Automation.Condition, devices: [Device]) -> String {
+        switch condition.type {
+        case "sun": return condition.when == "day" ? "Only in daylight" : "Only after dark"
+        case "time": return "Only between \(clockWords(condition.after ?? "22:00")) and \(clockWords(condition.before ?? "06:00"))"
+        default:
+            let name = devices.first { $0.id == condition.deviceId }?.name ?? "a device that is gone"
+            let state = condition.match?.is ?? ""
+            let value = condition.match?.value.map { " \(number($0))" } ?? ""
+            return "Only while \(name) is \(["active": "triggered", "clear": "clear"][state] ?? state)\(value)"
+        }
+    }
+
     static func summary(_ rule: Automation, devices: [Device], scenes: [HearthScene]) -> String {
         let byId = Dictionary(devices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let start = when(rule, devices: devices)

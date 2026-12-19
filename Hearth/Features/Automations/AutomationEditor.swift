@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One rule as a sheet of plain rows: its name and what it does in a sentence, then When, Only if and Then, each part a
-/// native picker. Unlocking and opening are left to people.
+/// One rule, laid out as the Home app's automations are. A new rule is a short flow: what starts it, as large rows, then its
+/// details and any conditions, then what it does, then its name over a summary. An existing rule opens on one page of plain
+/// grouped rows. Unlocking and opening are left to people.
 struct AutomationEditor: View {
     @State var rule: Automation
     let location: HomeLocation?
@@ -10,115 +11,311 @@ struct AutomationEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var saving = false
-    @State private var path: [Int] = []
+    @State private var path: [Page] = []
+    @State private var start: Start?
     @FocusState private var naming: Bool
+
+    private enum Page: Hashable { case details, actions, summary, step(Int) }
+
+    /// What can start a rule, as the first page of a new one offers it. Devices split as Home's do: one someone controls,
+    /// or a sensor or button noticing something.
+    private enum Start: String, CaseIterable {
+        case time, sun, controlled, sensed
+
+        var title: String {
+            switch self {
+            case .time: "A Time of Day Occurs"
+            case .sun: "The Sun Rises or Sets"
+            case .controlled: "A Device Is Controlled"
+            case .sensed: "A Sensor Detects Something"
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .time: "Such as 7:00 AM on weekdays"
+            case .sun: "Such as 30 minutes before sunset"
+            case .controlled: "Such as a light turning on"
+            case .sensed: "Such as a leak or the doorbell"
+            }
+        }
+
+        var page: String {
+            switch self {
+            case .time: "Time of Day"
+            case .sun: "Sunrise or Sunset"
+            case .controlled: "Device"
+            case .sensed: "Sensor"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .time: "clock.fill"
+            case .sun: "sunset.fill"
+            case .controlled: "lightswitch.on.fill"
+            case .sensed: "sensor.fill"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .time: .tile("orange")
+            case .sun: .tile("amber")
+            case .controlled: .tile("blue")
+            case .sensed: .tile("teal")
+            }
+        }
+
+        static func of(_ device: Device) -> Start { AutomationBadge.senses(device) ? .sensed : .controlled }
+    }
 
     private var devices: [Device] { (store.snapshot?.devices ?? []).filter { !$0.isHomeKit }.sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) } }
     private var watchable: [Device] { devices.filter { !["camera", "scene"].contains($0.kind) && !AutomationOptions.matches($0).isEmpty } }
     private var controllable: [Device] { devices.filter { !AutomationOptions.commands($0).isEmpty } }
     private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
 
+    private func watchable(_ start: Start?) -> [Device] {
+        guard let start, start == .controlled || start == .sensed else { return watchable }
+        return watchable.filter { Start.of($0) == start }
+    }
+
+    private var starts: [Start] { Start.allCases.filter { $0 == .time || $0 == .sun || !watchable($0).isEmpty } }
+
     var body: some View {
         NavigationStack(path: $path) {
-            GlassForm {
-                Section {
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        TextField("Name", text: $rule.name)
-                            .font(.title3.weight(.medium))
-                            .textInputAutocapitalization(.sentences)
-                            .submitLabel(.done)
-                            .focused($naming)
-                            .accessibilityIdentifier("automationName")
-                        Text(AutomationOptions.summary(rule, devices: devices, scenes: scenes))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .contentTransition(.opacity)
-                            .accessibilityIdentifier("automationSummary")
-                    }
-                    .padding(.vertical, Space.xxs)
-                }
-                Section {
-                    trigger
-                } header: {
-                    PartHeader("When")
-                } footer: {
-                    if rule.trigger.type == "sun" { GlassFooter(sunWords) }
-                }
-                if rule.conditions.isEmpty {
-                    Section {
-                        addCondition
-                    } header: {
-                        PartHeader("If", note: "Optional")
-                    }
-                } else {
-                    ForEach(rule.conditions.indices, id: \.self) { index in
-                        Section {
-                            condition(index)
-                            if index == rule.conditions.count - 1, rule.conditions.count < 6 { addCondition }
-                        } header: {
-                            PartHeader(index == 0 ? "If" : "And If") { remove { rule.conditions.remove(at: index) } }
-                        }
-                    }
-                }
-                Section {
-                    ForEach(rule.actions.indices, id: \.self) { index in
-                        NavigationLink(value: index) { StepRow(action: rule.actions[index], devices: devices, scenes: scenes) }
-                            
-                    }
-                    .onDelete(perform: rule.actions.count > 1 ? { offsets in remove { rule.actions.remove(atOffsets: offsets) } } : nil)
-                    if rule.actions.count < 12 { addStep }
-                } header: {
-                    PartHeader("Then")
-                } footer: {
-                    GlassFooter([status, "Automations never unlock or open anything."].compactMap(\.self).joined(separator: " "))
-                }
-                if let error { Section { Label(error, systemImage: "exclamationmark.circle") } }
-                if !rule.isNew {
-                    Section {
-                        DestructiveButton(title: "Delete Automation", question: "Delete \(rule.name)?", confirm: "Delete") { await remove() }
-                    }
-                }
+            Group {
+                if rule.isNew { startPage } else { editPage }
             }
-            .labelStyle(OutlineLabel())
-            .listSectionSpacing(Space.l)
-            .contentMargins(.top, Space.xxs, for: .scrollContent)
-            .scrollDismissesKeyboard(.interactively)
-            .animation(.smooth, value: rule)
-            .navigationDestination(for: Int.self) { index in
-                GlassForm {
-                    step(index)
-                    if rule.actions.count > 1 {
-                        Section {
-                            DestructiveButton(title: "Remove Step", question: "Remove this step?", confirm: "Remove") {
-                                path.removeAll()
-                                remove { if rule.actions.indices.contains(index) { rule.actions.remove(at: index) } }
-                            }
-                        }
-                    }
-                }
-                .labelStyle(OutlineLabel())
-                .animation(.smooth, value: rule)
-                .glassTitle(StepRow.title(rule.actions.indices.contains(index) ? rule.actions[index].type : ""))
-            }
-            .glassTitle(rule.isNew ? "New Automation" : "Edit Automation")
-            .onChange(of: path) { naming = false }
-            .environment(\.automationBlur) { naming = false }
+            .navigationDestination(for: Page.self, destination: page)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { Task { await save() } } label: { Text(rule.isNew ? "Create" : "Save") }
-                        .disabled(saving || incomplete)
-                        .accessibilityIdentifier("saveAutomation")
+                if !rule.isNew {
+                    ToolbarItem(placement: .confirmationAction) { doneButton }
                 }
             }
         }
+        .labelStyle(OutlineLabel())
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: path) { naming = false }
+        .environment(\.automationBlur) { naming = false }
         .presentationSizing(.form)
     }
 
-    private var incomplete: Bool {
-        rule.name.trimmingCharacters(in: .whitespaces).isEmpty || rule.actions.contains {
-            ($0.type == "device" && $0.command == nil) || ($0.type == "notify" && ($0.title ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+    private var doneButton: some View {
+        Button(role: .confirm) { Task { await save() } } label: { Text("Done") }
+            .disabled(saving || incomplete)
+            .accessibilityIdentifier("saveAutomation")
+    }
+
+    // MARK: Pages
+
+    private var startPage: some View {
+        Form {
+            Section {
+                ForEach(starts, id: \.self) { start in
+                    Button { begin(start) } label: { ChoiceRow(symbol: start.symbol, color: start.color, title: start.title, detail: start.detail) }
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("start-\(start.rawValue)")
+                }
+            } header: {
+                Text("Choose what starts this automation.")
+            } footer: {
+                Text("Automations never unlock or open anything.")
+            }
         }
+        .navigationTitle("New Automation")
+    }
+
+    private var editPage: some View {
+        Form {
+            Section { nameField }
+            Section {
+                Picker("Starts", selection: Binding(get: { rule.trigger.type }, set: pickTrigger)) {
+                    Text("Time").tag("time")
+                    Text("Sunrise or Sunset").tag("sun")
+                    if !watchable.isEmpty { Text("Device").tag("device") }
+                }
+                .accessibilityIdentifier("automationTrigger")
+                trigger(watchable)
+            } header: {
+                Text("When")
+            } footer: {
+                if rule.trigger.type == "sun" { Text(sunWords) }
+            }
+            conditions
+            Section {
+                steps
+            } header: {
+                Text("Then")
+            } footer: {
+                Text([status, "Automations never unlock or open anything."].compactMap(\.self).joined(separator: " "))
+            }
+            if let error { errorSection(error) }
+            Section {
+                DestructiveButton(title: "Delete Automation", question: "Delete \(rule.name)?", confirm: "Delete") { await remove() }
+            }
+        }
+        .animation(.smooth, value: rule)
+        .navigationTitle("Edit Automation")
+    }
+
+    @ViewBuilder private func page(_ page: Page) -> some View {
+        switch page {
+        case .details:
+            Form {
+                Section {
+                    trigger(watchable(start), wheel: true)
+                } footer: {
+                    if rule.trigger.type == "sun" { Text(sunWords) }
+                }
+                conditions
+            }
+            .animation(.smooth, value: rule)
+            .navigationTitle(start?.page ?? "When")
+            .toolbar { next(.actions, disabled: rule.trigger.type == "device" && rule.trigger.deviceId == nil) }
+        case .actions:
+            Form {
+                if rule.actions.isEmpty {
+                    Section {
+                        ForEach(stepChoices, id: \.type) { choice in
+                            Button { addStep(choice) } label: {
+                                ChoiceRow(symbol: StepRow.badge(choice.type), color: StepRow.color(choice.type), title: StepRow.title(choice.type), detail: StepRow.example(choice.type))
+                            }
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier("first-\(choice.type)")
+                        }
+                    } header: {
+                        Text("Choose what this automation does.")
+                    } footer: {
+                        Text("You can add more steps after this one. Automations never unlock or open anything.")
+                    }
+                } else {
+                    Section {
+                        steps
+                    } header: {
+                        Text("Then")
+                    } footer: {
+                        Text("Automations never unlock or open anything.")
+                    }
+                }
+            }
+            .animation(.smooth, value: rule)
+            .navigationTitle("What Happens")
+            .toolbar { next(.summary, disabled: rule.actions.isEmpty || stepsIncomplete) }
+        case .summary:
+            Form {
+                Section {
+                    TextField("Name", text: $rule.name)
+                        .textInputAutocapitalization(.sentences)
+                        .submitLabel(.done)
+                        .focused($naming)
+                        .accessibilityIdentifier("automationName")
+                } header: {
+                    Text("Name")
+                }
+                Section {
+                    HStack(spacing: Space.s) {
+                        AutomationBadge(trigger: rule.trigger, devices: devices)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AutomationOptions.when(rule, devices: devices))
+                            ForEach(rule.conditions, id: \.self) { Text(AutomationOptions.conditionWords($0, devices: devices)).font(.subheadline).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                } header: {
+                    Text("When")
+                }
+                Section {
+                    ForEach(rule.actions.indices, id: \.self) { index in StepRow(action: rule.actions[index], devices: devices, scenes: scenes) }
+                } header: {
+                    Text("Then")
+                } footer: {
+                    Text("Automations never unlock or open anything.")
+                }
+                if let error { errorSection(error) }
+            }
+            .navigationTitle("Summary")
+            .onAppear {
+                if rule.name.trimmingCharacters(in: .whitespaces).isEmpty, let first = rule.actions.first {
+                    rule.name = StepRow(action: first, devices: devices, scenes: scenes).words.title
+                }
+            }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { doneButton } }
+        case .step(let index):
+            Form {
+                step(index)
+                if rule.actions.count > 1 || rule.isNew {
+                    Section {
+                        DestructiveButton(title: "Remove Step", question: "Remove this step?", confirm: "Remove") {
+                            path.removeLast()
+                            remove { if rule.actions.indices.contains(index) { rule.actions.remove(at: index) } }
+                        }
+                    }
+                }
+            }
+            .animation(.smooth, value: rule)
+            .navigationTitle(StepRow.title(rule.actions.indices.contains(index) ? rule.actions[index].type : ""))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .confirm) { path.removeLast() }
+                        .disabled(rule.actions.indices.contains(index) && !Self.ready(rule.actions[index]))
+                        .accessibilityIdentifier("stepDone")
+                }
+            }
+        }
+    }
+
+    private func next(_ page: Page, disabled: Bool) -> some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Next") { path.append(page) }
+                .buttonStyle(.glassProminent)
+                .disabled(disabled)
+                .accessibilityIdentifier("automationNext")
+        }
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            TextField("Name", text: $rule.name)
+                .font(.title3.weight(.medium))
+                .textInputAutocapitalization(.sentences)
+                .submitLabel(.done)
+                .focused($naming)
+                .accessibilityIdentifier("automationName")
+            Text(AutomationOptions.summary(rule, devices: devices, scenes: scenes))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
+                .accessibilityIdentifier("automationSummary")
+        }
+        .padding(.vertical, Space.xxs)
+    }
+
+    private func errorSection(_ error: String) -> some View {
+        Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red) }
+    }
+
+    private func begin(_ start: Start) {
+        Haptics.tick()
+        self.start = start
+        switch start {
+        case .time: if rule.trigger.type != "time" { rule.trigger = .time() }
+        case .sun: if rule.trigger.type != "sun" { rule.trigger = .sun() }
+        case .controlled, .sensed:
+            let current = rule.trigger.deviceId.flatMap { id in watchable(start).first { $0.id == id } }
+            if current == nil, let device = watchable(start).first, let match = AutomationOptions.matches(device).first { rule.trigger = .device(device.id, match.match) }
+        }
+        path = [.details]
+    }
+
+    private var incomplete: Bool { rule.name.trimmingCharacters(in: .whitespaces).isEmpty || stepsIncomplete }
+
+    private var stepsIncomplete: Bool { !rule.actions.allSatisfy(Self.ready) }
+
+    private static func ready(_ action: Automation.Action) -> Bool {
+        !((action.type == "device" && action.command == nil) || (action.type == "notify" && (action.title ?? "").trimmingCharacters(in: .whitespaces).isEmpty))
     }
 
     private func remove(_ change: () -> Void) {
@@ -142,17 +339,19 @@ struct AutomationEditor: View {
 
     // MARK: When
 
-    @ViewBuilder private var trigger: some View {
-        Picker("Starts", selection: Binding(get: { rule.trigger.type }, set: pickTrigger)) {
-            Text("Time").tag("time")
-            Text("Sunrise or Sunset").tag("sun")
-            if !watchable.isEmpty { Text("Device").tag("device") }
-        }
-        .accessibilityIdentifier("automationTrigger")
+    /// The rows that set when the rule starts, watching one of `choices` when a device starts it.
+    @ViewBuilder private func trigger(_ choices: [Device], wheel: Bool = false) -> some View {
         let days = Binding(get: { rule.trigger.days ?? [] }, set: { rule.trigger.days = $0 })
         switch rule.trigger.type {
         case "time":
-            DatePicker("Time", selection: RuleClock.binding($rule.trigger.at, default: "07:00"), displayedComponents: .hourAndMinute)
+            if wheel {
+                DatePicker("Time", selection: RuleClock.binding($rule.trigger.at, default: "07:00"), displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+            } else {
+                DatePicker("Time", selection: RuleClock.binding($rule.trigger.at, default: "07:00"), displayedComponents: .hourAndMinute)
+            }
             DaysRow(days: days)
         case "sun":
             let event = rule.trigger.event ?? "sunset"
@@ -167,7 +366,7 @@ struct AutomationEditor: View {
             DaysRow(days: days)
         default:
             let device = devices.first { $0.id == rule.trigger.deviceId }
-            DevicePicker(devices: watchable, selection: rule.trigger.deviceId) { id in
+            DevicePicker(devices: choices, selection: rule.trigger.deviceId) { id in
                 rule.trigger.deviceId = id
                 rule.trigger.match = devices.first { $0.id == id }.flatMap { AutomationOptions.matches($0).first?.match }
             }
@@ -200,6 +399,25 @@ struct AutomationEditor: View {
     }
 
     // MARK: Only if
+
+    @ViewBuilder private var conditions: some View {
+        if rule.conditions.isEmpty {
+            Section {
+                addCondition
+            } header: {
+                PartHeader("Only If", note: "Optional")
+            }
+        } else {
+            ForEach(rule.conditions.indices, id: \.self) { index in
+                Section {
+                    condition(index)
+                    if index == rule.conditions.count - 1, rule.conditions.count < 6 { addCondition }
+                } header: {
+                    PartHeader(index == 0 ? "Only If" : "And If") { remove { rule.conditions.remove(at: index) } }
+                }
+            }
+        }
+    }
 
     private func conditionBinding(_ index: Int) -> Binding<Automation.Condition> {
         Binding {
@@ -243,6 +461,14 @@ struct AutomationEditor: View {
 
     // MARK: Then
 
+    @ViewBuilder private var steps: some View {
+        ForEach(rule.actions.indices, id: \.self) { index in
+            NavigationLink(value: Page.step(index)) { StepRow(action: rule.actions[index], devices: devices, scenes: scenes) }
+        }
+        .onDelete(perform: rule.actions.count > 1 ? { offsets in remove { rule.actions.remove(atOffsets: offsets) } } : nil)
+        if rule.actions.count < 12 { addStep }
+    }
+
     private func actionBinding(_ index: Int) -> Binding<Automation.Action> {
         Binding {
             rule.actions.indices.contains(index) ? rule.actions[index] : Automation.Action(type: "notify")
@@ -265,7 +491,7 @@ struct AutomationEditor: View {
                 TextField("Title", text: Binding(get: { action.wrappedValue.title ?? "" }, set: { action.wrappedValue.title = String($0.prefix(80)) }))
                 TextField("Message (optional)", text: Binding(get: { action.wrappedValue.body ?? "" }, set: { action.wrappedValue.body = String($0.prefix(200)) }), axis: .vertical)
             } footer: {
-                GlassFooter("Sent as a notification to this home’s phones.")
+                Text("Sent as a notification to this home’s phones.")
             }
         case "wait":
             let seconds = action.wrappedValue.seconds ?? 60
@@ -276,7 +502,7 @@ struct AutomationEditor: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } footer: {
-                GlassFooter("The next step runs once the wait is over.")
+                Text("The next step runs once the wait is over.")
             }
         default:
             let device = devices.first { $0.id == action.wrappedValue.deviceId }
@@ -287,8 +513,10 @@ struct AutomationEditor: View {
                 action.wrappedValue.deviceId = id
                 action.wrappedValue.command = devices.first { $0.id == id }.flatMap { AutomationOptions.commands($0).first?.command }
             }
-            Picker("Action", selection: Binding(get: { key ?? "" }, set: { next in action.wrappedValue.command = options.first { $0.key == next }?.command })) {
-                ForEach(options, id: \.key) { Text($0.label).tag($0.key) }
+            if !options.isEmpty {
+                Picker("Action", selection: Binding(get: { key ?? "" }, set: { next in action.wrappedValue.command = options.first { $0.key == next }?.command })) {
+                    ForEach(options, id: \.key) { Text($0.label).tag($0.key) }
+                }
             }
             if let range = option?.value, let command = action.wrappedValue.command {
                 let value = command.amount ?? range.min
@@ -301,23 +529,28 @@ struct AutomationEditor: View {
         }
     }
 
+    /// The steps a rule can add, each as it starts; a wait only follows another step.
+    private var stepChoices: [Automation.Action] {
+        var choices: [Automation.Action] = []
+        if !controllable.isEmpty { choices.append(Automation.Action(type: "device")) }
+        if let scene = scenes.first { choices.append(Automation.Action(type: "scene", sceneId: scene.id)) }
+        choices.append(Automation.Action(type: "notify", title: rule.name, body: ""))
+        if !rule.actions.isEmpty { choices.append(Automation.Action(type: "wait", seconds: 60)) }
+        return choices
+    }
+
     private var addStep: some View {
         AddMenu(title: "Add Step") {
-            if !controllable.isEmpty {
-                Button(StepRow.title("device"), systemImage: StepRow.symbol("device")) { addStep(Automation.Action(type: "device")) }
+            ForEach(stepChoices, id: \.type) { choice in
+                Button(StepRow.title(choice.type), systemImage: StepRow.symbol(choice.type)) { addStep(choice) }
             }
-            if let scene = scenes.first {
-                Button(StepRow.title("scene"), systemImage: StepRow.symbol("scene")) { addStep(Automation.Action(type: "scene", sceneId: scene.id)) }
-            }
-            Button(StepRow.title("notify"), systemImage: StepRow.symbol("notify")) { addStep(Automation.Action(type: "notify", title: rule.name, body: "")) }
-            Button(StepRow.title("wait"), systemImage: StepRow.symbol("wait")) { addStep(Automation.Action(type: "wait", seconds: 60)) }
         }
         .accessibilityIdentifier("addStep")
     }
 
     private func addStep(_ action: Automation.Action) {
         rule.actions.append(action)
-        path = [rule.actions.count - 1]
+        path.append(.step(rule.actions.count - 1))
     }
 
     private func save() async {
@@ -343,7 +576,29 @@ struct AutomationEditor: View {
     }
 }
 
-/// One step in the list under Then, as a sentence with its kind's symbol.
+/// A choice as a large row, as Home offers what starts a rule: its symbol on a coloured square, what it is and an example.
+private struct ChoiceRow: View {
+    let symbol: String
+    let color: Color
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            AutomationBadge(symbol: symbol, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium))
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Space.xs)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, Space.xxs)
+        .contentShape(.rect)
+    }
+}
+
+/// One step in the list under Then, as a sentence beside its device's icon or its kind's badge.
 private struct StepRow: View {
     let action: Automation.Action
     let devices: [Device]
@@ -357,6 +612,18 @@ private struct StepRow: View {
         ["device": "lightswitch.on", "scene": "theatermasks", "notify": "bell", "wait": "timer"][type] ?? "circle"
     }
 
+    static func badge(_ type: String) -> String {
+        ["device": "lightswitch.on.fill", "scene": "theatermasks.fill", "notify": "bell.fill", "wait": "timer"][type] ?? "circle.fill"
+    }
+
+    static func color(_ type: String) -> Color {
+        .tile(["device": "amber", "scene": "violet", "notify": "rose", "wait": "graphite"][type])
+    }
+
+    static func example(_ type: String) -> String {
+        ["device": "Such as turning off the lights", "scene": "Set several things at once", "notify": "A notification on this home’s phones", "wait": "Pause before the next step"][type] ?? ""
+    }
+
     var body: some View {
         let words = self.words
         Label {
@@ -365,11 +632,16 @@ private struct StepRow: View {
                 if let detail = words.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
             }
         } icon: {
-            Image(systemName: Self.symbol(action.type))
+            if action.type == "device", let device = devices.first(where: { $0.id == action.deviceId }) {
+                let style = TileIcons.defaultStyle(device)
+                AutomationBadge(symbol: TileIcons.symbol(style.icon), color: .tile(style.color))
+            } else {
+                AutomationBadge(symbol: Self.badge(action.type), color: Self.color(action.type))
+            }
         }
     }
 
-    private var words: (title: String, detail: String?, ready: Bool) {
+    var words: (title: String, detail: String?, ready: Bool) {
         switch action.type {
         case "scene": return ("Run \(scenes.first { $0.id == action.sceneId }?.name ?? "a scene")", nil, true)
         case "notify":
@@ -383,7 +655,7 @@ private struct StepRow: View {
     }
 }
 
-/// A part's title over its rows, with a quiet note or Remove beside it.
+/// A section's title, with a quiet note or Remove beside it.
 private struct PartHeader: View {
     let title: String
     var note: String?
@@ -397,12 +669,11 @@ private struct PartHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            GlassHeader(title)
-            if let note { Text(note).font(.subheadline).foregroundStyle(.secondary).textCase(nil) }
+            Text(title)
+            if let note { Text(note).fontWeight(.regular) }
             Spacer()
-            if let remove { Button("Remove", action: remove).font(.subheadline).textCase(nil) }
+            if let remove { Button("Remove", action: remove).textCase(nil) }
         }
-        .foregroundStyle(.primary)
     }
 }
 
@@ -424,7 +695,7 @@ private struct DaysRow: View {
 
     var body: some View {
         NavigationLink {
-            GlassForm {
+            Form {
                 Section {
                     preset("Every Day", [])
                     preset("Weekdays", [1, 2, 3, 4, 5])
@@ -436,7 +707,8 @@ private struct DaysRow: View {
                     }
                 }
             }
-            .glassTitle("Repeat")
+            .navigationTitle("Repeat")
+            .navigationBarTitleDisplayMode(.inline)
             .onAppear(perform: blur)
         } label: {
             LabeledContent("Repeat", value: AutomationOptions.dayWords(days).capitalizedFirst)
