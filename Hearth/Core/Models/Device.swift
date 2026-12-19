@@ -14,8 +14,10 @@ struct DeviceBase: Codable, Hashable, Sendable {
     var batteryLevel: Double?
     /// The integration's own kind, when Hearth shows an on/off device as another.
     var sourceKind: String?
+    /// What the integration calls it, when it was renamed in Hearth.
+    var sourceName: String?
 
-    private enum CodingKeys: String, CodingKey { case id, integrationId, name, room, available, changedAt, quiet, sourceKind, isAuxiliary = "auxiliary", batteryLevel = "battery" }
+    private enum CodingKeys: String, CodingKey { case id, integrationId, name, room, available, changedAt, quiet, sourceKind, sourceName, isAuxiliary = "auxiliary", batteryLevel = "battery" }
 }
 
 /// One device kind's own fields, decoded from the same JSON object as its `DeviceBase`.
@@ -232,6 +234,15 @@ enum Device: Hashable, Sendable, Identifiable {
     var available: Bool { base.available }
 
     func inRoom(_ room: String?) -> Device { updatingBase { $0.room = room } }
+
+    /// Renamed in Hearth, or back to the integration's name when `name` is nil.
+    func named(_ name: String?) -> Device {
+        updatingBase { base in
+            let source = base.sourceName ?? base.name
+            base.name = name ?? source
+            base.sourceName = name == nil || name == source ? nil : source
+        }
+    }
 
     func changed(at date: Date) -> Device { updatingBase { $0.changedAt = ISO8601.string(date) } }
 

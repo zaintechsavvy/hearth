@@ -135,7 +135,7 @@ struct APIClient: Sendable {
 
     static func query(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? value }
 
-    func home() async throws -> HomeSnapshot { try await get("/api/home") }
+    func home(fresh: Bool = false) async throws -> HomeSnapshot { try await get(fresh ? "/api/home?fresh=1" : "/api/home") }
 
     func send(_ deviceId: String, _ command: DeviceCommand, pin: String?) async throws {
         let id = deviceId.addingPercentEncoding(withAllowedCharacters: Self.pathAllowed) ?? deviceId

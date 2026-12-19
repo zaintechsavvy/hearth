@@ -131,14 +131,15 @@ final class HomeStore {
         }
     }
 
-    func refresh() async {
+    /// `fresh`, for a pull to refresh, has the server read doors and locks from the devices first.
+    func refresh(fresh: Bool = false) async {
         switch backend {
         case .demo(let demo):
             receive(demo.snapshot)
         case .server(let client):
             refreshedAt = Date()
             do {
-                receive(try await client.home())
+                receive(try await client.home(fresh: fresh))
                 loadError = nil
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
@@ -462,6 +463,21 @@ final class HomeStore {
         case .demo(let demo): demo.setQuiet(deviceIds, quiet)
         case .server(let client):
             for id in deviceIds { try await client.change("devices", "PATCH", ["id": .string(id), "change": .object(["quiet": .bool(quiet)])]) }
+            await refresh()
+        }
+        changes += 1
+    }
+
+    /// Renames a device everywhere in Hearth, Activity included, or gives it back the integration's name when `name` is nil.
+    func rename(_ deviceId: String, to name: String?) async throws {
+        if let device = snapshot?.device(deviceId) { replace(device.named(name)) }
+        switch backend {
+        case .demo(let demo): demo.rename(deviceId, to: name)
+        case .server(let client):
+            do { try await client.change("devices", "PATCH", ["id": .string(deviceId), "change": .object(["name": name.map(JSONValue.string) ?? .null])]) } catch {
+                await refresh()
+                throw error
+            }
             await refresh()
         }
         changes += 1

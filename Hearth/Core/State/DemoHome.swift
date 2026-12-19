@@ -211,6 +211,14 @@ final class DemoHome {
         }
     }
 
+    /// Renames a device and the lines it already has in Activity, as the server shows them under its name now.
+    func rename(_ id: String, to name: String?) {
+        guard let index = snapshot.devices.firstIndex(where: { $0.id == id }) else { return }
+        snapshot.devices[index] = snapshot.devices[index].named(name)
+        let current = snapshot.devices[index].name
+        for line in activity.indices where activity[line].deviceId == id { activity[line].name = current }
+    }
+
     func setQuiet(_ ids: [String], _ on: Bool) { if on { quiet.formUnion(ids) } else { quiet.subtract(ids) } }
 
     /// Moves every device in a room, or out of it when `to` is nil, as the server does with its overrides.
