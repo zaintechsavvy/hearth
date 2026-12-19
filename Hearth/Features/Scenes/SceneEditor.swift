@@ -63,7 +63,7 @@ struct SceneEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { identity }
+                Section { identity.listRowInsets(.vertical, Space.xs) }
                 devicesSections
                 if !chosen.isEmpty {
                     Section {
@@ -126,20 +126,18 @@ struct SceneEditor: View {
 
     /// The scene's icon in its colour, which opens the icon and colour choices, beside its name.
     private var identity: some View {
-        HStack(spacing: Space.m) {
-            Button { choosingIcon = true } label: { IconStyleMark(symbol: TileIcons.symbol(icon), color: color) }
+        HStack(spacing: Space.s) {
+            Button { choosingIcon = true } label: { IconStyleMark(symbol: TileIcons.symbol(icon), color: color, size: 36) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Icon and Colour")
                 .accessibilityValue(color.capitalized)
                 .accessibilityHint("Chooses the scene’s icon and colour")
                 .accessibilityIdentifier("scene-icon")
             TextField("Scene name", text: $name)
-                .font(.title3.weight(.medium))
                 .textInputAutocapitalization(.words)
                 .submitLabel(.done)
                 .accessibilityIdentifier("sceneName")
         }
-        .padding(.vertical, Space.xxs)
     }
 
     @ViewBuilder private var devicesSections: some View {
@@ -354,6 +352,7 @@ private struct SceneDevicePicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picked: Set<String>
     @State private var query = ""
+    @State private var source = DeviceSourceFilter.all
     @State private var identifier = DeviceIdentifier()
 
     init(devices: [Device], rooms: [String], included: Set<String>, done: @escaping (Set<String>) -> Void) {
@@ -365,7 +364,9 @@ private struct SceneDevicePicker: View {
 
     private var shown: [Device] {
         let words = query.trimmingCharacters(in: .whitespaces)
-        return words.isEmpty ? devices : devices.filter { [$0.name, $0.room ?? "", KindInfo.label($0.kind)].contains { $0.localizedStandardContains(words) } }
+        return devices.filter { device in
+            source.admits(homeKit: device.isHomeKit) && (words.isEmpty || [device.name, device.room ?? "", KindInfo.label(device.kind)].contains { $0.localizedStandardContains(words) })
+        }
     }
 
     var body: some View {
@@ -375,7 +376,11 @@ private struct SceneDevicePicker: View {
         let order = grouped.keys.sorted { (rooms.firstIndex(of: $0) ?? ($0 == "No Room" ? .max : .max - 1), $0) < (rooms.firstIndex(of: $1) ?? ($1 == "No Room" ? .max : .max - 1), $1) }
         NavigationStack {
             List {
-                Section { IdentifyControls(identifier: identifier) }
+                Section {
+                    IdentifyControls(identifier: identifier)
+                } header: {
+                    if DeviceSourceFilter.applies(to: devices.map(\.isHomeKit)) { DeviceSourcePicker(selection: $source).padding(.bottom, Space.xs) }
+                }
                 if !found.isEmpty {
                     Section("Identified") { ForEach(found) { row($0) } }
                 }

@@ -264,7 +264,7 @@ struct TileBadge: View {
             .symbolRenderingMode(.monochrome)
             .scaledToFit()
             .foregroundStyle(tone == .rest ? tone.secondary : tone == .on ? tint : tone.primary)
-            .contentTransition(.symbolEffect(.replace))
+            .contentTransition(.opacity)
             .frame(width: size * 0.48, height: size * 0.48)
             .frame(width: size, height: size)
             .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
