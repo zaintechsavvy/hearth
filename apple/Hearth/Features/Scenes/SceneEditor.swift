@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Makes or changes a Hearth scene: a name, the devices in it and how each is set when it runs, with the icon and capturing
-/// current states folded under Options. Locks only lock and doors only close. Present it in a sheet with `scene: nil` to
-/// create one; `onCreated` gets the new scene's id once the server has saved it.
+/// Makes or changes a Hearth scene as the Home app does: its icon and name, the devices in it as tiles showing how each is
+/// set when it runs, and a way to try it before saving. Locks only lock and doors only close. Present it in a sheet with
+/// `scene: nil` to create one; `onCreated` gets the new scene's id once the server has saved it.
 struct SceneEditor: View {
     let scene: HearthScene?
     var onCreated: ((String) -> Void)?
@@ -14,11 +14,18 @@ struct SceneEditor: View {
     @State private var error: String?
     @State private var saving = false
     @State private var picking = false
-    @State private var options = false
+    @State private var choosingIcon = false
+    @State private var adjusting: Adjusting?
+    @State private var testing = false
+    @State private var tested: String?
 
     struct Chosen: Hashable {
         var deviceId: String
         var commands: [DeviceCommand]
+    }
+
+    private struct Adjusting: Identifiable {
+        let id: String
     }
 
     private static let icons = ["clapperboard", "moon", "sun", "sparkles", "house", "tv", "bed", "coffee", "music", "star", "shield", "lock"]
@@ -36,61 +43,50 @@ struct SceneEditor: View {
         _chosen = State(initialValue: grouped)
     }
 
-    private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !$0.isHomeKit && !SceneState.capture($0).isEmpty } }
-    private var guarded: Bool { chosen.contains { store.snapshot?.device($0.deviceId).map(SceneState.guarded) == true } }
+    private var candidates: [Device] { (store.snapshot?.devices ?? []).filter { $0.available && !$0.isHomeKit && !SceneSetting.capture($0).isEmpty } }
+    private var guarded: Bool { chosen.contains { store.snapshot?.device($0.deviceId).map(SceneSetting.guarded) == true } }
+    private var placed: [(device: Device, index: Int)] { chosen.indices.compactMap { index in store.snapshot?.device(chosen[index].deviceId).map { ($0, index) } } }
 
     var body: some View {
         NavigationStack {
-            GlassForm {
-                Section {
-                    TextField("Movie night", text: $name).textInputAutocapitalization(.words)
-                } header: {
-                    GlassHeader("Name")
-                }
-                Section {
-                    ForEach($chosen, id: \.deviceId) { $item in
-                        if let device = store.snapshot?.device(item.deviceId) { SceneDeviceRow(device: device, commands: $item.commands) }
-                    }
-                    .onDelete { offsets in withAnimation(.smooth) { chosen.remove(atOffsets: offsets) } }
-                    if !candidates.isEmpty {
-                        AddRow(title: chosen.isEmpty ? "Add Devices" : "Add or Remove Devices") { picking = true }.accessibilityIdentifier("scene-add-devices")
-                    }
-                } header: {
-                    GlassHeader("Devices")
-                } footer: {
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        if guarded { GlassFooter("A scene can lock and close, but never unlock or open.") }
-                        if store.snapshot?.devices.contains(where: \.isHomeKit) == true { GlassFooter("Apple Home accessories can’t be in a Hearth scene.") }
-                    }
-                }
-                Section {
-                    MoreRow(title: "Options", symbol: "slider.horizontal.3", isOpen: $options)
-                    if options {
-                        IconChoice(icons: Self.icons, icon: $icon)
-                        if !chosen.isEmpty {
-                            Button { capture() } label: { Label("Use Current States", systemImage: "arrow.counterclockwise") }.foregroundStyle(.primary)
+            Form {
+                Section { identity }
+                devicesSections
+                if !chosen.isEmpty {
+                    Section {
+                        Button { Task { await test() } } label: {
+                            HStack {
+                                Text(testing ? "Testing…" : "Test This Scene")
+                                Spacer()
+                                if testing { ProgressView() }
+                            }
                         }
+                        .disabled(testing)
+                        .accessibilityIdentifier("scene-test")
+                        Button("Use Current States") { capture() }
+                    } footer: {
+                        if let tested { Text(tested) }
                     }
                 }
-                if let error { Section { Label(error, systemImage: "exclamationmark.circle") } }
+                if let error { Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red) } }
                 if let scene {
                     Section {
                         DestructiveButton(title: "Delete Scene", question: "Delete \(scene.name)?", confirm: "Delete") { await remove(scene) }
                     }
                 }
             }
-            .labelStyle(OutlineLabel())
-            .listSectionSpacing(Space.l)
-            .contentMargins(.top, Space.xxs, for: .scrollContent)
             .calmChange(chosen)
-            .calmChange(options)
+            .calmChange(tested)
             .scrollDismissesKeyboard(.interactively)
-            .glassTitle(scene?.name ?? "New Scene")
+            .navigationTitle(scene == nil ? "New Scene" : "Edit Scene")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $choosingIcon) { IconPage(icons: Self.icons, icon: $icon) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { Task { await save() } } label: { Text(scene == nil ? "Create" : "Save") }
+                    Button(role: .confirm) { Task { await save() } } label: { Text("Done") }
                         .disabled(saving || chosen.isEmpty || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("saveScene")
                 }
             }
         }
@@ -101,15 +97,106 @@ struct SceneEditor: View {
                 withAnimation(.smooth) {
                     chosen.removeAll { !picked.contains($0.deviceId) }
                     let have = Set(chosen.map(\.deviceId))
-                    chosen += candidates.filter { picked.contains($0.id) && !have.contains($0.id) }.map { Chosen(deviceId: $0.id, commands: SceneState.capture($0)) }
+                    chosen += candidates.filter { picked.contains($0.id) && !have.contains($0.id) }.map { Chosen(deviceId: $0.id, commands: SceneSetting.capture($0)) }
+                }
+            }
+        }
+        .sheet(item: $adjusting) { item in
+            if let index = chosen.firstIndex(where: { $0.deviceId == item.id }), let device = store.snapshot?.device(item.id) {
+                SceneDeviceSheet(device: device, commands: $chosen[index].commands) {
+                    adjusting = nil
+                    withAnimation(.smooth) { chosen.removeAll { $0.deviceId == item.id } }
                 }
             }
         }
     }
 
+    /// The scene's icon, which opens the icon choices, beside its name.
+    private var identity: some View {
+        HStack(spacing: Space.m) {
+            Button { choosingIcon = true } label: {
+                Image(systemName: TileIcons.symbol(icon))
+                    .font(.title2)
+                    .foregroundStyle(Color.tile("violet"))
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(Color(.tertiarySystemFill)))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Icon")
+            .accessibilityHint("Chooses the scene’s icon")
+            .accessibilityIdentifier("scene-icon")
+            TextField("Scene name", text: $name)
+                .font(.title3.weight(.medium))
+                .textInputAutocapitalization(.words)
+                .submitLabel(.done)
+                .accessibilityIdentifier("sceneName")
+        }
+        .padding(.vertical, Space.xxs)
+    }
+
+    @ViewBuilder private var devicesSections: some View {
+        let notes = VStack(alignment: .leading, spacing: Space.xxs) {
+            if guarded { Text("A scene can lock and close, but never unlock or open.") }
+            if store.snapshot?.devices.contains(where: \.isHomeKit) == true { Text("Apple Home accessories can’t be in a Hearth scene.") }
+        }
+        let add = AddRow(title: chosen.isEmpty ? "Add Devices" : "Add or Remove Devices") { picking = true }
+            .disabled(candidates.isEmpty)
+            .accessibilityIdentifier("scene-add-devices")
+        if chosen.isEmpty {
+            Section { add } header: { Text("Devices") } footer: { notes }
+        } else {
+            Section {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Space.xs)], spacing: Space.xs) {
+                    ForEach(placed, id: \.device.id) { device, index in
+                        SceneDeviceTile(device: device, commands: $chosen[index].commands) { adjusting = Adjusting(id: device.id) }
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            } header: {
+                Text("Devices")
+            } footer: {
+                Text("Tap a device to switch it on or off in this scene. Touch and hold for more.")
+            }
+            Section { add } footer: { notes }
+        }
+    }
+
     private func capture() {
         Haptics.tap()
-        chosen = chosen.compactMap { item in store.snapshot?.device(item.deviceId).map { Chosen(deviceId: item.deviceId, commands: SceneState.capture($0)) } }
+        chosen = chosen.compactMap { item in store.snapshot?.device(item.deviceId).map { Chosen(deviceId: item.deviceId, commands: SceneSetting.capture($0)) } }
+    }
+
+    /// Sets each device as the scene would, without saving it, and says which did not respond.
+    private func test() async {
+        Haptics.tap()
+        testing = true
+        tested = nil
+        defer { testing = false }
+        let targets = placed.map { item in (item.device, chosen[item.index].commands.filter { !item.device.isSensitive($0) }) }
+        let failed = await withTaskGroup(of: String?.self) { group in
+            for (device, commands) in targets {
+                group.addTask {
+                    do {
+                        for command in commands { try await store.send(device, command) }
+                        return nil
+                    } catch {
+                        return device.name
+                    }
+                }
+            }
+            var names: [String] = []
+            for await name in group { if let name { names.append(name) } }
+            return names.sorted()
+        }
+        if failed.isEmpty {
+            Haptics.success()
+            tested = "Every device is set as this scene sets it."
+        } else {
+            Haptics.error()
+            tested = "\(ListFormatter.localizedString(byJoining: failed)) did not respond."
+        }
     }
 
     private func save() async {
@@ -136,53 +223,130 @@ struct SceneEditor: View {
     }
 }
 
-/// A device in a scene: its name and room with how it is set on the right, and its level under it when it has one.
-private struct SceneDeviceRow: View {
+/// A device in a scene as the Home app shows it: its icon, name and how the scene sets it, bright when the scene turns it on.
+/// A tap switches it on or off where it can be; a hold, or a tap on one that cannot, opens the rest of its settings.
+private struct SceneDeviceTile: View {
     let device: Device
     @Binding var commands: [DeviceCommand]
-    @ScaledMetric(relativeTo: .body) private var column = 28.0
+    let adjust: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.s) {
-                Image(systemName: TileIcons.symbol(TileIcons.defaultStyle(device).icon)).foregroundStyle(.secondary).frame(width: column).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(device.name).lineLimit(1)
-                    if let room = device.room { Text(room).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-                }
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                Spacer(minLength: Space.xs)
-                SceneState(device: device, commands: $commands, part: .setting)
-            }
-            SceneState(device: device, commands: $commands, part: .level).padding(.leading, column + Space.s)
+        let setting = SceneSetting(device: device, commands: commands)
+        let active = setting.active
+        let style = TileIcons.defaultStyle(device)
+        VStack(alignment: .leading, spacing: 0) {
+            let tint = Color.tile(style.color)
+            Image(systemName: TileIcons.symbol(style.icon))
+                .font(.title3)
+                .symbolVariant(active ? .fill : .none)
+                .foregroundStyle(active ? tint.mix(with: .black, by: 0.35) : Color.secondary)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(active ? tint.opacity(0.24) : Color.primary.opacity(0.08)))
+            Spacer(minLength: Space.xs)
+            Text(device.name).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
+            Text(setting.words).font(.footnote).foregroundStyle(active ? Color.black.opacity(0.55) : Color.secondary).lineLimit(1).contentTransition(.numericText())
         }
-        .padding(.vertical, Space.xxs)
+        .foregroundStyle(active ? Color.black : Color.primary)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(fill(active)))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .onTapGesture(perform: tap)
+        .onLongPressGesture(minimumDuration: 0.4) {
+            Haptics.tap()
+            adjust()
+        }
+        .animation(Motion.reduced(Motion.snappy), value: active)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(device.name)
+        .accessibilityValue(setting.words)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, tap)
+        .accessibilityAction(named: "More Settings", adjust)
+        .accessibilityIdentifier("scene-tile-\(device.id)")
+    }
+
+    private func fill(_ active: Bool) -> Color {
+        if active { return scheme == .dark ? Color(white: 0.92) : .white }
+        return scheme == .dark ? Color(.secondarySystemGroupedBackground) : Color(.systemGray5)
+    }
+
+    private func tap() {
+        guard let next = SceneSetting(device: device, commands: commands).toggled else { return adjust() }
+        Haptics.tick()
+        commands = next
     }
 }
 
-/// The icon a scene shows on its tile, as a row of quiet symbols with the chosen one in a soft well.
-private struct IconChoice: View {
-    let icons: [String]
-    @Binding var icon: String
+/// One device's settings in a scene, a sheet over the editor: how it is set and its level, and taking it out of the scene.
+private struct SceneDeviceSheet: View {
+    let device: Device
+    @Binding var commands: [DeviceCommand]
+    let remove: () -> Void
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xxs), count: 6), spacing: Space.xxs) {
-            ForEach(icons, id: \.self) { option in
-                let picked = icon == option
-                Button { Haptics.tick(); icon = option } label: {
-                    Image(systemName: TileIcons.symbol(option))
-                        .font(.body)
-                        .foregroundStyle(picked ? Color.primary : Color.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Circle().fill(SettingsInk.well).frame(width: 40, height: 40).opacity(picked ? 1 : 0))
-                        .contentShape(.rect)
+        NavigationStack {
+            Form {
+                Section {
+                    SceneState(device: device, commands: $commands, part: .setting)
+                    SceneState(device: device, commands: $commands, part: .level)
+                } footer: {
+                    if SceneSetting.guarded(device) { Text("A scene can lock and close, but never unlock or open.") }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(option)
-                .accessibilityAddTraits(picked ? .isSelected : [])
+                Section {
+                    Button("Remove from Scene", role: .destructive, action: remove).accessibilityIdentifier("scene-remove-device")
+                }
+            }
+            .calmChange(commands)
+            .navigationTitle(device.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) { dismiss() }.accessibilityIdentifier("scene-device-done") }
             }
         }
-        .animation(Motion.snappy, value: icon)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Color(.systemGroupedBackground))
+    }
+}
+
+/// The icons a scene can wear, as a page of symbols with the chosen one ringed in its colour.
+private struct IconPage: View {
+    let icons: [String]
+    @Binding var icon: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: 4), spacing: Space.s) {
+                    ForEach(icons, id: \.self) { option in
+                        let picked = icon == option
+                        Button {
+                            Haptics.tick()
+                            icon = option
+                            dismiss()
+                        } label: {
+                            Image(systemName: TileIcons.symbol(option))
+                                .font(.title2)
+                                .foregroundStyle(picked ? Color.tile("violet") : Color.primary)
+                                .frame(width: 60, height: 60)
+                                .background(Circle().fill(Color(.tertiarySystemFill)))
+                                .overlay { if picked { Circle().strokeBorder(Color.tile("violet"), lineWidth: 2) } }
+                                .frame(maxWidth: .infinity)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(option)
+                        .accessibilityAddTraits(picked ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, Space.xs)
+            }
+        }
+        .navigationTitle("Icon")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -212,19 +376,19 @@ private struct SceneDevicePicker: View {
         let rooms = Dictionary(grouping: shown.filter { !identifier.found.contains($0.id) }) { $0.room ?? "Other" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.name < $1.name }) }
         NavigationStack {
             List {
-                Section { IdentifyControls(identifier: identifier) }.glassRows()
+                Section { IdentifyControls(identifier: identifier) }
                 if !found.isEmpty {
-                    Section("Identified") { ForEach(found) { row($0) } }.glassRows()
+                    Section("Identified") { ForEach(found) { row($0) } }
                 }
                 ForEach(rooms, id: \.0) { room, devices in
-                    Section(room) { ForEach(devices) { row($0) } }.glassRows()
+                    Section(room) { ForEach(devices) { row($0) } }
                 }
             }
-            .glassBackdrop()
             .identifying(identifier, among: devices)
             .overlay { if shown.isEmpty { ContentUnavailableView.search(text: query) } }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
-            .glassTitle(picked.isEmpty ? "Devices" : "\(picked.count) Selected")
+            .navigationTitle(picked.isEmpty ? "Devices" : "\(picked.count) Selected")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -256,20 +420,16 @@ private struct SceneDevicePicker: View {
             }
             .contentShape(.rect)
         }
-        .identifiedRow(identifier.isFlashing(device.id), background: .clear)
+        .identifiedRow(identifier.isFlashing(device.id))
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("scene-pick-\(device.id)")
     }
 }
 
-/// How one device is set when the scene runs, as `ActionControls` in `scene-editor.tsx`: the setting beside its name, and
-/// the level under it.
-private struct SceneState: View {
-    enum Part { case setting, level }
-
+/// How a scene sets one device, read from and written to its commands, as `ActionControls` in `scene-editor.tsx`.
+struct SceneSetting {
     let device: Device
-    @Binding var commands: [DeviceCommand]
-    let part: Part
+    let commands: [DeviceCommand]
 
     private static let entry: Set<String> = ["garage", "door", "gate"]
 
@@ -294,52 +454,110 @@ private struct SceneState: View {
     static func guarded(_ device: Device) -> Bool {
         switch device {
         case .lock: true
-        case .cover(let e): entry.contains(e.coverClass)
+        case .cover(let e): isEntry(e)
         default: false
         }
     }
 
-    private var on: Bool { !commands.contains(.power(false)) }
+    static func isEntry(_ cover: Entity<Cover>) -> Bool { entry.contains(cover.coverClass) }
+
+    var on: Bool { !commands.contains(.power(false)) }
+    var shade: [DeviceCommand] { commands.filter { if case .color = $0 { true } else if case .temperature = $0 { true } else { false } } }
+
+    func brightness(_ e: Entity<Light>) -> Double { commands.lazy.compactMap { if case .brightness(let v) = $0 { v } else { nil } }.first ?? (e.brightness > 0 ? e.brightness : 100) }
+    func speed(_ e: Entity<Fan>) -> Double { commands.lazy.compactMap { if case .fanSpeed(let v) = $0 { v } else { nil } }.first ?? (e.speed > 0 ? e.speed : 50) }
+    func mode(_ e: Entity<Thermostat>) -> String { commands.lazy.compactMap { if case .thermostatMode(let m) = $0 { m } else { nil } }.first ?? e.mode }
+    func target(_ e: Entity<Thermostat>) -> Double { commands.lazy.compactMap { if case .targetTemperature(let v) = $0 { v } else { nil } }.first ?? e.target ?? e.min }
+    var position: Double { commands.lazy.compactMap { if case .coverPosition(let v) = $0 { v } else if case .cover(let a) = $0 { a == "open" ? 100 : 0 } else { nil } }.first ?? 0 }
+
+    /// The commands that switch the device on or off, keeping a light's shade and level.
+    func turned(_ next: Bool) -> [DeviceCommand] {
+        switch device {
+        case .light(let e): next ? shade + [e.dimmable ? .brightness(brightness(e)) : .power(true)] : [.power(false)]
+        case .fan(let e): !next ? [.power(false)] : e.adjustable ? [.fanSpeed(speed(e))] : [.power(true)]
+        default: [.power(next)]
+        }
+    }
+
+    /// The commands with the device switched the other way, for a device a scene can turn on and off.
+    var toggled: [DeviceCommand]? {
+        switch device {
+        case .light, .fan: turned(!on)
+        case .switch: turned(!commands.contains(.power(true)))
+        default: nil
+        }
+    }
+
+    /// Whether the scene leaves the device on or open, which its tile shows bright.
+    var active: Bool {
+        switch device {
+        case .light, .fan: on
+        case .switch: commands.contains(.power(true))
+        case .thermostat(let e): mode(e) != "off"
+        case .cover(let e): !Self.isEntry(e) && position > 0
+        default: false
+        }
+    }
+
+    /// How the device is set, in a word or two under its name.
+    var words: String {
+        switch device {
+        case .light(let e): !on ? "Off" : e.dimmable ? "\(Int(brightness(e)))%" : "On"
+        case .fan(let e): !on ? "Off" : e.adjustable ? "\(Int(speed(e)))%" : "On"
+        case .switch: commands.contains(.power(true)) ? "On" : "Off"
+        case .thermostat(let e): mode(e) == "off" ? "Off" : "\(mode(e).replacingOccurrences(of: "_", with: " ").capitalized) \(Temperature.format(target(e)))°"
+        case .lock: "Locks"
+        case .cover(let e) where Self.isEntry(e): "Closes"
+        case .cover: position == 0 ? "Closed" : position == 100 ? "Open" : "\(Int(position))% open"
+        default: ""
+        }
+    }
+}
+
+/// One part of a device's settings in a scene: how it is set, or the level under it.
+private struct SceneState: View {
+    enum Part { case setting, level }
+
+    let device: Device
+    @Binding var commands: [DeviceCommand]
+    let part: Part
+
+    private var setting: SceneSetting { SceneSetting(device: device, commands: commands) }
 
     var body: some View {
         switch part {
-        case .setting: setting
+        case .setting: settingRow
         case .level: level
         }
     }
 
-    @ViewBuilder private var setting: some View {
+    @ViewBuilder private var settingRow: some View {
         switch device {
-        case .light(let e):
-            let shade = commands.filter { if case .color = $0 { true } else if case .temperature = $0 { true } else { false } }
-            onOff { next in next ? shade + [e.dimmable ? .brightness(brightness(e)) : .power(true)] : [.power(false)] }
-        case .fan(let e):
-            onOff { next in !next ? [.power(false)] : e.adjustable ? [.fanSpeed(speed(e))] : [.power(true)] }
+        case .light, .fan:
+            onOff(isOn: setting.on) { setting.turned($0) }
         case .switch:
             onOff(isOn: commands.contains(.power(true))) { [.power($0)] }
         case .thermostat(let e):
-            let mode = mode(e)
-            Picker("Mode", selection: Binding(get: { mode }, set: { next in Haptics.tick(); commands = next == "off" ? [.thermostatMode("off")] : [.thermostatMode(next), .targetTemperature(target(e))] })) {
+            let mode = setting.mode(e)
+            Picker("Mode", selection: Binding(get: { mode }, set: { next in Haptics.tick(); commands = next == "off" ? [.thermostatMode("off")] : [.thermostatMode(next), .targetTemperature(setting.target(e))] })) {
                 ForEach(e.modes, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
         case .lock:
-            Text("Locks").foregroundStyle(.secondary)
-        case .cover(let e) where Self.entry.contains(e.coverClass):
-            Text("Closes").foregroundStyle(.secondary)
+            LabeledContent("In This Scene", value: "Locks")
+        case .cover(let e) where SceneSetting.isEntry(e):
+            LabeledContent("In This Scene", value: "Closes")
         case .cover(let e) where e.canSetPosition:
-            let position = position
-            Text(position == 0 ? "Closed" : "\(Int(position))% open").foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText(value: position))
+            EmptyView()
         case .cover:
-            Picker("State", selection: Binding(get: { commands.contains(.cover("open")) ? "open" : "close" }, set: { Haptics.tick(); commands = [.cover($0)] })) {
-                Text("Open").tag("open")
-                Text("Closed").tag("close")
+            LabeledContent("In This Scene") {
+                Picker("State", selection: Binding(get: { commands.contains(.cover("open")) ? "open" : "close" }, set: { Haptics.tick(); commands = [.cover($0)] })) {
+                    Text("Open").tag("open")
+                    Text("Closed").tag("close")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
         default:
             EmptyView()
         }
@@ -347,52 +565,48 @@ private struct SceneState: View {
 
     @ViewBuilder private var level: some View {
         switch device {
-        case .light(let e) where on && e.dimmable:
-            let shade = commands.filter { if case .color = $0 { true } else if case .temperature = $0 { true } else { false } }
-            SceneLevel(title: "Brightness", value: Binding(get: { brightness(e) }, set: { commands = shade + [.brightness($0)] }), range: 1...100, step: 1) { "\(Int($0))%" }
-        case .fan(let e) where on && e.adjustable:
-            SceneLevel(title: "Speed", value: Binding(get: { speed(e) }, set: { commands = [.fanSpeed($0)] }), range: 1...100, step: 1) { "\(Int($0))%" }
-        case .thermostat(let e) where mode(e) != "off":
-            let mode = mode(e)
-            SceneLevel(title: "Temperature", value: Binding(get: { target(e) }, set: { commands = [.thermostatMode(mode), .targetTemperature($0)] }), range: e.min...e.max, step: e.step) { "\(Temperature.format($0))°" }
-        case .cover(let e) where !Self.entry.contains(e.coverClass) && e.canSetPosition:
-            SceneLevel(title: "Open", value: Binding(get: { position }, set: { commands = [.coverPosition($0)] }), range: 0...100, step: 5) { "\(Int($0))%" }
+        case .light(let e) where setting.on && e.dimmable:
+            let shade = setting.shade
+            SceneLevel(title: "Brightness", value: Binding(get: { setting.brightness(e) }, set: { commands = shade + [.brightness($0)] }), range: 1...100, step: 1) { "\(Int($0))%" }
+        case .fan(let e) where setting.on && e.adjustable:
+            SceneLevel(title: "Speed", value: Binding(get: { setting.speed(e) }, set: { commands = [.fanSpeed($0)] }), range: 1...100, step: 1) { "\(Int($0))%" }
+        case .thermostat(let e) where setting.mode(e) != "off":
+            let mode = setting.mode(e)
+            SceneLevel(title: "Temperature", value: Binding(get: { setting.target(e) }, set: { commands = [.thermostatMode(mode), .targetTemperature($0)] }), range: e.min...e.max, step: e.step) { "\(Temperature.format($0))°" }
+        case .cover(let e) where !SceneSetting.isEntry(e) && e.canSetPosition:
+            SceneLevel(title: "Open", value: Binding(get: { setting.position }, set: { commands = [.coverPosition($0)] }), range: 0...100, step: 5) { "\(Int($0))%" }
         default:
             EmptyView()
         }
     }
 
-    private func brightness(_ e: Entity<Light>) -> Double { commands.lazy.compactMap { if case .brightness(let v) = $0 { v } else { nil } }.first ?? (e.brightness > 0 ? e.brightness : 100) }
-    private func speed(_ e: Entity<Fan>) -> Double { commands.lazy.compactMap { if case .fanSpeed(let v) = $0 { v } else { nil } }.first ?? (e.speed > 0 ? e.speed : 50) }
-    private func mode(_ e: Entity<Thermostat>) -> String { commands.lazy.compactMap { if case .thermostatMode(let m) = $0 { m } else { nil } }.first ?? e.mode }
-    private func target(_ e: Entity<Thermostat>) -> Double { commands.lazy.compactMap { if case .targetTemperature(let v) = $0 { v } else { nil } }.first ?? e.target ?? e.min }
-    private var position: Double { commands.lazy.compactMap { if case .coverPosition(let v) = $0 { v } else if case .cover(let a) = $0 { a == "open" ? 100 : 0 } else { nil } }.first ?? 0 }
-
-    private func onOff(isOn: Bool? = nil, _ build: @escaping (Bool) -> [DeviceCommand]) -> some View {
-        Picker("\(device.name) in this scene", selection: Binding(get: { isOn ?? on }, set: { Haptics.tick(); commands = build($0) })) {
-            Text("On").tag(true)
-            Text("Off").tag(false)
+    private func onOff(isOn: Bool, _ build: @escaping (Bool) -> [DeviceCommand]) -> some View {
+        LabeledContent("In This Scene") {
+            Picker("\(device.name) in this scene", selection: Binding(get: { isOn }, set: { Haptics.tick(); commands = build($0) })) {
+                Text("On").tag(true)
+                Text("Off").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 112)
+            .accessibilityIdentifier("scene-power-\(device.id)")
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(width: 112)
-        .accessibilityIdentifier("scene-power-\(device.id)")
     }
 }
 
-/// A level as a slider with its value at the end, named for VoiceOver.
+/// A level as its name and value over a slider, named for VoiceOver.
 private struct SceneLevel: View {
     let title: String
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
     let format: (Double) -> String
-    @ScaledMetric(relativeTo: .subheadline) private var width = 48.0
 
     var body: some View {
-        HStack(spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            LabeledContent(title) { Text(format(value)).monospacedDigit().contentTransition(.numericText(value: value)) }
             Slider(value: $value, in: range, step: step).accessibilityLabel(title).accessibilityValue(format(value))
-            Text(format(value)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText(value: value)).frame(width: width, alignment: .trailing)
         }
+        .padding(.vertical, Space.xxs)
     }
 }
