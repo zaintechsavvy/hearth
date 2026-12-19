@@ -31,6 +31,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private(set) var access: HomeKitCameras.Access = .off
     private(set) var loaded = false
+    /// Still reading Apple Home after launch, so a tile whose device is not found yet should wait rather than ask for a device.
+    var settling: Bool { enabled && !loaded && access != .denied && access != .restricted }
     /// Every device found, of which Hearth shows those not in `hidden`.
     private(set) var choices: [Choice] = [] {
         didSet { publish() }

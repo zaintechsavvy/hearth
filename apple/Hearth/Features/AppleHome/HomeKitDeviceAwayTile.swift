@@ -12,6 +12,14 @@ struct HomeKitDeviceAwayTile: View {
     private var devices: HomeKitDevices { .shared }
 
     var body: some View {
+        if devices.settling {
+            Color.clear.tileSurface(.rest).opacity(0.8).accessibilityHidden(true)
+        } else {
+            away
+        }
+    }
+
+    @ViewBuilder private var away: some View {
         let name = tile.label ?? HomeKitDevices.name(tile.link) ?? "Apple Home device"
         let message = message
         VStack(spacing: 6) {
