@@ -119,7 +119,7 @@ Images are tagged:
 | Tag | Points at |
 | --- | --- |
 | `latest` | The newest release. |
-| `0.2.14`, `0.2` | A release, or the newest patch of a minor version. |
+| `0.2.15`, `0.2` | A release, or the newest patch of a minor version. |
 | `main` | The newest commit on `main`, before it is released. |
 | `sha-<commit>` | One exact build. |
 
@@ -130,7 +130,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Hearth applies any database changes as it starts. To upgrade only when you choose, replace `latest` in `compose.yml` with a version, such as `ghcr.io/zaintechsavvy/hearth:0.2.14`. **Settings** shows the commit a screen is running, so you can check a tablet has picked up the new version. Back up before upgrading: an older version cannot always read a database a newer one has changed.
+Hearth applies any database changes as it starts. To upgrade only when you choose, replace `latest` in `compose.yml` with a version, such as `ghcr.io/zaintechsavvy/hearth:0.2.15`. **Settings** shows the commit a screen is running, so you can check a tablet has picked up the new version. Back up before upgrading: an older version cannot always read a database a newer one has changed.
 
 The add-on updates through Home Assistant. A Vercel copy updates when you pull the latest changes from upstream into your copy of the repository.
 
