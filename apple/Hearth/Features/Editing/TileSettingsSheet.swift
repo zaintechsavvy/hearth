@@ -52,7 +52,10 @@ struct TileSettingsSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(isPresented: $choosing) {
                     DeviceChooser(kind: tile.slot ?? tile.kind, editor: editor, snapshot: snapshot, current: tile.link, adding: false) { link in
-                        if let link { withAnimation(Tiles.spring) { editor.relink(tileId, to: link, kind: tile.slot == nil ? nil : snapshot.device(link)?.kind) } }
+                        if let link {
+                            withAnimation(Tiles.spring) { editor.relink(tileId, to: link, kind: tile.slot == nil ? nil : snapshot.device(link)?.kind) }
+                            name = snapshot.device(link)?.name ?? ""
+                        }
                     }
                 }
                 .toolbar {
@@ -64,7 +67,8 @@ struct TileSettingsSheet: View {
                             .accessibilityIdentifier("settings-done")
                     }
                 }
-                .onAppear { name = tile.label ?? "" }
+                .onAppear { name = device?.name ?? "" }
+                .onDisappear { if let device { editor.rename(tileId, device: device, to: name) } }
             }
         }
         .presentationDetents([.large])
@@ -86,7 +90,7 @@ struct TileSettingsSheet: View {
         if !["camera", "media_player"].contains(tile.kind) {
             let unit: CGFloat = phone ? 80 : 112, gap: CGFloat = phone ? 10 : 14, row = unit * (phone ? 1.22 : 1)
             let drawn = phone ? PhoneLayout.drawn(tile) : tile, span = phone ? PhoneLayout.span(drawn) : tile.size, columns = min(span.columns, 4)
-            TileView(tile: drawn, snapshot: snapshot)
+            TileView(tile: named(drawn), snapshot: snapshot)
                 .equatable()
                 .environment(\.tilePreview, true)
                 .frame(width: CGFloat(columns) * unit + CGFloat(columns - 1) * gap, height: CGFloat(span.rows) * row + CGFloat(span.rows - 1) * gap)
@@ -124,14 +128,29 @@ struct TileSettingsSheet: View {
         .accessibilityIdentifier("tile-device")
     }
 
+    /// The tile as it will look once the name being typed is saved, which happens on Done.
+    private func named(_ tile: Tile) -> Tile {
+        guard let device = snapshot.device(tile.link) else { return tile }
+        var tile = tile
+        let typed = name.trimmingCharacters(in: .whitespaces)
+        tile.label = typed.isEmpty ? device.base.sourceName ?? device.name : typed
+        return tile
+    }
+
+    /// Renames the device everywhere in Hearth, Activity included, not this tile alone.
     private func nameField(_ device: Device) -> some View {
-        TextField(device.name, text: $name)
-            .submitLabel(.done)
-            .onChange(of: name) { _, value in editor.style(tileId, label: value) }
-            .accessibilityLabel("Name")
-            .padding(.horizontal, 16)
-            .frame(minHeight: 50)
-            .background(Self.row)
+        VStack(alignment: .leading, spacing: 8) {
+            TextField(device.base.sourceName ?? device.name, text: $name)
+                .submitLabel(.done)
+                .onSubmit { editor.rename(tileId, device: device, to: name) }
+                .accessibilityLabel("Name")
+                .padding(.horizontal, 16)
+                .frame(minHeight: 50)
+                .background(Self.row)
+            if let source = device.base.sourceName {
+                Text("Clear it to use \(source) again.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+            }
+        }
     }
 
     private func icon(_ tile: Tile, device: Device) -> some View {
@@ -261,7 +280,9 @@ struct TileSettingsSheet: View {
                         Text("Every 5 min").tag(Double?.some(300))
                     }
                     .pickerStyle(.menu)
+                    .fixedSize()
                 }
+                .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 50)
                 .background(Self.row)

@@ -44,6 +44,7 @@ struct TileSurface: ViewModifier {
     var across = false
     /// Points at the top the fill never reaches, so a control set there stays off the level.
     var reserve: CGFloat = 0
+    var radius = Tiles.radius
     @Environment(\.colorScheme) private var scheme
     @AppStorage(TileStyle.key) private var style = TileStyle.frosted
     @AppStorage(TileStyle.opacityKey) private var opacity = 0.0
@@ -52,13 +53,14 @@ struct TileSurface: ViewModifier {
     private var strength: Double { TileStyle.blur(style.shown(opacity)) }
 
     func body(content: Content) -> some View {
-        content
+        let shape = Radius.card(radius)
+        return content
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background { surface.animation(Tiles.fade, value: fill).animation(Tiles.fade, value: tone) }
-            .clipShape(Tiles.shape)
-            .glassEffect(tone == .rest || preview ? .identity : style == .clear ? .clear : .regular, in: Tiles.shape)
-            .overlay { if tone == .rest { Tiles.shape.strokeBorder(Color.primary.opacity(0.08 + 0.1 * (1 - strength)), lineWidth: 1) } }
-            .contentShape(Tiles.shape)
+            .clipShape(shape)
+            .glassEffect(tone == .rest || preview ? .identity : style == .clear ? .clear : .regular, in: shape)
+            .overlay { if tone == .rest { shape.strokeBorder(Color.primary.opacity(0.08 + 0.1 * (1 - strength)), lineWidth: 1) } }
+            .contentShape(shape)
     }
 
     @ViewBuilder private var surface: some View {
@@ -91,7 +93,9 @@ struct TileSurface: ViewModifier {
 }
 
 extension View {
-    func tileSurface(_ tone: TileTone, fill: Double? = nil, across: Bool = false, reserve: CGFloat = 0) -> some View { modifier(TileSurface(tone: tone, fill: fill, across: across, reserve: reserve)) }
+    func tileSurface(_ tone: TileTone, fill: Double? = nil, across: Bool = false, reserve: CGFloat = 0, radius: CGFloat = Tiles.radius) -> some View {
+        modifier(TileSurface(tone: tone, fill: fill, across: across, reserve: reserve, radius: radius))
+    }
 
     /// A panel of rows on the wallpaper. It holds content rather than controls, so it is frosted material, not glass.
     func panel(_ radius: CGFloat = Radius.card) -> some View {

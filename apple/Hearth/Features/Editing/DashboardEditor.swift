@@ -81,6 +81,26 @@ final class DashboardEditor {
 
     /// On a phone the pick is the tile's phone template; elsewhere it is the size every other screen shares, and a phone
     /// with no template of its own keeps the one it draws now.
+    /// Renames the tile's device everywhere, rather than naming this tile alone, so Activity and every other screen use
+    /// the same name; an empty name gives it back the integration's.
+    func rename(_ id: String, device: Device, to name: String) {
+        guard let tile = tile(id) else { return }
+        let typed = name.trimmingCharacters(in: .whitespaces)
+        let source = device.base.sourceName ?? device.name
+        let next = typed.isEmpty || typed == source ? nil : typed
+        guard next ?? source != device.name || tile.label != nil else { return }
+        if tile.label != nil { update(id) { $0.label = nil } }
+        Task {
+            do {
+                try await store.rename(device.id, to: next)
+                error = nil
+            } catch {
+                Haptics.error()
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
     func resize(_ id: String, to option: SizeOption, phone: Bool) {
         update(id) {
             if phone { return $0.phone = PhoneTemplate(size: option.size, variant: option.variant) }
@@ -114,6 +134,7 @@ final class DashboardEditor {
     func relink(_ id: String, to link: String, kind: String? = nil) {
         update(id) { tile in
             tile.link = link
+            tile.label = nil
             if let kind { Self.become(kind, &tile) }
         }
     }

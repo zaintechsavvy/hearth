@@ -19,6 +19,16 @@
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>ts.net</key>
+			<dict>
+				<key>NSIncludesSubdomains</key>
+				<true/>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
 	</dict>
 	<key>NSHomeKitUsageDescription</key>
 	<string>Hearth shows and controls the cameras, lights, locks and other accessories in your Apple Home, talking to your home hub straight from this device.</string>
@@ -42,7 +52,7 @@
 		<string>LaunchMark</string>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Hearth listens while you ask it something aloud, and turns what you say into text on this device.</string>
+	<string>Hearth listens while you ask it something aloud, turning what you say into text on this device, and while you talk through a camera.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Hearth turns what you say to Ask Hearth into text on this device.</string>
 	<key>NSLocalNetworkUsageDescription</key>

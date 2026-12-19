@@ -67,7 +67,7 @@ struct APIClient: Sendable {
 
     static func normalize(_ text: String) -> URL? {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.contains("://") { text = "https://" + text }
+        if !text.contains("://") { text = (text.range(of: #"^[^/]+:\d+(/|$)"#, options: .regularExpression) == nil ? "https://" : "http://") + text }
         while text.hasSuffix("/") { text.removeLast() }
         guard let url = URL(string: text), url.host != nil else { return nil }
         return url
@@ -135,7 +135,7 @@ struct APIClient: Sendable {
 
     static func query(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? value }
 
-    func home() async throws -> HomeSnapshot { try await get("/api/home") }
+    func home(fresh: Bool = false) async throws -> HomeSnapshot { try await get(fresh ? "/api/home?fresh=1" : "/api/home") }
 
     func send(_ deviceId: String, _ command: DeviceCommand, pin: String?) async throws {
         let id = deviceId.addingPercentEncoding(withAllowedCharacters: Self.pathAllowed) ?? deviceId

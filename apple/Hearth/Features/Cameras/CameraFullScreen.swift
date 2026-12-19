@@ -36,7 +36,14 @@ struct CameraFullScreen: View {
             .overlay(alignment: .bottom) {
                 HStack(spacing: 14) {
                     if feed.canListen {
-                        CameraButton(label: feed.listening ? "Mute" : "Listen", symbol: feed.listening ? "speaker.wave.2.fill" : "speaker.slash", size: 50) { feed.listening.toggle() }
+                        CameraButton(label: feed.listening ? "Mute" : "Listen", symbol: feed.listening ? "speaker.wave.2.fill" : "speaker.slash", size: 50, on: feed.listening) { feed.listening.toggle() }
+                    }
+                    if feed.canTalk {
+                        CameraButton(label: feed.talking ? "Stop talking" : "Talk", symbol: feed.talking ? "mic.fill" : "mic.slash", size: 50, on: feed.talking) {
+                            Task {
+                                do { try await feed.toggleTalking() } catch { notice = CameraNotice(text: error.localizedDescription, failed: true) }
+                            }
+                        }
                     }
                     if feed.pictureInPicturePossible {
                         CameraButton(label: "Picture in Picture", symbol: "pip.enter", size: 50) { feed.togglePictureInPicture() }

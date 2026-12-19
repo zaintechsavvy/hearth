@@ -61,7 +61,7 @@ struct HomeView: View {
                         if wall.settings.enabled {
                             WallHeader(title: title, subtitle: subtitle, safeTop: safeTop) { HeaderStatus() }
                         } else {
-                            HomeHeader(title: title, subtitle: subtitle) { HeaderStatus() }
+                            HomeHeader(title: title, subtitle: subtitle) { HeaderStatus() } trailing: { options }
                         }
                     }
                     if setupShown {
@@ -120,7 +120,6 @@ struct HomeView: View {
             .onScrollPhaseChange { _, phase in lock.scrolling = phase.isScrolling }
             .modifier(ScrollPositioned(scroll: scroll))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scroll.y = y }
-            .scrollEdgeEffectStyle(editor == nil ? nil : .soft, for: .top)
             .scrollEdgeEffectHidden(welcoming, for: .bottom)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
@@ -132,7 +131,6 @@ struct HomeView: View {
             }
             .background { if welcoming { OnboardingBackdrop() } else { Wallpaper(background: app.background, photo: app.photo) } }
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaBar(edge: .top, spacing: 0) { topBar }
             .toolbarVisibility(.hidden, for: .navigationBar)
             .onChange(of: welcoming, initial: true) { _, value in homeWelcoming.wrappedValue = value }
             .onChange(of: store.snapshot != nil, initial: true) { _, loaded in
@@ -145,7 +143,7 @@ struct HomeView: View {
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
             }
             .task(id: editor?.added) { await reveal(editor?.added) }
-            .refreshes { await store.refresh() }
+            .refreshes { await store.refresh(fresh: true) }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
                 guard store.snapshot != nil else { return }
@@ -315,62 +313,48 @@ struct HomeView: View {
         let date = wall.settings.enabled ? WallClock.now.formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
         guard let devices = store.snapshot?.devices else { return date ?? "" }
         let lights = devices.filter { $0.kind == "light" && $0.isOn && HeaderLights.shared.counts($0) }.count
-        var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
+        let pageName = !wall.settings.enabled && (store.snapshot?.pages.count ?? 0) > 1 ? page?.name : nil
+        var parts = [pageName, date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
         if let current = devices.lazy.compactMap({ if case .thermostat(let e) = $0 { e.current } else { nil } }).first {
             parts.append("\(Temperature.format(current))° inside")
         }
         return parts.joined(separator: " · ")
     }
 
-    /// The page menu and the options sit in the page's own bar, framed to the grid, so they line up with the tiles on every width.
-    @ViewBuilder private var topBar: some View {
-        if store.snapshot != nil, !wall.settings.enabled, !(editor == nil && welcoming) {
-            HStack {
-                if editor == nil, let pages = store.snapshot?.pages, pages.count > 1 {
-                    Menu {
-                        Picker("Page", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
-                            ForEach(pages) { Text($0.name).tag($0.id) }
-                        }
-                    } label: {
-                        HStack(spacing: Space.xxs) {
-                            Text(page?.name ?? "Pages").font(.subheadline.weight(.medium))
-                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, Space.s)
-                        .frame(height: 32)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                        .onBackground()
-                    }
-                    .accessibilityLabel("Page: \(page?.name ?? "")")
-                    .transition(.opacity)
-                }
-                Spacer(minLength: 0)
+    /// Beside the greeting: Done while editing, otherwise the options, which also switch pages when there are several.
+    @ViewBuilder private var options: some View {
+        if store.snapshot != nil {
+            Group {
                 if editor != nil {
                     Button { finishEditing() } label: {
                         Text("Done").font(.subheadline.weight(.semibold))
                             .padding(.horizontal, Space.s)
                             .frame(height: 32)
                             .glassEffect(.regular.interactive(), in: .capsule)
-                            .onBackground()
                     }
                     .buttonStyle(.plain)
                 } else {
                     Menu {
-                        Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
-                        Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
+                        if let pages = store.snapshot?.pages, pages.count > 1 {
+                            Picker("Pages", selection: Binding(get: { page?.id ?? pageId }, set: { id in withAnimation(Tiles.spring) { pageId = id } })) {
+                                ForEach(pages) { Text($0.name).tag($0.id) }
+                            }
+                            .pickerStyle(.inline)
+                        }
+                        Section {
+                            Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
+                            Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
+                        }
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.subheadline.weight(.semibold))
                             .frame(width: 32, height: 32)
                             .glassEffect(.regular.interactive(), in: .circle)
-                            .onBackground()
                     }
                     .accessibilityLabel("Home options")
                 }
             }
-            .frame(width: max(0, gridWidth), height: 32)
-            .padding(.bottom, Space.xs)
-            .frame(maxWidth: .infinity)
+            .transition(.opacity)
             .animation(Motion.fade, value: editor == nil)
         }
     }

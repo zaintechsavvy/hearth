@@ -109,6 +109,8 @@ struct CameraButton: View {
     let label: String
     let symbol: String
     var size: CGFloat = 34
+    /// Set while what the button toggles is on, which fills it.
+    var on = false
     let action: () -> Void
 
     var body: some View {
@@ -116,12 +118,15 @@ struct CameraButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.42, weight: .medium))
                 .frame(width: size, height: size)
+                .foregroundStyle(on ? Color.black : Color.primary)
+                .background(Circle().fill(on ? Color.white : Color.clear))
                 .glassEffect(.regular.interactive(), in: .circle)
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
         .contentShape(.rect)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

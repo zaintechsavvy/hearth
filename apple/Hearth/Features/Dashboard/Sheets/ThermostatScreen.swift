@@ -123,7 +123,7 @@ struct ThermostatScreen: View {
     }
 
     private func dial(_ device: Entity<Thermostat>, side: CGFloat) -> some View {
-        let target = setter.target(device) ?? device.min
+        let set = setter.target(device), target = set ?? device.min, showsTarget = !device.off && set != nil
         return VStack(spacing: 24) {
             ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, tone: device.tone,
                            active: device.heating || device.cooling, disabled: device.off || device.target == nil) { value in
@@ -131,7 +131,8 @@ struct ThermostatScreen: View {
             } onCommit: { value in
                 setter.set(value, device, store, reduce: reduce)
             } label: {
-                ThermostatReading(target: target, setting: setter.setting, action: device.actionText, detail: device.indoor, fan: device.fanNote(Date()), off: device.off)
+                ThermostatReading(value: showsTarget ? target : device.current, setting: setter.setting, action: device.actionText,
+                                  detail: device.detail(showingTarget: showsTarget), fan: device.fanNote(Date()), dimmed: device.off)
             }
             .frame(width: max(200, side), height: max(200, side))
             .accessibilityIdentifier("thermostat-screen-dial")

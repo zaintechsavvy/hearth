@@ -294,7 +294,7 @@ Connections are made once, by the household's owner, and every screen picks them
 
 **Music Assistant.** Install Music Assistant in Home Assistant; its players and library come through the Home Assistant connection with nothing else to set up.
 
-**Spotify.** Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard), add `<BETTER_AUTH_URL>/api/spotify/callback` as its Redirect URI (Spotify accepts `https` or `http://127.0.0.1`, never `localhost`), then set `SPOTIFY_CLIENT_ID` or paste the Client ID in Settings, Spotify, and sign in there.
+**Spotify.** Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard), add `hearth-spotify://callback` as its Redirect URI, then set `SPOTIFY_CLIENT_ID` or paste the Client ID in Settings, Spotify, and sign in there. Spotify sends the sign-in straight back to the app, which hands the code to the server, so a Hearth on plain `http` at home connects too.
 
 **AI assistant (optional).** The owner can connect an AI provider with an API key in the web app's Settings; Ask Hearth then uses it as described [above](#ask-hearth).
 

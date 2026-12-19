@@ -53,7 +53,6 @@ struct MediaPlayer: Codable, Hashable, Sendable {
     var media: MediaRef?
     var platform: String?
     var can: MediaAbilities
-    var sourceName: String?
     var auxiliary: Bool?
 }
 
