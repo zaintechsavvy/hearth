@@ -67,7 +67,7 @@ struct APIClient: Sendable {
 
     static func normalize(_ text: String) -> URL? {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.contains("://") { text = "https://" + text }
+        if !text.contains("://") { text = (text.range(of: #"^[^/]+:\d+(/|$)"#, options: .regularExpression) == nil ? "https://" : "http://") + text }
         while text.hasSuffix("/") { text.removeLast() }
         guard let url = URL(string: text), url.host != nil else { return nil }
         return url

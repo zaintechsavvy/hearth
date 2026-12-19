@@ -1,8 +1,9 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Spotify in the music player: a Spotify app with Hearth's redirect URI, its Client ID, then a sign-in in a browser
-/// sheet that comes back to the app.
+/// Spotify in the music player: a Spotify app with the app's redirect URI, its Client ID, then a sign-in in a browser
+/// sheet that Spotify sends straight back to the app, so a Hearth on plain http at home can connect. The server trades
+/// the code for tokens.
 struct SpotifySettings: View {
     @Environment(SettingsModel.self) private var model
     @Environment(AppModel.self) private var app
@@ -13,12 +14,9 @@ struct SpotifySettings: View {
     @State private var copied = false
     @State private var showsApp = false
 
-    private static let outcomes = [
-        "connected": "Find your playlists in the music player's library.",
-        "denied": "Spotify was not allowed to share your library. Connect again and choose Agree.",
-        "expired": "That sign-in ran out. Connect again.",
-        "client": "Paste your Spotify app's Client ID first.",
-    ]
+    /// The scheme of the server's `APP_REDIRECT_URI`, which Spotify sends the browser sheet back to.
+    private static let scheme = "hearth-spotify"
+    private static let denied = "Spotify was not allowed to share your library. Connect again and choose Agree."
 
     private var valid: Bool { clientId.count == 32 && clientId.allSatisfy { $0.isLetter || $0.isNumber } }
 
@@ -157,11 +155,20 @@ struct SpotifySettings: View {
             defer { busy = false }
             if !spotify.fromEnv, typed != spotify.clientId, await model.send("spotify", "PUT", ["clientId": .string(typed)]) == nil { return }
             do {
-                guard let url = try await client.change("spotify", "POST").url.flatMap(URL.init(string:)) else { return }
-                let back = try await browser.authenticate(using: url, callback: .customScheme("hearth"), preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
-                let result = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems
-                let code = result?.first { $0.name == "spotify" }?.value ?? "failed"
-                outcome = (code == "connected", Self.outcomes[code] ?? result?.first { $0.name == "reason" }?.value ?? "The sign-in did not finish. Try again.")
+                let start = try await client.change("spotify", "POST")
+                guard let url = start.url.flatMap(URL.init(string:)), let ticket = start.ticket else {
+                    outcome = (false, "Update Hearth on your server to connect Spotify from the app.")
+                    return
+                }
+                let back = try await browser.authenticate(using: url, callback: .customScheme(Self.scheme), preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
+                let answer = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                let value = { (name: String) in answer.first { $0.name == name }?.value }
+                guard let code = value("code") else {
+                    outcome = (false, value("error") == "access_denied" ? Self.denied : "The sign-in did not finish. Try again.")
+                    return
+                }
+                _ = try await client.change("spotify/callback", "POST", ["code": .string(code), "state": .string(value("state") ?? ""), "ticket": .string(ticket)])
+                outcome = (true, "Find your playlists in the music player's library.")
                 await model.load()
                 await model.store.refresh()
             } catch ASWebAuthenticationSessionError.canceledLogin {
@@ -220,7 +227,7 @@ extension SpotifySettings {
     }
 
     static func previewed(_ state: String, _ base: HomeSettings.Spotify?) -> HomeSettings.Spotify {
-        var spotify = base ?? HomeSettings.Spotify(clientId: "", fromEnv: false, account: nil, linked: false, redirectUri: "https://hearth.example.com/api/spotify/callback")
+        var spotify = base ?? HomeSettings.Spotify(clientId: "", fromEnv: false, account: nil, linked: false, redirectUri: "hearth-spotify://callback")
         spotify.fromEnv = state == "env"
         spotify.linked = state == "connected"
         spotify.account = spotify.linked ? "Alex Rivera" : nil
