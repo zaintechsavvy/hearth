@@ -267,7 +267,7 @@ struct ActivityView: View {
                     entries += page.entries.filter { !known.contains($0.id) }
                 } else {
                     let filter = "\(category ?? "")|\(room ?? "")", fresh = Set(page.entries.map(\.id))
-                    let older = shownFilter == filter ? entries.filter { !fresh.contains($0.id) && $0.at < (page.entries.last?.at ?? "") } : []
+                    let older = shownFilter == filter ? entries.filter { !fresh.contains($0.id) && $0.at < (page.entries.last?.at ?? "") }.map(named) : []
                     entries = page.entries + older
                     shownFilter = filter
                 }
@@ -277,6 +277,15 @@ struct ActivityView: View {
         } catch {
             if !Task.isCancelled { self.error = error.localizedDescription }
         }
+    }
+
+    /// An earlier line kept across a reload, under its device's name now, as the server names the lines it sends.
+    private func named(_ entry: ActivityEntry) -> ActivityEntry {
+        guard entry.deviceIds == nil, let name = store.snapshot?.device(entry.deviceId)?.name, name != entry.name else { return entry }
+        var entry = entry
+        entry.name = name
+        entry.group = entry.group?.map(named)
+        return entry
     }
 
     private func fetch(before: String?, within limit: Duration) async throws -> ActivityPage {
