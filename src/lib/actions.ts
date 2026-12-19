@@ -242,6 +242,8 @@ const tileSchema = z.object({
     advanced: z.boolean().optional(),
     controls: z.array(z.string().min(1).max(300)).max(8).optional(),
     variant: z.enum(TILE_VARIANTS).optional(),
+    twin: z.string().max(300).optional(),
+    quiet: z.boolean().optional(),
     cameraOpens: z.custom<"view" | `page:${string}`>(value => typeof value === "string" && /^(view|page:[\w-]{1,100})$/.test(value)).optional(),
     hold: z.custom<TileHold>(value => typeof value === "string" && /^(controls|history|none|scene:[\w-]{1,100}|device:[\w.:-]{1,300})$/.test(value)).optional(),
   }).optional(),

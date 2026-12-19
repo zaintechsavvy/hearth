@@ -1,6 +1,6 @@
 import type { TemperatureUnit } from "@/lib/devices/types";
 import type { HassState } from "./home-assistant";
-import { IntegrationError } from "./types";
+import { IntegrationError, type DeviceHardware } from "./types";
 
 type Result = { type: "result"; id: number; success: boolean; result?: unknown; error?: { code?: string; message?: string } };
 type Message =
@@ -33,7 +33,7 @@ export class HomeAssistantCommandError extends IntegrationError {
   }
 }
 
-interface EntityEntry {
+export interface EntityEntry {
   entity_id: string;
   name: string | null;
   original_name: string | null;
@@ -44,10 +44,22 @@ interface EntityEntry {
   platform: string;
 }
 
-interface DeviceEntry {
+export interface DeviceEntry {
   id: string;
   name: string | null;
   name_by_user: string | null;
+  serial_number?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
+}
+
+/** Each entity that belongs to a device, with that device's hardware, from Home Assistant's entity and device registries. */
+export function hardwareOf(entities: readonly Pick<EntityEntry, "entity_id" | "device_id">[], devices: readonly DeviceEntry[]): DeviceHardware[] {
+  const byId = new Map(devices.map(device => [device.id, device]));
+  return entities.flatMap(entity => {
+    const device = entity.device_id ? byId.get(entity.device_id) : undefined;
+    return device ? [{ nativeId: entity.entity_id, device: device.id, serial: device.serial_number || null, manufacturer: device.manufacturer || null, model: device.model || null }] : [];
+  });
 }
 
 /** Only domains Hearth shows wake listeners; the rest (updates, numbers, device trackers) change often and matter to no tile. */
@@ -118,6 +130,11 @@ export class HomeAssistantLive {
     const device = entry?.device_id ? this.devices.get(entry.device_id) : undefined;
     const deviceName = device?.name_by_user || device?.name;
     return (entry && (entry.name || (entry.has_entity_name && deviceName ? [deviceName, entry.original_name].filter(Boolean).join(" ") : entry.original_name))) || null;
+  }
+
+  /** The hardware behind each entity, or null until both registries have arrived, or while the connection may have gone. */
+  hardware(): DeviceHardware[] | null {
+    return this.fresh() && this.entries.size && this.devices.size ? hardwareOf([...this.entries.values()], [...this.devices.values()]) : null;
   }
 
   lastName(entityId: string) {

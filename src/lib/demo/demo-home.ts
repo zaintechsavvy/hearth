@@ -152,6 +152,7 @@ export class DemoHome {
       photoAlbum: false,
       spotifyLinked: false,
       homekitSnapshots: {},
+      twins: {},
     };
   }
 }

@@ -5,12 +5,15 @@ import { settle, withCurrentName } from "@/lib/activity-settle";
 import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
 import { db } from "@/lib/db";
 import { activity, deviceOverride, integration } from "@/lib/db/schema";
+import { appleHomeActivity } from "@/lib/dashboard/apple-home";
 import { deviceId, type Device } from "@/lib/devices/types";
 import { loadHome } from "@/lib/home";
 import { RING_MATCH_MS, ringPicturesBetween } from "@/lib/doorbell";
 import { createProvider } from "@/lib/integrations/registry";
 import type { LogbookEntry, Provider } from "@/lib/integrations/types";
 import { isServerless } from "@/lib/setup-check";
+
+type Named = { name: string; room: string | null };
 
 const PAGE = 80;
 /** Each page with an integration's logbook covers this much time, so a busy home never sends days of entries at once. */
@@ -67,24 +70,29 @@ export async function activityPage(homeId: string, filter: Filter): Promise<Acti
   const sources = rows.map(row => ({ row, provider: createProvider(row) })).filter(source => source.provider.logbook);
   if (sources.length === 0) {
     const page = await db.select().from(activity).where(and(...filters, ...(filter.before ? [lt(activity.at, filter.before)] : []))).orderBy(desc(activity.at)).limit(PAGE);
-    const known = page.some(row => row.deviceId) ? new Map((await loadHome(homeId)).devices.map(device => [device.id, device])) : new Map<string, Device>();
+    const home = page.some(row => row.deviceId) ? await loadHome(homeId) : null;
+    const apple = appleHomeActivity(home?.pages ?? []);
+    const known = new Map<string, Named>([...apple.names, ...(home?.devices ?? []).map(device => [device.id, device] as const)]);
     const entries = page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, known));
-    return { entries: await withPictures(homeId, settle(collapse(entries), await mutedDevices(homeId))), more: page.length === PAGE };
+    return { entries: await withPictures(homeId, settle(collapse(entries), new Set([...await mutedDevices(homeId), ...apple.quiet]))), more: page.length === PAGE };
   }
 
   const home = await loadHome(homeId);
   const devices = new Map(home.devices.map(device => [device.id, device]));
-  const muted = new Set(home.devices.filter(device => device.quiet).map(device => device.id));
+  const apple = appleHomeActivity(home.pages);
+  const named = new Map<string, Named>([...apple.names, ...devices]);
+  const muted = new Set([...home.devices.filter(device => device.quiet).map(device => device.id), ...apple.quiet]);
   let to = filter.before ?? new Date();
   for (let window = 1; ; window++) {
-    const page = await windowPage(homeId, filters, sources, devices, { category, room }, to);
+    const page = await windowPage(homeId, filters, sources, devices, { category, room }, to, named);
     const entries = settle(page.entries, muted);
     if (entries.length || !page.more || window === MAX_WINDOWS || page.partial) return { ...page, entries: await withPictures(homeId, entries) };
     to = new Date(page.next!);
   }
 }
 
-async function windowPage(home: string, filters: SQL[], sources: { row: typeof integration.$inferSelect; provider: Provider }[], devices: Map<string, Device>, { category, room }: Omit<Filter, "before">, to: Date): Promise<ActivityPage> {
+/** `named` gives lines Hearth kept their current names: `devices`, and the Apple Home devices the Hearth app reported. */
+async function windowPage(home: string, filters: SQL[], sources: { row: typeof integration.$inferSelect; provider: Provider }[], devices: Map<string, Device>, { category, room }: Omit<Filter, "before">, to: Date, named: ReadonlyMap<string, Named> = devices): Promise<ActivityPage> {
   let from = new Date(to.getTime() - WINDOW_MS);
   const page = await db.select().from(activity).where(and(...filters, lt(activity.at, to), gte(activity.at, from))).orderBy(desc(activity.at)).limit(PAGE * 4);
   if (page.length === PAGE * 4) from = page[page.length - 1].at;
@@ -115,7 +123,7 @@ async function windowPage(home: string, filters: SQL[], sources: { row: typeof i
   const theirsAll = logged.flat();
   const sameChange = (own: ActivityEntry, entry: ActivityEntry) => own.deviceId !== null && own.deviceId === entry.deviceId && Math.abs(Date.parse(own.at) - Date.parse(entry.at)) < SAME_CHANGE_MS;
   // A change Hearth noticed but did not make takes who and where from the integration's own record of it.
-  const mine: ActivityEntry[] = collapse(page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, devices))).map(entry => {
+  const mine: ActivityEntry[] = collapse(page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, named))).map(entry => {
     const back = entry.what === "came back online";
     const match = entry.by ? undefined : theirsAll.find(other => sameChange(entry, other) && !(back && other.what === "went offline"));
     if (!match) return entry;

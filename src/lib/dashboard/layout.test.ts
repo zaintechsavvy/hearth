@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Device } from "@/lib/devices/types";
-import { canDismiss, createTile, homeKitCameraId, homeKitTwin, moveTile, orphanIntegrationIds, orphanTiles, removeTile, resolveLayout, suggestedTiles, tileNames, withoutOrphanTiles, type SavedTile, type TileSource } from "./layout";
+import { canDismiss, createTile, homeKitCameraId, moveTile, orphanIntegrationIds, orphanTiles, removeTile, resolveLayout, suggestedTiles, tileNames, withoutOrphanTiles, type SavedTile, type TileSource } from "./layout";
 
 const sources: TileSource[] = [
   { id: "a:light", kind: "light", adjustable: true },
@@ -78,39 +77,6 @@ describe("homeKitCameraId", () => {
     expect(homeKitCameraId("homekit:?name=Porch")).toBeNull();
     expect(homeKitCameraId("camera:abc")).toBeNull();
     expect(homeKitCameraId(null)).toBeNull();
-  });
-});
-
-describe("homeKitTwin", () => {
-  const light = (id: string, name: string, room: string | null, more: Partial<Device> = {}) => ({ kind: "light", id, integrationId: "ha", name, room, available: true, on: false, dimmable: false, brightness: 0, supportsColor: false, color: null, colorMode: null, temperatureRange: null, temperature: null, ...more }) as Device;
-  const link = "homekit:6F1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C:1A2B3C4D-0D3E-4F5A-9B8C-7D6E5F4A3B2C?name=Hue%20lamp%202&room=Den&home=Home";
-  const lamp = light("ha:light.lamp", "Hue lamp 2", "Den");
-
-  it("is the one device of a like kind with the accessory's name in its room, by the integration's names or Hearth's", () => {
-    expect(homeKitTwin(link, "light", [lamp, light("ha:light.other", "Hue lamp 2", "Kitchen")])).toBe(lamp);
-    expect(homeKitTwin(link, "switch", [lamp])).toBe(lamp);
-    const renamed = light("ha:light.lamp", "Reading lamp", "Study", { sourceName: "hue lamp 2", sourceRoom: "Den" });
-    expect(homeKitTwin(link, "light", [renamed])).toBe(renamed);
-  });
-
-  it("is none when the match is not clear", () => {
-    expect(homeKitTwin(link, "light", [lamp, light("ha:light.lamp_b", "Hue lamp 2", "Den")])).toBeUndefined();
-    expect(homeKitTwin(link, "light", [light("ha:light.lamp", "Hue lamp 2", null)])).toBeUndefined();
-    expect(homeKitTwin(link, "lock", [lamp])).toBeUndefined();
-    expect(homeKitTwin(link, "light", [{ ...lamp, auxiliary: true }])).toBeUndefined();
-    expect(homeKitTwin("homekit:6F1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C?name=Hue%20lamp%202&room=Den", "light", [lamp])).toBeUndefined();
-  });
-
-  it("takes the service's name for an accessory with several", () => {
-    const strip = `homekit:6F1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C:1A2B3C4D-0D3E-4F5A-9B8C-7D6E5F4A3B2C?name=Strip&service=Strip%20outlet%201&type=47&room=Den`;
-    const outlet = light("ha:light.strip_1", "Strip outlet 1", "Den");
-    expect(homeKitTwin(strip, "switch", [lamp, outlet])).toBe(outlet);
-  });
-
-  it("gives its Apple Home tile's name to the twin, unless another tile names that device otherwise", () => {
-    const page = (...layout: SavedTile[]) => ({ layout });
-    expect(tileNames([page({ id: "t1", kind: "light", link, size: "2x1", label: "Reading lamp" })], [lamp])).toEqual(new Map([[lamp.id, "Reading lamp"]]));
-    expect(tileNames([page({ id: "t1", kind: "light", link, size: "2x1", label: "Reading lamp" }, { id: "t2", kind: "light", link: lamp.id, size: "2x1", label: "Desk lamp" })], [lamp])).toEqual(new Map());
   });
 });
 

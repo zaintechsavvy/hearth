@@ -17,6 +17,16 @@ export interface DeviceList {
   unsupported: Record<string, number>;
 }
 
+/** The hardware behind one of an integration's devices, as its device registry knows it, so an Apple Home accessory can be matched to it. */
+export interface DeviceHardware {
+  nativeId: string;
+  /** The integration's own id for the physical device, shared by every entity it has. */
+  device: string;
+  serial: string | null;
+  manufacturer: string | null;
+  model: string | null;
+}
+
 export interface Provider {
   /** Throws an `IntegrationError` with a readable message when the service cannot be reached. */
   check(): Promise<void>;
@@ -69,6 +79,8 @@ export interface Provider {
   cameraEvents?(nativeId: string, groups: EventGroup[], limit: number): Promise<CameraEvent[]>;
   /** A detection's picture or clip, for this camera's events only. `range` is passed on so players can seek a clip. */
   cameraEventMedia?(nativeId: string, eventId: string, file: EventFile, options: { range: string | null; height: number | null; signal: AbortSignal }): Promise<Response>;
+  /** The hardware behind each device that belongs to a physical one. */
+  hardware?(): Promise<DeviceHardware[]>;
 }
 
 /** What can cast Spotify onto an idle Google Cast speaker: Spotcast, or the Google Assistant SDK asked in words. */
