@@ -42,7 +42,7 @@
 		<string>LaunchMark</string>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Hearth listens while you ask it something aloud, and turns what you say into text on this device.</string>
+	<string>Hearth listens while you ask it something aloud, turning what you say into text on this device, and while you talk through a camera.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Hearth turns what you say to Ask Hearth into text on this device.</string>
 	<key>NSLocalNetworkUsageDescription</key>
