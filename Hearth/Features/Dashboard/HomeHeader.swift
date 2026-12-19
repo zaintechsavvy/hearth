@@ -10,7 +10,7 @@ struct HomeHeader<Accessory: View, Trailing: View>: View {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 29
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xxs + 2) {
             HStack(spacing: Space.s) {
                 Text(title).font(.system(size: size, weight: .medium)).contentTransition(.interpolate).lineLimit(1).minimumScaleFactor(0.7)
                     .offset(x: -size * 0.04)
@@ -26,7 +26,8 @@ struct HomeHeader<Accessory: View, Trailing: View>: View {
             .offset(x: -1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, -Space.xxs)
+        .padding(.top, Space.s)
+        .padding(.bottom, Space.xxs)
         .onBackground()
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isHeader)
