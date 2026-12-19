@@ -30,6 +30,8 @@ struct OnboardingAction {
     let id: String
     var enabled = true
     var hint: String?
+    /// Set before a secondary's title, which then reads as the row's action: "New to Hearth? Create an account".
+    var prompt: String?
     let action: () -> Void
 }
 
@@ -161,14 +163,20 @@ struct OnboardingPage<Content: View>: View {
             .accessibilityHint(primary.hint ?? "")
             Group {
                 if let secondary {
-                    Button(secondary.title) { Haptics.tap(); secondary.action() }
-                        .font(regular ? .title3 : .body)
-                        .foregroundStyle(.primary.opacity(0.85))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(.rect)
-                        .disabled(!secondary.enabled)
-                        .accessibilityIdentifier(secondary.id)
-                        .accessibilityHint(secondary.hint ?? "")
+                    Button { Haptics.tap(); secondary.action() } label: {
+                        if let prompt = secondary.prompt {
+                            Text("\(Text(prompt).foregroundStyle(.primary.opacity(0.7))) \(Text(secondary.title).fontWeight(.semibold).foregroundStyle(.primary))")
+                                .contentTransition(.opacity)
+                        } else {
+                            Text(secondary.title).foregroundStyle(.primary.opacity(0.85))
+                        }
+                    }
+                    .font(regular ? .title3 : .body)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(.rect)
+                    .disabled(!secondary.enabled)
+                    .accessibilityIdentifier(secondary.id)
+                    .accessibilityHint(secondary.hint ?? "")
                 } else {
                     Color.clear.accessibilityHidden(true)
                 }
