@@ -96,4 +96,5 @@ struct ActionReply: Decodable, Sendable {
     var id: String?
     var code: String?
     var url: String?
+    var ticket: String?
 }
