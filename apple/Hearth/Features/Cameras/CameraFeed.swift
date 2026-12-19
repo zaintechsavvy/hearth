@@ -9,7 +9,7 @@ import UIKit
 
 /// One camera's picture, as `integration-camera-tile.tsx` plays it: live HLS relayed through Hearth once a frame has
 /// actually played, or for an integration's camera without HLS, the MJPEG Home Assistant makes of it once it moves.
-/// When neither plays it shows a fresh still every two seconds, says live is unavailable, and tries live again after
+/// When neither plays it shows a fresh still every 10 seconds, says live is unavailable, and tries live again after
 /// 10 s, 30 s, then every two minutes. On `stills`, it shows a still taken on a timer or each time `refresh()` is called
 /// instead, and plays live for two minutes after `watch()` and for as long as the full screen view holds it. An Apple
 /// Home camera streams through HomeKit the same way, shown by `HMCameraView` rather than a player.
@@ -35,6 +35,8 @@ final class CameraFeed {
     private static let pictureEvery: Duration = .seconds(2)
     private static let retryLive: TimeInterval = 120
     private static let retrySoon: [TimeInterval] = [10, 30]
+    /// How often stills refresh while live video is not playing.
+    private static let fallbackEvery: Duration = .seconds(10)
     private static let mjpegMotion: TimeInterval = 10
     private static let mjpegChanges = 3
     private static let mjpegStill: TimeInterval = 15
@@ -155,13 +157,15 @@ final class CameraFeed {
         while !Task.isCancelled {
             if status != .picture { status = .connecting }
             _ = await loadStill(client)
-            failures = await playAnyLive(client) ? 0 : failures + 1
+            let played = await playAnyLive(client)
+            failures = played ? 0 : failures + 1
             end()
             guard !Task.isCancelled else { return }
             if still != nil { status = .picture }
-            liveUnavailable = true
-            let wait = failures == 0 ? Self.retrySoon[0] : Self.retrySoon.indices.contains(failures - 1) ? Self.retrySoon[failures - 1] : Self.retryLive
-            await pictures(client, every: Self.pictureEvery, until: Date().addingTimeInterval(wait))
+            liveUnavailable = !played
+            let wait = played ? Self.retrySoon[0] : Self.retrySoon.indices.contains(failures - 1) ? Self.retrySoon[failures - 1] : Self.retryLive
+            Self.log.notice("\(self.source.name, privacy: .public): \(played ? "live stopped" : "live unavailable", privacy: .public), stills every 10 s, trying live again in \(Int(wait)) s")
+            await pictures(client, every: Self.fallbackEvery, until: Date().addingTimeInterval(wait))
             guard status != .offline else { return }
         }
     }
@@ -173,6 +177,7 @@ final class CameraFeed {
         while drops <= Self.reconnects, !Task.isCancelled {
             do {
                 if mjpeg { try await playMJPEG(client) } else { try await playLive(client) }
+                Self.log.notice("\(self.source.name, privacy: .public) \(mjpeg ? "MJPEG" : "HLS", privacy: .public) stopped after playing")
                 played = true
                 drops += 1
             } catch {
@@ -377,6 +382,7 @@ final class CameraFeed {
         }
         if item.duration.isNumeric, item.duration.seconds > 0 { throw Failure(errorDescription: "Hearth sent a recording, not live video.") }
         status = .live
+        Self.log.notice("\(self.source.name, privacy: .public) is playing HLS")
         hasSound = Self.audible(item)
 
         var last = item.currentTime(), moved = Date()
@@ -426,13 +432,14 @@ final class CameraFeed {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw Failure(errorDescription: "Hearth answered with \(code).") }
-        var splitter = JPEGSplitter(), last: Data?, changes: [Date] = []
-        let opened = Date()
-        var changed = opened
+        var splitter = JPEGSplitter(), last: Data?, changes: [Date] = [], frames = 0
+        var opened: Date?, changed = Date()
         for try await byte in bytes {
             guard let frame = splitter.append(byte) else { continue }
             if Self.resting || UIApplication.shared.applicationState != .active { return }
             let now = Date()
+            frames += 1
+            if opened == nil { opened = now }
             if frame != last, let image = await Task.detached(operation: { UIImage(data: frame)?.preparingForDisplay() }).value {
                 last = frame
                 changed = now
@@ -441,11 +448,14 @@ final class CameraFeed {
                 changes = changes.filter { now.timeIntervalSince($0) < Self.mjpegMotion } + [now]
                 if status != .live, changes.count >= Self.mjpegChanges {
                     status = .live
+                    Self.log.notice("\(self.source.name, privacy: .public) is playing MJPEG")
                     moved()
                 }
             }
             if status == .live, now.timeIntervalSince(changed) > Self.mjpegStill { throw Failure(errorDescription: "The MJPEG stream froze.") }
-            if status != .live, now.timeIntervalSince(opened) > Self.mjpegMotion { throw Failure(errorDescription: "Home Assistant only repeats the camera's last picture.") }
+            if status != .live, let opened, now.timeIntervalSince(opened) > Self.mjpegMotion {
+                throw Failure(errorDescription: "The picture changed \(changes.count) times in \(frames) frames over \(Int(Self.mjpegMotion)) s, so it is stills, not video.")
+            }
         }
         throw Failure(errorDescription: "The MJPEG stream ended.")
     }
