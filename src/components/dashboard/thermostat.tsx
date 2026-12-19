@@ -139,7 +139,11 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
   const fanLeft = device.fanMode === "on" ? fanMinutesLeft(device.fanUntil, now) : null;
   const fanNote = fanLeft !== null ? `Fan · ${fanDuration(fanLeft)} left` : device.fanTimer && device.fanMode === "on" ? "Fan on" : null;
   const tone: DialTone = off ? "off" : heating ? "warm" : cooling ? "cool" : device.mode === "heat" ? "warm" : device.mode === "cool" ? "cool" : "neutral";
-  const indoor = device.current === null ? null : `Indoor ${formatTemperature(device.current)}°${device.humidity === null ? "" : ` · ${Math.round(device.humidity)}%`}`;
+  // On, the set temperature is the large number with the room's under it; off, the room's own reading is.
+  const showsTarget = !off && target !== null;
+  const shown = showsTarget ? target : device.current;
+  const indoor = showsTarget && device.current !== null ? `Indoor ${formatTemperature(device.current)}°${device.humidity === null ? "" : ` · ${Math.round(device.humidity)}%`}`
+    : device.humidity === null ? null : `${Math.round(device.humidity)}% humidity`;
   const action = !device.available ? "Unavailable" : device.mode === "off" ? "Off"
     : heating ? "Heating" : cooling ? "Cooling" : device.mode === "dry" ? "Drying" : device.mode === "fan" ? "Fan only" : "Holding";
   const status = device.available ? [action, indoor].filter(Boolean).join(" · ") : action;
@@ -183,8 +187,8 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
   );
   const reading = (
     <p className={styles.reading}>
-      {preview ? <span className={styles.number}>{target === null ? "--" : formatTemperature(target)}</span>
-        : <SlotText key={fit} value={target === null ? "--" : formatTemperature(target)} spins={0} duration={0.45} stagger={0.04} announce={!dial} className={styles.number} />}
+      {preview ? <span className={styles.number}>{shown === null ? "--" : formatTemperature(shown)}</span>
+        : <SlotText key={fit} value={shown === null ? "--" : formatTemperature(shown)} spins={0} duration={0.45} stagger={0.04} announce={!dial} className={styles.number} />}
       <span className={styles.degree} aria-hidden="true">°</span>
     </p>
   );
@@ -249,8 +253,8 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
           </div>
           {layout === "wide" ? (
             <div className={styles.readout}>
-              {device.current !== null && <span className={styles.caption}>Indoor</span>}
-              {device.current !== null && <p className={styles.indoor}>{formatTemperature(device.current)}<span className={styles.degree} aria-hidden="true">°</span></p>}
+              {showsTarget && device.current !== null && <span className={styles.caption}>Indoor</span>}
+              {showsTarget && device.current !== null && <p className={styles.indoor}>{formatTemperature(device.current)}<span className={styles.degree} aria-hidden="true">°</span></p>}
               {device.humidity !== null && <p className={styles.status}>Humidity {Math.round(device.humidity)}%</p>}
               {fanLine}
               {errorLine}
