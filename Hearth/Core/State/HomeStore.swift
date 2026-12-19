@@ -21,6 +21,8 @@ final class HomeStore {
     private static let agreed: TimeInterval = 2.5
     private static let stale: TimeInterval = 20
     private static let fallbackPoll: TimeInterval = 15
+    /// How long a line for a change sent from here waits for the server's; a muted or unlogged device never gets one.
+    private static let sentLineLife: TimeInterval = 30
 
     let backend: Backend
     private(set) var snapshot: HomeSnapshot? {
@@ -32,6 +34,10 @@ final class HomeStore {
     private(set) var loadError: String?
     /// Bumped whenever something changes at home, so readers such as the Activity tile reload.
     private(set) var changes = 0
+    /// Bumped whenever the server writes to Activity, so Activity reloads at once rather than at the next change.
+    private(set) var activityChanges = 0
+    /// Lines for changes sent from here, shown in Activity at once until the server's own lines for them arrive.
+    private(set) var sentLines: [ActivityEntry] = []
     var onUnauthorized: (() -> Void)?
     @ObservationIgnored var homeKit: (any HomeKitDeviceSource)? {
         didSet { homeKitChanged() }
@@ -117,7 +123,11 @@ final class HomeStore {
                     messageAt = heardAt
                     attempt = 0
                     live = true
-                    if case .snapshot(let snapshot) = message { receive(snapshot) }
+                    switch message {
+                    case .snapshot(let snapshot): receive(snapshot)
+                    case .activity: activityChanges += 1
+                    case .ping: break
+                    }
                 }
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
@@ -177,6 +187,7 @@ final class HomeStore {
     func send(_ device: Device, _ command: DeviceCommand, pin: String? = nil) async throws {
         remember([device])
         if pin == nil { show(device, command) }
+        let line = noteSent(device, command)
         inFlight += 1
         defer { settled() }
         do {
@@ -196,9 +207,26 @@ final class HomeStore {
                 recent[device.id] = nil
                 replace(device)
             }
+            sentLines.removeAll { $0.id == line?.id }
             throw error
         }
     }
+
+    /// A line for switching a light, switch or fan on or off from here, which happens at once, so Activity need not wait
+    /// for the server to notice it.
+    private func noteSent(_ device: Device, _ command: DeviceCommand) -> ActivityEntry? {
+        guard case .power(let on) = command, ["light", "switch", "fan"].contains(device.kind), device.base.quiet != true else { return nil }
+        let now = Date()
+        let line = ActivityEntry(id: "sent:\(UUID().uuidString)", at: ISO8601.string(now), deviceId: device.id, name: device.name, room: device.room,
+                                 what: on ? "turned on" : "turned off", category: "lights", tone: "info")
+        sentLines = sentLines.filter { now.timeIntervalSince($0.date) < Self.sentLineLife && $0.deviceId != device.id } + [line]
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.sentLineLife))
+            self?.sentLines.removeAll { $0.id == line.id }
+        }
+        return line
+    }
+
 
     /// Apple Home devices open with the hold even when the household uses the PIN, which only the server checks. A
     /// write returns once the accessory has been read back, so its real state replaces the one shown at once.
