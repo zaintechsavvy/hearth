@@ -145,7 +145,7 @@ struct HomeView: View {
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
             }
             .task(id: editor?.added) { await reveal(editor?.added) }
-            .refreshes { await store.refresh() }
+            .refreshes { await store.refresh(fresh: true) }
             .task(id: store.snapshot == nil) {
                 startFromLaunch()
                 guard store.snapshot != nil else { return }
