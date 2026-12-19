@@ -28,7 +28,11 @@ final class DemoHome {
             light("porch", "Porch light", "Outside", on: false, brightness: 0, dimmable: false),
             light("bedside", "Bedside lamp", "Bedroom", on: false, brightness: 0, hue: 265),
             light("dining", "Dining chandelier", "Dining room", on: true, brightness: 62),
+            light("main-chandelier", "Main chandelier", "Living room", on: true, brightness: 70),
+            light("side-light", "Side light", "Living room", on: false, brightness: 0),
+            light("bedroom-chandelier", "Bedroom chandelier", "Bedroom", on: false, brightness: 0),
             .fan(Entity(base: base("bedroom-fan", "Ceiling fan", "Bedroom"), state: Fan(on: true, adjustable: true, speed: 40))),
+            .switch(Entity(base: base("humidifier", "Humidifier", "Bedroom"), state: Switch(on: true))),
             .switch(Entity(base: base("coffee", "Coffee machine", "Kitchen"), state: Switch(on: false))),
             .switch(Entity(base: base("office-plug", "Desk", "Office"), state: Switch(on: true))),
             .switch(Entity(base: base("tv", "Television", "Living room"), state: Switch(on: false))),
@@ -36,34 +40,28 @@ final class DemoHome {
             .cover(Entity(base: base("garage", "Garage door", "Garage"), state: Cover(coverClass: "garage", state: "closed", position: 0, canStop: true, canSetPosition: false))),
             .cover(Entity(base: base("bedroom-blinds", "Blinds", "Bedroom"), state: Cover(coverClass: "blind", state: "closed", position: 0, canStop: true, canSetPosition: true))),
             .binarySensor(Entity(base: base("back-door", "Back door", "Kitchen"), state: BinarySensor(sensorClass: "door", active: false))),
+            .binarySensor(Entity(base: base("inside-door", "Inside door", "Entry"), state: BinarySensor(sensorClass: "door", active: false))),
             .binarySensor(Entity(base: base("bedroom-window", "Bedroom window", "Bedroom"), state: BinarySensor(sensorClass: "window", active: true))),
             .binarySensor(Entity(base: base("hall-motion", "Hallway motion", "Entry"), state: BinarySensor(sensorClass: "motion", active: false))),
             .sensor(Entity(base: base("hall-temp", "Hallway", "Entry"), state: Sensor(sensorClass: "temperature", value: 21.4, unit: "°C"))),
             .scene(Entity(base: base("evening", "Evening", nil), state: SceneEntity(variant: "scene"))),
         ] + DemoCameras.devices + DemoMusic.devices(integration: integration)
-        func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil) -> SavedTile {
+        func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil, label: String? = nil) -> SavedTile {
             let link = kind == "activity" ? nil : id.hasPrefix("scene:") ? id : "\(integration):\(id)"
-            return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
+            return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, label: label, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
         }
         let layout = [
             tile("front-lock", "lock", TileSize(2, 2), at: (0, 0)),
             tile("garage", "cover", TileSize(2, 2), at: (6, 0)),
             tile("thermostat", "thermostat", TileSize(4, 2), at: (2, 0)),
-            tile("living-lamp", "light", TileSize(1, 2), at: (0, 2)),
-            tile("kitchen-pendants", "light", TileSize(2, 2), at: (1, 2)),
-            tile("dining", "light", TileSize(1, 1), at: (3, 2)),
-            tile("bedside", "light", TileSize(1, 1), at: (4, 2)),
-            tile("porch", "light", TileSize(1, 1), at: (5, 2)),
-            tile("bedroom-fan", "fan", TileSize(1, 1), at: (3, 3)),
-            tile("coffee", "switch", TileSize(1, 1), at: (4, 3)),
-            tile("back-door", "binary_sensor", TileSize(1, 1), at: (5, 3)),
-            tile("activity", "activity", TileSize(2, 2), at: (6, 2)),
-            tile("scene:good-night", "scene", TileSize(2, 1), at: (0, 4)),
-            tile("evening", "scene", TileSize(2, 1), at: (2, 4)),
-            tile("bedroom-window", "binary_sensor", TileSize(2, 1), at: (4, 4)),
-            tile("office-plug", "switch", TileSize(1, 1), at: (6, 4)),
-            tile("tv", "switch", TileSize(1, 1), at: (7, 4)),
-        ] + DemoCameras.tiles + DemoMusic.homeTiles
+            tile("main-chandelier", "light", TileSize(2, 2), at: (0, 2)),
+            tile("bedroom-fan", "fan", TileSize(1, 1), at: (2, 2), label: "Bedroom fan"),
+            tile("side-light", "light", TileSize(1, 1), at: (3, 2)),
+            tile("bedroom-chandelier", "light", TileSize(1, 1), at: (2, 3)),
+            tile("inside-door", "binary_sensor", TileSize(1, 1), at: (3, 3)),
+            tile("activity", "activity", TileSize(4, 2), at: (4, 2)),
+            tile("humidifier", "switch", TileSize(2, 1), at: (4, 4)),
+        ] + DemoCameras.tiles
         let minimal = [
             tile("thermostat", "thermostat", TileSize(4, 2), at: (0, 0)),
             tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),

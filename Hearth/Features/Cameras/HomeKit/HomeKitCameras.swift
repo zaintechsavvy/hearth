@@ -34,7 +34,7 @@ final class HomeKitCameras: NSObject {
 
     @ObservationIgnored private var manager: HMHomeManager?
     @ObservationIgnored private var matches = UserDefaults.standard.dictionary(forKey: HomeKitCameras.matchesKey) as? [String: String] ?? [:]
-    @ObservationIgnored private let sample = HomeKitCamera(sample: "side-gate-homekit", id: "sample-garden", name: "Garden", room: "Backyard")
+    @ObservationIgnored private let sample = HomeKitCamera(sample: "demo-camera-garden", id: "sample-garden", name: "Garden", room: "Backyard")
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)

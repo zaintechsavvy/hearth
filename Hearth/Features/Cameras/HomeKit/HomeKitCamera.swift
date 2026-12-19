@@ -22,6 +22,10 @@ final class HomeKitCamera: NSObject, Identifiable {
     var listening = false {
         didSet { applyAudio() }
     }
+    /// Sends this device's microphone to the camera's speaker, which also plays the camera's sound.
+    var talking = false {
+        didSet { applyAudio() }
+    }
 
     @ObservationIgnored private var watchers = 0
     @ObservationIgnored private var waiting: [CheckedContinuation<Bool, Never>] = []
@@ -51,6 +55,7 @@ final class HomeKitCamera: NSObject, Identifiable {
     }
 
     var canListen: Bool { stream != nil && profile?.microphoneControl != nil }
+    var canTalk: Bool { stream != nil && profile?.speakerControl != nil }
 
     func update(home: HMHome) {
         guard let accessory = profile?.accessory else { return }
@@ -74,6 +79,7 @@ final class HomeKitCamera: NSObject, Identifiable {
         profile?.streamControl?.stopStream()
         stream = nil
         listening = false
+        talking = false
     }
 
     /// Stops the stream while the wall rests and starts it again for anyone still watching once it wakes.
@@ -102,7 +108,7 @@ final class HomeKitCamera: NSObject, Identifiable {
     }
 
     private func applyAudio() {
-        stream?.updateAudioStreamSetting(listening ? .incomingAudioAllowed : .muted) { _ in }
+        stream?.updateAudioStreamSetting(talking ? .bidirectionalAudioAllowed : listening ? .incomingAudioAllowed : .muted) { _ in }
     }
 
     // MARK: Snapshots

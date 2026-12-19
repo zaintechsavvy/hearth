@@ -103,11 +103,6 @@ enum DemoMusic {
         SavedTile(id: "tile-\(id)", kind: "media_player", link: "demo:\(device)", size: size, options: variant.map { ["variant": .string($0)] }, at: ["8": Cell(column: cell.0, row: cell.1)])
     }
 
-    static let homeTiles = [
-        tile("music-bar", "music", TileSize(4, 1), (0, 5)),
-        tile("music-recent", "music", TileSize(4, 1), (4, 5), "recent"),
-    ]
-
     static let page = DashboardPage(id: "music", name: "Music", layout: [
         tile("player", "music", TileSize(4, 2), (0, 0)),
         tile("upnext", "music", TileSize(4, 2), (4, 0), "upnext"),
