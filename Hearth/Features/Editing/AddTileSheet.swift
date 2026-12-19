@@ -31,7 +31,7 @@ struct AddTileSheet: View {
                             .transition(.opacity)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, Space.l)
                 .animation(Motion.fade, value: query.isEmpty && !identifier.active)
                 .identifying(identifier, among: DeviceList.devices(nil, snapshot: snapshot))
@@ -122,7 +122,7 @@ struct DeviceChooser: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.bottom, 24)
             .identifying(identifier, among: DeviceList.devices(kind, snapshot: snapshot))
         }
