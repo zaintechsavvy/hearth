@@ -740,16 +740,18 @@ export class HomeAssistantProvider implements Provider {
 
   /**
    * HLS through Home Assistant's stream integration: slower to start than WebRTC, but it only needs plain HTTP, which
-   * Hearth relays. Only for cameras Home Assistant itself offers HLS for: a cloud camera with its own WebRTC, such as
-   * Ring, answers a stream request with its last motion recording instead of live video.
+   * Hearth relays. Home Assistant is always asked, as `camera/capabilities` leaves HLS out for any camera with its own
+   * WebRTC, such as the Frigate integration's, which still streams HLS. Only its refusal to stream a camera at all is
+   * `HlsUnsupportedError`; a cloud camera that answers with a recording is caught by the players, which want a live playlist.
    */
   async cameraHls(entityId: string) {
     if (!entityId.startsWith("camera.")) throw new IntegrationError("That device is not a camera.");
-    const capabilities = await this.live.request<{ frontend_stream_types?: string[] }>({ type: "camera/capabilities", entity_id: entityId }).catch(() => null);
-    if (capabilities && !capabilities.result.frontend_stream_types?.includes("hls")) throw new HlsUnsupportedError("Home Assistant does not offer live HLS for this camera.");
     const stream = await this.live.request<{ url: string }>({ type: "camera/stream", entity_id: entityId, format: "hls" }).catch(error => {
-      if (error instanceof Error && /does not support play stream/i.test(error.message)) throw new HlsUnsupportedError("Home Assistant does not offer live HLS for this camera.");
-      throw new IntegrationError(error instanceof Error ? `Home Assistant could not start a stream: ${error.message}` : "Home Assistant could not start a stream.");
+      const reason = error instanceof Error ? error.message : String(error);
+      const refused = /does not support (streaming|play stream)/i.test(reason);
+      console.warn(`Home Assistant HLS for ${entityId}: ${refused ? "refused, the app falls back to MJPEG" : "failed to start"}: ${reason}`);
+      if (refused) throw new HlsUnsupportedError("Home Assistant does not offer live HLS for this camera.");
+      throw new IntegrationError(`Home Assistant could not start a stream: ${reason}`);
     });
     if (!stream.result.url.startsWith("/api/hls/")) throw new IntegrationError("Home Assistant returned an unexpected stream address.");
     return stream.result.url;
