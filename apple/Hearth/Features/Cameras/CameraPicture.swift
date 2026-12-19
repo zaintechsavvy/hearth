@@ -62,45 +62,62 @@ struct CameraPicture: View {
     }
 }
 
-/// The camera's name and how it is showing, as the web tile's caption: a breathing green dot while live.
+/// The camera's name and a short status, as the web tile's caption: a breathing green dot and Live while live, otherwise
+/// how old the picture is, ticking each second in a fixed width so the capsule never jumps. `full` is the full screen size.
 struct CameraChip: View {
     let feed: CameraFeed
+    var full = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "circle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(dot)
-                .symbolEffect(.pulse, options: .repeat(.continuous), isActive: feed.status == .live && !reduceMotion)
+        HStack(spacing: full ? 8 : 6) {
+            if let dot {
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 7))
+                    .foregroundStyle(dot)
+                    .symbolEffect(.pulse, options: .repeat(.continuous), isActive: feed.status == .live && !reduceMotion)
+                    .transition(.scale.combined(with: .opacity))
+            }
             Text(feed.source.name).fontWeight(.medium).lineLimit(1)
-            Text(badge).foregroundStyle(.secondary).lineLimit(1).fixedSize().contentTransition(.opacity)
+            status.foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }
         .animation(.smooth, value: feed.status)
-        .font(.footnote)
-        .padding(.horizontal, 11)
-        .frame(height: 30)
+        .font(full ? .subheadline : .caption)
+        .padding(.horizontal, full ? 12 : 9)
+        .frame(height: full ? 32 : 24)
         .modifier(CaptionGlass())
         .accessibilityElement(children: .combine)
     }
 
-    private var dot: Color {
+    private var dot: Color? {
         switch feed.status {
         case .live: .green
-        case .picture: .orange
         case .offline: .red
-        case .connecting: .gray
+        case .picture, .connecting: nil
         }
     }
 
-    private var badge: String {
+    @ViewBuilder private var status: some View {
         switch feed.status {
-        case .connecting: "Connecting"
-        case .live: "Live"
-        case .picture:
-            if feed.isDemo { "Sample" } else if feed.liveUnavailable { "Live unavailable" } else if feed.retrieving { "Retrieving…" } else if case .every(let every) = feed.stills { every < 60 ? "Every \(Int(every)) s" : "Every \(Int((every / 60).rounded())) min" } else { "Last picture" }
-        case .offline: "No video"
+        case .live: Text("Live")
+        case .offline: Text("Offline")
+        case .picture, .connecting:
+            if let date = feed.pictureDate {
+                TimelineView(.periodic(from: date, by: 1)) { context in
+                    ZStack(alignment: .trailing) {
+                        Text(full ? "00m ago" : "00m").hidden()
+                        Text(Self.age(context.date.timeIntervalSince(date)) + (full ? " ago" : ""))
+                    }
+                    .monospacedDigit()
+                    .accessibilityLabel("Picture from \(date.formatted(.relative(presentation: .numeric)))")
+                }
+            }
         }
+    }
+
+    private static func age(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
+        return s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m" : s < 86_400 ? "\(s / 3600)h" : "\(s / 86_400)d"
     }
 }
 

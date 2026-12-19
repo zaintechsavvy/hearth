@@ -427,48 +427,81 @@ struct TemplatePicker: View, Equatable {
     }
 }
 
-/// The icon grid on its own page, which goes back once one is picked.
+/// The icon grid on its own page: the current icon, then every icon by what it is for, searchable. Goes back once one is picked.
 private struct IconChooser: View {
     let current: String
     let pick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
 
     var body: some View {
         ScrollView {
-            IconPicker(current: current) { icon in
+            IconPicker(current: current, query: query) { icon in
                 pick(icon)
                 dismiss()
             }
             .equatable()
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search icons")
         .navigationTitle("Icon")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-/// Every icon a tile can wear, drawn again only when the chosen one changes.
+/// Every icon a tile can wear, by group, drawn again only when the chosen one or the search changes.
 struct IconPicker: View, Equatable {
     let current: String
+    var query = ""
     let pick: (String) -> Void
 
-    static func == (a: IconPicker, b: IconPicker) -> Bool { a.current == b.current }
+    static func == (a: IconPicker, b: IconPicker) -> Bool { a.current == b.current && a.query == b.query }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
-            ForEach(TileIcons.names, id: \.self) { icon in
-                Button { withAnimation(Tiles.fade) { pick(icon) } } label: {
-                    Image(systemName: TileIcons.symbol(icon))
-                        .font(.system(size: 17))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
-                        .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
+        let groups = TileIcons.groups(matching: query)
+        VStack(alignment: .leading, spacing: 22) {
+            if query.isEmpty {
+                HStack(spacing: 14) {
+                    Image(systemName: TileIcons.symbol(current))
+                        .font(.system(size: 22, weight: .medium))
+                        .frame(width: 56, height: 56)
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .background(Circle().fill(Color.primary))
+                        .contentTransition(.symbolEffect(.replace))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Current").font(.footnote).foregroundStyle(.secondary)
+                        Text(TileIcons.label(current)).font(.body.weight(.medium))
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(icon.replacingOccurrences(of: "-", with: " "))
-                .accessibilityAddTraits(icon == current ? .isSelected : [])
+                .padding(.top, 8)
+                .accessibilityElement(children: .combine)
+            } else if groups.isEmpty {
+                ContentUnavailableView.search(text: query).padding(.top, 40)
+            }
+            ForEach(groups, id: \.title) { group in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(group.title).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+                        ForEach(group.icons, id: \.self) { option($0) }
+                    }
+                }
             }
         }
+    }
+
+    private func option(_ icon: String) -> some View {
+        Button { withAnimation(Tiles.fade) { pick(icon) } } label: {
+            Image(systemName: TileIcons.symbol(icon))
+                .font(.system(size: 17))
+                .frame(width: 44, height: 44)
+                .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
+                .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(TileIcons.label(icon))
+        .accessibilityAddTraits(icon == current ? .isSelected : [])
+        .accessibilityIdentifier("icon-\(icon)")
     }
 }
 

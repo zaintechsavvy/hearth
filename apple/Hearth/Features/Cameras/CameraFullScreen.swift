@@ -26,7 +26,7 @@ struct CameraFullScreen: View {
             .accessibilityAction(named: fill ? "Fit to screen" : "Fill screen") { fill.toggle() }
             .overlay(alignment: .top) {
                 HStack {
-                    CameraChip(feed: feed)
+                    CameraChip(feed: feed, full: true)
                     Spacer()
                     CameraButton(label: "Close", symbol: "xmark", size: 44) { dismiss() }
                 }
