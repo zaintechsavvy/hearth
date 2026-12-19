@@ -389,9 +389,11 @@ private struct SceneDevicePicker: View {
                         if DeviceSourceFilter.applies(to: devices.map(\.isHomeKit)) { DeviceSourcePicker(selection: $source) }
                         IdentifyControls(identifier: identifier)
                     }
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
+                .listSectionMargins(.horizontal, 0)
                 if !found.isEmpty {
                     Section("Identified") { ForEach(found) { row($0) } }
                 }

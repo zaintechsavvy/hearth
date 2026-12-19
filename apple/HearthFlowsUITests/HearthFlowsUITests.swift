@@ -252,7 +252,7 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testAskHearthFromHome() {
-        let app = launch("-demo", "YES")
+        let app = launch("-demo", "YES", "-demoAsk", "YES")
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
         let ask = tab(app, "Ask Hearth")
         XCTAssertTrue(ask.exists)
@@ -266,7 +266,7 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testAskHearthRemembersTheDevice() {
-        let app = launch("-demo", "YES")
+        let app = launch("-demo", "YES", "-demoAsk", "YES")
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
         tab(app, "Ask Hearth").tap()
         let field = app.textFields["Ask Hearth"]
@@ -284,7 +284,7 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testAskHearthActsOnAFollowUpAfterSmallTalk() {
-        let app = launch("-demo", "YES")
+        let app = launch("-demo", "YES", "-demoAsk", "YES")
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))
         tab(app, "Ask Hearth").tap()
         let field = app.textFields["Ask Hearth"]
