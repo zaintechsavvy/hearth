@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The first run once signed in, shown once per account on this Hearth: a name when the account has none, the home's
-/// connections, how to reach it away from home when the server found no way, on iPad whether it hangs on a wall, and a template once there are devices to fill one. It lands on Home
+/// connections, how to reach it away from home unless an address was typed in, on iPad whether it hangs on a wall, and a template once there are devices to fill one. It lands on Home
 /// with a fade and one light tap. `-welcome YES` runs it over any home, and `-welcome name|home|appleHome|away|wall|template`
 /// opens one step.
 struct SetupView: View {
@@ -64,7 +64,7 @@ struct SetupView: View {
         case .name: app.arrival == .created || app.account != nil && !app.named
         case .home: true
         case .appleHome: false
-        case .away: app.awayOffered == false && app.away.isEmpty
+        case .away: app.awayOffered != nil && (app.away.isEmpty || app.awayFound)
         case .wall: UIDevice.current.userInterfaceIdiom == .pad
         case .template: store.snapshot.map { !$0.devices.isEmpty && $0.pages.first?.layout.isEmpty != false } == true
         }
@@ -73,7 +73,7 @@ struct SetupView: View {
     private func advance() {
         guard let step else { return finish() }
         Task {
-            if step == .home, app.away.isEmpty { await app.checkAway() }
+            if step == .home { await app.checkAway() }
             guard self.step == step else { return }
             guard let next = next(after: step) else { return finish() }
             go(next)

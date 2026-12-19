@@ -56,7 +56,7 @@ struct AccountSettings: View {
                     }
                 }
             } footer: {
-                if !store.isDemo { GlassFooter("Used when home is out of reach: a Tailscale, Nabu Casa or your own domain address.") }
+                if !store.isDemo { GlassFooter(app.awayFound || app.awayOffered != true ? "Used when home is out of reach: a Tailscale, Nabu Casa or your own domain address." : "Used when home is out of reach. Clear it to use the address Hearth finds.") }
             }
             Section {
                 if !store.isDemo { Button("Change Password") { changing = true } }
@@ -90,6 +90,7 @@ struct AccountSettings: View {
         guard url?.absoluteString ?? "" != app.away else { return }
         app.remember(away: url)
         away = url?.absoluteString ?? ""
+        if url == nil { Task { await app.checkAway() } }
     }
 }
 
