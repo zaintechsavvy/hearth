@@ -159,7 +159,7 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
     db.select().from(integration).where(eq(integration.userId, userId)).orderBy(integration.createdAt),
     getPreferences(userId),
     db.select({ id: camera.id, name: camera.name }).from(camera).where(eq(camera.userId, userId)).orderBy(camera.createdAt),
-    db.select({ id: scene.id, name: scene.name, icon: scene.icon, actions: scene.actions }).from(scene).where(eq(scene.userId, userId)).orderBy(scene.createdAt),
+    db.select({ id: scene.id, name: scene.name, icon: scene.icon, color: scene.color, actions: scene.actions }).from(scene).where(eq(scene.userId, userId)).orderBy(scene.createdAt),
     db.select().from(deviceOverride).where(eq(deviceOverride.userId, userId)),
     db.select().from(widgetItem).where(eq(widgetItem.userId, userId)).orderBy(widgetItem.position, widgetItem.createdAt),
     db.query.spotifyLink.findFirst({ where: eq(spotifyLink.userId, userId), columns: { refreshToken: true } }),

@@ -150,6 +150,7 @@ export const scene = pgTable("scene", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   icon: text("icon").$type<TileIcon>(),
+  color: text("color").$type<TileColor>(),
   /** Run in order when the scene is activated. Device ids may point at devices that no longer exist; those are skipped. */
   actions: jsonb("actions").$type<SceneAction[]>().notNull(),
   createdAt: createdAt(),
@@ -352,6 +353,8 @@ export const automation = pgTable("automation", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  icon: text("icon").$type<TileIcon>(),
+  color: text("color").$type<TileColor>(),
   enabled: boolean("enabled").notNull().default(true),
   trigger: jsonb("trigger").$type<Trigger>().notNull(),
   conditions: jsonb("conditions").$type<Condition[]>().notNull().default([]),

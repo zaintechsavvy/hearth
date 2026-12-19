@@ -121,7 +121,7 @@ export async function runTimedAutomations(now: Date) {
   }
 }
 
-export const toAutomation = (row: Row): Automation => ({ id: row.id, name: row.name, enabled: row.enabled, trigger: row.trigger, conditions: row.conditions, actions: row.actions, lastRun: row.lastRun?.toISOString() ?? null, snoozedUntil: row.snoozedUntil && row.snoozedUntil > new Date() ? row.snoozedUntil.toISOString() : null });
+export const toAutomation = (row: Row): Automation => ({ id: row.id, name: row.name, icon: row.icon, color: row.color, enabled: row.enabled, trigger: row.trigger, conditions: row.conditions, actions: row.actions, lastRun: row.lastRun?.toISOString() ?? null, snoozedUntil: row.snoozedUntil && row.snoozedUntil > new Date() ? row.snoozedUntil.toISOString() : null });
 
 /** Runs one rule now, ignoring its trigger, for the Run now button. Its conditions still apply. */
 export async function runAutomationNow(userId: string, id: string) {

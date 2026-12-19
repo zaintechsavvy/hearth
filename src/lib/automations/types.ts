@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TILE_COLORS, TILE_ICONS } from "@/lib/dashboard/layout";
 import { deviceCommandSchema } from "@/lib/devices/command-schema";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -31,6 +32,9 @@ export const actionSchema = z.discriminatedUnion("type", [
 
 export const automationInput = z.object({
   name: z.string().trim().min(1, "Give the automation a name.").max(60),
+  /** Left out by an editor that does not offer them, which keeps what was saved. */
+  icon: z.enum(TILE_ICONS).nullable().optional(),
+  color: z.enum(TILE_COLORS).nullable().optional(),
   enabled: z.boolean().default(true),
   trigger: triggerSchema,
   conditions: z.array(conditionSchema).max(6).default([]),

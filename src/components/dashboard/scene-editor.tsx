@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { House, Plus, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Alert } from "@/components/arc/alert/alert";
 import { Button } from "@/components/arc/button/button";
@@ -11,16 +11,22 @@ import SegmentedControl from "@/components/arc/segmented-control/segmented-contr
 import { Slider } from "@/components/arc/slider/slider";
 import { glassSheetClass } from "@/components/glass/glass";
 import { createScene, updateScene } from "@/lib/actions";
-import type { TileIcon } from "@/lib/dashboard/layout";
+import { TILE_COLORS, type TileColor, type TileIcon } from "@/lib/dashboard/layout";
 import { defaultStyle } from "@/lib/dashboard/style";
 import { groupByRoom, matchesSearch, searchTerms } from "@/lib/device-search";
 import { kindLabel } from "@/lib/devices/status";
 import type { Device, DeviceCommand } from "@/lib/devices/types";
-import { captureState, sceneable, type HearthScene } from "@/lib/scenes/types";
+import { captureState, homeKitStepName, isHomeKitStep, sceneable, type HearthScene } from "@/lib/scenes/types";
 import { TILE_ICON_COMPONENTS, iconLabel } from "./tiles/tile-icons";
 import styles from "./scene-editor.module.css";
 
-const SCENE_ICONS: TileIcon[] = ["clapperboard", "moon", "sun", "sparkles", "house", "tv", "bed", "coffee", "music", "star", "shield", "lock"];
+/** The same icons, in the same order, as the app's scene and automation icon page. */
+const SCENE_ICONS: TileIcon[] = [
+  "sun", "moon", "sparkles", "star", "house", "bed", "sofa", "coffee", "clapperboard", "clock",
+  "tv", "music", "speaker", "gamepad", "cooking-pot", "bath", "car", "dog", "leaf", "users",
+  "lightbulb", "lamp", "lamp-floor", "lamp-ceiling", "fan", "heater", "snowflake", "flame", "blinds", "droplets",
+  "shield", "lock", "door-closed", "garage", "bell", "siren", "camera", "power",
+];
 const ENTRY_COVERS = new Set(["garage", "door", "gate"]);
 
 interface SceneEditorProps {
@@ -48,6 +54,7 @@ function SceneForm({ devices, scene, onSaved }: { devices: Device[]; scene: Hear
   const byId = useMemo(() => new Map(candidates.map(device => [device.id, device])), [candidates]);
   const [name, setName] = useState(scene?.name ?? "");
   const [icon, setIcon] = useState<TileIcon>((scene?.icon as TileIcon | null) ?? "clapperboard");
+  const [color, setColor] = useState<TileColor>(scene?.color ?? "violet");
   const [chosen, setChosen] = useState<[string, DeviceCommand[]][]>(() => {
     const initial = new Map<string, DeviceCommand[]>();
     for (const action of scene?.actions ?? []) initial.set(action.deviceId, [...(initial.get(action.deviceId) ?? []), action.command]);
@@ -72,7 +79,7 @@ function SceneForm({ devices, scene, onSaved }: { devices: Device[]; scene: Hear
     event.preventDefault();
     setPending(true);
     setError(null);
-    const input = { name, icon, actions: chosen.flatMap(([deviceId, commands]) => commands.map(command => ({ deviceId, command }))) };
+    const input = { name, icon, color, actions: chosen.flatMap(([deviceId, commands]) => commands.map(command => ({ deviceId, command }))) };
     const result = scene ? await updateScene(scene.id, input) : await createScene(input);
     setPending(false);
     if (!result.ok) return setError(result.error);
@@ -82,15 +89,20 @@ function SceneForm({ devices, scene, onSaved }: { devices: Device[]; scene: Hear
   return (
     <form className={styles.form} onSubmit={submit}>
       <Input label="Name" value={name} onChange={event => setName(event.target.value)} placeholder="Movie night" required autoComplete="off" />
-      <div role="radiogroup" aria-label="Icon" className={styles.icons}>
+      <div role="radiogroup" aria-label="Icon" className={styles.icons} data-color={color}>
         {SCENE_ICONS.map(option => {
           const Icon = TILE_ICON_COMPONENTS[option];
           return (
-            <button key={option} type="button" role="radio" aria-checked={icon === option} aria-label={iconLabel(option)} className={styles.icon} onClick={() => setIcon(option)}>
+            <button key={option} type="button" role="radio" aria-checked={icon === option} aria-label={iconLabel(option)} title={iconLabel(option)} className={styles.icon} onClick={() => setIcon(option)}>
               <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
           );
         })}
+      </div>
+      <div role="radiogroup" aria-label="Colour" className={styles.colors}>
+        {TILE_COLORS.map(option => (
+          <button key={option} type="button" role="radio" aria-checked={color === option} aria-label={capitalize(option)} title={capitalize(option)} className={styles.color} data-color={option} onClick={() => setColor(option)} />
+        ))}
       </div>
 
       <section aria-labelledby="scene-devices" className={styles.section}>
@@ -98,6 +110,23 @@ function SceneForm({ devices, scene, onSaved }: { devices: Device[]; scene: Hear
         {chosen.length === 0 ? <p className={styles.empty}>Nothing yet. Add a device below, then choose what it does.</p> : (
           <ul className={styles.chosen}>
             {chosen.map(([id, commands]) => {
+              if (isHomeKitStep(id)) {
+                const label = homeKitStepName(id) ?? "Apple Home device";
+                return (
+                  <li key={id} className={styles.item}>
+                    <div className={styles.itemHead}>
+                      <span className={styles.itemIcon} aria-hidden="true"><House size={16} strokeWidth={1.75} /></span>
+                      <span className={styles.itemText}>
+                        <span className={styles.itemName}>{label}</span>
+                        <span className={styles.itemRoom}>Apple Home. Set only when the scene runs in the Hearth app.</span>
+                      </span>
+                      <button type="button" className={styles.remove} onClick={() => remove(id)} aria-label={`Take ${label} out of the scene`}>
+                        <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              }
               const device = byId.get(id);
               if (!device) return null;
               const Icon = TILE_ICON_COMPONENTS[defaultStyle(device).icon];
@@ -208,6 +237,18 @@ function ActionControls({ device, commands, onChange }: { device: Device; comman
           <SegmentedControl label={`${device.name} in this scene`} value={open ? "open" : "close"} onValueChange={value => onChange([{ type: "cover", action: value === "open" ? "open" : "close" }])} options={[{ value: "open", label: "Open" }, { value: "close", label: "Close" }]} />
         </div>
       );
+    }
+    case "scene":
+      return <p className={styles.fixed}>{device.variant === "button" ? "Pressed" : "Runs"} when the scene runs.</p>;
+    case "media_player": {
+      const play = find(commands, "media")?.action === "play";
+      if (!device.can.play) return <p className={styles.fixed}>Pauses.</p>;
+      return <div className={styles.controls}><SegmentedControl label={`${device.name} in this scene`} value={play ? "play" : "pause"} onValueChange={value => onChange([{ type: "media", action: value === "play" ? "play" : "pause" }])} options={[{ value: "play", label: "Play" }, { value: "pause", label: "Pause" }]} /></div>;
+    }
+    case "vacuum": {
+      const start = find(commands, "vacuum")?.action === "start";
+      if (!device.can.start || !device.can.dock) return <p className={styles.fixed}>{start ? "Starts cleaning." : "Goes back to its dock."}</p>;
+      return <div className={styles.controls}><SegmentedControl label={`${device.name} in this scene`} value={start ? "start" : "dock"} onValueChange={value => onChange([{ type: "vacuum", action: value === "start" ? "start" : "dock" }])} options={[{ value: "start", label: "Clean" }, { value: "dock", label: "Dock" }]} /></div>;
     }
     default:
       return null;
