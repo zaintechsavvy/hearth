@@ -19,7 +19,6 @@ struct ToggleTile: View {
     private var adjustable: Bool { device.hasLevel && device.available }
     private var spinning: Bool { TileIcons.spins(icon) && on && device.available && !reduceMotion }
     private var spin: SymbolEffectOptions { .repeat(.continuous).speed(device.hasLevel ? 0.5 + level / 100 : 1) }
-    private var bounce: Bool { on && !TileIcons.spins(icon) && !reduceMotion }
 
     private var tint: Color {
         if case .light(let light) = device, light.colorMode == "color", let color = Color.light(light.color) { return color }
@@ -202,16 +201,14 @@ struct ToggleTile: View {
         return Image(systemName: TileIcons.symbol(icon))
             .font(.system(size: size, weight: .regular))
             .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
-            .contentTransition(.symbolEffect(.replace))
+            .contentTransition(.opacity)
             .symbolVariant(on ? .fill : .none)
-            .symbolEffect(.bounce, value: bounce)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
     private func badge(_ ink: TileTone) -> some View {
         TileBadge(symbol: TileIcons.symbol(icon), tone: ink, tint: tint)
             .symbolVariant(on ? .fill : .none)
-            .symbolEffect(.bounce, value: bounce)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 

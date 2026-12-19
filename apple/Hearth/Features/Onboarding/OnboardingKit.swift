@@ -288,7 +288,7 @@ struct OnboardingRow: View {
     }
 }
 
-/// A footnote under an onboarding group, in red with a symbol when it is an error.
+/// A footnote under an onboarding group, with a symbol when it is an error.
 struct OnboardingNote: View {
     let text: String
     var error = false
@@ -300,9 +300,10 @@ struct OnboardingNote: View {
 
     var body: some View {
         Group {
-            if error { Label(text, systemImage: "exclamationmark.circle").foregroundStyle(.red) } else { Text(text).foregroundStyle(.primary.opacity(0.7)) }
+            if error { Label(text, systemImage: "exclamationmark.circle") } else { Text(text) }
         }
         .font(.footnote)
+        .foregroundStyle(.primary.opacity(0.7))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.m)
