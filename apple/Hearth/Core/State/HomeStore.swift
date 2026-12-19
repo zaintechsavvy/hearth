@@ -209,27 +209,58 @@ final class HomeStore {
         homeKitChanged()
     }
 
+    /// The server sets everything but the Apple Home devices, which it cannot reach, so this device sets those itself.
     func run(_ scene: HearthScene) async throws -> SceneRun {
         inFlight += 1
         defer { settled() }
+        let local = homeKitSteps(scene)
         for action in scene.actions {
             if let command = action.command, let device = snapshot?.device(action.deviceId) { show(device, command) }
         }
+        for (device, commands) in local { for command in commands { show(device, command) } }
+        let served: SceneRun
         switch backend {
         case .demo(let demo):
             try? await Task.sleep(for: .milliseconds(250))
-            let result = demo.runScene(scene.id)
+            served = demo.runScene(scene.id)
             held = demo.snapshot
-            return result
         case .server(let client):
             do {
-                return try await client.runScene(scene.id)
+                served = try await client.runScene(scene.id)
             } catch {
                 for action in scene.actions where recent[action.deviceId]?.command == action.command { recent[action.deviceId] = nil }
                 await refresh()
                 throw error
             }
         }
+        guard !local.isEmpty else { return served }
+        let failed = await withTaskGroup(of: SceneRun.Failure?.self) { group in
+            for (device, commands) in local {
+                group.addTask {
+                    do {
+                        for command in commands { try await self.sendToHomeKit(device, command) }
+                        return nil
+                    } catch {
+                        return SceneRun.Failure(name: device.name, error: error.localizedDescription)
+                    }
+                }
+            }
+            var failed: [SceneRun.Failure] = []
+            for await failure in group { if let failure { failed.append(failure) } }
+            return failed
+        }
+        return SceneRun(ran: served.ran + local.count - failed.count, failed: served.failed + failed)
+    }
+
+    /// A scene's Apple Home steps this device can match, by device; ones it cannot, and any that would open the home, are left out.
+    private func homeKitSteps(_ scene: HearthScene) -> [(Device, [DeviceCommand])] {
+        guard let homeKit else { return [] }
+        var steps: [(Device, [DeviceCommand])] = []
+        for action in scene.actions where Device.isHomeKit(action.deviceId) {
+            guard let command = action.command, let id = homeKit.resolve(action.deviceId, label: nil), let device = snapshot?.device(id), !device.isSensitive(command) else { continue }
+            if let index = steps.firstIndex(where: { $0.0.id == id }) { steps[index].1.append(command) } else { steps.append((device, [command])) }
+        }
+        return steps
     }
 
     private func show(_ device: Device, _ command: DeviceCommand) {

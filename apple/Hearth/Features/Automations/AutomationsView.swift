@@ -145,12 +145,24 @@ struct AutomationBadge: View {
 
     /// What starts a rule: a clock, the sun, a sensor or button noticing something, or a device someone controls.
     init(trigger: Automation.Trigger, devices: [Device], muted: Bool = false) {
+        let style = Self.style(trigger, devices: devices)
+        self.init(symbol: style.symbol, color: .tile(style.color), muted: muted)
+    }
+
+    /// A rule's own icon and colour where it has them, its trigger's otherwise.
+    init(rule: Automation, devices: [Device], muted: Bool = false) {
+        let style = Self.style(rule.trigger, devices: devices)
+        self.init(symbol: rule.icon.map(TileIcons.symbol) ?? style.symbol, color: .tile(rule.color ?? style.color), muted: muted)
+    }
+
+    /// The symbol and colour a trigger's badge wears.
+    static func style(_ trigger: Automation.Trigger, devices: [Device]) -> (symbol: String, color: String) {
         switch trigger.type {
-        case "time": self.init(symbol: "clock.fill", color: .tile("orange"), muted: muted)
-        case "sun": self.init(symbol: trigger.event == "sunrise" ? "sunrise.fill" : "sunset.fill", color: .tile("amber"), muted: muted)
+        case "time": return ("clock", "orange")
+        case "sun": return (trigger.event == "sunrise" ? "sunrise" : "sunset", "amber")
         default:
             let sensed = devices.first { $0.id == trigger.deviceId }.map(Self.senses) ?? false
-            self.init(symbol: sensed ? "sensor.fill" : "lightswitch.on.fill", color: .tile(sensed ? "teal" : "blue"), muted: muted)
+            return (sensed ? "sensor" : "lightswitch.on", sensed ? "teal" : "blue")
         }
     }
 
@@ -164,6 +176,7 @@ struct AutomationBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
+            .symbolVariant(.fill)
             .font(.system(size: size * 0.48, weight: .medium))
             .foregroundStyle(muted ? Color.secondary : .white)
             .frame(width: size, height: size)
@@ -196,7 +209,7 @@ private struct AutomationCard: View {
         HStack(spacing: Space.s) {
             Button(action: open) {
                 HStack(spacing: Space.s) {
-                    AutomationBadge(trigger: rule.trigger, devices: devices, muted: !enabled)
+                    AutomationBadge(rule: rule, devices: devices, muted: !enabled)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(rule.name).font(.body.weight(.medium)).lineLimit(1)
                         Group {
@@ -258,11 +271,7 @@ private struct SceneCard: View {
         let count = Set(scene.actions.map(\.deviceId)).count
         Button(action: open) {
             HStack(spacing: Space.s) {
-                Image(systemName: TileIcons.symbol(scene.icon ?? "clapperboard"))
-                    .font(.title3)
-                    .foregroundStyle(Color.tile("violet"))
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(SettingsInk.well))
+                IconStyleMark(symbol: TileIcons.symbol(scene.icon ?? HearthScene.defaultIcon), color: scene.color ?? HearthScene.defaultColor, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(scene.name).font(.subheadline.weight(.medium)).lineLimit(2)
                     Text(count == 1 ? "1 device" : "\(count) devices").font(.caption).foregroundStyle(.secondary).lineLimit(1)
