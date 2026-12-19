@@ -67,7 +67,7 @@ struct TileSettingsSheet: View {
                             .accessibilityIdentifier("settings-done")
                     }
                 }
-                .onAppear { name = device?.name ?? "" }
+                .onAppear { name = device.map { $0.isHomeKit ? editor.tile(tileId)?.label ?? $0.name : $0.name } ?? "" }
                 .onDisappear { if let device { editor.rename(tileId, device: device, to: name) } }
             }
         }

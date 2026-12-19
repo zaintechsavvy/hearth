@@ -88,6 +88,10 @@ final class DashboardEditor {
         let typed = name.trimmingCharacters(in: .whitespaces)
         let source = device.base.sourceName ?? device.name
         let next = typed.isEmpty || typed == source ? nil : typed
+        if device.isHomeKit {
+            if tile.label != next { update(id) { $0.label = next } }
+            return
+        }
         guard next ?? source != device.name || tile.label != nil else { return }
         if tile.label != nil { update(id) { $0.label = nil } }
         Task {

@@ -99,16 +99,19 @@ struct DeviceChooser: View {
     let choose: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var source = DeviceSourceFilter.all
     @State private var identifier = DeviceIdentifier()
 
     var body: some View {
+        let candidates = DeviceList.candidates(kind, snapshot: snapshot)
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if DeviceList.candidates(kind, snapshot: snapshot).isEmpty {
+                if candidates.isEmpty {
                     ContentUnavailableView("Nothing to link yet", systemImage: "link", description: Text("Connect Home Assistant or a Matter server in Settings, then come back\(adding ? ", or add the tile now and link it later" : "")."))
                 } else {
+                    if DeviceSourceFilter.applies(to: candidates.map { Device.isHomeKit($0.id) }) { DeviceSourcePicker(selection: $source) }
                     IdentifyControls(identifier: identifier)
-                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, identifier: identifier) { _, link in
+                    DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, identifier: identifier, source: source) { _, link in
                         choose(link)
                         if !adding { dismiss() }
                     }
@@ -147,6 +150,7 @@ struct DeviceList: View {
     let snapshot: HomeSnapshot
     var current: String?
     var identifier: DeviceIdentifier?
+    var source = DeviceSourceFilter.all
     let choose: (String, String) -> Void
 
     /// The devices behind a kind's candidates, or behind every device kind's.
@@ -184,8 +188,9 @@ struct DeviceList: View {
         let all = kind.map { Self.candidates($0, snapshot: snapshot) } ?? KindInfo.gallery[0].kinds.flatMap { kind in
             Self.candidates(kind, snapshot: snapshot).filter { snapshot.device($0.id).map { $0.kind == kind } ?? true }
         }
-        guard !query.isEmpty else { return all }
-        return all.filter { [$0.name, $0.room ?? "", $0.detail].contains { $0.localizedCaseInsensitiveContains(query) } }
+        return all.filter { candidate in
+            source.admits(homeKit: Device.isHomeKit(candidate.id)) && (query.isEmpty || [candidate.name, candidate.room ?? "", candidate.detail].contains { $0.localizedCaseInsensitiveContains(query) })
+        }
     }
 
     var body: some View {

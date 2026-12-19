@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A camera filling the screen in either orientation, keeping the feed it was opened from so live video does not
-/// reconnect. A tap hides the controls; starting Picture in Picture closes it, and stopping one brings it back. Closing it
+/// reconnect, and live for as long as it shows, even for a camera kept on stills. A tap hides the controls; starting Picture in Picture closes it, and stopping one brings it back. Closing it
 /// otherwise turns the sound off, as the tile it returns to has no way to.
 struct CameraFullScreen: View {
     static let zoomID = "camera"
@@ -46,6 +46,9 @@ struct CameraFullScreen: View {
                             }
                         }
                     }
+                    if feed.liveUnavailable {
+                        CameraButton(label: "Try live again", symbol: "arrow.clockwise", size: 50) { feed.retry() }
+                    }
                     if feed.pictureInPicturePossible {
                         CameraButton(label: "Picture in Picture", symbol: "pip.enter", size: 50) { feed.togglePictureInPicture() }
                     }
@@ -66,7 +69,11 @@ struct CameraFullScreen: View {
             .statusBarHidden(!chrome)
             .persistentSystemOverlays(chrome ? .automatic : .hidden)
             .onChange(of: feed.pictureInPicture) { _, active in if active { dismiss() } }
-            .onDisappear { if !feed.pictureInPicture { feed.listening = false } }
+            .onAppear { feed.hold(true) }
+            .onDisappear {
+                feed.hold(false)
+                if !feed.pictureInPicture { feed.listening = false }
+            }
             .task {
                 guard case .device(let id) = feed.source.origin, let client = feed.client else { return }
                 let list = CameraEventList(deviceId: id, client: client)
