@@ -14,12 +14,12 @@ final class EditingUITests: XCTestCase {
     private func launch(page: String = "home") {
         app.launchArguments = ["-demo", "YES", "-hearth-wall", #""{\"enabled\":false}""#, "-page", page, "-tile", ""]
         app.launch()
-        XCTAssertTrue(tile(page == "home" ? "tile-dining" : "tile-bedside").waitForExistence(timeout: 15))
+        XCTAssertTrue(tile(page == "home" ? "tile-main-chandelier" : "tile-bedside").waitForExistence(timeout: 15))
     }
 
-    private func edit() {
-        launch()
-        tile("tile-porch").press(forDuration: 1.0)
+    private func edit(page: String = "home") {
+        launch(page: page)
+        tile(page == "home" ? "tile-side-light" : "tile-porch").press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
     }
 
@@ -39,12 +39,12 @@ final class EditingUITests: XCTestCase {
 
     func testHoldEntersEditingWithoutSwitchingTheTile() {
         launch()
-        let lamp = light("tile-dining", named: "Dining chandelier")
+        let lamp = light("tile-main-chandelier", named: "Main chandelier")
         let before = lamp.label
-        tile("tile-dining").press(forDuration: 1.0)
+        tile("tile-main-chandelier").press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["remove-tile-dining"].exists)
-        XCTAssertEqual(light("tile-dining", named: "Dining chandelier").label, before)
+        XCTAssertTrue(app.buttons["remove-tile-main-chandelier"].exists)
+        XCTAssertEqual(light("tile-main-chandelier", named: "Main chandelier").label, before)
         snap("hold-to-edit")
     }
 
@@ -63,7 +63,7 @@ final class EditingUITests: XCTestCase {
 
     func testTapWhileEditingOpensSettings() {
         edit()
-        tile("tile-kitchen-pendants").tap()
+        tile("tile-bedroom-chandelier").tap()
         XCTAssertTrue(app.buttons["remove-tile"].waitForExistence(timeout: 3))
         snap("tile-settings")
         app.buttons["settings-done"].tap()
@@ -118,9 +118,9 @@ final class EditingUITests: XCTestCase {
         snap("editing")
         done.tap()
         XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
-        tile("tile-dining").press(forDuration: 1.0)
+        tile("tile-main-chandelier").press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 6, dy: tile("tile-dining").frame.midY)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 6, dy: tile("tile-main-chandelier").frame.midY)).tap()
         XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
     }
 
@@ -139,18 +139,21 @@ final class EditingUITests: XCTestCase {
     func testSelectAndDelete() {
         edit()
         app.buttons["Select"].tap()
-        tile("tile-dining").tap()
-        tile("tile-bedside").tap()
+        tile("tile-main-chandelier").tap()
+        tile("tile-side-light").tap()
         XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 3))
         snap("select")
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
-        XCTAssertFalse(tile("tile-dining").exists)
+        XCTAssertFalse(tile("tile-main-chandelier").exists)
     }
 
     func testCreateSceneFromSceneTileLinksIt() {
-        edit()
+        edit(page: "night")
         tile("tile-scene:good-night").tap()
+        let advanced = app.buttons["tile-advanced"]
+        XCTAssertTrue(advanced.waitForExistence(timeout: 3))
+        advanced.tap()
         let create = app.buttons["create-scene"]
         XCTAssertTrue(create.waitForExistence(timeout: 3))
         create.tap()
