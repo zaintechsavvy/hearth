@@ -8,8 +8,11 @@ import UIKit
 ///
 /// HomeKit gives each device its own identifiers for the same accessory, so the layout the server keeps links them as
 /// `homekit:<accessory>:<service>?name=…&room=…&home=…`, adding the service's name and type when the accessory has
-/// several. `localized` swaps each link this device can match for its own id, and `portable` swaps them back on saving,
-/// keeping a link made on another device as it was so devices never take turns rewriting it.
+/// several, and the accessory's serial number, maker and model so the server can find the same accessory in Home
+/// Assistant. `localized` swaps each link this device can match for its own id, and `portable` swaps them back on
+/// saving, keeping a link made on another device as it was so devices never take turns rewriting it.
+///
+/// The server's Activity cannot see these devices either, so each change seen while the app is open is reported to it.
 @MainActor
 @Observable
 final class HomeKitDevices: NSObject, HomeKitDeviceSource {
@@ -20,6 +23,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private static let longestLink = 300
     private static let fanV2 = "000000B7-0000-1000-8000-0026BB765291"
     private static let timerPrefix = "Hearth timer "
+    /// A change this soon after a command sent from here was made by the person signed in.
+    private static let mineWindow: TimeInterval = 15
 
     var enabled: Bool {
         didSet {
@@ -57,6 +62,11 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     @ObservationIgnored private var shown: [String: Choice] = [:]
     @ObservationIgnored private var matches = UserDefaults.standard.dictionary(forKey: HomeKitDevices.matchesKey) as? [String: String] ?? [:]
     @ObservationIgnored private var migrated: Set<[SavedTile]> = []
+    /// Each device's last state worth reporting, so a change is reported once it settles, past opening or locking.
+    @ObservationIgnored private var reported: [String: String] = [:]
+    /// Values read on return from the background or a reload changed at times nobody saw, so they are not reported.
+    @ObservationIgnored private var unreportedUntil = Date.distantPast
+    @ObservationIgnored private var sentAt: [String: Date] = [:]
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
@@ -68,6 +78,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     /// HomeKit sends no changes while the app is in the background, so its cached values are stale on return.
     @objc private func becameActive() {
+        holdReports()
         for service in manager?.homes.flatMap(\.accessories).flatMap(\.services) ?? [] where Self.kinds.contains(service.serviceType) { read(service) }
     }
 
@@ -92,6 +103,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private func stop() {
         manager?.delegate = nil
         manager = nil
+        reported = [:]
         choices = []
         loaded = false
         access = .off
@@ -103,11 +115,16 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private func reload() {
         guard let manager else { return }
+        holdReports()
         for home in manager.homes {
             home.delegate = self
             for accessory in home.accessories {
                 accessory.delegate = self
                 for service in accessory.services where Self.kinds.contains(service.serviceType) { read(service) }
+                if let serial = accessory.information?.characteristic(HMCharacteristicTypeSerialNumber), serial.value == nil,
+                   serial.properties.contains(HMCharacteristicPropertyReadable) {
+                    serial.readValue { [weak self] _ in Task { @MainActor in self?.soon() } }
+                }
             }
         }
         rebuild()
@@ -142,14 +159,60 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
             home.accessories.flatMap { accessory in
                 let room = accessory.room.flatMap { $0 == home.roomForEntireHome() ? nil : $0.name }
                 let shared = accessory.services.count(where: { Self.kinds.contains($0.serviceType) }) > 1
+                let hardware = Self.hardware(accessory)
                 return accessory.services.compactMap { service in
                     Self.device(service, of: accessory, room: room).map {
-                        Choice(device: $0, home: home.name, accessory: accessory.name, service: service.name, type: Self.short(service.serviceType), shared: shared)
+                        Choice(device: $0, home: home.name, accessory: accessory.name, service: service.name, type: Self.short(service.serviceType), shared: shared,
+                               serial: hardware.serial, maker: hardware.maker, model: hardware.model)
                     }
                 }
             }
         }
         .sorted { ($0.home, $0.device.room ?? "~", $0.device.name) < ($1.home, $1.device.room ?? "~", $1.device.name) }
+        reportChanges()
+    }
+
+    /// The accessory's serial number, maker and model, from its Accessory Information service; any of them may be missing.
+    private static func hardware(_ accessory: HMAccessory) -> (serial: String?, maker: String?, model: String?) {
+        let text = { (type: String) -> String? in
+            guard let value = (accessory.information?.characteristic(type)?.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+            return value.isEmpty ? nil : value
+        }
+        let maker = accessory.manufacturer?.trimmingCharacters(in: .whitespacesAndNewlines), model = accessory.model?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (text(HMCharacteristicTypeSerialNumber), maker?.isEmpty == false ? maker : text(HMCharacteristicTypeManufacturer),
+                model?.isEmpty == false ? model : text(HMCharacteristicTypeModel))
+    }
+
+    // MARK: Activity
+
+    private func holdReports() {
+        unreportedUntil = Date().addingTimeInterval(5)
+    }
+
+    /// Reports each shown device whose state settled on another since the last look, unless the values were only read afresh.
+    private func reportChanges() {
+        let reporting = loaded && Date() >= unreportedUntil && UIApplication.shared.applicationState == .active
+        for choice in choices {
+            guard let now = Self.reportable(choice.device) else { continue }
+            let was = reported.updateValue(now.state, forKey: choice.id)
+            guard reporting, let was, was != now.state, !hidden.contains(choice.key) else { continue }
+            let mine = sentAt[choice.id].map { -$0.timeIntervalSinceNow < Self.mineWindow } ?? false
+            store?.report(AppleHomeChange(link: Self.link(choice), name: choice.device.name, room: choice.device.room, kind: now.kind, state: now.state, mine: mine))
+        }
+    }
+
+    /// What Activity tells of a device, as the server's report names it, or nil while it is between states or unreachable.
+    static func reportable(_ device: Device) -> (kind: String, state: String)? {
+        guard device.base.available else { return nil }
+        switch device {
+        case .light(let light): return ("light", light.on ? "on" : "off")
+        case .switch(let entity): return ("switch", entity.on ? "on" : "off")
+        case .fan(let fan): return ("fan", fan.on ? "on" : "off")
+        case .lock(let lock): return ["locked", "unlocked", "jammed"].contains(lock.state) ? ("lock", lock.state) : nil
+        case .cover(let cover): return ["open", "closed"].contains(cover.state) ? (cover.coverClass == "garage" ? "garage" : "blind", cover.state) : nil
+        case .binarySensor(let sensor) where sensor.sensorClass == "door": return ("door", sensor.active ? "open" : "closed")
+        default: return nil
+        }
     }
 
     private func publish() {
@@ -178,6 +241,9 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let type: String
         /// Whether the accessory has other services Hearth shows, such as the outlets of a strip.
         let shared: Bool
+        let serial: String?
+        let maker: String?
+        let model: String?
 
         var id: String { device.id }
         var key: String { [home, device.room ?? "", accessory, service].joined(separator: "\n") }
@@ -202,7 +268,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     static func link(_ choice: Choice) -> String {
         let fields = [("name", choice.accessory), ("service", choice.shared ? choice.service : nil), ("type", choice.shared ? choice.type : nil),
-                      ("room", choice.device.room), ("home", choice.home)]
+                      ("room", choice.device.room), ("home", choice.home), ("serial", choice.serial), ("maker", choice.maker), ("model", choice.model)]
             .compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
         for count in stride(from: fields.count, to: 0, by: -1) {
             var components = URLComponents()
@@ -302,6 +368,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let planned = Self.writes(command, to: service) ?? []
         let writes = planned.compactMap { type, value in service.characteristic(type).map { ($0, value) } }
         guard !planned.isEmpty, writes.count == planned.count else { throw APIError(status: 400, message: "\(device.name) cannot do that through Apple Home.") }
+        sentAt[device.id] = Date()
         for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }
         for characteristic in service.characteristics where characteristic.properties.contains(HMCharacteristicPropertyReadable) { try? await characteristic.readValue() }
         rebuild()
@@ -493,6 +560,10 @@ extension HomeKitDevices: HMHomeManagerDelegate, HMHomeDelegate, HMAccessoryDele
     nonisolated func accessoryDidUpdateReachability(_ accessory: HMAccessory) { Task { @MainActor in reload() } }
     nonisolated func accessoryDidUpdateServices(_ accessory: HMAccessory) { Task { @MainActor in reload() } }
     nonisolated func accessory(_ accessory: HMAccessory, service: HMService, didUpdateValueFor characteristic: HMCharacteristic) { Task { @MainActor in soon() } }
+}
+
+private extension HMAccessory {
+    var information: HMService? { services.first { $0.serviceType == HMServiceTypeAccessoryInformation } }
 }
 
 private extension HMService {

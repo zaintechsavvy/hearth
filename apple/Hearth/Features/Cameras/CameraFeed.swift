@@ -63,7 +63,12 @@ final class CameraFeed {
     }
     /// Set while stills stand in for live video that would not play.
     private(set) var liveUnavailable = false
-    private(set) var still: UIImage?
+    private(set) var still: UIImage? {
+        didSet { stillAt = still == nil ? nil : Date() }
+    }
+    /// When `still` arrived, which a HomeKit camera's snapshot's own capture date stands in for.
+    private(set) var stillAt: Date?
+    var pictureDate: Date? { homeKit.flatMap { $0.sample == nil ? $0.snapshot?.captureDate : nil } ?? stillAt }
     private(set) var player: AVPlayer?
     private(set) var watching = false
     /// Set while `still` is the last live frame from stopping, kept until the next scheduled still replaces it.
@@ -443,13 +448,16 @@ final class CameraFeed {
             if frame != last, let image = await Task.detached(operation: { UIImage(data: frame)?.preparingForDisplay() }).value {
                 last = frame
                 changed = now
-                still = image
-                frozen = false
                 changes = changes.filter { now.timeIntervalSince($0) < Self.mjpegMotion } + [now]
                 if status != .live, changes.count >= Self.mjpegChanges {
                     status = .live
                     Self.log.notice("\(self.source.name, privacy: .public) is playing MJPEG")
                     moved()
+                }
+                // Until it counts as live, frames stay off screen so stills keep their 10 second pace.
+                if status == .live {
+                    still = image
+                    frozen = false
                 }
             }
             if status == .live, now.timeIntervalSince(changed) > Self.mjpegStill { throw Failure(errorDescription: "The MJPEG stream froze.") }

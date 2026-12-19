@@ -38,7 +38,7 @@ struct TileSettingsSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         preview(tile)
-                        if tile.slot != nil || AddTileSheet.deviceKinds.contains(tile.kind) { section("Device") { link(tile) } }
+                        if tile.slot != nil || AddTileSheet.deviceKinds.contains(tile.kind) { section("Device") { deviceRow(tile) } }
                         if let device {
                             section("Name") { nameField(device, original: original(of: device, on: tile)) }
                             section("Icon") { icon(tile, device: device) }
@@ -70,7 +70,7 @@ struct TileSettingsSheet: View {
                             .accessibilityIdentifier("settings-done")
                     }
                 }
-                .task(id: device?.id) { inActivity = !editor.store.muted.contains { $0.id == device?.id } }
+                .task(id: muted(tile, device: device)?.id) { inActivity = !editor.store.muted.contains { $0.id == muted(tile, device: device)?.id } }
                 .onDisappear { if let device { editor.rename(tileId, device: device, to: name) } }
             }
         }
@@ -132,7 +132,7 @@ struct TileSettingsSheet: View {
                         .font(.body.weight(.medium))
                         .foregroundStyle(unlinked ? .secondary : .primary)
                     if let device, let original {
-                        Text("\(original) in \(device.isHomeKit ? "Apple Home" : snapshot.integrations.first { $0.id == device.base.integrationId }?.name ?? "its app")")
+                        Text("\(original) in \(device.isHomeKit ? "Apple Home" : source(of: device))")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -142,6 +142,32 @@ struct TileSettingsSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("tile-device")
+    }
+
+    /// The device row, with the device a connection has for an Apple Home accessory beneath it.
+    private func deviceRow(_ tile: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            link(tile)
+            if let twin = twin(of: tile) {
+                Text("Also in \(source(of: twin)) as \(twin.base.sourceName ?? twin.name)").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+            }
+        }
+    }
+
+    private func source(of device: Device) -> String {
+        snapshot.integrations.first { $0.id == device.base.integrationId }?.name ?? "its app"
+    }
+
+    /// The device a connection has for an Apple Home tile's accessory: the one picked here, else the one the server found.
+    private func twin(of tile: Tile) -> Device? {
+        guard snapshot.device(tile.link)?.isHomeKit == true, let id = tile.options.text("twin") ?? snapshot.twins?[tileId], !id.isEmpty else { return nil }
+        return snapshot.device(id)
+    }
+
+    /// The device whose Activity Show in Activity mutes for everyone: the tile's own, or an Apple Home tile's twin. An
+    /// Apple Home tile without one is kept out of Activity by the tile itself.
+    private func muted(_ tile: Tile, device: Device?) -> Device? {
+        device?.isHomeKit == true ? twin(of: tile) : device
     }
 
     /// The tile as it will look once the name being typed is saved, which happens on Done.
@@ -215,7 +241,8 @@ struct TileSettingsSheet: View {
                 if let device { section("Colour") { colors(tile.color ?? TileIcons.defaultStyle(device).color) } }
                 if tile.kind == "camera" { section("Video") { video(tile) } }
                 if device != nil { section("On this tile") { toggles(tile) } }
-                if let device, !device.isHomeKit { section("Activity") { activity(device) } }
+                if device?.isHomeKit == true { section("Home Assistant device") { twinRow(tile) } }
+                if let device { section("Activity") { activity(tile, device: device) } }
                 section("Show when") { showWhen(tile) }
                 if tile.kind == "scene" {
                     Button("New scene", systemImage: "plus") { creatingScene = true }
@@ -328,15 +355,38 @@ struct TileSettingsSheet: View {
         .background(Self.row)
     }
 
+    /// Picks the device a connection has for this Apple Home accessory, when the server cannot tell which it is, or none.
+    private func twinRow(_ tile: Tile) -> some View {
+        let twin = twin(of: tile)
+        return NavigationLink {
+            TwinChooser(kind: tile.kind, editor: editor, snapshot: snapshot, current: twin?.id) { id in
+                Haptics.tick()
+                editor.setValue(tileId, "twin", .string(id ?? ""))
+            }
+        } label: {
+            rowLabel("Change") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(twin.map { $0.base.sourceName ?? $0.name } ?? "None").font(.body.weight(.medium)).foregroundStyle(twin == nil ? .secondary : .primary)
+                    Text(twin.map { $0.room ?? "No room" } ?? "Activity comes from this app").font(.footnote).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tile-twin")
+    }
+
     /// Keeps the device's changes out of Activity, the Activity tile and widget for everyone at home, as muting does.
-    private func activity(_ device: Device) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Show in Activity", isOn: Binding(get: { inActivity }, set: { on in
+    private func activity(_ tile: Tile, device: Device) -> some View {
+        let target = muted(tile, device: device)
+        return VStack(alignment: .leading, spacing: 8) {
+            Toggle("Show in Activity", isOn: target == nil ? binding(tile, "quiet", inverted: true) : Binding(get: { inActivity }, set: { on in
+                guard let target else { return }
                 Haptics.tick()
                 inActivity = on
                 let store = editor.store
                 Task {
-                    do { try await store.setQuiet([device.id], !on) } catch {
+                    do { try await store.setQuiet([target.id], !on) } catch {
                         Haptics.error()
                         inActivity = !on
                     }
@@ -368,6 +418,49 @@ struct TileSettingsSheet: View {
         } set: { on in
             editor.setOption(tileId, key, on != inverted)
         }
+    }
+}
+
+/// The connection's devices a tile of this kind could stand for, and None.
+private struct TwinChooser: View {
+    let kind: String
+    let editor: DashboardEditor
+    let snapshot: HomeSnapshot
+    let current: String?
+    let choose: (String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Button {
+                    choose(nil)
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text("None").font(.body.weight(.medium)).foregroundStyle(.primary)
+                        Spacer()
+                        if current == nil { Text("Linked").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 50)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .accessibilityIdentifier("twin-none")
+                DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, source: .homeAssistant) { _, id in
+                    choose(id)
+                    dismiss()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
+        .navigationTitle("Home Assistant device")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -427,48 +520,81 @@ struct TemplatePicker: View, Equatable {
     }
 }
 
-/// The icon grid on its own page, which goes back once one is picked.
+/// The icon grid on its own page: the current icon, then every icon by what it is for, searchable. Goes back once one is picked.
 private struct IconChooser: View {
     let current: String
     let pick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
 
     var body: some View {
         ScrollView {
-            IconPicker(current: current) { icon in
+            IconPicker(current: current, query: query) { icon in
                 pick(icon)
                 dismiss()
             }
             .equatable()
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search icons")
         .navigationTitle("Icon")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-/// Every icon a tile can wear, drawn again only when the chosen one changes.
+/// Every icon a tile can wear, by group, drawn again only when the chosen one or the search changes.
 struct IconPicker: View, Equatable {
     let current: String
+    var query = ""
     let pick: (String) -> Void
 
-    static func == (a: IconPicker, b: IconPicker) -> Bool { a.current == b.current }
+    static func == (a: IconPicker, b: IconPicker) -> Bool { a.current == b.current && a.query == b.query }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
-            ForEach(TileIcons.names, id: \.self) { icon in
-                Button { withAnimation(Tiles.fade) { pick(icon) } } label: {
-                    Image(systemName: TileIcons.symbol(icon))
-                        .font(.system(size: 17))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
-                        .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
+        let groups = TileIcons.groups(matching: query)
+        VStack(alignment: .leading, spacing: 22) {
+            if query.isEmpty {
+                HStack(spacing: 14) {
+                    Image(systemName: TileIcons.symbol(current))
+                        .font(.system(size: 22, weight: .medium))
+                        .frame(width: 56, height: 56)
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .background(Circle().fill(Color.primary))
+                        .contentTransition(.symbolEffect(.replace))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Current").font(.footnote).foregroundStyle(.secondary)
+                        Text(TileIcons.label(current)).font(.body.weight(.medium))
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(icon.replacingOccurrences(of: "-", with: " "))
-                .accessibilityAddTraits(icon == current ? .isSelected : [])
+                .padding(.top, 8)
+                .accessibilityElement(children: .combine)
+            } else if groups.isEmpty {
+                ContentUnavailableView.search(text: query).padding(.top, 40)
+            }
+            ForEach(groups, id: \.title) { group in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(group.title).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+                        ForEach(group.icons, id: \.self) { option($0) }
+                    }
+                }
             }
         }
+    }
+
+    private func option(_ icon: String) -> some View {
+        Button { withAnimation(Tiles.fade) { pick(icon) } } label: {
+            Image(systemName: TileIcons.symbol(icon))
+                .font(.system(size: 17))
+                .frame(width: 44, height: 44)
+                .foregroundStyle(icon == current ? Color(uiColor: .systemBackground) : .primary)
+                .background(Circle().fill(icon == current ? Color.primary : Color.primary.opacity(0.06)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(TileIcons.label(icon))
+        .accessibilityAddTraits(icon == current ? .isSelected : [])
+        .accessibilityIdentifier("icon-\(icon)")
     }
 }
 

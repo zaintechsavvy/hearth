@@ -488,6 +488,13 @@ final class HomeStore {
         return devices.filter { $0.base.quiet == true }
     }
 
+    /// Tells the server of a change seen on an Apple Home device, so Activity shows it. Several phones may tell the same
+    /// change, and the server keeps it once, so one that fails to send is left to them.
+    func report(_ change: AppleHomeChange) {
+        guard case .server(let client) = backend else { return }
+        Task { try? await client.post("/api/v1/activity/apple-home", change) }
+    }
+
     /// Hides devices from Activity, or shows them again.
     func setQuiet(_ deviceIds: [String], _ quiet: Bool) async throws {
         switch backend {
