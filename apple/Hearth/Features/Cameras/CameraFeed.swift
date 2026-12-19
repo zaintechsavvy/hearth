@@ -40,6 +40,8 @@ final class CameraFeed {
     static var resting = false {
         didSet { if resting != oldValue { HomeKitCameras.shared.cameras.forEach { $0.restChanged() } } }
     }
+    /// Every feed, so the audio session follows whichever have their sound on rather than the last one to stop.
+    private static let feeds = NSHashTable<CameraFeed>.weakObjects()
     private static var audioActive = false
 
     let source: CameraSource
@@ -57,18 +59,26 @@ final class CameraFeed {
     private(set) var retrieving = false
     /// Set when Picture in Picture asks for the full screen view back.
     var restore = false
+    /// Plays the camera's sound. It stops with the feed's run, as nothing is left to hear.
     var listening = false {
         didSet {
+            guard listening != oldValue else { return }
+            if !listening { talking = false }
+            Self.updateAudioSession()
             player?.isMuted = !listening
             homeKit?.listening = listening
-            if listening, !isDemo, !talking { Self.activateAudio(mixing: false) }
-            if !listening { talking = false }
         }
     }
     /// Talking back, which only an Apple Home camera with a speaker can do; the demo home's cameras pretend to.
     private(set) var talking = false {
-        didSet { homeKit?.talking = talking }
+        didSet {
+            guard talking != oldValue else { return }
+            homeKit?.talking = talking
+            Self.updateAudioSession()
+        }
     }
+    /// Set while the live video carries a sound track, which is all a camera Hearth relays can be heard through.
+    private(set) var hasSound = false
 
     @ObservationIgnored private let backend: Backend
     @ObservationIgnored private var pip: AVPictureInPictureController?
@@ -83,6 +93,7 @@ final class CameraFeed {
         self.backend = backend
         self.stills = stills
         homeKit = if case .homeKit(let id) = source.origin { HomeKitCameras.shared.camera(id) } else { nil }
+        Self.feeds.add(self)
     }
 
     var isDemo: Bool {
@@ -96,13 +107,14 @@ final class CameraFeed {
         if case .server(let client) = backend, !isDemo, homeKit == nil { client } else { nil }
     }
 
-    var canListen: Bool { isDemo || homeKit.map(\.canListen) ?? true }
+    var canListen: Bool { isDemo || homeKit.map(\.canListen) ?? hasSound }
     var canTalk: Bool { isDemo || homeKit?.canTalk == true }
     var pictureInPicturePossible: Bool { player != nil && status == .live && AVPictureInPictureController.isPictureInPictureSupported() }
 
     // MARK: Running
 
     func run() async {
+        defer { if !pictureInPicture { listening = false } }
         if let homeKit {
             await runHomeKit(homeKit)
             return
@@ -269,10 +281,7 @@ final class CameraFeed {
             return
         }
         camera.watch()
-        defer {
-            camera.unwatch()
-            Self.deactivateAudio()
-        }
+        defer { camera.unwatch() }
         if camera.snapshot == nil { Task { _ = await camera.takeSnapshot() } }
         while !Task.isCancelled {
             status = camera.stream != nil ? .live : !camera.reachable ? .offline : camera.snapshot != nil ? .picture : .connecting
@@ -315,11 +324,13 @@ final class CameraFeed {
         }
         if item.duration.isNumeric, item.duration.seconds > 0 { throw Failure(errorDescription: "Hearth sent a recording, not live video.") }
         status = .live
+        hasSound = Self.audible(item)
 
         var last = item.currentTime(), moved = Date()
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
             if item.status == .failed { return }
+            if Self.audible(item) != hasSound { hasSound.toggle() }
             let now = item.currentTime()
             if now != last {
                 last = now
@@ -343,7 +354,12 @@ final class CameraFeed {
         player?.pause()
         player = nil
         frames = nil
-        Self.deactivateAudio()
+        if hasSound { hasSound = false }
+        Self.updateAudioSession()
+    }
+
+    private static func audible(_ item: AVPlayerItem) -> Bool {
+        item.tracks.contains { $0.isEnabled && $0.assetTrack?.mediaType == .audio }
     }
 
     private func liveFrame() -> UIImage? {
@@ -364,10 +380,7 @@ final class CameraFeed {
         }
         if !isDemo {
             guard await AVAudioApplication.requestRecordPermission() else { throw Failure(errorDescription: "Allow Hearth to use the microphone in Settings, then try again.") }
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
-            try session.setActive(true)
-            Self.audioActive = true
+            try Self.configureAudio(talking: true)
         }
         talking = true
         listening = true
@@ -422,7 +435,7 @@ final class CameraFeed {
         controller?.canStartPictureInPictureAutomaticallyFromInline = true
         pip = controller
         pipDelegate = delegate
-        Self.activateAudio(mixing: !listening)
+        Self.updateAudioSession()
     }
 
     func togglePictureInPicture() {
@@ -430,17 +443,31 @@ final class CameraFeed {
         if pip.isPictureInPictureActive { pip.stopPictureInPicture() } else { pip.startPictureInPicture() }
     }
 
-    private static func activateAudio(mixing: Bool) {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback, options: mixing ? [.mixWithOthers] : [])
-        try? session.setActive(true)
-        audioActive = true
+    /// Talking records and plays through the speaker; listening plays even with the Ring/Silent switch on silent and
+    /// stops other audio; Picture in Picture alone needs playback, mixed with whatever else is playing.
+    private static func updateAudioSession() {
+        let feeds = feeds.allObjects.filter { !$0.isDemo }
+        if feeds.contains(where: \.talking) {
+            try? configureAudio(talking: true)
+        } else if feeds.contains(where: \.listening) {
+            try? configureAudio(talking: false)
+        } else if feeds.contains(where: { $0.pip != nil }) {
+            try? configureAudio(talking: false, mixing: true)
+        } else if audioActive {
+            audioActive = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
-    private static func deactivateAudio() {
-        guard audioActive else { return }
-        audioActive = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    private static func configureAudio(talking: Bool, mixing: Bool = false) throws {
+        let session = AVAudioSession.sharedInstance()
+        if talking {
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP])
+        } else {
+            try session.setCategory(.playback, mode: .moviePlayback, options: mixing ? [.mixWithOthers] : [])
+        }
+        try session.setActive(true)
+        audioActive = true
     }
 }
 
