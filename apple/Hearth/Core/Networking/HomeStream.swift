@@ -2,6 +2,8 @@ import Foundation
 
 enum StreamMessage: Sendable {
     case snapshot(HomeSnapshot)
+    /// The server wrote a line to Activity, which a snapshot sent before could not show yet.
+    case activity
     case ping
 }
 
@@ -29,6 +31,8 @@ extension APIClient {
                             if event == "snapshot" {
                                 let snapshot = try decoder.decode(HomeSnapshot.self, from: Data(line.dropFirst(5).utf8))
                                 continuation.yield(.snapshot(snapshot))
+                            } else if event == "activity" {
+                                continuation.yield(.activity)
                             } else {
                                 continuation.yield(.ping)
                             }

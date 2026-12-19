@@ -9,6 +9,8 @@ struct ActivityRow: View {
 
     let entry: ActivityEntry
     let device: Device?
+    /// The icon picked on the device's tile, which the line wears instead of one for its device's kind.
+    var tileIcon: String?
     var style = Style.page
     var showsIcon = true
     /// Set for a line standing for several changes, which opens to list each.
@@ -19,6 +21,7 @@ struct ActivityRow: View {
     private static let categoryIcons = ["doors": "door.left.hand.open", "lights": "lightbulb", "sensors": "bell.and.waves.left.and.right", "climate": "thermometer.medium", "household": "clock.arrow.circlepath", "automations": "point.3.filled.connected.trianglepath.dotted", "system": "cpu"]
 
     private var symbol: String {
+        if let tileIcon { return tileIcon == "lock" && entry.what == "unlocked" ? "lock.open" : TileIcons.symbol(tileIcon) }
         switch entry.what {
         case "unlocked": return "lock.open"
         case "locked", "jammed": return "lock"

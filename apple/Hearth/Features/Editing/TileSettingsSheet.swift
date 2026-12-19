@@ -150,7 +150,32 @@ struct TileSettingsSheet: View {
             link(tile)
             if let twin = twin(of: tile) {
                 Text("Also in \(source(of: twin)) as \(twin.base.sourceName ?? twin.name)").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+            } else if unlinked(tile) {
+                NavigationLink { twinChooser(tile) } label: {
+                    rowLabel("Pick") {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Not linked to Home Assistant").font(.body.weight(.medium))
+                            Text("So Activity uses this name").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("tile-twin-missing")
             }
+        }
+    }
+
+    /// An Apple Home tile whose device Home Assistant also has, as far as anyone knows, but which the server could not
+    /// match, so Activity tells of it under Home Assistant's name. Picking None says Home Assistant does not have it.
+    private func unlinked(_ tile: Tile) -> Bool {
+        snapshot.device(tile.link)?.isHomeKit == true && tile.options.text("twin") == nil && snapshot.integrations.contains { $0.kind == "home-assistant" }
+    }
+
+    private func twinChooser(_ tile: Tile) -> some View {
+        TwinChooser(kind: tile.kind, editor: editor, snapshot: snapshot, current: twin(of: tile)?.id, noneChosen: tile.options.text("twin") == "") { id in
+            Haptics.tick()
+            editor.setValue(tileId, "twin", .string(id ?? ""))
         }
     }
 
@@ -358,12 +383,7 @@ struct TileSettingsSheet: View {
     /// Picks the device a connection has for this Apple Home accessory, when the server cannot tell which it is, or none.
     private func twinRow(_ tile: Tile) -> some View {
         let twin = twin(of: tile)
-        return NavigationLink {
-            TwinChooser(kind: tile.kind, editor: editor, snapshot: snapshot, current: twin?.id) { id in
-                Haptics.tick()
-                editor.setValue(tileId, "twin", .string(id ?? ""))
-            }
-        } label: {
+        return NavigationLink { twinChooser(tile) } label: {
             rowLabel("Change") {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(twin.map { $0.base.sourceName ?? $0.name } ?? "None").font(.body.weight(.medium)).foregroundStyle(twin == nil ? .secondary : .primary)
@@ -427,6 +447,8 @@ private struct TwinChooser: View {
     let editor: DashboardEditor
     let snapshot: HomeSnapshot
     let current: String?
+    /// None was picked, rather than nothing found.
+    let noneChosen: Bool
     let choose: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -441,7 +463,7 @@ private struct TwinChooser: View {
                     HStack {
                         Text("None").font(.body.weight(.medium)).foregroundStyle(.primary)
                         Spacer()
-                        if current == nil { Text("Linked").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
+                        if noneChosen { Text("Linked").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 50)
