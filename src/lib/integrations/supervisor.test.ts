@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { homeAssistantToken } from "./home-assistant-auth";
-import { SUPERVISOR_URL, needsSupervisorConnection } from "./supervisor";
+import { SUPERVISOR_URL, isSupervisorConnection, needsSupervisorConnection, supervisorConnectionId } from "./supervisor";
 import { IntegrationError } from "./types";
 
 const ADD_ON = { SUPERVISOR_TOKEN: "supervisor-token" };
@@ -14,6 +14,11 @@ describe("connecting the Home Assistant the add-on runs in", () => {
   it("leaves a home that already has a Home Assistant alone", () => {
     expect(needsSupervisorConnection(["home-assistant"], ADD_ON)).toBe(false);
     expect(needsSupervisorConnection(["matter", "home-assistant"], ADD_ON)).toBe(false);
+  });
+
+  it("tells the Supervisor connection apart by its id", () => {
+    expect(isSupervisorConnection(supervisorConnectionId("home-1"))).toBe(true);
+    expect(isSupervisorConnection("3f2c9a40-0b7e-4d1a-9a55-1d2f7c8e6b10")).toBe(false);
   });
 
   it("does nothing outside the add-on", () => {

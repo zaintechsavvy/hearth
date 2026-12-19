@@ -5,7 +5,11 @@ type Env = Record<string, string | undefined>;
 /** Home Assistant's API as the Supervisor proxies it to an add-on that asks for `homeassistant_api`. */
 export const SUPERVISOR_URL = "http://supervisor/core";
 
-export const SUPERVISOR_NAME = "This Home Assistant";
+export const SUPERVISOR_NAME = "Home Assistant";
+
+/** The Supervisor connection's id, one per home, which is how it is told apart from a Home Assistant reached by address. */
+export const supervisorConnectionId = (homeId: string) => `supervisor-${homeId}`;
+export const isSupervisorConnection = (id: string) => id.startsWith("supervisor-");
 
 /** The add-on's Supervisor token, read when it is used so it is never stored. */
 export function supervisorToken(env: Env = process.env) {

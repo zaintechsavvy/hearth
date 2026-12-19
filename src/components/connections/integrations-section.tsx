@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { useHome } from "@/components/dashboard/use-home";
 import { Glass } from "@/components/glass/glass";
 import { removeIntegration } from "@/lib/actions";
+import { isSupervisorConnection } from "@/lib/integrations/supervisor";
 import { INTEGRATION_LABELS, type IntegrationKind } from "@/lib/integrations/types";
 import { AddIntegrationDialog } from "./add-integration-dialog";
 import { PairMatterDialog } from "./pair-matter-dialog";
@@ -73,7 +74,7 @@ export function IntegrationsSection({ integrations, webhook }: { integrations: I
               <Icon className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
               <div className={styles.rowText}>
                 <span className={styles.rowTitle}>{integration.name}</span>
-                <span className={styles.rowMeta}>{removing === integration.id && integration.kind === "home-assistant" ? "Its tiles are kept and come back if you connect this Home Assistant again." : integration.locked ? "Sign in again: add it once more with the same address, and its tiles stay" : integration.address ?? (integration.kind === "demo" ? "Simulated devices" : INTEGRATION_LABELS[integration.kind])}</span>
+                <span className={styles.rowMeta}>{removing === integration.id && integration.kind === "home-assistant" ? "Its tiles are kept and come back if you connect this Home Assistant again." : integration.locked ? "Sign in again: add it once more with the same address, and its tiles stay" : integration.address ?? (integration.kind === "demo" ? "Simulated devices" : isSupervisorConnection(integration.id) ? "Hearth runs inside it" : INTEGRATION_LABELS[integration.kind])}</span>
                 {status && Object.keys(status.unsupported).length > 0 && (
                   <span className={styles.rowNote} title="Hearth can see these but cannot show them yet">
                     Not shown yet: {Object.entries(status.unsupported).sort((a, b) => b[1] - a[1]).map(([type, count]) => `${type.replaceAll("_", " ")} ${count}`).join(" · ")}
