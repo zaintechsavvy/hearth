@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/zaintechsavvy/hearth:0.2.12
+ARG BUILD_FROM=ghcr.io/zaintechsavvy/hearth:0.2.13
 FROM ${BUILD_FROM}
 USER root
 COPY run.sh /run.sh
