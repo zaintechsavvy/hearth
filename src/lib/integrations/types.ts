@@ -1,3 +1,4 @@
+import type { ActivitySource } from "@/lib/activity-types";
 import type { CameraEvent, EventFile, EventGroup } from "@/lib/cameras/camera-events";
 import type { Device, DeviceCommand } from "@/lib/devices/types";
 
@@ -134,6 +135,8 @@ export interface LogbookEntry {
   by: string | null;
   /** Where it was done, when not in Hearth: "in Home Assistant", or "at the device" for a wall switch or a remote. */
   via: string | null;
+  /** Where the change was made, when the integration can tell. */
+  source?: ActivitySource | null;
 }
 
 export interface HistoryPoint {

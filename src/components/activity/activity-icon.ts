@@ -1,6 +1,6 @@
 import { BellRing, Cpu, DoorOpen, Droplets, Flame, History, Lightbulb, Lock, LockOpen, Thermometer, Workflow, type LucideIcon } from "lucide-react";
 import { TILE_ICON_COMPONENTS } from "@/components/dashboard/tiles/tile-icons";
-import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
+import type { ActivityCategory, ActivityEntry, ActivitySource } from "@/lib/activity-types";
 import { defaultStyle } from "@/lib/dashboard/style";
 import type { Device } from "@/lib/devices/types";
 
@@ -24,3 +24,8 @@ export function activityIcon(entry: ActivityEntry, devices: Map<string, Device>)
 /** Something switched on, opened, or set going, which shows in the warm colour a lit tile has; off and shut stay grey. */
 const LIT = /^(turned on|opened|unlocked|started|noticed|came home)/;
 export const activityLit = (entry: ActivityEntry) => LIT.test(entry.group?.[0].what ?? entry.what);
+
+const SOURCES: Record<ActivitySource, string> = { hearth: "Hearth", "apple-home": "Apple Home", "home-assistant": "Home Assistant" };
+
+/** Where a change was made, "Apple Home" or "at the device", when known. */
+export const activityWhere = (entry: ActivityEntry) => entry.source ? SOURCES[entry.source] : entry.via ?? null;

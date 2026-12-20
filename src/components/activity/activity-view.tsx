@@ -12,7 +12,7 @@ import { useActivityWritten, useHome } from "@/components/dashboard/use-home";
 import { Glass, glassClass } from "@/components/glass/glass";
 import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
 import { updateDevice } from "@/lib/actions";
-import { activityIcon, activityLit } from "./activity-icon";
+import { activityIcon, activityLit, activityWhere } from "./activity-icon";
 import styles from "./activity-view.module.css";
 
 type Page = { entries: ActivityEntry[]; more: boolean; next?: string; partial?: boolean };
@@ -49,7 +49,8 @@ export function ActivityView() {
     if (category !== ALL) params.set("category", category);
     if (room !== ANY_ROOM) params.set("room", room);
     if (before) params.set("before", before);
-    return `/api/activity?${params}`;
+    // The first page of everything shares its address, and so its cached answer, with the Activity tile's.
+    return params.size ? `/api/activity?${params}` : "/api/activity";
   };
   const { data, error, size, setSize, isLoading, mutate } = useSWRInfinite<Page>(
     (index, previous: Page | null) => index === 0 ? query() : previous?.more ? query(previous.next ?? previous.entries.at(-1)?.at) : null,
@@ -137,7 +138,7 @@ export function ActivityView() {
                             <ChevronDown className={styles.expandIcon} size={15} strokeWidth={1.75} aria-hidden="true" />
                           </button>
                         ) : <span><b>{entry.name}</b> {entry.what}</span>}
-                        {(entry.room || entry.by || entry.via) && <span className={styles.meta}>{[entry.room, entry.by && `by ${entry.by}`, entry.via].filter(Boolean).join(" · ")}</span>}
+                        {(entry.room || entry.by || activityWhere(entry)) && <span className={styles.meta}>{[entry.room, entry.by && `by ${entry.by}`, activityWhere(entry)].filter(Boolean).join(" · ")}</span>}
                       </span>
                       {entry.picture && (
                         <a className={styles.picture} href={entry.picture} target="_blank" rel="noreferrer" aria-label={`Picture from when ${entry.name} rang`}>

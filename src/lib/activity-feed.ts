@@ -1,11 +1,11 @@
 import "server-only";
 import { and, desc, eq, gte, lt, type SQL } from "drizzle-orm";
 import { deviceWords, logbookChange } from "@/lib/activity-diff";
-import { settle, withCurrentName } from "@/lib/activity-settle";
+import { contrary, settle, sourceOf, withCurrentName } from "@/lib/activity-settle";
 import type { ActivityCategory, ActivityEntry } from "@/lib/activity-types";
 import { db } from "@/lib/db";
 import { activity, deviceOverride, integration } from "@/lib/db/schema";
-import { appleHomeActivity, withoutEchoes } from "@/lib/dashboard/apple-home";
+import { appleHomeActivity, asTiled, withoutEchoes } from "@/lib/dashboard/apple-home";
 import { tileIcons, type TileIcon } from "@/lib/dashboard/layout";
 import { deviceId, type Device } from "@/lib/devices/types";
 import { loadHome } from "@/lib/home";
@@ -72,23 +72,23 @@ export async function activityPage(homeId: string, filter: Filter): Promise<Acti
   if (sources.length === 0) {
     const page = await db.select().from(activity).where(and(...filters, ...(filter.before ? [lt(activity.at, filter.before)] : []))).orderBy(desc(activity.at)).limit(PAGE);
     const home = page.some(row => row.deviceId) ? await loadHome(homeId) : null;
-    const apple = appleHomeActivity(home?.pages ?? []);
+    const apple = appleHomeActivity(home?.pages ?? [], home?.twins);
     const known = new Map<string, Named>([...apple.names, ...(home?.devices ?? []).map(device => [device.id, device] as const)]);
-    const entries = page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, known));
+    const entries = page.map(row => asTiled(withCurrentName({ ...row, at: row.at.toISOString() }, known), apple));
     const icons = new Map([...apple.icons, ...tileIcons(home?.pages ?? [], home?.twins)]);
     return { entries: withIcons(await withPictures(homeId, settle(collapse(entries), new Set([...await mutedDevices(homeId), ...apple.quiet]))), icons), more: page.length === PAGE };
   }
 
   const home = await loadHome(homeId);
   const devices = new Map(home.devices.map(device => [device.id, device]));
-  const apple = appleHomeActivity(home.pages);
+  const apple = appleHomeActivity(home.pages, home.twins);
   const named = new Map<string, Named>([...apple.names, ...devices]);
   const muted = new Set([...home.devices.filter(device => device.quiet).map(device => device.id), ...apple.quiet]);
   const icons = new Map([...apple.icons, ...tileIcons(home.pages, home.twins)]);
   let to = filter.before ?? new Date();
   for (let window = 1; ; window++) {
     const page = await windowPage(homeId, filters, sources, devices, { category, room }, to, named);
-    const entries = settle(withoutEchoes(page.entries, home.pages, devices, home.twins), muted);
+    const entries = settle(withoutEchoes(page.entries.map(entry => asTiled(entry, apple)), home.pages, devices, home.twins), muted);
     if (entries.length || !page.more || window === MAX_WINDOWS || page.partial) return { ...page, entries: withIcons(await withPictures(homeId, entries), icons) };
     to = new Date(page.next!);
   }
@@ -114,7 +114,7 @@ async function windowPage(home: string, filters: SQL[], sources: { row: typeof i
         const what = device.kind === "event" ? (device.eventClass === "doorbell" ? "rang" : "was pressed") : deviceWords(device, entry.what);
         if (!what || what === "changed to unknown") return [];
         const change = logbookChange(device, entry.nativeId, what);
-        return [{ id: `${row.id}:${entry.at.getTime()}:${index}`, at: entry.at.toISOString(), deviceId: id, name: device.name, room: device.room, by: entry.by, via: entry.via, ...change }];
+        return [{ id: `${row.id}:${entry.at.getTime()}:${index}`, at: entry.at.toISOString(), deviceId: id, name: device.name, room: device.room, by: entry.by, via: entry.via, source: entry.source ?? null, ...change }];
       });
     } catch (error) {
       console.error(`Activity: ${row.name} did not send its logbook for ${from.toISOString()} to ${to.toISOString()}: ${error instanceof Error ? error.message : error}`);
@@ -124,15 +124,16 @@ async function windowPage(home: string, filters: SQL[], sources: { row: typeof i
   }));
 
   const theirsAll = logged.flat();
-  const sameChange = (own: ActivityEntry, entry: ActivityEntry) => own.deviceId !== null && own.deviceId === entry.deviceId && Math.abs(Date.parse(own.at) - Date.parse(entry.at)) < SAME_CHANGE_MS;
+  const sameChange = (own: ActivityEntry, entry: ActivityEntry) => own.deviceId !== null && own.deviceId === entry.deviceId && !contrary(own.what, entry.what) && Math.abs(Date.parse(own.at) - Date.parse(entry.at)) < SAME_CHANGE_MS;
   // A change Hearth noticed but did not make takes who and where from the integration's own record of it.
   const mine: ActivityEntry[] = collapse(page.map(row => withCurrentName({ ...row, at: row.at.toISOString() }, named))).map(entry => {
     const back = entry.what === "came back online";
-    const match = entry.by ? undefined : theirsAll.find(other => sameChange(entry, other) && !(back && other.what === "went offline"));
+    const near = entry.by ? [] : theirsAll.filter(other => sameChange(entry, other) && !(back && other.what === "went offline"));
+    const match = near.find(other => other.what === entry.what) ?? near[0];
     if (!match) return entry;
+    const told = { by: match.by, via: match.via, source: sourceOf(entry, match) };
     // Hearth sees only that a device came back; the integration knows when it came back because someone switched it at the device.
-    const changed = back && match.what !== entry.what;
-    return changed ? { ...entry, what: match.what, category: match.category, tone: match.tone, by: match.by, via: match.via } : { ...entry, by: match.by, via: match.via };
+    return back && match.what !== entry.what ? { ...entry, what: match.what, category: match.category, tone: match.tone, ...told } : { ...entry, ...told };
   });
   const unseen = theirsAll.filter(entry => {
     const time = Date.parse(entry.at);
@@ -150,7 +151,7 @@ async function windowPage(home: string, filters: SQL[], sources: { row: typeof i
 async function keep(home: string, entries: ActivityEntry[]) {
   const rows = entries.filter(entry => entry.deviceId).map(entry => ({
     userId: home, at: new Date(entry.at), deviceId: entry.deviceId, name: entry.name, room: entry.room, what: entry.what,
-    category: entry.category, tone: entry.tone, by: entry.by, dedupe: `logbook|${entry.deviceId}|${entry.what}|${entry.at}`,
+    category: entry.category, tone: entry.tone, by: entry.by, source: entry.source ?? null, dedupe: `logbook|${entry.deviceId}|${entry.what}|${entry.at}`,
   }));
   if (rows.length) await db.insert(activity).values(rows).onConflictDoNothing();
 }

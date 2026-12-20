@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import useSWR from "swr";
-import { activityIcon, activityLit } from "@/components/activity/activity-icon";
+import { activityIcon, activityLit, activityWhere } from "@/components/activity/activity-icon";
 import { glassClass } from "@/components/glass/glass";
 import type { ActivityEntry } from "@/lib/activity-types";
 import type { TileConfig } from "@/lib/dashboard/layout";
@@ -56,7 +56,7 @@ export function ActivityTile({ tile, devices, interactive = true }: { tile: Tile
                     <span className={styles.activityIcon}><Icon size={15} strokeWidth={1.75} aria-hidden="true" /></span>
                     <span className={styles.text}>
                       <span className={`${styles.rowName} ${styles.activityLine}`}>{entry.name} <span className={styles.activityWhat}>{entry.what}</span></span>
-                      {(entry.by || entry.room) && <span className={styles.meta}>{entry.by ? `by ${entry.by}` : entry.room}</span>}
+                      {(entry.by || entry.room || activityWhere(entry)) && <span className={styles.meta}>{[entry.by ? `by ${entry.by}` : entry.room, activityWhere(entry)].filter(Boolean).join(" · ")}</span>}
                     </span>
                     <time className={styles.meta} dateTime={entry.at}>{when(entry.at)}</time>
                   </li>

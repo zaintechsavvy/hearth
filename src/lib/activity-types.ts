@@ -2,6 +2,8 @@ import type { TileIcon } from "@/lib/dashboard/layout";
 
 export const ACTIVITY_CATEGORIES = ["lights", "doors", "sensors", "climate", "household", "automations", "system"] as const;
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number];
+/** Where a change was made: from Hearth, in Apple Home, or in Home Assistant. */
+export type ActivitySource = "hearth" | "apple-home" | "home-assistant";
 
 export interface AlertSettings {
   doorbell: boolean;
@@ -29,6 +31,8 @@ export interface ActivityEntry {
   by: string | null;
   /** Where a change made outside Hearth was made: "in Home Assistant", or "at the device". */
   via?: string | null;
+  /** Where the change was made, when known; shown in place of `via`. */
+  source?: ActivitySource | null;
   /** The icon picked on the device's tile, when one was. */
   icon?: TileIcon;
   /** A doorbell ring's picture from its camera, when one was kept. */

@@ -6,6 +6,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import * as schema from "@/lib/db/schema";
+import type { Device } from "@/lib/devices/types";
 
 const { activity, integration, preference, user } = schema;
 const db = drizzle(new PGlite(), { schema });
@@ -22,6 +23,8 @@ const { seal } = await import("@/lib/crypto");
 const { activityPage } = await import("./activity-feed");
 const { updateDevice, saveLayout } = await import("@/lib/actions");
 const { recordAppleHome } = await import("./apple-home-activity");
+const { logActivity } = await import("@/lib/monitor/activity");
+const { noteCommand } = await import("@/lib/monitor/attribution");
 
 /** Home Assistant as the add-on reaches it through the Supervisor: REST and WebSocket under `/core`, with the Supervisor's token. */
 const states = [
@@ -40,7 +43,12 @@ const deviceRegistry = [
   { id: "d-lamp", name: "Hue lamp 2", name_by_user: null, serial_number: null, manufacturer: "Signify", model: "LCA001" },
   { id: "d-fan", name: "Acme Fan-88412", name_by_user: null, serial_number: "SN-88412", manufacturer: "Acme", model: "F2" },
 ];
-let logbook: { when: number; entity_id: string; name: string; state: string }[] = [];
+let logbook: { when: number; entity_id: string; name: string; state: string; context_user_id?: string; context_event_type?: string; context_domain?: string }[] = [];
+/** Home Assistant's users: the Supervisor, whose token Hearth uses, and two people, one with no person entity. */
+const users = [
+  { id: "supervisor", name: "Supervisor", system_generated: true },
+  { id: "u-alex", name: "Alex", system_generated: false },
+];
 
 const http = createServer((request, response) => {
   let body = "";
@@ -68,6 +76,7 @@ sockets.on("connection", socket => {
     if (message.type === "ping") return socket.send(JSON.stringify({ id: message.id, type: "pong" }));
     if (message.type === "config/entity_registry/list") return answer(entityRegistry);
     if (message.type === "config/device_registry/list") return answer(deviceRegistry);
+    if (message.type === "config/auth/list") return answer(users);
     answer(message.type.endsWith("/list") ? [] : null);
   });
 });
@@ -179,14 +188,14 @@ describe("Activity on the Home Assistant the add-on runs inside", () => {
     it("matches it by the name HomeKit Bridge gave the accessory, the entity's, and shows one line under the tile's name and icon", async () => {
       const link = `${base}&own=Bedroom%20ceiling%20fan&maker=Home%20Assistant%20Fan&model=Fan`;
       expect(await tile(link)).toEqual({ ok: true });
-      expect(await report(link)).toEqual({ ok: true, recorded: false });
+      expect(await report(link)).toEqual({ ok: true, recorded: true });
       await expectOneLine(bedroomFan);
     });
 
     it("matches it by the name the accessory gives itself, which HomeKit Controller gives the device in Home Assistant's registry", async () => {
       const link = `${base}&own=Acme%20Fan-88412&maker=Acme&model=F2`;
       expect(await tile(link)).toEqual({ ok: true });
-      expect(await report(link)).toEqual({ ok: true, recorded: false });
+      expect(await report(link)).toEqual({ ok: true, recorded: true });
       const shown = (await fanLines()).map(entry => ({ name: entry.name, icon: entry.icon, deviceId: entry.deviceId }));
       expect(shown).toContainEqual({ name: "Zain's fan", icon: "wind", deviceId: fanId });
       expect(shown.some(entry => entry.name === "Ceiling fan")).toBe(false);
@@ -203,7 +212,7 @@ describe("Activity on the Home Assistant the add-on runs inside", () => {
 
     it("matches it by the accessory's serial number in Home Assistant's device registry, in a link that carries one", async () => {
       expect(await tile(appleFan)).toEqual({ ok: true });
-      expect(await report(appleFan)).toEqual({ ok: true, recorded: false });
+      expect(await report(appleFan)).toEqual({ ok: true, recorded: true });
       const shown = (await fanLines()).map(entry => ({ name: entry.name, icon: entry.icon, deviceId: entry.deviceId }));
       expect(shown).toContainEqual({ name: "Zain's fan", icon: "wind", deviceId: fanId });
       expect(shown.some(entry => entry.name === "Ceiling fan")).toBe(false);
@@ -211,7 +220,7 @@ describe("Activity on the Home Assistant the add-on runs inside", () => {
 
     it("takes the device picked by hand when the link has no serial number", async () => {
       expect(await tile(base, { twin: bedroomFan })).toEqual({ ok: true });
-      expect(await report(base)).toEqual({ ok: true, recorded: false });
+      expect(await report(base)).toEqual({ ok: true, recorded: true });
       await expectOneLine(bedroomFan);
     });
 
@@ -223,8 +232,93 @@ describe("Activity on the Home Assistant the add-on runs inside", () => {
     });
   });
 
-  it("leaves a change to an Apple Home device with a twin to the twin's own Activity", async () => {
-    expect(await recordAppleHome(member, { link: appleFan, name: "Bedroom fan", room: "Bedroom", kind: "fan", state: "off" })).toEqual({ ok: true, recorded: false });
+  it("writes a change to an Apple Home device with a twin under the twin, from Apple Home", async () => {
+    expect(await recordAppleHome(member, { link: appleFan, name: "Bedroom fan", room: "Bedroom", kind: "fan", state: "off" })).toEqual({ ok: true, recorded: true });
+    expect((await db.select().from(activity)).find(row => row.what === "turned off" && row.deviceId === fanId)).toMatchObject({ source: "apple-home", by: null });
     expect(await recordAppleHome(member, { link: appleFan, name: "Bedroom fan", kind: "fan", state: "open" })).toMatchObject({ ok: false });
+  });
+
+  describe("an Apple Home tile whose accessory Home Assistant has as a twin", () => {
+    const link = "homekit:5A1C2B4A-0D3E-4F5A-9B8C-7D6E5F4A3B2C:5B2B3C4D-0D3E-4F5A-9B8C-7D6E5F4A3B2C?name=Fan&room=Bedroom&home=Home&own=Acme%20Fan-88412&maker=Acme&model=F2";
+    const ago = (seconds: number) => Date.now() / 1000 - seconds;
+    const tile = (options?: { quiet: boolean }) => saveLayout([{ id: "t1", kind: "fan", link, size: "2x1", label: "Bedroom fan", icon: "wind", ...(options ? { options } : {}) }], "home");
+    const report = (state: "on" | "off", mine?: boolean, now?: Date) => recordAppleHome(member, { link, name: "Fan", room: "Bedroom", kind: "fan", state, mine }, now);
+    const fanLines = async () => (await activityPage("home", { before: null, category: null, room: null })).entries.filter(entry => entry.deviceId === fanId);
+
+    beforeEach(async () => {
+      expect(await tile()).toEqual({ ok: true });
+    });
+
+    it("keeps the twin's lines and the app's out of Activity, past and new, once the tile is kept out of it", async () => {
+      logbook.push({ when: ago(300), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "on" });
+      await report("off");
+      expect(await fanLines()).not.toHaveLength(0);
+      expect(await tile({ quiet: true })).toEqual({ ok: true });
+      expect(await report("on")).toEqual({ ok: true, recorded: false });
+      logbook.push({ when: ago(1), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "on" });
+      expect(await fanLines()).toEqual([]);
+      expect((await lines()).some(line => /fan/i.test(line))).toBe(false);
+    });
+
+    it("tells a change the app saw and Home Assistant read a minute later once, under the tile's name, from Apple Home", async () => {
+      await report("on", false, new Date(Date.now() - 50_000));
+      logbook.push({ when: ago(5), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "on" });
+      expect((await fanLines()).map(entry => ({ name: entry.name, what: entry.what, source: entry.source, icon: entry.icon }))).toEqual([{ name: "Bedroom fan", what: "turned on", source: "apple-home", icon: "wind" }]);
+    });
+
+    it("tells turning it on and off from the app as both, though Home Assistant only read it off", async () => {
+      await report("on", true, new Date(Date.now() - 8000));
+      await report("off", true, new Date(Date.now() - 4000));
+      logbook.push({ when: ago(2), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "off" });
+      expect((await fanLines()).map(entry => ({ what: entry.what, by: entry.by, source: entry.source, steps: entry.group?.map(step => step.what) }))).toEqual([{ what: "turned on and off", by: "Sam", source: "apple-home", steps: ["turned off", "turned on"] }]);
+    });
+
+    it("keeps an earlier line Home Assistant has of turning it on beside the off Hearth saw a few seconds later", async () => {
+      logbook.push({ when: ago(6), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "on", context_user_id: "u-alex", context_event_type: "call_service" });
+      logbook.push({ when: ago(3), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "off", context_user_id: "u-alex", context_event_type: "call_service" });
+      await db.insert(activity).values({ userId: "home", at: new Date(ago(3) * 1000), deviceId: fanId, name: "Ceiling fan", room: null, what: "turned off", category: "lights", tone: "info", by: null });
+      expect((await fanLines()).map(entry => ({ what: entry.what, by: entry.by, source: entry.source }))).toEqual([{ what: "turned on and off", by: "Alex", source: "home-assistant" }]);
+    });
+
+    it("files a line the app wrote before the twin was found under the twin, once", async () => {
+      await saveLayout([{ id: "t1", kind: "fan", link: link.replace(/&own=[^&]+/, ""), size: "2x1", label: "Bedroom fan" }], "home");
+      expect(await report("on", true)).toEqual({ ok: true, recorded: true });
+      expect(await tile()).toEqual({ ok: true });
+      logbook.push({ when: ago(1), entity_id: "fan.ceiling_fan", name: "Ceiling fan", state: "on" });
+      const shown = (await activityPage("home", { before: null, category: null, room: null })).entries.filter(entry => entry.what === "turned on" && /fan/i.test(entry.name));
+      expect(shown.map(entry => ({ name: entry.name, deviceId: entry.deviceId, by: entry.by }))).toEqual([{ name: "Bedroom fan", deviceId: fanId, by: "Sam" }]);
+    });
+  });
+
+  describe("who made a change, and where", () => {
+    it("credits a Home Assistant user by name when no person stands for them, and no one for the Supervisor Hearth speaks through", async () => {
+      logbook = [
+        { when: Date.now() / 1000 - 30, entity_id: "light.hue_lamp_2", name: "Hue lamp 2", state: "off", context_user_id: "u-alex", context_event_type: "call_service" },
+        { when: Date.now() / 1000 - 10, entity_id: "switch.kitchen_plug", name: "Kitchen plug", state: "on", context_user_id: "supervisor", context_event_type: "call_service" },
+      ];
+      const page = await activityPage("home", { before: null, category: null, room: null });
+      expect(page.entries.slice(0, 2).map(entry => [entry.name, entry.what, entry.by, entry.source ?? null])).toEqual([
+        ["Kitchen plug", "turned on", null, null],
+        ["Hue lamp 2", "turned off", "Alex", "home-assistant"],
+      ]);
+    });
+
+    it("says a change HomeKit Bridge made came from Apple Home", async () => {
+      logbook = [{ when: Date.now() / 1000 - 5, entity_id: "light.hue_lamp_2", name: "Hue lamp 2", state: "off", context_event_type: "homekit_state_change", context_domain: "homekit" }];
+      expect((await activityPage("home", { before: null, category: null, room: null })).entries[0]).toMatchObject({ what: "turned off", by: null, via: null, source: "apple-home" });
+    });
+
+    it("credits a command sent from Hearth to the person who sent it, from Hearth", async () => {
+      logbook = [];
+      const before = { id: lamp, integrationId: connection, name: "Hue lamp 2", room: "Den", available: true, kind: "light", on: true } as Device;
+      noteCommand("home", lamp, "Sam");
+      await logActivity({ userId: "home", before: new Map([[lamp, before]]), after: new Map([[lamp, { ...before, on: false } as Device]]), at: new Date(), home: {} as never });
+      expect((await activityPage("home", { before: null, category: null, room: null })).entries[0]).toMatchObject({ name: "Hue lamp 2", what: "turned off", by: "Sam", source: "hearth" });
+    });
+
+    it("says a change the app saw on an Apple Home device only it has came from Apple Home, by whoever made it", async () => {
+      await garage(garageHere, "open", true);
+      expect((await activityPage("home", { before: null, category: null, room: null })).entries.find(entry => entry.name === "Garage door")).toMatchObject({ what: "opened", by: "Sam", source: "apple-home" });
+    });
   });
 });

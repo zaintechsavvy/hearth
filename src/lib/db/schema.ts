@@ -3,7 +3,7 @@ import { boolean, customType, doublePrecision, index, integer, jsonb, pgTable, p
 import { ASSISTANT_PROVIDER_IDS } from "@/lib/assistant/providers";
 import type { DashboardPage, SavedTile, TileColor, TileIcon } from "@/lib/dashboard/layout";
 import type { ItemKind } from "@/lib/widgets/items";
-import { DEFAULT_ALERTS, type ActivityCategory, type AlertSettings } from "@/lib/activity-types";
+import { DEFAULT_ALERTS, type ActivityCategory, type ActivitySource, type AlertSettings } from "@/lib/activity-types";
 import { DEFAULT_SECURITY, type SecuritySettings } from "@/lib/security-types";
 import { DEFAULT_BEDTIME, type BedtimeSettings } from "@/lib/bedtime";
 import type { Action, Condition, HomeLocation, Trigger } from "@/lib/automations/types";
@@ -275,6 +275,7 @@ export const activity = pgTable("activity", {
   tone: text("tone", { enum: ["info", "warning", "alert"] }).notNull(),
   /** Who or what did it, when Hearth knows: a person, the assistant, a scene, or an automation. */
   by: text("by"),
+  source: text("source").$type<ActivitySource>(),
   /** One change seen by several screens at once is kept once: the device, what happened, and when the integration says it did. */
   dedupe: text("dedupe"),
 }, t => [index("activity_user_at_idx").on(t.userId, t.at), uniqueIndex("activity_dedupe_idx").on(t.userId, t.dedupe)]);

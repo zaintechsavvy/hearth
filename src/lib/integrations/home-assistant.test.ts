@@ -143,6 +143,25 @@ describe("logbookEntries", () => {
   });
 });
 
+describe("logbookEntries, where", () => {
+  it("says a change HomeKit Bridge made came from Apple Home, one a user or automation made from Home Assistant, and credits no system user", () => {
+    const entries = logbookEntries([
+      { when: 1791964800, entity_id: "fan.bedroom", state: "on", context_event_type: "homekit_state_change", context_domain: "homekit", context_name: "HomeKit" },
+      { when: 1791964801, entity_id: "light.kitchen", state: "off", context_user_id: "user-2", context_event_type: "call_service" },
+      { when: 1791964802, entity_id: "light.porch", state: "on", context_domain: "automation", context_name: "Sunset" },
+      { when: 1791964803, entity_id: "switch.plug", state: "on", context_user_id: "supervisor", context_event_type: "call_service" },
+      { when: 1791964804, entity_id: "switch.lamp", state: "on" },
+    ], new Map([["user-2", "Alex"]]), new Set(["supervisor"]));
+    expect(entries.map(entry => [entry.nativeId, entry.by, entry.via, entry.source])).toEqual([
+      ["fan.bedroom", null, null, "apple-home"],
+      ["light.kitchen", "Alex", "in Home Assistant", "home-assistant"],
+      ["light.porch", "the Sunset automation", null, "home-assistant"],
+      ["switch.plug", null, null, null],
+      ["switch.lamp", null, "at the device", null],
+    ]);
+  });
+});
+
 describe("logbookEntries, outages", () => {
   it("tells a return to the same state as coming back, and a different one as the change made at the device", () => {
     const entries = logbookEntries([
