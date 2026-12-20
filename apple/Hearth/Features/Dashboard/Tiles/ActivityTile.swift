@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The latest changes at home, as the store last read them, read again whenever Activity is written to. A tap opens
 /// Activity. Every row has a fixed height, so how many fit whole follows from the tile's size alone; a tile two rows high
-/// shows four, each two lines tall with who and where under the change, the last running off its bottom edge; a wide tile reads in two columns, and a narrow one drops the
+/// fills with lines two tall, who and when under the change, the last running off its bottom edge; a wide tile reads in two columns, and a narrow one drops the
 /// icons before the words.
 struct ActivityTile: View {
     let tile: Tile
@@ -54,10 +54,10 @@ struct ActivityTile: View {
         let columns = size.width >= 440 ? 2 : 1
         let short = tile.size.rows <= 2
         let height = ActivityRow.height(roomy: short)
-        let lines = short ? 4 : max(0, Int((size.height + spacing) / (height + spacing)))
+        let lines = short ? Int(((size.height + spacing) / (height + spacing)).rounded(.up)) : max(0, Int((size.height + spacing) / (height + spacing)))
         let shown = Array(entries.prefix(lines * columns))
         let narrow = size.width / CGFloat(columns) <= 200
-        let gap = short ? max(6, (size.height - 3.5 * height) / 3) : lines > 1 ? min(16, (size.height - CGFloat(lines) * height) / CGFloat(lines - 1)) : spacing
+        let gap = short ? spacing : lines > 1 ? min(16, (size.height - CGFloat(lines) * height) / CGFloat(lines - 1)) : spacing
         return Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: gap) {
             ForEach(Array(stride(from: 0, to: shown.count, by: columns)), id: \.self) { start in
                 GridRow {

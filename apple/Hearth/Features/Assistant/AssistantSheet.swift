@@ -23,9 +23,6 @@ struct AssistantSheet: View {
     /// The floating tab bar's and its accessory's side inset on iPhone, so the panel shares their edges.
     private static let barInset: CGFloat = 21
 
-    /// The demo home keeps Ask Hearth visible but does not answer; UI tests launch with `-demoAsk YES` to exercise it.
-    private var unavailableInDemo: Bool { store.isDemo && !UserDefaults.standard.bool(forKey: "demoAsk") }
-
     private struct Turn: Identifiable {
         let id = UUID()
         var role: String
@@ -54,7 +51,6 @@ struct AssistantSheet: View {
         }
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
-            guard !unavailableInDemo else { return }
             local.prewarm()
             if wall.settings.enabled { listen() }
             if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
@@ -71,7 +67,7 @@ struct AssistantSheet: View {
     private func panel(messagesHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
             header
-            if unavailableInDemo || status?.configured == false || !turns.isEmpty || error != nil {
+            if status?.configured == false || !turns.isEmpty || error != nil {
                 messages.frame(height: min(contentHeight, messagesHeight))
             }
             composer
@@ -112,9 +108,7 @@ struct AssistantSheet: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if unavailableInDemo {
-                        Text("Not available in the demo home").foregroundStyle(.secondary)
-                    } else if status?.configured == false {
+                    if status?.configured == false {
                         ContentUnavailableView("No assistant yet", systemImage: "apple.intelligence", description: Text("This Hearth has no AI assistant connected. Its owner adds one with an API key on the server."))
                     }
                     ForEach(turns) { turn in bubble(turn).id(turn.id).transition(turn.role == "user" ? Motion.arrive : .opacity) }
@@ -179,7 +173,7 @@ struct AssistantSheet: View {
         .padding(.leading, 20)
         .padding(.trailing, 10)
         .padding(.vertical, 10)
-        .disabled(unavailableInDemo || status?.configured == false)
+        .disabled(status?.configured == false)
     }
 
     private func close() {
