@@ -13,7 +13,22 @@ struct HearthApp: App {
                 .preferredColorScheme(.dark)
                 .tint(accent.color)
                 .toggleStyle(SystemSwitch())
+                .modifier(PadTextSize())
         }
+    }
+}
+
+/// An iPad is read from further away than a phone, so it sets text, and what is scaled with it, one size larger than chosen.
+/// Tiles are laid out to their cells and keep the chosen size from `chosenTypeSize`.
+private struct PadTextSize: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        let sizes = DynamicTypeSize.allCases
+        let index = sizes.firstIndex(of: size) ?? 0
+        content
+            .dynamicTypeSize(UIDevice.current.userInterfaceIdiom == .pad ? sizes[min(index + 1, sizes.count - 1)] : size)
+            .environment(\.chosenTypeSize, size)
     }
 }
 
@@ -101,6 +116,7 @@ struct MainTabs: View {
 
     private var bar: Visibility { wall.settings.enabled || pad ? .hidden : .automatic }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var padAsk: (() -> Void)? { asking ? nil : { openAsk() } }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -117,13 +133,10 @@ struct MainTabs: View {
         }
         .overlay(alignment: .bottomTrailing) {
             let places = pad && !wall.settings.enabled && !editing && !(tab == .home && welcoming)
-            let shown = places && !asking
-            HStack(spacing: Space.s) {
-                if places { PadTabBar(tab: $tab).transition(.opacity) }
-                if shown { AskHearthButton(action: openAsk).transition(.opacity) }
+            ZStack {
+                if places { PadTabBar(tab: $tab, ask: padAsk).transition(.opacity) }
             }
             .padding(Space.l)
-            .animation(Motion.fade, value: shown)
             .animation(Motion.fade, value: places)
         }
         .onChange(of: tab) { old, new in
@@ -185,4 +198,5 @@ extension EnvironmentValues {
     @Entry var homeRoom: Binding<String?> = .constant(nil)
     @Entry var homeWelcoming: Binding<Bool> = .constant(false)
     @Entry var homeEditing: Binding<Bool> = .constant(false)
+    @Entry var chosenTypeSize = DynamicTypeSize.large
 }

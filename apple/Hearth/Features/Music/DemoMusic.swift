@@ -37,7 +37,7 @@ enum DemoMusic {
 
     private static func cover(_ number: Int) -> String { "/demo/covers/\(number).svg" }
 
-    /// The song the living room is playing when the demo opens.
+    /// The song the living room is playing when the demo opens, at the top of Liked songs so Next and Previous have somewhere to go.
     private static let featured = Collection(id: "demo:album:featured", title: "Me + You", subtitle: "The Kid LAROI", kind: "album", artwork: "/demo/covers/me-you.jpg", tracks: [
         Track(id: "demo:track:featured", title: "Me + You", artist: "The Kid LAROI", album: "Me + You", duration: 170, artwork: "/demo/covers/me-you.jpg"),
     ])
@@ -52,7 +52,7 @@ enum DemoMusic {
     private static func pick(_ picks: [(Int, Int)]) -> [Track] { picks.map { albums[$0.0].tracks[$0.1] } }
 
     private static let playlists: [Collection] = [
-        Collection(id: "demo:playlist:liked", title: "Liked songs", kind: "playlist", tracks: pick([(2, 0), (0, 1), (3, 2), (1, 0), (7, 1), (4, 2), (8, 1), (5, 3), (9, 0), (6, 4)])),
+        Collection(id: "demo:playlist:liked", title: "Liked songs", kind: "playlist", tracks: featured.tracks + pick([(2, 0), (0, 1), (3, 2), (1, 0), (7, 1), (4, 2), (8, 1), (5, 3), (9, 0), (6, 4)])),
         Collection(id: "demo:playlist:0", title: "Sunday morning", subtitle: "Alex", kind: "playlist", artwork: cover(13), tracks: pick([(1, 2), (3, 0), (0, 3), (5, 1), (1, 3), (3, 3), (9, 2), (6, 0)])),
         Collection(id: "demo:playlist:1", title: "Late drives", subtitle: "Sam", kind: "playlist", artwork: cover(14), tracks: pick([(2, 1), (0, 0), (8, 0), (2, 2), (7, 3), (4, 4), (0, 4), (8, 3)])),
         Collection(id: "demo:playlist:2", title: "Focus", subtitle: "Alex", kind: "playlist", artwork: cover(15), tracks: pick([(3, 1), (0, 2), (5, 2), (3, 2), (7, 0), (1, 1), (9, 3)])),
@@ -96,7 +96,7 @@ enum DemoMusic {
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):music", integrationId: integration, name: "Music", room: "Living room", available: true), state: MediaPlayer(
                 state: "playing", title: first.title, artist: first.artist, album: first.album, artwork: first.artwork, position: 52, positionAt: ISO8601.string(Date()), duration: first.duration,
                 volume: 35, outputs: ["Living room speaker", "AirPods Pro", "Bose SoundLink Flex"], output: "Living room speaker", shuffle: false, repeat: .off, group: [],
-                media: MediaRef(id: first.id, type: featured.id), can: withOutputs))),
+                media: MediaRef(id: first.id, type: playlists[0].id), can: withOutputs))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):kitchen-speaker", integrationId: integration, name: "Kitchen speaker", room: "Kitchen", available: true), state: MediaPlayer(
                 state: "idle", volume: 50, outputs: [], shuffle: false, repeat: .off, group: [], can: can))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):bedroom-mini", integrationId: integration, name: "Bedroom mini", room: "Bedroom", available: true), state: MediaPlayer(

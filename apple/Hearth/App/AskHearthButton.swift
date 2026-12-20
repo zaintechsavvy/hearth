@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ask Hearth as a glass circle of its own, where the tab bar has no place for it: an iPad's corner and a wall tablet's.
+/// Ask Hearth as a glass circle of its own, where there is no tab bar for it: a wall tablet's corner.
 struct AskHearthButton: View {
     static let clearance: CGFloat = 56 + Space.l + Space.l
 

@@ -159,7 +159,8 @@ extension EnvironmentValues {
 }
 
 /// Where a tile draws its level as a vertical slider: the whole tile below `top`, or a strip `width` wide at its trailing
-/// edge, `inset` in from the tile's edges.
+/// edge, `inset` in from the tile's edges. The strip is a pill the finger aims at, so a drag on it moves the level at once;
+/// a whole tile waits for the finger to rest first, or the page could not scroll past it.
 enum LevelTrack: Equatable {
     case whole(top: CGFloat)
     case trailing(width: CGFloat, inset: CGFloat)
@@ -170,11 +171,16 @@ enum LevelTrack: Equatable {
         case .trailing(let width, let inset): CGRect(x: size.width - inset - width, y: inset, width: width, height: max(1, size.height - inset * 2))
         }
     }
+
+    var grabs: Bool {
+        if case .trailing = self { true } else { false }
+    }
 }
 
-/// Tap to act. With a level, a drag sideways anywhere sets it, right to brighten, and one that rests a moment on its
-/// `track` first moves it along the track; other drags and flicks scroll the page. Holding still is left to the dashboard, which starts
-/// editing, so `onHold` (the tile's controls) is reached by VoiceOver and by whatever button the tile draws.
+/// Tap to act. With a level, a drag sideways anywhere sets it, right to brighten, and one along its `track` moves it along
+/// the track, at once on a pill and after resting a moment on a whole tile; other drags and flicks scroll the page. Holding
+/// still is left to the dashboard, which starts editing, so `onHold` (the tile's controls) is reached by VoiceOver and by
+/// whatever button the tile draws.
 struct TileGesture: ViewModifier {
     var onTap: (() -> Void)?
     var onHold: (() -> Void)?
@@ -192,7 +198,7 @@ struct TileGesture: ViewModifier {
         content
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .onTapGesture { if !editing { onTap?() } }
-            .gesture(LevelPan(enabled: onLevel != nil && !editing, track: track?.frame(in: size), changed: dim, ended: dimmed))
+            .gesture(LevelPan(enabled: onLevel != nil && !editing, track: track?.frame(in: size), grabs: track?.grabs == true, changed: dim, ended: dimmed))
             .onChange(of: editing) { reset() }
             .haptic(.selection, trigger: draft?.wrappedValue.map { Int($0 / 10) }, when: { $0 != nil && $1 != nil })
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
