@@ -51,7 +51,7 @@ struct AssistantSheet: View {
         }
         .onAppear { withAnimation(reduceMotion ? Motion.fade : .smooth(duration: 0.3)) { shown = true } }
         .task {
-            local.prewarm()
+            local.begin()
             if wall.settings.enabled { listen() }
             if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
             do {
@@ -269,7 +269,6 @@ struct AssistantSheet: View {
         clear()
         error = nil
         Haptics.tap()
-        let earlier = turns.suffix(12).map { AssistantTurn(role: $0.role, text: $0.text) }
         local.recall(turns.last { $0.role == "assistant" && !$0.actions.isEmpty }?.actions ?? [])
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
         thinking = true
@@ -278,7 +277,7 @@ struct AssistantSheet: View {
             defer { thinking = false }
             if let answer = await local.quick(question) {
                 show(answer)
-            } else if let answer = await think(question, earlier: earlier) {
+            } else if let answer = await think(question) {
                 show(answer)
             } else if server {
                 do {
@@ -286,7 +285,7 @@ struct AssistantSheet: View {
                     if reply.actions.isEmpty, OnDeviceAssistant.claims(reply.reply) {
                         show(await local.correct(question))
                     } else {
-                        local.remember(reply.actions)
+                        local.heard(question, reply)
                         turns.append(Turn(role: "assistant", text: reply.reply, actions: reply.actions))
                     }
                 } catch {
@@ -295,20 +294,22 @@ struct AssistantSheet: View {
                     return
                 }
             } else {
-                turns.append(Turn(role: "assistant", text: "Sorry, I can't help with that."))
+                turns.append(Turn(role: "assistant", text: OnDeviceAssistant.unclear(question) ? "Sorry, I didn't catch that." : "Sorry, I can't help with that."))
             }
             Haptics.success()
         }
     }
 
-    /// The on-device model's answer, or nil when it is unavailable, fails, declines or gives nothing to show.
-    private func think(_ question: String, earlier: [AssistantTurn]) async -> OnDeviceAssistant.Answer? {
+    /// The on-device model's answer, or nil when it is unavailable, fails, gives nothing to show, or declines what the
+    /// server's assistant may answer.
+    private func think(_ question: String) async -> OnDeviceAssistant.Answer? {
         guard OnDeviceAssistant.available else { return nil }
         let start = turns.count
-        let answer = try? await local.think(question, earlier: earlier) { partial in
+        let answer = try? await local.think(question) { partial in
             if turns.count > start { turns[turns.count - 1].text = partial } else { turns.append(Turn(role: "assistant", text: partial)) }
         }
-        guard let answer, !answer.actions.isEmpty || !answer.confirmations.isEmpty || !OnDeviceAssistant.declines(answer.text) else {
+        let empty = answer?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+        guard let answer, !answer.actions.isEmpty || !answer.confirmations.isEmpty || !empty && !(server && !store.isDemo && OnDeviceAssistant.declines(answer.text)) else {
             if turns.count > start { turns.removeLast(turns.count - start) }
             return nil
         }

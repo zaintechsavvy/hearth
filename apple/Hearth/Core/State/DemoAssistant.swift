@@ -11,7 +11,7 @@ enum DemoAssistant {
         let named = switchable.filter { device in words.contains { Search.terms(device.name).contains($0) || Search.terms(device.room ?? "").contains($0) } }
         let devices = named.isEmpty && words.contains(where: { $0.hasPrefix("light") }) ? switchable.filter { $0.kind == "light" } : named
         guard on != off, !devices.isEmpty else {
-            return AssistantReply(reply: "In the demo home I can turn lights, switches, and fans on or off. Try \u{201C}turn off the kitchen lights\u{201D}.", actions: [])
+            return AssistantReply(reply: "In the demo home I can turn lights, switches, and fans on or off, and play or pause the music. Try \u{201C}turn off the kitchen lights\u{201D}.", actions: [])
         }
         var actions: [AssistantReply.Action] = []
         for device in devices {

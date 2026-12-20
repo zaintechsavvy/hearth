@@ -21,6 +21,7 @@ struct HomeView: View {
     @Environment(\.homeRoom) private var chosenRoom
     @Environment(\.homeWelcoming) private var homeWelcoming
     @Environment(\.homeEditing) private var homeEditing
+    @Environment(\.chosenTypeSize) private var typeSize
     @State private var sheet: HomeSheet?
     @State private var expanded: HomeSheet?
     /// `-tile <id>` opens a tile once the home has loaded, so it can tell a tile with a sheet from one that opens a tab.
@@ -84,6 +85,7 @@ struct HomeView: View {
                             } else if gridWidth > 0 {
                                 DashboardGrid(tiles: tiles, snapshot: snapshot, metrics: metrics, placed: editor != nil || shownRoom == nil, editor: editor, phone: phone,
                                               hidden: TileConditions.hidden(tiles, in: snapshot, screen: screen))
+                                    .dynamicTypeSize(typeSize)
                             }
                         }
                         .transition(Motion.arrive)
@@ -406,6 +408,8 @@ struct RoomBar: View {
     let rooms: [String]
     @Binding var selection: String?
     var inset: CGFloat = 0
+    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 30
+    @ScaledMetric(relativeTo: .footnote) private var padding: CGFloat = Space.s
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -436,8 +440,8 @@ struct RoomBar: View {
             Text(title)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
-                .padding(.horizontal, Space.s)
-                .frame(height: 30)
+                .padding(.horizontal, padding)
+                .frame(height: height)
                 .glassEffect(selected ? .regular.tint(Color.primary.opacity(0.88)).interactive() : .regular.tint(Color.primary.opacity(0.04)).interactive(), in: .capsule)
                 .contentShape(.capsule)
         }

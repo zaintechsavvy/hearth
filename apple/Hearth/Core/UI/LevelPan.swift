@@ -2,9 +2,9 @@ import SwiftUI
 import UIKit.UIGestureRecognizerSubclass
 
 /// A drag that sets a level. One that moves mostly sideways anywhere on the view claims the touch at once. One along
-/// `track`, a vertical slider in the view's own space, claims it only after the finger rests on it for `rest` before
-/// moving, with a light tap; sooner, or as a flick, it fails, and the scroll view, which waits for it, scrolls the page.
-/// A touch that never moves leaves taps and holds alone.
+/// `track`, a vertical slider in the view's own space, claims it at once when `grabs` (a drawn slider the finger can aim
+/// at), and otherwise only after the finger rests on it for `rest` before moving, with a light tap; sooner, or as a flick,
+/// it fails, and the scroll view, which waits for it, scrolls the page. A touch that never moves leaves taps and holds alone.
 struct LevelPan: UIGestureRecognizerRepresentable {
     enum Axis { case horizontal, vertical }
 
@@ -14,6 +14,7 @@ struct LevelPan: UIGestureRecognizerRepresentable {
 
     var enabled = true
     var track: CGRect?
+    var grabs = false
     var changed: (Axis, CGSize) -> Void
     var ended: () -> Void
 
@@ -29,13 +30,13 @@ struct LevelPan: UIGestureRecognizerRepresentable {
     func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
         recognizer.isEnabled = enabled
         context.coordinator.track = track
+        context.coordinator.grabs = grabs
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
         switch recognizer.state {
         case .began, .changed:
-            let moved = recognizer.translation(in: recognizer.view)
-            changed(context.coordinator.axis, CGSize(width: moved.x, height: moved.y))
+            changed(context.coordinator.axis, recognizer.travel)
         case .ended:
             ended()
         case .cancelled:
@@ -45,10 +46,12 @@ struct LevelPan: UIGestureRecognizerRepresentable {
         }
     }
 
-    /// A pan that notes whether its finger rested before it first moved further than `slop`.
+    /// A pan that notes whether its finger rested before it first moved further than `slop`, and how far it has travelled
+    /// from where it landed, which a pan's own translation counts only from where it began.
     final class Recognizer: UIPanGestureRecognizer {
         private var start: (point: CGPoint, time: TimeInterval)?
         private var moved: TimeInterval?
+        private(set) var travel = CGSize.zero
 
         var rested: Bool {
             guard let start else { return false }
@@ -63,9 +66,10 @@ struct LevelPan: UIGestureRecognizerRepresentable {
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            if moved == nil, let start, let touch = touches.first {
+            if let start, let touch = touches.first {
                 let point = touch.location(in: nil)
-                if hypot(point.x - start.point.x, point.y - start.point.y) > LevelPan.slop { moved = touch.timestamp }
+                travel = CGSize(width: point.x - start.point.x, height: point.y - start.point.y)
+                if moved == nil, hypot(travel.width, travel.height) > LevelPan.slop { moved = touch.timestamp }
             }
             super.touchesMoved(touches, with: event)
         }
@@ -74,12 +78,14 @@ struct LevelPan: UIGestureRecognizerRepresentable {
             super.reset()
             start = nil
             moved = nil
+            travel = .zero
         }
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         let converter: CoordinateSpaceConverter
         var track: CGRect?
+        var grabs = false
         var axis = Axis.horizontal
 
         init(converter: CoordinateSpaceConverter) { self.converter = converter }
@@ -99,8 +105,10 @@ struct LevelPan: UIGestureRecognizerRepresentable {
                 axis = .horizontal
                 return true
             }
-            guard pan.rested, onTrack, abs(speed.y) < LevelPan.flick else { return false }
+            guard onTrack else { return false }
             axis = .vertical
+            if grabs { return true }
+            guard pan.rested, abs(speed.y) < LevelPan.flick else { return false }
             Haptics.tap()
             return true
         }

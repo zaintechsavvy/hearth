@@ -4,6 +4,9 @@ import FoundationModels
 /// Ask Hearth's plain commands, and Apple's on-device model for the rest whenever Apple Intelligence is ready. Its tools act through `HomeStore`,
 /// so the server's PIN and guest rules still apply, and an unlock or open comes back as a `confirmation` for the sheet
 /// to hold or take the PIN for, unless the person turned that off and no PIN is needed.
+///
+/// One model session lasts a conversation, so follow-ups read against what came before; turns answered without the
+/// model are passed to it with the next question. Devices are named as `AssistantCatalog` names them.
 @MainActor @Observable
 final class OnDeviceAssistant {
     struct Confirmation: Hashable {
@@ -17,6 +20,19 @@ final class OnDeviceAssistant {
         let value: Double?
     }
 
+    /// What a question asked for, kept while it waits on "which one"; no action when it only asked about state.
+    private struct Request {
+        var action: String?
+        var value: Double?
+        var seconds: Int?
+        var delay: Int?
+    }
+
+    private struct Choice {
+        let options: [Device]
+        let request: Request
+    }
+
     struct Answer {
         var text: String
         var actions: [AssistantReply.Action]
@@ -28,7 +44,7 @@ final class OnDeviceAssistant {
     /// Whether unlocking, opening and disarming wait for a hold below the reply; the household's PIN is still asked for when it uses one.
     static let confirmKey = "assistant.confirmSensitive"
 
-    static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor"]
+    static let listed: Set<String> = ["light", "switch", "fan", "thermostat", "lock", "cover", "binary_sensor", "sensor", "media_player"]
 
     /// What it is doing for the question in flight, such as "Turning off the fan…", once it knows.
     private(set) var doing: String?
@@ -43,11 +59,15 @@ final class OnDeviceAssistant {
     @ObservationIgnored private var pointless = false
     @ObservationIgnored private var looked = false
     @ObservationIgnored private var offer: Offer?
+    @ObservationIgnored private var choice: Choice?
+    @ObservationIgnored private var asking: Request?
+    @ObservationIgnored private var unseen: [String] = []
 
     init(store: HomeStore) { self.store = store }
 
-    /// Loads the model and the instructions for the next question ahead of it: when Home first loads, when Ask Hearth
-    /// opens, in case the system unloaded it since, and with a fresh session after each answer.
+    var catalog: AssistantCatalog { AssistantCatalog(store.snapshot) }
+
+    /// Loads the model and the instructions ahead of the first question: when Home first loads, and when Ask Hearth opens.
     func prewarm() {
         guard Self.available else { return }
         let next = session ?? makeSession()
@@ -55,41 +75,86 @@ final class OnDeviceAssistant {
         session = next
     }
 
-    /// Answers a plain command, a question about the home's state or small talk at once, and says it did not catch a
-    /// fragment with nothing to act on; nil for anything that needs a model.
+    /// Starts a new conversation, as Ask Hearth opens: nothing said before carries over.
+    func begin() {
+        session = nil
+        unseen = []
+        offer = nil
+        choice = nil
+        recent = []
+        prewarm()
+    }
+
+    /// Answers a plain command, a question about the home's state, small talk, or the answer to its own question at
+    /// once; nil for anything that needs a model.
     func quick(_ question: String) async -> Answer? {
         reset()
-        let pending = offer
+        let pendingOffer = offer, pendingChoice = choice
         offer = nil
+        choice = nil
         doing = guess(question)
         var text: String?
-        if let pending { text = await settle(pending, question) }
+        if let pendingChoice { text = await settle(pendingChoice, question) }
+        if text == nil, let pendingOffer { text = await settle(pendingOffer, question) }
         if text == nil { text = await command(question) }
-        guard let text = text ?? (Self.unclear(question) ? "Sorry, I didn't catch that." : nil) else { return nil }
+        guard let text else { return nil }
         remember()
+        note("Person: \(question)", "Hearth: \(text)")
         return Answer(text: text, actions: actions, confirmations: confirmations)
     }
 
-    /// Streams Apple's on-device model's reply into `partial`. Each question gets a fresh session, so no earlier reply
-    /// leaks into the next answer.
-    func think(_ question: String, earlier: [AssistantTurn] = [], partial: (String) -> Void) async throws -> Answer {
-        let said = earlier.map { "\($0.role == "user" ? "Person" : "Hearth"): \($0.text)" }
-        var context = said.isEmpty ? question : "Conversation so far:\n\(said.joined(separator: "\n"))\n\nNow: \(question)"
-        if !recentDevices.isEmpty { context += "\n(\"It\", \"them\" or \"that\" means \(ListFormatter.localizedString(byJoining: recentDevices.map(\.name))).)" }
-        reset()
-        let session = session ?? makeSession()
-        defer {
-            self.session = nil
-            prewarm()
+    /// Streams Apple's on-device model's reply into `partial`, in the conversation's session. Each reply reads the whole
+    /// session again, so after a few turns, or when the context window fills, it goes on in a new session that keeps
+    /// the instructions and the last few exchanges without their tool calls.
+    func think(_ question: String, partial: (String) -> Void) async throws -> Answer {
+        let prompt = unseen.isEmpty ? question : "Said since your last reply:\n\(unseen.joined(separator: "\n"))\n\nThe person now says: \(question)"
+        let current = session ?? makeSession()
+        session = current
+        var text: String
+        do {
+            text = try await respond(current, prompt, question, partial)
+        } catch let error where Self.overflowed(error) {
+            let next = makeSession(continuing: current.transcript)
+            session = next
+            text = try await respond(next, prompt, question, partial)
         }
-        var text = ""
-        for try await snapshot in session.streamResponse(to: context) {
-            text = snapshot.content
-            if !actions.isEmpty || !confirmations.isEmpty || !Self.claims(text) { partial(text) }
-        }
+        unseen = []
+        if let session, session.transcript.count > Self.longest { self.session = makeSession(continuing: session.transcript) }
         remember()
-        if actions.isEmpty, confirmations.isEmpty, Self.claims(text), !looked || Self.commanding(question) { return await correct(question) }
+        if actions.isEmpty, confirmations.isEmpty, Self.suspect(text, looked: looked, question: question) {
+            let corrected = await correct(question)
+            note("Hearth, correcting that: \(corrected.text)")
+            return corrected
+        }
         return Answer(text: text, actions: actions, confirmations: confirmations)
+    }
+
+    private static let longest = 12
+
+    private func respond(_ session: LanguageModelSession, _ prompt: String, _ question: String, _ partial: (String) -> Void) async throws -> String {
+        reset()
+        var text = ""
+        for try await snapshot in session.streamResponse(to: prompt) {
+            text = snapshot.content
+            if !actions.isEmpty || !confirmations.isEmpty || !Self.suspect(text, looked: looked, question: question) { partial(text) }
+        }
+        return text
+    }
+
+    private static func overflowed(_ error: any Error) -> Bool {
+        if let error = error as? LanguageModelSession.GenerationError, case .exceededContextWindowSize = error { return true }
+        if #available(iOS 27, *), let error = error as? LanguageModelError, case .contextSizeExceeded = error { return true }
+        return false
+    }
+
+    /// A reply that says something changed, or what a device is doing, though no tool did so or said so this turn. A
+    /// question back, such as which lamp, is not one, though what comes before it may be.
+    static func suspect(_ text: String, looked: Bool, question: String) -> Bool {
+        let line = text.lowercased().replacing(/[^.!?]*\?\s*$/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty, !declines(text) else { return false }
+        if line.firstMatch(of: /\b(?:i(?:['’]ve| have)? (?:just )?(?:turned|switched|locked|unlocked|opened|closed|dimmed|set|paused|resumed|started|stopped|skipped|ran)\b|done\b|(?:is|are) now\b)/) != nil { return true }
+        guard !looked else { return false }
+        return commanding(question) && claims(text) || line.firstMatch(of: /\b(?:is|are|[’']s|[’']re) (?:still )?(?:on|off|open|closed|locked|unlocked|playing|paused)\b/) != nil
     }
 
     /// A reply that says what a device is doing, such as "The fan is off." or "Done.", rather than turning the question down.
@@ -101,8 +166,8 @@ final class OnDeviceAssistant {
         words(clause(question)).contains(where: verbs.contains)
     }
 
-    /// What to say instead of a reply that claims a change nothing made: the command read loosely and carried out, or
-    /// how the devices it was about really are.
+    /// What to say instead of a reply that claims a change nothing made, or a state no tool read: the command read
+    /// loosely and carried out, the question answered from the home, or how the devices it was about really are.
     func correct(_ question: String) async -> Answer {
         reset()
         let line = Self.line(Self.words(Self.clause(question)))
@@ -112,7 +177,12 @@ final class OnDeviceAssistant {
             remember()
             return Answer(text: outcome(lines), actions: actions, confirmations: confirmations)
         }
-        let devices = mentioned.isEmpty ? recentDevices : mentioned
+        if !Self.commanding(question) {
+            let text = answer(line.split(separator: " ").map(String.init)) ?? glance()
+            remember()
+            return Answer(text: text, actions: [], confirmations: [])
+        }
+        let devices = Array((mentioned.isEmpty ? recentDevices : mentioned).prefix(3))
         mentioned = devices
         remember()
         guard !devices.isEmpty else { return Answer(text: "I didn't change anything.", actions: [], confirmations: []) }
@@ -133,7 +203,18 @@ final class OnDeviceAssistant {
 
     /// The devices the server's assistant acted on, so a follow-up such as "turn it off" means them.
     func remember(_ actions: [AssistantReply.Action]) {
-        recent = actions.compactMap { store.snapshot?.device($0.deviceId) }
+        let catalog = catalog
+        recent = actions.compactMap { catalog.device($0.deviceId) }
+    }
+
+    /// A turn the server's assistant answered, which the model hears of with the next question.
+    func heard(_ question: String, _ reply: AssistantReply) {
+        remember(reply.actions)
+        note("Person: \(question)", "Hearth: \(reply.reply)")
+    }
+
+    private func note(_ lines: String...) {
+        unseen = Array((unseen + lines).suffix(8))
     }
 
     /// The devices of the conversation's last change, for a follow-up when this assistant has none of its own.
@@ -141,7 +222,10 @@ final class OnDeviceAssistant {
         if recent.isEmpty { remember(actions) }
     }
 
-    private var recentDevices: [Device] { recent.map { store.snapshot?.device($0.id) ?? $0 } }
+    private var recentDevices: [Device] {
+        let catalog = catalog
+        return recent.map { catalog.device($0.id) ?? $0 }
+    }
 
     private func reset() {
         actions = []
@@ -150,32 +234,53 @@ final class OnDeviceAssistant {
         mentioned = []
         pointless = false
         looked = false
+        asking = nil
+    }
+
+    /// The devices an answer was about, so "turn them off" next means them.
+    func focus(_ devices: [Device]) {
+        mentioned = devices
     }
 
     private func remember() {
         if !mentioned.isEmpty { recent = mentioned }
     }
 
-    private func makeSession() -> LanguageModelSession {
-        let snapshot = store.snapshot
-        let rooms = Dictionary(grouping: (snapshot?.devices ?? []).filter { Self.listed.contains($0.kind) }) { $0.room ?? "No room" }
+    private func makeSession(continuing transcript: Transcript? = nil) -> LanguageModelSession {
+        let tools: [any Tool] = [ControlTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)]
+        guard let transcript else { return LanguageModelSession(tools: tools, instructions: instructions()) }
+        let said = transcript.filter { entry in
+            switch entry {
+            case .prompt, .response: true
+            default: false
+            }
+        }
+        let opening = transcript.prefix { if case .instructions = $0 { true } else { false } }
+        let next = LanguageModelSession(tools: tools, transcript: Transcript(entries: Array(opening) + said.suffix(6)))
+        next.prewarm()
+        return next
+    }
+
+    private func instructions() -> String {
+        let devices = catalog.devices.filter { Self.listed.contains($0.kind) && $0.base.isAuxiliary != true }
+        var budget = 2400
+        let rooms = Dictionary(grouping: devices) { $0.room ?? "Other" }
             .sorted { $0.key < $1.key }
             .map { room, devices in "\(room): \(devices.map(\.name).joined(separator: ", "))" }
-        let scenes = (snapshot?.scenes ?? []).map(\.name)
-        return LanguageModelSession(
-            tools: [ControlTool(assistant: self), SceneTool(assistant: self), StateTool(assistant: self)],
-            instructions: """
-            You are Hearth, a smart home assistant. Act at once; never ask permission. Every request to change a device \
-            calls controlDevice, even when it was asked before or seems done already; run scenes with runScene, and call \
-            getHomeState, filtered to what the question is about, before saying what anything is doing. Never say a device \
-            changed, or is on, off, open, closed, locked or unlocked, unless a tool said so for this request. Answer only what was asked, in one short sentence of a few words from what the tools return; \
-            never explain errors, give instructions or mention other devices. For something to happen later, such as in 5 minutes, pass afterSeconds and change nothing now. \
-            If a tool says to confirm, reply only: Confirm below to proceed.
-            Devices by room:
-            \(rooms.joined(separator: "\n"))
-            Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
-            """
-        )
+            .prefix { budget -= $0.count; return budget >= 0 }
+        let scenes = (store.snapshot?.scenes ?? []).prefix(20).map(\.name)
+        return """
+        You are Hearth, the assistant in this home's app. Talk like a friendly, capable person at home: natural, warm and brief, \
+        usually one short sentence, with no question at the end unless you need an answer. Remember the conversation; "it", "that" or "them" mean what was last talked about.
+        Use the tools for anything about the home, and say you don't know when they don't tell you. Call controlDevice for every change, music included, even one asked for before; \
+        runScene for a scene the person asks for or clearly means, never as a stand-in; getHomeState before saying what anything is doing, such as what is on, the temperature, or whether \
+        a door is open. Never say something changed, or what state it is in, unless a tool said so in this reply. Act without \
+        asking permission. If a tool asks which one, ask the person that. If a tool says to confirm, reply only: Confirm below to proceed. \
+        For something later, such as in 5 minutes, pass afterSeconds and change nothing now. Chat briefly about anything else, but you can only control this home.
+        Devices by room:
+        \(rooms.joined(separator: "\n"))
+        Scenes: \(scenes.isEmpty ? "none" : scenes.joined(separator: ", "))
+        """
     }
 
     // MARK: Commands without the model
@@ -185,11 +290,13 @@ final class OnDeviceAssistant {
     /// round trip to the model.
     private func command(_ question: String) async -> String? {
         let words = Self.words(Self.clause(question))
-        var line = Self.line(words)
+        var line = Self.line(words).replacing(#/^(turn|switch) of /#) { "\($0.1) off " }
         if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(line.split(separator: " ").map(String.init)) { return answer }
         if let offered = comfort(line) { return offered }
         if let delay = Self.delay(in: &line) { return await later(line, after: delay) }
+        if let request = MediaRequest.parse(line), let reply = await playback(request) { return reply }
+        if let reply = await adjust(line) { return reply }
         let seconds = Self.duration(in: &line)
         var lines: [String]?
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
@@ -212,6 +319,25 @@ final class OnDeviceAssistant {
         return outcome(lines, for: seconds)
     }
 
+    /// "Lower the bedroom thermostat by two degrees", "turn up the heat": the target moved from where it is.
+    private func adjust(_ line: String) async -> String? {
+        guard let match = line.wholeMatch(of: /(raise|lower|increase|decrease|turn up|turn down|bump up|bring down|drop) (.+?)(?: by (\d+(?:\.\d+)?|a|one|two|three|four|five)(?: degrees?)?)?/) else { return nil }
+        let name = Self.bare(String(match.2))
+        var devices = resolve(name, kinds: ["thermostat"])
+        if devices.isEmpty, Set(Self.words(name)).isSubset(of: ["temperature", "temp", "heat", "heating", "ac", "thermostat", "air", "conditioning"]) {
+            devices = Array(catalog.devices.filter { if case .thermostat(let e) = $0 { e.target != nil } else { false } }.prefix(1))
+        }
+        guard let device = devices.first, case .thermostat(let e) = device, let target = e.target else { return nil }
+        let numbers: [String: Double] = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5]
+        let step: Double = match.3.flatMap { Double($0) ?? numbers[String($0)] } ?? 1
+        let up = ["raise", "increase", "turn up", "bump up"].contains(String(match.1))
+        let next = min(e.max, max(e.min, target + (up ? step : -step)))
+        mentioned = [device]
+        doing = Self.doing("temperature", device.name, value: next)
+        let lines = await apply([device], "temperature", value: next)
+        return actions.last?.ok == true ? "\(Self.the(device).capitalizedFirst) is now set to \(Temperature.format(next))°." : outcome(lines)
+    }
+
     private func outcome(_ lines: [String], for seconds: Int? = nil) -> String {
         if !confirmations.isEmpty { return "Confirm below to proceed." }
         let failed = actions.filter { !$0.ok }.map(\.name)
@@ -219,7 +345,7 @@ final class OnDeviceAssistant {
         return seconds.map { "Done, for \(Self.words($0))." } ?? "Done."
     }
 
-    private static let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth"]
+    private static let filler: Set<String> = ["please", "can", "could", "you", "hey", "hearth", "and", "so", "then"]
 
     private static let intents: Set<String> = [
         "turn", "switch", "set", "dim", "brighten", "lock", "unlock", "open", "close", "run", "start", "stop", "activate", "keep", "make",
@@ -228,7 +354,7 @@ final class OnDeviceAssistant {
     ]
 
     /// A few words with nothing to do or ask, such as speech cut off at "in exactly" or "the bedroom".
-    private static func unclear(_ question: String) -> Bool {
+    static func unclear(_ question: String) -> Bool {
         let words = words(question).filter { !filler.contains($0) }
         return words.count <= 3 && words.allSatisfy { !intents.contains($0) }
     }
@@ -241,7 +367,7 @@ final class OnDeviceAssistant {
 
     private static let verbs: Set<String> = ["turn", "switch", "set", "dim", "brighten", "lock", "unlock", "open", "close", "run", "start", "activate", "keep", "make"]
 
-    private static let asides: Set<String> = ["actually", "just", "please", "okay", "ok", "hey", "hearth", "again"]
+    private static let asides: Set<String> = ["actually", "just", "please", "okay", "ok", "hey", "hearth", "again", "still", "too", "also"]
 
     /// The last sentence that asks for a change, so "It's not. It's turned on. Now turn it off." is "Now turn it off.", or all of it when none does.
     static func clause(_ question: String) -> String {
@@ -276,6 +402,7 @@ final class OnDeviceAssistant {
         let words = Self.words(Self.clause(question))
         var line = Self.line(words)
         if Self.delay(in: &line) != nil { return "Setting a timer…" }
+        if let request = MediaRequest.parse(line) { return Self.doing(request.action) }
         let seconds = Self.duration(in: &line)
         if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) { return Self.doing(String(match.1), spoken(String(match.2)), value: nil, for: seconds) }
         if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) { return Self.doing(String(match.2), spoken(String(match.1)), value: nil, for: seconds) }
@@ -328,7 +455,7 @@ final class OnDeviceAssistant {
 
     private static func smallTalk(_ line: String) -> String? {
         if line.isEmpty || line.wholeMatch(of: /(?:hi|hello|hey|yo|good (?:morning|afternoon|evening))(?: there)?/) != nil { return "Hi. What can I do?" }
-        if line.wholeMatch(of: /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*/) != nil { return "You're welcome." }
+        if line.wholeMatch(of: /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*(?: that s (?:all|it|everything)(?: for now)?)?/) != nil { return "You're welcome." }
         if line.wholeMatch(of: /(?:ok|okay|k|great|perfect|nice|cool|awesome|good|got it|sounds good|never ?mind|that s all|that s it)(?: thanks| thank you)?/) != nil { return "Okay." }
         return nil
     }
@@ -339,7 +466,7 @@ final class OnDeviceAssistant {
         let feeling = /(?:^| )(?:i m|im|i am|i feel|feeling|getting|it s|its) (?:(?:getting|feeling|quite|so|really|very|a bit|a little|kind of|pretty|too|way too) )*(cold|chilly|freezing|hot|warm|boiling|roasting|sweating)(?: |$)/
         guard let match = line.firstMatch(of: feeling) else { return nil }
         let cold = ["cold", "chilly", "freezing"].contains(match.1)
-        let devices = recentDevices + (store.snapshot?.devices ?? [])
+        let devices = recentDevices + catalog.devices
         if let fan = devices.first(where: { $0.available && $0.isOn == cold && ($0.kind == "fan" || $0.kind == "switch" && Self.words($0.name).contains("fan")) }) {
             return propose(Offer(device: fan, action: cold ? "off" : "on", value: nil), "Want me to turn \(cold ? "off" : "on") \(Self.the(fan))?")
         }
@@ -361,7 +488,7 @@ final class OnDeviceAssistant {
     private func settle(_ pending: Offer, _ question: String) async -> String? {
         let line = Self.words(question).joined(separator: " ")
         if line.wholeMatch(of: /(?:yes|yeah|yep|yup|sure|ok|okay|please|do it|go ahead|sounds good|definitely|absolutely|alright|all right)(?: (?:yes|please|sure|thanks|thank you|do it|go ahead|that would be great))*/) != nil {
-            let device = store.snapshot?.device(pending.device.id) ?? pending.device
+            let device = catalog.device(pending.device.id) ?? pending.device
             mentioned = [device]
             doing = Self.doing(pending.action, device.name, value: pending.value, from: [device])
             return outcome(await apply([device], pending.action, value: pending.value))
@@ -370,7 +497,25 @@ final class OnDeviceAssistant {
         return nil
     }
 
+    /// The answer to "which one": the pick carried out as first asked, or how it is when the question was about state;
+    /// anything that picks none of them is a new question.
+    private func settle(_ pending: Choice, _ question: String) async -> String? {
+        guard let picked = AssistantCatalog.choose(question, from: pending.options) else { return nil }
+        let catalog = catalog
+        let devices = picked.map { catalog.device($0.id) ?? $0 }
+        mentioned = devices
+        let request = pending.request
+        guard let action = request.action else {
+            return devices.map { "\(Self.the($0).capitalizedFirst) is \(Self.condition($0))." }.joined(separator: " ")
+        }
+        if let delay = request.delay { return await schedule(devices, on: action == "on", after: delay) }
+        if let media = MediaRequest.Action(rawValue: action) { return await playback(media, on: devices, value: request.value) }
+        doing = Self.doing(action, ListFormatter.localizedString(byJoining: devices.map(\.name)), value: request.value, for: request.seconds, from: devices)
+        return outcome(await apply(devices, action, value: request.value, for: request.seconds), for: request.seconds)
+    }
+
     private func run(_ target: String, _ action: String, value: Double?, for seconds: Int? = nil) async -> [String]? {
+        asking = Request(action: action, value: value, seconds: seconds)
         let name = Self.bare(target)
         var devices = resolve(name, kinds: Self.kinds(action))
         if devices.isEmpty, seconds != nil { devices = thermostatFans(name, action) }
@@ -382,14 +527,14 @@ final class OnDeviceAssistant {
     /// "Run the fan for 20 minutes" in a home whose only fan is the thermostat's.
     private func thermostatFans(_ name: String, _ action: String) -> [Device] {
         guard action == "on", Search.terms(name).contains(where: { $0.hasPrefix("fan") }) else { return [] }
-        let thermostats = (store.snapshot?.devices ?? []).filter { if case .thermostat(let e) = $0 { !e.fanModes.isEmpty } else { false } }
+        let thermostats = catalog.devices.filter { if case .thermostat(let e) = $0 { !e.fanModes.isEmpty } else { false } }
         let room = Search.terms(name).filter { !$0.hasPrefix("fan") }
         let inRoom = thermostats.filter { device in room.allSatisfy { (Search.terms(device.room ?? "") + Search.terms(device.name)).contains($0) } }
         return inRoom.isEmpty ? Array(thermostats.prefix(1)) : inRoom
     }
 
     private static func bare(_ target: String) -> String {
-        target.replacing(/^(?:all |every )?(?:the |my |our )/, with: "")
+        target.replacing(/^(?:(?:everything|every ?thing|all|anything)(?: that s on)? in )?(?:all |every )?(?:the |my |our )/, with: "")
     }
 
     private static func doing(_ action: String, _ target: String, value: Double?, for seconds: Int? = nil, from devices: [Device] = []) -> String {
@@ -411,6 +556,93 @@ final class OnDeviceAssistant {
         }
     }
 
+    // MARK: Music
+
+    private static func player(_ device: Device) -> Player? {
+        if case .mediaPlayer(let player) = device, player.available, player.auxiliary != true { player } else { nil }
+    }
+
+    private static func doing(_ action: MediaRequest.Action) -> String {
+        switch action {
+        case .play: "Playing the music…"
+        case .pause: "Pausing the music…"
+        case .next: "Skipping ahead…"
+        case .previous: "Going back a song…"
+        case .louder: "Turning it up…"
+        case .quieter: "Turning it down…"
+        case .volume: "Setting the volume…"
+        case .mute: "Muting…"
+        case .unmute: "Unmuting…"
+        }
+    }
+
+    /// The speakers a music request means: those it names, else what plays now (or what last played, to resume) or the
+    /// one last talked about. Nil when it names something that is no speaker, unless `strict` is off, as for the model's
+    /// loose names; a sentence when there is nothing to act on.
+    private func playback(_ request: MediaRequest, strict: Bool = true) async -> String? {
+        let players = catalog.devices.filter { Self.player($0) != nil }
+        guard !players.isEmpty else { return nil }
+        var chosen = request.target.isEmpty ? [] : match(Self.words(request.target), kinds: ["media_player"]).devices.filter { Self.player($0) != nil }
+        if chosen.isEmpty, !request.target.isEmpty, strict { return nil }
+        if chosen.isEmpty {
+            let playing = players.filter { Self.player($0)?.playing == true }
+            let known = recentDevices.filter { Self.player($0) != nil }
+            if request.action == .play {
+                let idle = players.filter { Self.player($0)?.playing == false && Self.player($0)?.media != nil }
+                chosen = Array((known.filter { Self.player($0)?.playing == false } + idle.filter { Self.player($0)?.state == "paused" } + idle).prefix(1))
+                guard !chosen.isEmpty else {
+                    return playing.first.map { "\(Self.the($0).capitalizedFirst) is already playing." } ?? "There's nothing to resume. Pick something to play in Music."
+                }
+            } else {
+                chosen = playing.isEmpty ? known : playing
+                guard !chosen.isEmpty else { return "Nothing is playing right now." }
+            }
+        }
+        mentioned += chosen.filter { !mentioned.contains($0) }
+        return await playback(request.action, on: chosen, value: request.value)
+    }
+
+    private func playback(_ action: MediaRequest.Action, on devices: [Device], value: Double?) async -> String {
+        doing = Self.doing(action)
+        var lines: [String] = []
+        for device in devices {
+            guard let player = Self.player(device) else { continue }
+            let can = player.can, volume = player.volume ?? 50
+            let command: MediaCommand? = switch action {
+            case .play: can.play || can.pause ? .play : nil
+            case .pause: can.pause ? .pause : nil
+            case .next: can.next ? .next : nil
+            case .previous: can.previous ? .previous : nil
+            case .volume: can.volume ? value.map { .volume(min(100, max(0, $0))) } : nil
+            case .louder: can.volume ? .volume(min(100, volume + 10)) : nil
+            case .quieter: can.volume ? .volume(max(0, volume - 10)) : nil
+            case .mute, .unmute: can.mute ? .mute(action == .mute) : can.pause ? (action == .mute ? .pause : .play) : nil
+            }
+            let the = Self.the(device)
+            guard let command else { lines.append("\(the.capitalizedFirst) can't do that."); continue }
+            do {
+                try await store.send(store.snapshot?.device(device.id) ?? device, .media(command))
+            } catch {
+                actions.append(.init(deviceId: device.id, name: device.name, summary: "Failed", ok: false))
+                lines.append("\(the.capitalizedFirst) didn't respond.")
+                continue
+            }
+            let now = store.snapshot?.device(device.id).flatMap(Self.player) ?? player.applying(command)
+            let song = now.title.map { title in now.artist.map { "\(title) by \($0)" } ?? title }
+            let (summary, line): (String, String) = switch command {
+            case .play: ("Playing", song.map { "Playing \($0)." } ?? "Playing \(the).")
+            case .pause: ("Paused", "Paused \(the).")
+            case .next, .previous: (now.title ?? (command == .next ? "Next" : "Previous"), now.title != player.title ? song.map { "Now playing \($0)." } ?? "Done." : command == .next ? "Skipped ahead." : "Went back.")
+            case .volume(let level): ("Volume \(Int(level.rounded()))%", "\(the.capitalizedFirst) is at \(Int(level.rounded()))% volume.")
+            case .mute(let on): (on ? "Muted" : "Unmuted", "\(on ? "Muted" : "Unmuted") \(the).")
+            default: ("Done", "Done.")
+            }
+            actions.append(.init(deviceId: device.id, name: device.name, summary: summary, ok: true))
+            lines.append(line)
+        }
+        return lines.isEmpty ? "Nothing is playing right now." : lines.joined(separator: " ")
+    }
+
     // MARK: Tools
 
     private static func kinds(_ action: String) -> Set<String> {
@@ -419,24 +651,37 @@ final class OnDeviceAssistant {
         case "open", "close": ["cover"]
         case "brightness": ["light"]
         case "temperature": ["thermostat"]
+        case _ where MediaRequest.Action(rawValue: action) != nil: ["media_player"]
         default: ["light", "switch", "fan"]
         }
     }
 
     fileprivate func control(_ names: [String], _ action: String, value: Double?, for seconds: Int?, after delay: Int?) async -> String {
+        if let media = MediaRequest.Action(rawValue: action) {
+            if media == .volume, value == nil { return "Ask what volume, such as 40%." }
+            return await playback(MediaRequest(action: media, target: Self.words(names.joined(separator: " ")).joined(separator: " "), value: value), strict: false)
+                ?? "There are no speakers in this home."
+        }
+        asking = Request(action: action, value: value, seconds: seconds, delay: delay)
         let kinds = Self.kinds(action)
-        var devices = names.flatMap { resolve($0, kinds: kinds) }
+        var devices: [Device] = [], missing: [String] = []
+        for name in names {
+            let found = resolve(name, kinds: kinds)
+            if found.isEmpty { missing.append(name) }
+            devices += found
+        }
         if let delay {
             guard ["on", "off"].contains(action) else { return "Only on or off can wait." }
             guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
             return await schedule(devices, on: action == "on", after: min(12 * 3600, max(1, delay)))
         }
-        if devices.isEmpty, action == "temperature", let thermostat = store.snapshot?.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
+        if devices.isEmpty, action == "temperature", let thermostat = catalog.devices.first(where: { $0.kind == "thermostat" }) { devices = [thermostat] }
         if devices.isEmpty, seconds != nil { devices = names.flatMap { thermostatFans($0, action) } }
         let named = devices.isEmpty ? names : devices.map(\.name)
         doing = Self.doing(action, ListFormatter.localizedString(byJoining: named), value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }, from: devices)
         guard !devices.isEmpty else { return whichOne() ?? "No \(kinds.sorted().joined(separator: " or ")) matches \(names.joined(separator: ", "))." }
-        return await apply(devices, action, value: value, for: seconds.map { min(12 * 3600, max(1, $0)) }).joined(separator: " ")
+        let lines = await apply(devices, action, value: value, for: seconds.map { min(12 * 3600, max(1, $0)) })
+        return (lines + (missing.isEmpty ? [] : ["\(missing.joined(separator: ", ")) can't do that, so they didn't change."])).joined(separator: " ")
     }
 
     private func apply(_ devices: [Device], _ action: String, value: Double?, for seconds: Int? = nil) async -> [String] {
@@ -474,6 +719,7 @@ final class OnDeviceAssistant {
         let parsed = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/).map { (String($0.1), String($0.2)) }
             ?? line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
         guard let (action, target) = parsed else { return "I can only switch things on or off later." }
+        asking = Request(action: action, delay: seconds)
         let devices = resolve(Self.bare(target), kinds: Self.kinds(action))
         guard !devices.isEmpty else { return whichOne() ?? "I couldn't find \(Self.bare(target)) to turn \(action) later." }
         return await schedule(devices, on: action == "on", after: seconds)
@@ -523,7 +769,7 @@ final class OnDeviceAssistant {
     private func scene(named name: String) -> HearthScene? {
         let folded = Search.terms(name)
         return store.snapshot?.scenes.first(where: { Search.terms($0.name) == folded })
-            ?? store.snapshot?.scenes.first(where: { scene in folded.contains { Search.terms(scene.name).contains($0) } })
+            ?? store.snapshot?.scenes.first(where: { scene in Search.terms(scene.name).allSatisfy(folded.contains) })
     }
 
     fileprivate func scene(_ name: String) async -> String {
@@ -542,10 +788,14 @@ final class OnDeviceAssistant {
 
     fileprivate func state(_ filter: String?) -> String {
         looked = true
-        doing = filter.map { "Checking the \(Self.bare($0.lowercased()))…" } ?? "Checking the home…"
+        guard let filter, !Self.general(filter) else {
+            doing = "Checking the home…"
+            return overview()
+        }
+        doing = "Checking the \(Self.bare(filter.lowercased()))…"
         let devices = relevant(filter)
-        guard !devices.isEmpty else { return "Nothing in the home matches \(filter ?? "that")." }
-        return devices.map(Self.reading).joined(separator: "\n")
+        guard !devices.isEmpty else { return "Nothing in the home matches \(filter). The home now:\n\(overview())" }
+        return devices.prefix(24).map(Self.reading).joined(separator: "\n")
     }
 
     private func send(_ device: Device, _ command: DeviceCommand) async -> String {
@@ -555,7 +805,7 @@ final class OnDeviceAssistant {
             return "Not done yet: the person must confirm below."
         }
         do {
-            try await store.send(device, command)
+            try await store.send(store.snapshot?.device(device.id) ?? device, command)
             let done = store.snapshot?.device(device.id) ?? device.applying(command)
             actions.append(.init(deviceId: device.id, name: device.name, summary: done.state.text, ok: true))
             return "\(device.name) is now \(done.state.text)."
@@ -574,11 +824,19 @@ final class OnDeviceAssistant {
             if known.isEmpty { pointless = true }
             return known
         }
-        var found = match(terms, kinds: kinds)
+        var (found, loose) = match(terms, kinds: kinds)
         let named = terms.filter { $0 != "the" }
         if found.count > 1, named.count == 1, case let known = found.filter({ device in device.kind == named[0] && recent.contains { $0.id == device.id } }), !known.isEmpty { found = known }
+        if found.count > 1, loose, Self.singular(terms) {
+            if AssistantCatalog.labels(found) == nil { found = [found[0]] } else { unsure = found; return [] }
+        }
         mentioned += found.filter { !mentioned.contains($0) }
         return found
+    }
+
+    /// "The lamp" rather than "the lamps" or "all the lamps": one device was meant.
+    private static func singular(_ terms: [String]) -> Bool {
+        !terms.contains { ["all", "every", "both", "everything", "each"].contains($0) || $0.count > 3 && $0.hasSuffix("s") && !$0.hasSuffix("ss") }
     }
 
     private static let pointers: Set<String> = ["it", "them", "that", "those", "this", "these", "same", "both"]
@@ -594,52 +852,66 @@ final class OnDeviceAssistant {
         Self.pointing(Self.words(target)) && !recentDevices.isEmpty ? ListFormatter.localizedString(byJoining: recentDevices.map(\.name)) : target
     }
 
-    private func match(_ terms: [String], kinds: Set<String>?) -> [Device] {
-        let devices = (store.snapshot?.devices ?? []).filter { kinds?.contains($0.kind) ?? true }
-        guard !terms.isEmpty else { return [] }
-        if let exact = devices.first(where: { Self.words($0.name) == terms }) { return [exact] }
+    /// The devices `terms` name, and whether they came from words that several devices share rather than a device's or room's whole name.
+    private func match(_ terms: [String], kinds: Set<String>?) -> (devices: [Device], loose: Bool) {
+        let catalog = catalog
+        let devices = catalog.devices.filter { kinds?.contains($0.kind) ?? true }
+        guard !terms.isEmpty else { return ([], false) }
+        let names = Dictionary(devices.map { ($0.id, catalog.names($0).map(Self.words)) }, uniquingKeysWith: { first, _ in first })
+        let exact = devices.filter { names[$0.id]?.contains(terms) == true }
+        if !exact.isEmpty { return (exact, exact.count > 1) }
         let room = devices.filter { Self.words($0.room ?? "") == terms }
-        if !room.isEmpty { return room }
+        if !room.isEmpty { return (room, false) }
         let mentioned = devices.filter { device in terms.contains { $0.hasPrefix(device.kind) } }
-        let words = terms.filter { term in !["the", "all", "every"].contains(term) && !devices.contains { term.hasPrefix($0.kind) } }
-        guard !words.isEmpty else { return mentioned }
+        let words = terms.filter { term in !["the", "all", "every", "in", "at", "of"].contains(term) && !devices.contains { term.hasPrefix($0.kind) } }
+        guard !words.isEmpty else { return (mentioned, true) }
         let pool = mentioned.isEmpty ? devices : mentioned
-        let named = pool.filter { device in words.allSatisfy((Self.words(device.name) + Self.words(device.room ?? "")).contains) }
-        return named.isEmpty ? closest(words, in: pool) : named
+        let named = pool.filter { device in words.allSatisfy(((names[device.id] ?? []).flatMap(\.self) + Self.words(device.room ?? "")).contains) }
+        return named.isEmpty ? (closest(words, in: pool, names: names), false) : (named, true)
     }
 
     private static let ignored: Set<String> = ["the", "a", "an", "my", "our", "all", "every", "s", "please", "to", "of", "back"]
 
     /// The one device whose name and room best fit words misheard or misspelt, such as "Zane's standing thin"; none when
     /// nothing fits well enough, and none but `unsure` set when two fit about as well.
-    private func closest(_ words: [String], in pool: [Device]) -> [Device] {
+    private func closest(_ words: [String], in pool: [Device], names: [String: [[String]]]) -> [Device] {
         let query = words.filter { !Self.ignored.contains($0) }
         guard !query.isEmpty else { return [] }
         let scored = pool.map { device in
-            let name = Self.words(device.name).filter { !Self.ignored.contains($0) }
-            let known = name + Self.words(device.room ?? "")
-            let hits = query.map { word in known.map { Self.similarity(word, $0) }.max() ?? 0 }.reduce(0, +) / Double(query.count)
-            let covered = Double(name.filter { part in query.contains { Self.similarity($0, part) > 0 } }.count) / Double(max(1, name.count))
-            return (device: device, score: hits * 0.9 + covered * 0.1)
+            let room = Self.words(device.room ?? "")
+            let score = (names[device.id] ?? [Self.words(device.name)]).map { Self.fit(query, name: $0, room: room) }.max() ?? 0
+            return (device: device, score: score)
         }
         .filter { $0.score >= 0.6 }
         .sorted { $0.score > $1.score }
         guard let best = scored.first else { return [] }
         let close = scored.filter { $0.score >= best.score - 0.1 }.map(\.device)
-        if close.count > 1 { unsure = close; return [] }
+        if close.count > 1, !Self.singular(query) { return close }
+        if close.count > 1, AssistantCatalog.labels(close) != nil { unsure = close; return [] }
         return [best.device]
     }
 
-    /// "Which one: Zain's desk fan or Zain's standing fan?" after a name that fit more than one device.
+    private static func fit(_ query: [String], name words: [String], room: [String]) -> Double {
+        let name = words.filter { !ignored.contains($0) }
+        let known = name + room
+        let best: [Double] = query.map { word in known.map { similarity(word, $0) }.max() ?? 0 }
+        let hits = best.reduce(0, +) / Double(query.count)
+        let covered = Double(name.filter { part in query.contains { similarity($0, part) > 0 } }.count) / Double(max(1, name.count))
+        return hits * 0.9 + covered * 0.1
+    }
+
+    /// "Which one, Zain's desk fan or Zain's standing fan?" after a name that fit more than one device, which the next
+    /// answer picks from.
     private func whichOne() -> String? {
         if pointless { return "Which device?" }
-        let names = unsure.map(\.name).sorted()
-        guard let last = names.last, names.count > 1 else { return nil }
-        return "Which one: \(names.dropLast().joined(separator: ", ")) or \(last)?"
+        guard unsure.count > 1, let labels = AssistantCatalog.labels(unsure), let last = labels.last else { return nil }
+        choice = Choice(options: unsure, request: asking ?? Request())
+        if labels.count > 4 { return "Which one? There are \(labels.count), such as \(labels.prefix(3).joined(separator: ", "))." }
+        return "Which one, \(labels.dropLast().joined(separator: ", ")) or \(last)?"
     }
 
     /// How alike two folded words are, from 1 for the same word down to 0: a plural, one letter off, then the same sound.
-    static func similarity(_ a: String, _ b: String) -> Double {
+    nonisolated static func similarity(_ a: String, _ b: String) -> Double {
         if a == b { return 1 }
         let shorter = min(a.count, b.count)
         guard shorter >= 3, a.allSatisfy(\.isLetter), b.allSatisfy(\.isLetter) else { return 0 }
@@ -648,7 +920,7 @@ final class OnDeviceAssistant {
         return sound(a) == sound(b) ? 0.7 : 0
     }
 
-    private static func oneEdit(_ a: [Character], _ b: [Character]) -> Bool {
+    nonisolated private static func oneEdit(_ a: [Character], _ b: [Character]) -> Bool {
         guard abs(a.count - b.count) <= 1 else { return false }
         guard let i = a.indices.first(where: { $0 >= b.count || a[$0] != b[$0] }) ?? (b.count > a.count ? a.count : nil) else { return true }
         if a.count == b.count { return a[(i + 1)...] == b[(i + 1)...] }
@@ -656,7 +928,7 @@ final class OnDeviceAssistant {
     }
 
     /// Soundex, so "Zane" and "Zain" sound alike.
-    private static func sound(_ word: String) -> String {
+    nonisolated private static func sound(_ word: String) -> String {
         let groups = ["bfpv", "cgjkqsxz", "dt", "l", "mn", "r"]
         let code = { (letter: Character) in groups.firstIndex { $0.contains(letter) } }
         guard let first = word.first else { return "" }
@@ -673,16 +945,16 @@ final class OnDeviceAssistant {
 
 private struct ControlTool: Tool {
     let name = "controlDevice"
-    let description = "Switches, dims, locks, opens or closes devices, or sets a thermostat; switches back after a duration, or switches only later, if asked."
+    let description = "Switches, dims, locks, opens or closes devices, sets a thermostat, or plays, pauses, skips or sets the volume of music."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "Device names from the list, or a room name for every match in it")
+        @Guide(description: "Device names from the list, a room for all in it, or the person's own words when several could be meant; for music, the speaker or none")
         var devices: [String]
-        @Guide(.anyOf(["on", "off", "brightness", "temperature", "lock", "unlock", "open", "close"]))
+        @Guide(.anyOf(["on", "off", "brightness", "temperature", "lock", "unlock", "open", "close", "play", "pause", "next", "previous", "volume"]))
         var action: String
-        @Guide(description: "Brightness 0 to 100, or the target temperature")
+        @Guide(description: "Brightness or volume 0 to 100, or the target temperature")
         var value: Double?
         @Guide(description: "For on or off with a duration, such as for 5 minutes, the seconds until it switches back (300)")
         var forSeconds: Int?
@@ -713,12 +985,12 @@ private struct SceneTool: Tool {
 
 private struct StateTool: Tool {
     let name = "getHomeState"
-    let description = "Says what the devices a question is about are doing now."
+    let description = "Says what devices are doing now: what is on, open or playing, temperatures, locks."
     let assistant: OnDeviceAssistant
 
     @Generable
     struct Arguments {
-        @Guide(description: "What the question is about: a device, a room, or a kind such as temperature, lights, locks or doors")
+        @Guide(description: "A device, a room, or a kind such as temperature, lights, locks, doors or music; none for the whole home")
         var filter: String?
     }
 
