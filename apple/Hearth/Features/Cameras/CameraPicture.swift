@@ -117,7 +117,7 @@ struct CameraChip: View {
 
     private static func age(_ seconds: TimeInterval) -> String {
         let s = max(0, Int(seconds))
-        return s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m" : s < 86_400 ? "\(s / 3600)h" : "\(s / 86_400)d"
+        return s < 1 ? "Now" : s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m" : s < 86_400 ? "\(s / 3600)h" : "\(s / 86_400)d"
     }
 }
 

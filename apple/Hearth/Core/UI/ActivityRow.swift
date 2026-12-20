@@ -77,17 +77,15 @@ struct ActivityRow: View {
     }
 
     private var roomyBody: some View {
-        let detail = [entry.by.map { "by \($0)" }, entry.place].compactMap(\.self).joined(separator: " · ")
+        let detail = [entry.by.map { "by \($0)" } ?? entry.place ?? entry.room, RelativeTime.clock(entry.date)].compactMap(\.self).joined(separator: " · ")
         return HStack(spacing: 10) {
             if showsIcon { icon }
             VStack(alignment: .leading, spacing: 1) {
                 line
-                HStack(spacing: 8) {
-                    Text(detail.isEmpty ? entry.room ?? "" : detail).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(RelativeTime.clock(entry.date)).monospacedDigit().fixedSize()
-                }
-                .font(.caption)
+                Text(detail)
+                    .lineLimit(1)
+                    .monospacedDigit()
+                    .font(.caption)
                 .foregroundStyle(.secondary)
             }
         }

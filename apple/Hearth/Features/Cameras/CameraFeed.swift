@@ -144,6 +144,11 @@ final class CameraFeed {
         if isDemo {
             if still == nil { still = await Self.sample(source.demoSample) }
             status = still == nil ? .offline : .picture
+            while still != nil {
+                try? await Task.sleep(for: Self.fallbackEvery)
+                if Task.isCancelled { return }
+                stillAt = Date()
+            }
             return
         }
         guard case .server(let client) = backend else { return }
