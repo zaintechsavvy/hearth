@@ -8,6 +8,7 @@ struct ToggleTile: View {
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var draft: Double?
     @State private var error: String?
     @State private var iconCenter: CGPoint?
@@ -42,7 +43,6 @@ struct ToggleTile: View {
 
     private var room: String? { tile.options.flag("hideRoom") ? nil : device.room }
     private var status: String? { draft.map { "\(Int($0))%" } ?? (tile.options.flag("hideStatus") ? nil : adjustable && on ? "\(Int(level))%" : device.state.text) }
-    private var meta: String { error ?? [room, status].compactMap(\.self).joined(separator: " · ") }
 
     private var colored: Bool {
         guard case .light(let light) = device else { return false }
@@ -83,94 +83,77 @@ struct ToggleTile: View {
             }
     }
 
+    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
+    private var name: String { tile.label ?? device.name }
+    private var levelText: String { level == 0 ? "Off" : "\(Int(level))%" }
+
     @ViewBuilder private var content: some View {
         switch (tile.size.columns, tile.size.rows) {
         case (1, 1):
             SplitLabels(fill: fill ?? 1, empty: .rest, filled: tone) { ink, lit in
-                VStack(spacing: 6) {
-                    symbol(28, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
-                    VStack(spacing: 1) {
-                        Text(tile.label ?? device.name)
-                            .font(.system(size: 12, weight: .semibold))
-                            .wordLines(tile.label ?? device.name, 2)
-                        if !tile.options.flag("hideStatus") || draft != nil {
-                            Text(error ?? (adjustable && on ? "\(Int(level))%" : device.state.text))
-                                .font(.system(size: 11))
-                                .foregroundStyle(error == nil ? ink.secondary : .red)
-                                .lineLimit(1)
-                        }
-                    }
-                    .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 0) {
+                    symbol(type.icon, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
+                    Spacer(minLength: 4)
+                    TileCaption(name: name, state: error ?? status, type: type, ink: ink, stateColor: error == nil ? nil : .red)
                 }
-                .foregroundStyle(ink.primary)
-                .padding(8)
+                .padding(type.padding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         case (1, 2) where adjustable:
             SplitLabels(fill: level / 100, reserve: reserve, empty: .rest, filled: tone) { ink, lit in
-                VStack(alignment: .leading) {
-                    Text(level == 0 ? "Off" : "\(Int(level))%")
-                        .font(.title2.weight(.medium))
-                        .contentTransition(.numericText(value: level))
-                    Spacer()
-                    symbol(22, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
-                        .padding(.bottom, 6)
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                        .foregroundStyle(iconInk(lit).primary)
+                VStack(alignment: .leading, spacing: 0) {
+                    symbol(type.icon, ink: iconInk(lit)).reportsCenter(to: $iconCenter)
+                    Spacer(minLength: 4)
+                    Text(name).font(type.name).wordLines(name, 2)
                         .transaction { $0.animation = nil }
+                    Text(levelText)
+                        .font(type.state)
+                        .foregroundStyle(ink.secondary)
+                        .contentTransition(.numericText(value: level))
                 }
                 .foregroundStyle(ink.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(type.padding)
             }
         case (2, 2) where adjustable:
             HStack(spacing: 12) {
-                VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
-                        symbol(26)
+                        symbol(type.icon)
                         Spacer(minLength: 0)
                         swatch
                     }
-                    Spacer()
-                    Text(tile.label ?? device.name).font(.headline).wordLines(tile.label ?? device.name, 2)
-                    Text(meta).font(.footnote).foregroundStyle(tone.secondary).lineLimit(1)
+                    Spacer(minLength: 4)
+                    TileCaption(name: name, room: error == nil ? room : nil, state: error ?? status, type: type, ink: tone, stateColor: error == nil ? nil : .red)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
+                .padding(type.padding - 12)
                 LevelPill(level: level, tone: tone)
                     .frame(width: 64)
             }
-            .foregroundStyle(tone.primary)
             .padding(12)
-        default:
+        case (_, 1):
             SplitLabels(fill: fill ?? 1, across: true, empty: .rest, filled: tone) { ink, lit in
                 wideContent(ink: ink, badge: iconInk(lit))
             }
+        default:
+            VStack(alignment: .leading, spacing: 0) {
+                symbol(type.icon)
+                Spacer(minLength: 4)
+                TileCaption(name: name, room: error == nil ? room : nil, state: error ?? status, type: type, ink: tone, stateColor: error == nil ? nil : .red)
+            }
+            .padding(type.padding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
     private func wideContent(ink: TileTone, badge badgeInk: TileTone) -> some View {
         HStack(spacing: 12) {
             badge(badgeInk).reportsCenter(to: $iconCenter)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                if let error {
-                    Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                } else if room != nil || status != nil {
-                    HStack(spacing: 0) {
-                        if let room { Text(room) }
-                        if let status { Text(room == nil ? status : " · \(status)").layoutPriority(1) }
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(ink.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                }
-            }
-            Spacer(minLength: 0)
+            TileCaption(name: name, room: error == nil ? room : nil, state: error ?? status, type: type, ink: ink, stateColor: error == nil ? nil : .red)
         }
-        .foregroundStyle(ink.primary)
-        .padding(.leading, 14)
-        .padding(.trailing, colored ? 52 : 14)
+        .padding(.leading, type.padding)
+        .padding(.trailing, colored ? 52 : type.padding)
     }
 
     /// The icon takes one ink, the fill's when its centre sits on the fill, rather than being cut at the line.
@@ -200,14 +183,24 @@ struct ToggleTile: View {
         let ink = ink ?? tone
         return Image(systemName: TileIcons.symbol(icon))
             .font(.system(size: size, weight: .regular))
-            .foregroundStyle(!on || ink == .rest ? Color.secondary : ink == .on ? tint : ink.primary)
+            .foregroundStyle(iconColor(ink))
             .contentTransition(.opacity)
             .symbolVariant(on ? .fill : .none)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }
 
+    /// Off, the icon is quiet; on, it wears the tile's colour the way Home tints an icon, except a switch left uncoloured,
+    /// which reads neutral on its white tile.
+    private func iconColor(_ ink: TileTone) -> Color {
+        guard on else { return TileTone.rest.secondary }
+        if case .lit = ink { return ink.primary }
+        return neutral && ink == .on ? Color.onInk : tint
+    }
+
+    private var neutral: Bool { device.kind == "switch" && tile.color == nil }
+
     private func badge(_ ink: TileTone) -> some View {
-        TileBadge(symbol: TileIcons.symbol(icon), tone: ink, tint: tint)
+        TileBadge(symbol: TileIcons.symbol(icon), tone: ink, tint: neutral ? Color.onInk : tint, size: type.badge, color: ink == .rest ? on ? tint : TileTone.rest.secondary : nil)
             .symbolVariant(on ? .fill : .none)
             .symbolEffect(.rotate, options: spin, isActive: spinning)
     }

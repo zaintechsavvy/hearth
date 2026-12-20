@@ -16,14 +16,111 @@ enum TileTone: Equatable {
 
     var secondary: Color {
         switch self {
-        case .rest: Color.primary.opacity(0.68)
-        case .on: Color.onInk.opacity(0.6)
-        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1).opacity(0.72)
+        case .rest: Color.primary.opacity(0.78)
+        case .on: Color.onInk.opacity(0.7)
+        case .lit(let tint): Color.litInk.mix(with: tint, by: 0.1).opacity(0.8)
         }
     }
 
+    /// A state that needs no attention, such as locked or closed, in a colour that reads on this surface.
+    var calm: Color { self == .rest ? Color(hex: "#6fd6a4") : Color(hex: "#1d8655") }
+
+    /// A state worth a look, such as unlocked or open, in Activity's warning tone, deepened on a bright surface.
+    var warning: Color { self == .rest ? .activityWarning : Color(hex: "#b25d00") }
+
     static func litGradient(_ tint: Color) -> LinearGradient {
         LinearGradient(colors: [Color(hex: "#fdf6e0").mix(with: tint, by: 0.58), Color(hex: "#ecdcb4").mix(with: tint, by: 0.8)], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// The one type scale every device tile reads in: its icon top-left, then its name, then its state, sized for the tile's
+/// shape and a step larger on a regular-width screen.
+struct TileType {
+    enum Shape { case small, tall, wide, large }
+
+    let shape: Shape
+    let regular: Bool
+
+    init(_ size: TileSize, regular: Bool) {
+        shape = size.rows == 1 ? size.columns == 1 ? .small : .wide : size.columns == 1 ? .tall : .large
+        self.regular = regular
+    }
+
+    private var step: CGFloat { regular ? 1 : 0 }
+
+    var icon: CGFloat {
+        switch shape {
+        case .small: 22 + 2 * step
+        case .tall: 24 + 2 * step
+        case .wide: 20 + 2 * step
+        case .large: 28 + 4 * step
+        }
+    }
+
+    var badge: CGFloat { shape == .large ? 48 + 4 * step : 40 + 4 * step }
+
+    var nameSize: CGFloat {
+        switch shape {
+        case .small: 14 + step
+        case .tall, .wide: 15 + step
+        case .large: 17 + 2 * step
+        }
+    }
+
+    var stateSize: CGFloat {
+        switch shape {
+        case .small, .wide: 13 + step
+        case .tall: 14 + step
+        case .large: 15 + 2 * step
+        }
+    }
+
+    var name: Font { .system(size: nameSize, weight: .semibold) }
+    var state: Font { .system(size: stateSize) }
+
+    var padding: CGFloat {
+        switch shape {
+        case .small: 11 + step
+        case .tall, .wide: 14
+        case .large: 16 + 2 * step
+        }
+    }
+}
+
+/// A device tile's name over its room and state, leading, in its `TileType`. The state alone takes `stateColor`.
+struct TileCaption: View {
+    let name: String
+    var room: String?
+    var state: String?
+    let type: TileType
+    let ink: TileTone
+    var stateColor: Color?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(type.name).foregroundStyle(ink.primary).wordLines(name, 2).contentTransition(.opacity)
+            ViewThatFits(in: .horizontal) {
+                line(room: room)?.fixedSize()
+                line(room: nil)?.minimumScaleFactor(0.8)
+            }
+            .font(type.state)
+            .foregroundStyle(ink.secondary)
+            .lineLimit(1)
+            .contentTransition(.opacity)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The line under the name; the room is dropped before the state would be cut.
+    private func line(room: String?) -> Text? {
+        let state = state.flatMap { $0.isEmpty ? nil : Text($0).foregroundStyle(stateColor ?? ink.secondary) }
+        switch (room.flatMap { $0.isEmpty ? nil : $0 }, state) {
+        case (let room?, let state?): return Text("\(room) · \(state)")
+        case (let room?, nil): return Text(room)
+        case (nil, let state?): return state
+        case (nil, nil): return nil
+        }
     }
 }
 
@@ -80,7 +177,10 @@ struct TileSurface: ViewModifier {
         case (.lit(let tint), nil):
             TileTone.litGradient(tint)
         case (.on, _):
-            LinearGradient(colors: [.white, Color(white: 0.97)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.white, Color(white: 0.93)], startPoint: .top, endPoint: .bottom)
+                .overlay {
+                    Radius.card(radius).strokeBorder(LinearGradient(colors: [.white, Color.black.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+                }
         case (.rest, _) where preview:
             Color(uiColor: .secondarySystemBackground)
         case (.rest, _):
@@ -263,16 +363,18 @@ struct TileBadge: View {
     var tone: TileTone
     var tint: Color
     var size: CGFloat = 40
+    /// Overrides the icon's colour, for a state that reads in its own, such as a lock's.
+    var color: Color?
 
     var body: some View {
         Image(systemName: symbol)
             .resizable()
             .symbolRenderingMode(.monochrome)
             .scaledToFit()
-            .foregroundStyle(tone == .rest ? tone.secondary : tone == .on ? tint : tone.primary)
+            .foregroundStyle(color ?? (tone == .rest ? tone.secondary : tone == .on ? tint : tone.primary))
             .contentTransition(.opacity)
             .frame(width: size * 0.48, height: size * 0.48)
             .frame(width: size, height: size)
-            .background(Circle().fill(tone == .rest ? Color.primary.opacity(0.08) : tint.opacity(0.18)))
+            .background(Circle().fill((color ?? (tone == .rest ? Color.primary : tint)).opacity(tone == .rest ? 0.1 : 0.16)))
     }
 }

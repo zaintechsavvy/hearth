@@ -73,8 +73,8 @@ struct HomeView: View {
                             if let editor {
                                 EditActions(editor: editor, done: wall.settings.enabled ? { finishEditing() } : nil)
                                 PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
-                            } else if snapshot.rooms.count > 1, !wall.settings.enabled {
-                                RoomBar(rooms: snapshot.rooms, selection: chosenRoom, inset: padding).onBackground()
+                            } else if !wall.settings.enabled, case let shown = rooms(snapshot), shown.count > 1 {
+                                RoomBar(rooms: shown, selection: chosenRoom).onBackground()
                             }
                         }
                         .transition(.opacity.animation(Motion.fade))
@@ -154,6 +154,7 @@ struct HomeView: View {
                 open(id)
             }
             .task(id: store.snapshot?.pages.map(\.id)) { await followSchedule() }
+            .onChange(of: pageId) { chosenRoom.wrappedValue = nil }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .tile(let id): TileSheet(tileId: id, pageId: page?.id).environment(store)
@@ -299,6 +300,13 @@ struct HomeView: View {
         return pages.first { $0.id == pageId } ?? pages.first
     }
 
+    /// The rooms of the devices with a tile on this page for this kind of screen, in the home's order.
+    private func rooms(_ snapshot: HomeSnapshot) -> [String] {
+        let tiles = DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices).filter { $0.when?.screen.map { $0 == screen } ?? true }
+        let present = Set(tiles.compactMap { snapshot.device($0.link)?.room })
+        return snapshot.rooms.filter(present.contains)
+    }
+
     private func tiles(_ snapshot: HomeSnapshot) -> [Tile] {
         let tiles = DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices)
         guard let shownRoom else { return tiles }
@@ -402,33 +410,45 @@ private struct ScrollPositioned: ViewModifier {
     func body(content: Content) -> some View { content.scrollPosition($scroll.position) }
 }
 
-/// Rooms as a scrolling row of glass tabs, one tap away, as on the web dashboard. The row runs to the screen's edges, starts on
-/// the grid's margin, and fades out at the trailing edge.
+/// The page's rooms as a row of glass chips, one tap away, as on the web dashboard. When they will not all fit, All stays and
+/// the rest fold into one chip that opens a menu of them and names the room chosen.
 struct RoomBar: View {
     let rooms: [String]
     @Binding var selection: String?
-    var inset: CGFloat = 0
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 30
     @ScaledMetric(relativeTo: .footnote) private var padding: CGFloat = Space.s
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: Space.xs) {
+        GlassEffectContainer(spacing: Space.xs) {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: Space.xs) {
                     chip("All", nil)
                     ForEach(rooms, id: \.self) { chip($0, $0) }
                 }
-                .padding(.vertical, Space.xxs)
+                HStack(spacing: Space.xs) {
+                    chip("All", nil)
+                    menu
+                }
             }
+            .padding(.vertical, Space.xxs)
         }
-        .contentMargins(.horizontal, inset, for: .scrollContent)
-        .mask {
-            HStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Space.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var menu: some View {
+        Menu {
+            Picker("Room", selection: Binding(get: { selection }, set: { room in Haptics.tick(); withAnimation(Tiles.spring) { selection = room } })) {
+                ForEach(rooms, id: \.self) { Text($0).tag(Optional($0)) }
             }
+        } label: {
+            HStack(spacing: 5) {
+                Text(selection ?? "Rooms")
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .modifier(Chip(selected: selection != nil, height: height, padding: padding))
         }
-        .padding(.horizontal, -inset)
+        .buttonStyle(.plain)
+        .accessibilityLabel(selection.map { "Room, \($0)" } ?? "Rooms")
     }
 
     private func chip(_ title: String, _ value: String?) -> some View {
@@ -437,16 +457,28 @@ struct RoomBar: View {
             Haptics.tick()
             withAnimation(Tiles.spring) { selection = value }
         } label: {
-            Text(title)
+            Text(title).modifier(Chip(selected: selected, height: height, padding: padding))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private struct Chip: ViewModifier {
+        let selected: Bool
+        let height: CGFloat
+        let padding: CGFloat
+
+        func body(content: Content) -> some View {
+            content
                 .font(.footnote.weight(.medium))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
                 .padding(.horizontal, padding)
                 .frame(height: height)
                 .glassEffect(selected ? .regular.tint(Color.primary.opacity(0.88)).interactive() : .regular.tint(Color.primary.opacity(0.04)).interactive(), in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

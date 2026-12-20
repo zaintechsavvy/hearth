@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Ports `thermostat-dial`: the setpoint on a 270° arc, cooler at the bottom left and warmer at the bottom right, with
-/// ticks on whole degrees, the room's reading as a dot, and chevrons in the gap. Every size is the web's share of its
+/// ticks on whole degrees, the room's reading as a dot, and minus and plus in the gap. Every size is the web's share of its
 /// 240-point drawing, so one dial serves every tile. The handle follows the finger and springs onto its step once let go.
 struct ThermostatDial<Label: View>: View {
     var value: Double
@@ -139,13 +139,14 @@ struct ThermostatDial<Label: View>: View {
             Haptics.tick()
             onCommit(next)
         } label: {
-            Image(systemName: direction > 0 ? "chevron.up" : "chevron.down")
-                .font(.system(size: 20, weight: .light))
+            Image(systemName: direction > 0 ? "plus" : "minus")
+                .font(.system(size: side * 0.38, weight: .semibold))
                 .frame(width: side, height: side)
+                .background(Circle().fill(Color.primary.opacity(0.1)))
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.primary)
         .disabled(disabled || next == value)
         .opacity(disabled || next == value ? 0.3 : 1)
         .accessibilityLabel(direction > 0 ? "Raise to \(Temperature.format(next))°" : "Lower to \(Temperature.format(next))°")
@@ -163,7 +164,7 @@ struct ThermostatDial<Label: View>: View {
         return (degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
     }
 
-    /// Only the band round the arc takes a touch, so the gap's chevrons and the reading underneath keep theirs.
+    /// Only the band round the arc takes a touch, so the gap's buttons and the reading underneath keep theirs.
     private func turn(size: CGFloat) -> HoldThenDrag {
         let center = CGPoint(x: size / 2, y: size / 2)
         return HoldThenDrag(duration: armDelay, enabled: !disabled) { drag in

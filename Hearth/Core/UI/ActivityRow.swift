@@ -17,9 +17,10 @@ struct ActivityRow: View {
     var roomy = false
     /// Set for a line standing for several changes, which opens to list each.
     var expanded: Bool?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     static let tileHeight: CGFloat = 28
-    static let roomyHeight: CGFloat = 36
+    static let roomyHeight: CGFloat = 38
 
     static func height(roomy: Bool) -> CGFloat { roomy ? roomyHeight : tileHeight }
 
@@ -61,13 +62,17 @@ struct ActivityRow: View {
         }
     }
 
+    /// On a tile, times and who read a step larger on a regular-width screen and brighter than the system's secondary.
+    private var detailFont: Font { .system(size: sizeClass == .regular ? 14 : 13) }
+    private static let detailInk = Color.primary.opacity(0.72)
+
     private var tileBody: some View {
         HStack(spacing: 8) {
             if showsIcon { icon }
             line.frame(maxWidth: .infinity, alignment: .leading)
             Text([showsIcon ? entry.by : nil, RelativeTime.clock(entry.date)].compactMap(\.self).joined(separator: " · "))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .font(detailFont)
+                .foregroundStyle(Self.detailInk)
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -76,21 +81,44 @@ struct ActivityRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The change and who and when, on two lines. When the change will not fit beside the name, the time moves up beside the
+    /// name and the change takes the second line, with who did it while it fits.
     private var roomyBody: some View {
-        let detail = [entry.by.map { "by \($0)" } ?? entry.place ?? entry.room, RelativeTime.clock(entry.date)].compactMap(\.self).joined(separator: " · ")
+        let who = entry.by.map { "by \($0)" } ?? entry.place ?? entry.room
+        let when = RelativeTime.clock(entry.date)
         return HStack(spacing: 10) {
             if showsIcon { icon }
-            VStack(alignment: .leading, spacing: 1) {
-                line
-                Text(detail)
-                    .lineLimit(1)
-                    .monospacedDigit()
-                    .font(.caption)
-                .foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                roomyLines(line, nil, [who, when])
+                roomyLines(name, when, [entry.what, who])
+                roomyLines(name, when, [entry.what], fixed: false)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: Self.roomyHeight)
         .accessibilityElement(children: .combine)
+    }
+
+    private func roomyLines(_ first: some View, _ time: String?, _ detail: [String?], fixed: Bool = true) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                first.fixedSize(horizontal: fixed, vertical: false)
+                if let time {
+                    Spacer(minLength: 0)
+                    Text(time).font(detailFont).foregroundStyle(Self.detailInk).monospacedDigit().fixedSize()
+                }
+            }
+            Text(detail.compactMap(\.self).joined(separator: " · "))
+                .font(detailFont)
+                .foregroundStyle(Self.detailInk)
+                .lineLimit(1)
+                .minimumScaleFactor(fixed ? 1 : 0.8)
+                .fixedSize(horizontal: fixed, vertical: false)
+        }
+    }
+
+    private var name: some View {
+        Text(entry.name).fontWeight(.medium).font(.system(size: 15.5)).lineLimit(1).minimumScaleFactor(0.85)
     }
 
     private var pageBody: some View {
@@ -135,7 +163,7 @@ struct ActivityRow: View {
     }
 
     private var line: some View {
-        let what = style == .tile ? Text(entry.what).foregroundStyle(.secondary) : Text(entry.what)
+        let what = style == .tile ? Text(entry.what).foregroundStyle(Self.detailInk) : Text(entry.what)
         return Text("\(Text(entry.name).fontWeight(.medium)) \(what)")
             .font(style == .page ? .subheadline : .system(size: roomy ? 15.5 : 15))
             .lineLimit(style == .tile ? 1 : nil)
