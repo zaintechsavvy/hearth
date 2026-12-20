@@ -1,12 +1,11 @@
 import PhotosUI
 import SwiftUI
 
-/// Background, theme and accent, with your own photo or gradient and the rarer choices unfolding in place. The background is
-/// saved for every screen this person uses; theme, accent, tiles and page times are this device's.
+/// Background and accent, with your own photo or gradient and the rarer choices unfolding in place. The background is
+/// saved for every screen this person uses; accent, tiles and page times are this device's.
 struct AppearanceSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
-    @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
     @State private var own = false
     @State private var advanced = false
@@ -42,15 +41,6 @@ struct AppearanceSettings: View {
             }
             if own { BackgroundPage() }
             Section {
-                LabeledContent {
-                    Picker("Theme", selection: $theme) {
-                        ForEach([ThemePreference.light, .dark, .system]) { Text($0 == .system ? "Auto" : $0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                } label: {
-                    Label("Theme", systemImage: "circle.lefthalf.filled")
-                }
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Label("Accent", systemImage: "paintbrush.pointed")
                     AccentRow(accent: $accent)
@@ -62,7 +52,6 @@ struct AppearanceSettings: View {
             if advanced { AppearanceAdvanced() }
         }
         .listSectionSpacing(Space.l)
-        .calmChange(theme)
         .calmChange(accent)
         .calmChange(custom)
     }
