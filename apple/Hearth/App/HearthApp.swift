@@ -4,14 +4,13 @@ import SwiftUI
 struct HearthApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var app = AppModel()
-    @AppStorage("theme") private var theme = ThemePreference.system
     @AppStorage(Accent.key) private var accent = Accent.neutral
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(app)
-                .preferredColorScheme(theme.scheme)
+                .preferredColorScheme(.dark)
                 .tint(accent.color)
                 .toggleStyle(SystemSwitch())
         }
@@ -100,7 +99,7 @@ struct MainTabs: View {
     @State private var assistant: OnDeviceAssistant?
     @State private var rests = 0
 
-    private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
+    private var bar: Visibility { wall.settings.enabled || pad ? .hidden : .automatic }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
@@ -117,11 +116,15 @@ struct MainTabs: View {
             if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop, ask: openAsk) }
         }
         .overlay(alignment: .bottomTrailing) {
-            let shown = pad && !wall.settings.enabled && !asking && !editing && !(tab == .home && welcoming)
-            ZStack {
-                if shown { AskHearthButton(action: openAsk).padding(Space.l).transition(.opacity) }
+            let places = pad && !wall.settings.enabled && !editing && !(tab == .home && welcoming)
+            let shown = places && !asking
+            HStack(spacing: Space.s) {
+                if places { PadTabBar(tab: $tab).transition(.opacity) }
+                if shown { AskHearthButton(action: openAsk).transition(.opacity) }
             }
+            .padding(Space.l)
             .animation(Motion.fade, value: shown)
+            .animation(Motion.fade, value: places)
         }
         .onChange(of: tab) { old, new in
             guard new == .ask else { if old != .ask { asking = false }; return }

@@ -1,13 +1,5 @@
 import SwiftUI
 
-enum ThemePreference: String, CaseIterable, Identifiable {
-    case light, dark, system
-
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
-}
-
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case account, connections, appleHome, rooms, cameras, calendars, household, automations, security, bedtime, alerts, appearance, headerLights, wall, backup, spotify
 

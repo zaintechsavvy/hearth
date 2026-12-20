@@ -47,9 +47,10 @@ final class DemoHome {
             .sensor(Entity(base: base("hall-temp", "Hallway", "Entry"), state: Sensor(sensorClass: "temperature", value: 21.4, unit: "°C"))),
             .scene(Entity(base: base("evening", "Evening", nil), state: SceneEntity(variant: "scene"))),
         ] + DemoCameras.devices + DemoMusic.devices(integration: integration)
-        func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil, label: String? = nil) -> SavedTile {
+        func tile(_ id: String, _ kind: String, _ size: TileSize, at cell: (Int, Int)? = nil, color: String? = nil, label: String? = nil, phone: TileSize? = nil, screen: String? = nil) -> SavedTile {
             let link = kind == "activity" ? nil : id.hasPrefix("scene:") ? id : "\(integration):\(id)"
-            return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, label: label, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
+            return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, label: label, phone: phone.map { PhoneTemplate(size: $0) },
+                             when: screen.map { TileWhen(screen: $0) }, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
         }
         let layout = [
             tile("front-lock", "lock", TileSize(2, 2), at: (0, 0)),
@@ -60,8 +61,10 @@ final class DemoHome {
             tile("side-light", "light", TileSize(1, 1), at: (3, 2)),
             tile("bedroom-chandelier", "light", TileSize(1, 1), at: (2, 3)),
             tile("inside-door", "binary_sensor", TileSize(1, 1), at: (3, 3)),
-            tile("activity", "activity", TileSize(4, 2), at: (4, 2)),
-            tile("humidifier", "switch", TileSize(2, 1), at: (4, 4)),
+            tile("activity", "activity", TileSize(2, 2), at: (4, 2), phone: TileSize(4, 2)),
+            tile("humidifier", "switch", TileSize(2, 1), at: (6, 2)),
+            tile("music", "media_player", TileSize(2, 2), at: (4, 4), screen: "tablet"),
+            tile("kitchen-pendants", "light", TileSize(2, 2), at: (6, 4), screen: "tablet"),
         ] + DemoCameras.tiles
         let minimal = [
             tile("thermostat", "thermostat", TileSize(4, 2), at: (0, 0)),
