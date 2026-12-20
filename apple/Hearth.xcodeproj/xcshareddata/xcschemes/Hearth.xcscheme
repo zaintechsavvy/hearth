@@ -48,6 +48,16 @@
                ReferencedContainer = "container:Hearth.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "F2F000000000000000000401"
+               BuildableName = "HearthTests.xctest"
+               BlueprintName = "HearthTests"
+               ReferencedContainer = "container:Hearth.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
