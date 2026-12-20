@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The latest changes at home, as the store last read them, read again whenever Activity is written to. A tap opens
-/// Activity. Every row is one line of a fixed height, so how many fit whole follows from the tile's size alone, at most
-/// three in a tile two rows high, spaced out to fill it; a wide tile reads in two columns, and a narrow one drops the
+/// Activity. Every row has a fixed height, so how many fit whole follows from the tile's size alone; a tile two rows high
+/// shows at most three, each two lines tall with who and where under the change; a wide tile reads in two columns, and a narrow one drops the
 /// icons before the words.
 struct ActivityTile: View {
     let tile: Tile
@@ -19,11 +19,12 @@ struct ActivityTile: View {
     var body: some View {
         let tiles = ActivityTiles(store.snapshot, homeKit: store.homeKit)
         let entries = latest(tiles)
-        return VStack(alignment: .leading, spacing: 10) {
+        let roomy = tile.size.rows <= 2
+        return VStack(alignment: .leading, spacing: roomy ? 12 : 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Activity").font(.subheadline.weight(.medium))
+                Text("Activity").font(roomy ? .headline : .subheadline.weight(.medium))
                 Spacer()
-                Text("See all").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                Text("See all").font((roomy ? Font.subheadline : .footnote).weight(.medium)).foregroundStyle(.secondary)
             }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.secondary)
@@ -51,18 +52,19 @@ struct ActivityTile: View {
         let spacing: CGFloat = 10
         let columns = size.width >= 440 ? 2 : 1
         let short = tile.size.rows <= 2
-        let lines = min(short ? 3 : .max, max(0, Int((size.height + spacing) / (ActivityRow.tileHeight + spacing))))
+        let height = ActivityRow.height(roomy: short)
+        let lines = min(short ? 3 : .max, max(0, Int((size.height + spacing) / (height + spacing))))
         let shown = Array(entries.prefix(lines * columns))
         let narrow = size.width / CGFloat(columns) <= 200
-        let gap = lines > 1 ? min(short ? 32 : 16, (size.height - CGFloat(lines) * ActivityRow.tileHeight) / CGFloat(lines - 1)) : spacing
+        let gap = lines > 1 ? min(short ? 24 : 16, (size.height - CGFloat(lines) * height) / CGFloat(lines - 1)) : spacing
         return Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: gap) {
             ForEach(Array(stride(from: 0, to: shown.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(start..<start + columns, id: \.self) { index in
                         if index < shown.count {
-                            ActivityRow(entry: shown[index], device: tiles.device(shown[index]), tileIcon: tiles.icon(shown[index]), style: .tile, showsIcon: !narrow)
+                            ActivityRow(entry: shown[index], device: tiles.device(shown[index]), tileIcon: tiles.icon(shown[index]), style: .tile, showsIcon: !narrow, roomy: short)
                         } else {
-                            Color.clear.frame(height: ActivityRow.tileHeight)
+                            Color.clear.frame(height: height)
                         }
                     }
                 }
