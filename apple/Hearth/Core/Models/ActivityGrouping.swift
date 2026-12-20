@@ -42,7 +42,7 @@ enum ActivityGrouping {
             guard let key = key(line) else { runs.append([line]); ends.append(date); continue }
             let kind = kind(line.what)
             if let index = open[key], let kind, let last = runs[index].last, Self.kind(last.what) == kind,
-               last.by == line.by, last.via == line.via, date.timeIntervalSince(ends[index]) <= window {
+               last.by == line.by, last.via == line.via, last.source == line.source, date.timeIntervalSince(ends[index]) <= window {
                 runs[index].append(line)
                 ends[index] = date
             } else {

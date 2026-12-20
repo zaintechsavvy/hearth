@@ -98,7 +98,14 @@ struct ActivityView: View {
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
             .refreshes { await load(more: false) }
-            .task(id: "\(store.changes)|\(store.activityChanges)|\(category ?? "")|\(room ?? "")") { await load(more: false) }
+            .onAppear {
+                // Opens on the page the store last read, which the Activity tile shows too, and reads it again behind.
+                guard !loaded, category == nil, room == nil, let recent = store.recentActivity else { return }
+                entries = recent
+                shownFilter = "|"
+                loaded = true
+            }
+            .task(id: "\(store.activityVersion)|\(category ?? "")|\(room ?? "")") { await load(more: false) }
             .safeAreaInset(edge: .bottom) {
                 if let undo {
                     UndoBar(label: "\(undo.name) \(undo.quiet ? "muted" : "shown again")") { quiet(undo.ids, name: undo.name, !undo.quiet, offer: false) }
@@ -205,7 +212,7 @@ struct ActivityView: View {
         }
         .padding(.vertical, 10)
         .popover(isPresented: Binding { muting == entry.id } set: { if !$0 { muting = nil } }) {
-            MuteOptions(entry: entry, device: device) {
+            MuteOptions(entry: entry, device: device, symbol: ActivityRow.symbol(entry, device: tiles.device(entry), tileIcon: tiles.icon(entry))) {
                 muting = nil
                 quiet(ids, name: entry.name, true)
             }
@@ -296,7 +303,11 @@ struct ActivityView: View {
     private func fetch(before: String?, within limit: Duration) async throws -> ActivityPage {
         let (store, category, room) = (store, category, room)
         return try await withThrowingTaskGroup(of: ActivityPage.self) { group in
-            group.addTask { try await store.activity(before: before, category: category, room: room) }
+            group.addTask {
+                // The first page of everything is the store's, which the Activity tile shows too.
+                if before == nil, category == nil, room == nil { return try await store.loadRecentActivity() }
+                return try await store.activity(before: before, category: category, room: room)
+            }
             group.addTask { try await Task.sleep(for: limit); throw URLError(.timedOut) }
             defer { group.cancelAll() }
             guard let page = try await group.next() else { throw CancellationError() }

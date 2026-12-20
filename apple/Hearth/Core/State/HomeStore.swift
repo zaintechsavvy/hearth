@@ -38,6 +38,8 @@ final class HomeStore {
     private(set) var activityChanges = 0
     /// Lines for changes sent from here, shown in Activity at once until the server's own lines for them arrive.
     private(set) var sentLines: [ActivityEntry] = []
+    /// The latest page of everything in Activity, kept here and on disk so Activity and its tile open on it at once.
+    private(set) var recentActivity: [ActivityEntry]?
     var onUnauthorized: (() -> Void)?
     @ObservationIgnored var homeKit: (any HomeKitDeviceSource)? {
         didSet { homeKitChanged() }
@@ -54,11 +56,15 @@ final class HomeStore {
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var messageAt = Date.distantPast
     @ObservationIgnored private var refreshedAt = Date.distantPast
+    @ObservationIgnored private var activityLoad: (version: String, task: Task<ActivityPage, any Error>)?
 
     init(backend: Backend) {
         self.backend = backend
         if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
-        else if case .server(let client) = backend { snapshot = Self.cached(for: client.server) }
+        else if case .server(let client) = backend {
+            snapshot = Self.cached(for: client.server)
+            recentActivity = Self.cachedActivity()
+        }
         reported = snapshot
         loaded = snapshot != nil
     }
@@ -218,8 +224,9 @@ final class HomeStore {
         guard case .power(let on) = command, ["light", "switch", "fan"].contains(device.kind), device.base.quiet != true else { return nil }
         let now = Date()
         let line = ActivityEntry(id: "sent:\(UUID().uuidString)", at: ISO8601.string(now), deviceId: device.id, name: device.name, room: device.room,
-                                 what: on ? "turned on" : "turned off", category: "lights", tone: "info")
-        sentLines = sentLines.filter { now.timeIntervalSince($0.date) < Self.sentLineLife && $0.deviceId != device.id } + [line]
+                                 what: on ? "turned on" : "turned off", category: "lights", tone: "info", source: device.isHomeKit ? "apple-home" : "hearth")
+        // An earlier line for the same device stays, so on then off reads as both until the server tells of them.
+        sentLines = sentLines.filter { now.timeIntervalSince($0.date) < Self.sentLineLife } + [line]
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.sentLineLife))
             self?.sentLines.removeAll { $0.id == line.id }
@@ -532,6 +539,7 @@ final class HomeStore {
             await refresh()
         }
         changes += 1
+        activityChanges += 1
     }
 
     /// Renames a device everywhere in Hearth, Activity included, or gives it back the integration's name when `name` is nil.
@@ -595,6 +603,29 @@ final class HomeStore {
         }
     }
 
+    /// What Activity may have to read again for: a write the stream told of, or while the stream is down, any change.
+    var activityVersion: String { "\(activityChanges)|\(live ? 0 : changes)" }
+
+    /// The latest page of everything, read once however many readers ask for the same `activityVersion`, and kept.
+    @discardableResult
+    func loadRecentActivity() async throws -> ActivityPage {
+        let version = activityVersion
+        let task: Task<ActivityPage, any Error>
+        if let load = activityLoad, load.version == version {
+            task = load.task
+        } else {
+            task = Task { try await self.activity() }
+            activityLoad = (version, task)
+        }
+        defer { if activityLoad?.task == task { activityLoad = nil } }
+        let page = try await task.value
+        if page.entries != recentActivity {
+            recentActivity = page.entries
+            if case .server(let client) = backend { Self.cacheActivity(page.entries, for: client.server) }
+        }
+        return page
+    }
+
     func automations() async throws -> AutomationList {
         switch backend {
         case .demo(let demo): AutomationList(automations: demo.automations, location: HomeLocation(name: "Toronto", latitude: 43.65, longitude: -79.38), sun: demo.snapshot.sun)
@@ -623,7 +654,20 @@ final class HomeStore {
         UserDefaults.standard.set(server.absoluteString, forKey: cacheServerKey)
     }
 
+    private static var activityURL: URL { URL.cachesDirectory.appending(path: "activity.json") }
+
+    /// Activity's latest page, kept under the same server as the home, and cleared with it.
+    private static func cachedActivity() -> [ActivityEntry]? {
+        (try? Data(contentsOf: activityURL)).flatMap { try? JSONDecoder().decode([ActivityEntry].self, from: $0) }
+    }
+
+    private static func cacheActivity(_ entries: [ActivityEntry], for server: URL) {
+        try? JSONEncoder().encode(entries).write(to: activityURL, options: .atomic)
+        UserDefaults.standard.set(server.absoluteString, forKey: cacheServerKey)
+    }
+
     static func clearCache() {
+        try? FileManager.default.removeItem(at: activityURL)
         try? FileManager.default.removeItem(at: cacheURL)
         UserDefaults.standard.removeObject(forKey: cacheServerKey)
     }
