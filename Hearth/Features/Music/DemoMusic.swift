@@ -37,12 +37,17 @@ enum DemoMusic {
 
     private static func cover(_ number: Int) -> String { "/demo/covers/\(number).svg" }
 
+    /// The song the living room is playing when the demo opens.
+    private static let featured = Collection(id: "demo:album:featured", title: "Me + You", subtitle: "The Kid LAROI", kind: "album", artwork: "/demo/covers/me-you.jpg", tracks: [
+        Track(id: "demo:track:featured", title: "Me + You", artist: "The Kid LAROI", album: "Me + You", duration: 170, artwork: "/demo/covers/me-you.jpg"),
+    ])
+
     private static let albums: [Collection] = records.enumerated().map { index, record in
         let art = cover(index < 10 ? index + 1 : index + 6)
         return Collection(id: "demo:album:\(index)", title: record.title, subtitle: record.artist, kind: "album", artwork: art, tracks: record.songs.enumerated().map { number, song in
             Track(id: "demo:track:\(index):\(number)", title: song.0, artist: record.artist, album: record.title, duration: song.1, artwork: art)
         })
-    }
+    } + [featured]
 
     private static func pick(_ picks: [(Int, Int)]) -> [Track] { picks.map { albums[$0.0].tracks[$0.1] } }
 
@@ -82,7 +87,7 @@ enum DemoMusic {
     }()
 
     static func devices(integration: String) -> [Device] {
-        let first = albums[0].tracks[0]
+        let first = featured.tracks[0]
         var withOutputs = can
         withOutputs.output = true
         var cast = can
@@ -91,7 +96,7 @@ enum DemoMusic {
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):music", integrationId: integration, name: "Music", room: "Living room", available: true), state: MediaPlayer(
                 state: "playing", title: first.title, artist: first.artist, album: first.album, artwork: first.artwork, position: 52, positionAt: ISO8601.string(Date()), duration: first.duration,
                 volume: 35, outputs: ["Living room speaker", "AirPods Pro", "Bose SoundLink Flex"], output: "Living room speaker", shuffle: false, repeat: .off, group: [],
-                media: MediaRef(id: first.id, type: albums[0].id), can: withOutputs))),
+                media: MediaRef(id: first.id, type: featured.id), can: withOutputs))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):kitchen-speaker", integrationId: integration, name: "Kitchen speaker", room: "Kitchen", available: true), state: MediaPlayer(
                 state: "idle", volume: 50, outputs: [], shuffle: false, repeat: .off, group: [], can: can))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):bedroom-mini", integrationId: integration, name: "Bedroom mini", room: "Bedroom", available: true), state: MediaPlayer(

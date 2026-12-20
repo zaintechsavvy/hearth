@@ -17,7 +17,7 @@ struct PadTabBar: View {
                 } label: {
                     Image(systemName: place.symbol)
                         .font(.title3)
-                        .foregroundStyle(tab == place.tab ? .primary : .secondary)
+                        .foregroundStyle(.primary.opacity(tab == place.tab ? 1 : 0.8))
                         .frame(width: 56, height: 48)
                         .background {
                             if tab == place.tab { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "place", in: selection) }

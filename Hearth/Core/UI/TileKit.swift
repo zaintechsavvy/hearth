@@ -80,7 +80,7 @@ struct TileSurface: ViewModifier {
         case (.lit(let tint), nil):
             TileTone.litGradient(tint)
         case (.on, _):
-            LinearGradient(colors: scheme == .dark ? [Color(white: 0.95).opacity(0.95), Color(white: 0.84).opacity(0.9)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: scheme == .dark ? [Color(white: 0.86).opacity(0.86), Color(white: 0.74).opacity(0.8)] : [Color.white.opacity(0.97), Color(white: 0.96).opacity(0.92)], startPoint: .top, endPoint: .bottom)
         case (.rest, _) where preview:
             Color(uiColor: .secondarySystemBackground)
         case (.rest, _):
