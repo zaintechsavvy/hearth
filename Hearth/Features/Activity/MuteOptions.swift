@@ -1,16 +1,18 @@
 import SwiftUI
 
 /// What tapping an Activity line offers: muting its device, which hides its changes from Activity, the Activity tile
-/// and widget for everyone at home, as the web's mute button does. Alerts are not affected.
+/// and widget for everyone at home, as the web's mute button does. Alerts are not affected. It wears the line's own
+/// name and icon, which are its tile's.
 struct MuteOptions: View {
     let entry: ActivityEntry
     let device: Device?
+    let symbol: String
     let mute: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                Image(systemName: device.map { TileIcons.symbol(TileIcons.defaultStyle($0).icon) } ?? "clock")
+                Image(systemName: symbol)
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)
                     .frame(width: 36, height: 36)

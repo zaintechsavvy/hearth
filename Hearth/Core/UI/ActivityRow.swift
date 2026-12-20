@@ -20,7 +20,10 @@ struct ActivityRow: View {
 
     private static let categoryIcons = ["doors": "door.left.hand.open", "lights": "lightbulb", "sensors": "bell.and.waves.left.and.right", "climate": "thermometer.medium", "household": "clock.arrow.circlepath", "automations": "point.3.filled.connected.trianglepath.dotted", "system": "cpu"]
 
-    private var symbol: String {
+    private var symbol: String { Self.symbol(entry, device: device, tileIcon: tileIcon) }
+
+    /// The line's icon: the one picked on its tile, else one for what happened or for its device's kind.
+    static func symbol(_ entry: ActivityEntry, device: Device?, tileIcon: String?) -> String {
         if let tileIcon { return tileIcon == "lock" && entry.what == "unlocked" ? "lock.open" : TileIcons.symbol(tileIcon) }
         switch entry.what {
         case "unlocked": return "lock.open"
@@ -31,7 +34,7 @@ struct ActivityRow: View {
         if entry.what.contains("leak") || entry.what == "is dry again" { return "drop" }
         if entry.what.contains("smoke") { return "flame" }
         if let device { return TileIcons.symbol(TileIcons.defaultStyle(device).icon) }
-        return Self.categoryIcons[entry.category] ?? "clock"
+        return categoryIcons[entry.category] ?? "clock"
     }
 
     private var tint: Color? {
@@ -42,7 +45,7 @@ struct ActivityRow: View {
     }
 
     private var detail: String? {
-        let parts = [entry.room, entry.by.map { "by \($0)" }, entry.via].compactMap(\.self)
+        let parts = [entry.room, entry.by.map { "by \($0)" }, entry.place].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

@@ -249,15 +249,19 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         unreportedUntil = Date().addingTimeInterval(5)
     }
 
-    /// Reports each shown device whose state settled on another since the last look, unless the values were only read afresh.
+    /// Reports each shown device whose state settled on another since the last look, unless the values were only read
+    /// afresh or its tile is kept out of Activity.
     private func reportChanges() {
         let reporting = loaded && Date() >= unreportedUntil && UIApplication.shared.applicationState == .active
+        let quiet = Set((store?.snapshot?.pages.flatMap(\.layout) ?? []).filter { $0.options?.flag("quiet") == true }.compactMap { $0.link.flatMap { ActivityTiles.appleKey($0, homeKit: self) } })
         for choice in choices {
             guard let now = Self.reportable(choice.device) else { continue }
             let was = reported.updateValue(now.state, forKey: choice.id)
             guard reporting, let was, was != now.state, !hidden.contains(choice.key) else { continue }
+            let link = Self.link(choice)
+            if let key = ActivityTiles.appleKey(link, homeKit: self), quiet.contains(key) { continue }
             let mine = sentAt[choice.id].map { -$0.timeIntervalSinceNow < Self.mineWindow } ?? false
-            store?.report(AppleHomeChange(link: Self.link(choice), name: choice.device.name, room: choice.device.room, kind: now.kind, state: now.state, mine: mine))
+            store?.report(AppleHomeChange(link: link, name: choice.device.name, room: choice.device.room, kind: now.kind, state: now.state, mine: mine))
         }
     }
 
