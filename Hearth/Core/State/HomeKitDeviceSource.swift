@@ -12,6 +12,8 @@ protocol HomeKitDeviceSource: AnyObject {
     func resolve(_ link: String?, label: String?) -> String?
     /// The link a scene keeps for one of this device's Apple Home devices, which other devices can match.
     func link(_ id: String) -> String
+    /// The key the server writes this device's Activity under.
+    func activityKey(_ id: String) -> String?
 }
 
 /// A change this device saw on an Apple Home device, for the server's Activity, which cannot see Apple Home.

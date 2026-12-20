@@ -16,6 +16,8 @@ struct HomeSnapshot: Codable, Hashable, Sendable {
     var sun: SunTimes?
     /// The device a connection has for each Apple Home tile's accessory, by tile id.
     var twins: [String: String]?
+    /// Apple Home devices muted in Activity that no tile keeps out, by the key the server writes their changes under.
+    var appleQuiet: [String]?
 
     func device(_ id: String?) -> Device? {
         guard let id else { return nil }
