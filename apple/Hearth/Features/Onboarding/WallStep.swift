@@ -11,7 +11,7 @@ struct WallStep: View {
         OnboardingPage(
             symbol: .system("ipad.landscape"),
             title: "Will this iPad live on a wall?",
-            subtitle: "It stays on, dims at night and rests as a clock.",
+            subtitle: "It stays on and rests as a clock.",
             back: back,
             primary: OnboardingAction(title: "Continue", id: "wallContinue") {
                 Haptics.tap()

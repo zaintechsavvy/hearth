@@ -76,7 +76,7 @@ struct DashboardGrid: View {
         let shown = gone.isEmpty ? all : all.filter { !gone.contains($0.id) }
         let spans = Dictionary(uniqueKeysWithValues: all.map { ($0.id, span($0)) })
         let origin = placed && !phone
-            ? Placement.collapse(Placement.arrange(all, columns: metrics.columns, placed: true, span: span), spans: spans, columns: metrics.columns, hidden: gone)
+            ? Placement.collapse(Placement.arrange(all, columns: metrics.columns, placed: true, yielding: hidden, span: span), spans: spans, columns: metrics.columns, hidden: gone)
             : Placement.arrange(shown, columns: metrics.columns, placed: false, span: span)
         let cells = editor?.preview ?? origin
         let settling = editor?.settling ?? [:]

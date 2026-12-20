@@ -28,11 +28,13 @@ final class DemoHome {
             light("porch", "Porch light", "Outside", on: false, brightness: 0, dimmable: false),
             light("string-lights", "String lights", "Outside", on: false, brightness: 0, dimmable: false, available: false),
             light("bedside", "Bedside lamp", "Bedroom", on: false, brightness: 0, hue: 265),
+            light("night-lamp", "Night lamp", "Bedroom", on: true, brightness: 25),
             light("dining", "Dining chandelier", "Dining room", on: true, brightness: 62),
             light("main-chandelier", "Main chandelier", "Living room", on: true, brightness: 70),
             light("side-light", "Side light", "Living room", on: false, brightness: 0),
             light("bedroom-chandelier", "Bedroom chandelier", "Bedroom", on: false, brightness: 0),
             .fan(Entity(base: base("bedroom-fan", "Ceiling fan", "Bedroom"), state: Fan(on: true, adjustable: true, speed: 40))),
+            .fan(Entity(base: base("alex-fan", "Alex's fan", "Office"), state: Fan(on: false, adjustable: true, speed: 0))),
             .switch(Entity(base: base("humidifier", "Humidifier", "Bedroom"), state: Switch(on: true))),
             .switch(Entity(base: base("coffee", "Coffee machine", "Kitchen"), state: Switch(on: false))),
             .switch(Entity(base: base("office-plug", "Desk", "Office"), state: Switch(on: true))),
@@ -52,20 +54,36 @@ final class DemoHome {
             return SavedTile(id: "tile-\(id)", kind: kind, link: link, size: size, color: color, label: label, phone: phone.map { PhoneTemplate(size: $0) },
                              when: screen.map { TileWhen(screen: $0) }, at: cell.map { ["8": Cell(column: $0.0, row: $0.1)] })
         }
+        /// On every iPad, on the wall or not, and off the phone: a tile for each of the two screens, in the same cell.
+        func tablets(_ tile: SavedTile) -> [SavedTile] {
+            var tablet = tile, wall = tile
+            tablet.when = TileWhen(screen: "tablet")
+            wall.id += "-wall"
+            wall.when = TileWhen(screen: "wall")
+            return [tablet, wall]
+        }
+        let cameras = DemoCameras.tiles.flatMap { $0.id == "tile-front-camera" ? [$0] : tablets($0) }
         let layout = [
             tile("front-lock", "lock", TileSize(2, 2), at: (0, 0)),
             tile("garage", "cover", TileSize(2, 2), at: (6, 0)),
             tile("thermostat", "thermostat", TileSize(4, 2), at: (2, 0)),
             tile("main-chandelier", "light", TileSize(2, 2), at: (0, 2)),
-            tile("bedroom-fan", "fan", TileSize(1, 1), at: (2, 2), label: "Bedroom fan"),
+            tile("bedroom-fan", "fan", TileSize(1, 1), at: (2, 2), label: "Standing fan"),
             tile("side-light", "light", TileSize(1, 1), at: (3, 2)),
             tile("bedroom-chandelier", "light", TileSize(1, 1), at: (2, 3)),
-            tile("inside-door", "binary_sensor", TileSize(1, 1), at: (3, 3)),
+        ] + tablets(tile("inside-door", "binary_sensor", TileSize(1, 1), at: (3, 3))) + [
+            tile("alex-fan", "fan", TileSize(1, 1), at: (0, 8), screen: "phone"),
             tile("activity", "activity", TileSize(2, 2), at: (4, 2), phone: TileSize(4, 2)),
-            tile("humidifier", "switch", TileSize(2, 1), at: (6, 2)),
+        ] + tablets(tile("humidifier", "switch", TileSize(2, 1), at: (6, 2))) + [
+            tile("living-lamp", "light", TileSize(2, 1), at: (1, 8), screen: "phone"),
+            tile("bedside", "light", TileSize(2, 1), at: (3, 8), screen: "phone"),
+            tile("night-lamp", "light", TileSize(2, 1), at: (5, 8), screen: "phone"),
+            tile("bedroom-window", "binary_sensor", TileSize(2, 1), at: (0, 9), screen: "phone"),
             tile("music", "media_player", TileSize(2, 2), at: (0, 4), screen: "tablet"),
             tile("kitchen-pendants", "light", TileSize(2, 2), at: (6, 4), screen: "tablet"),
-        ] + DemoCameras.tiles
+        ] + cameras + [
+            SavedTile(id: "tile-music-phone", kind: "media_player", link: "\(integration):music", size: TileSize(4, 2), when: TileWhen(screen: "phone"), at: ["8": Cell(column: 2, row: 9)]),
+        ]
         let minimal = [
             tile("thermostat", "thermostat", TileSize(4, 2), at: (0, 0)),
             tile("front-lock", "lock", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
@@ -76,7 +94,7 @@ final class DemoHome {
             tile("thermostat", "thermostat", TileSize(4, 2), at: (0, 0)),
             tile("bedroom-thermostat", "thermostat", TileSize(3, 3), at: (4, 0)),
             tile("dining", "light", TileSize(1, 1), at: (7, 0)), tile("porch", "light", TileSize(1, 1), at: (7, 1)), tile("tv", "switch", TileSize(1, 1), at: (7, 2)),
-            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), at: ["8": Cell(column: 0, row: 2)]),
+            SavedTile(id: "tile-thermostat-compact", kind: "thermostat", link: "\(integration):thermostat", size: TileSize(2, 2), phone: PhoneTemplate(size: TileSize(2, 2)), at: ["8": Cell(column: 0, row: 2)]),
             tile("front-lock", "lock", TileSize(2, 2), at: (2, 2)),
             SavedTile(id: "tile-bedroom-thermostat-dial", kind: "thermostat", link: "\(integration):bedroom-thermostat", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 3)]),
             tile("kitchen-pendants", "light", TileSize(2, 1)), tile("living-lamp", "light", TileSize(2, 1)), tile("bedroom-fan", "fan", TileSize(2, 1)), tile("garage", "cover", TileSize(2, 1)),
