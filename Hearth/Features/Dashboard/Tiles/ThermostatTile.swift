@@ -60,7 +60,7 @@ enum ThermostatModes {
     static let symbols = ["off": "power", "heat": "flame", "cool": "snowflake", "auto": "thermometer.sun", "dry": "drop", "fan": "fan"]
 }
 
-/// Ports the web's `Thermostat`: a dial on the 3x3 and 4x3 tiles, otherwise the target in large digits with plus and minus
+/// Ports the web's `Thermostat`: a dial on the 3x3 and 4x3 tiles, otherwise the target in large digits with arrows
 /// stacked to its right. Compact tiles keep icon modes, which a short one drops; wide ones set the controls to the right.
 /// A tap opens it full screen, with its history and comfort settings; only the dial's ring turns it, so a swipe across
 /// the tile scrolls the page.
@@ -180,17 +180,11 @@ struct ThermostatTile: View {
                 if !short { fanLine }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if layout == .wide {
-                HStack(spacing: 12) {
-                    step(-1)
-                    step(1)
-                }
-            } else {
-                VStack(spacing: 8) {
-                    step(1)
-                    step(-1)
-                }
+            VStack(spacing: layout == .wide ? 8 : 0) {
+                step(1)
+                step(-1)
             }
+            .padding(.trailing, -8)
         }
     }
 
@@ -220,13 +214,13 @@ struct ThermostatTile: View {
 
     private func step(_ direction: Double) -> some View {
         let disabled = device.off || target == nil || (direction > 0 ? (target ?? 0) >= device.max : (target ?? 0) <= device.min)
-        let side = layout == .wide ? min(56, max(48, size.height * 0.22)) : min(48, max(40, size.width * 0.17))
+        let width = layout == .wide ? min(64, max(52, size.width * 0.1)) : min(48, max(36, size.width * 0.15))
+        let height = layout == .wide ? min(56, max(44, size.height * 0.15)) : min(44, max(34, size.width * 0.13))
         return Button { setter.nudge(direction, device, store, reduce: reduce) } label: {
-            Image(systemName: direction > 0 ? "plus" : "minus")
-                .font(.system(size: side * 0.38, weight: .semibold))
-                .frame(width: side, height: side)
-                .background(Circle().fill(Color.primary.opacity(0.12)))
-                .contentShape(.circle)
+            Image(systemName: direction > 0 ? "chevron.up" : "chevron.down")
+                .font(.system(size: 24, weight: .light))
+                .frame(width: width, height: height)
+                .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)

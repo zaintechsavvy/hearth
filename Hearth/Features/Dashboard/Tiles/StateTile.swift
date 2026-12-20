@@ -16,8 +16,9 @@ struct StateTile: View {
     private var style: (icon: String, color: String) { TileIcons.defaultStyle(device) }
     private var icon: String { TileIcons.stateSymbol(device, icon: tile.icon ?? style.icon) }
     private var tint: Color { Color.tile(tile.color ?? style.color) }
+    /// Unlocked or open stays on the resting surface, told by `stateColor` alone, rather than lit like a switch.
     private var tone: TileTone {
-        guard device.state.active || ran else { return .rest }
+        guard (device.state.active && !guards) || ran else { return .rest }
         return tile.options.flag("glow") ? .lit(tint) : .on
     }
     private var text: String { error.map { _ in "Try again" } ?? (ran ? "Done" : device.state.text) }
@@ -55,11 +56,16 @@ struct StateTile: View {
     private var name: String { tile.label ?? device.name }
     private var room: String? { tile.options.flag("hideRoom") || hintText != nil || error != nil ? nil : device.room }
 
+    /// A lock, garage, door or gate, which shuts the home.
+    private var guards: Bool {
+        if case .cover(let cover) = device { return ["garage", "door", "gate"].contains(cover.coverClass) }
+        return device.kind == "lock"
+    }
+
     /// A lock, garage, door or gate reads calm while shut and in the warning tone while open, from across a room.
     private var stateColor: Color? {
         if error != nil { return .red }
-        guard hintText == nil, device.available, ["lock", "cover"].contains(device.kind) else { return nil }
-        if case .cover(let cover) = device, !["garage", "door", "gate"].contains(cover.coverClass) { return nil }
+        guard hintText == nil, device.available, guards else { return nil }
         return device.state.active ? tone.warning : tone.calm
     }
 
