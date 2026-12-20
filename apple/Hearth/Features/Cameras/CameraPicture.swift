@@ -62,8 +62,9 @@ struct CameraPicture: View {
     }
 }
 
-/// The camera's name and a short status, as the web tile's caption: a breathing green dot and Live while live, otherwise
-/// how old the picture is, ticking each second in a fixed width so the capsule never jumps. `full` is the full screen size.
+/// The camera's name and a short status: a breathing green dot while live and a red one offline. Full screen it also says
+/// Live, Offline, or how old the picture is, ticking each second in a fixed width so the capsule never jumps; a tile keeps
+/// to the name and the dot, adding only Offline, so the cameras stay quiet beside the controls.
 struct CameraChip: View {
     let feed: CameraFeed
     var full = false
@@ -79,7 +80,7 @@ struct CameraChip: View {
                     .transition(.scale.combined(with: .opacity))
             }
             Text(feed.source.name).fontWeight(.medium).lineLimit(1)
-            status.foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            if full || feed.status == .offline { status.foregroundStyle(.secondary).lineLimit(1).fixedSize() }
         }
         .animation(.smooth, value: feed.status)
         .font(full ? .subheadline : .caption)

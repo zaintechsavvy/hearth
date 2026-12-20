@@ -8,6 +8,7 @@ struct DoorbellTile: View {
     @Environment(\.lookAtDoor) private var look
     @State private var ringing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let litFor: TimeInterval = 10
 
@@ -28,35 +29,34 @@ struct DoorbellTile: View {
             .task(id: doorbell.last) { await light() }
     }
 
+    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
+    private var room: String? { tile.options.flag("hideRoom") ? nil : doorbell.room }
+
     @ViewBuilder private var content: some View {
-        if tile.size == TileSize(1, 1) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 28))
-                    .symbolVariant(ringing ? .fill : .none)
-                    .foregroundStyle(ringing ? tint : Color.secondary)
-                    .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing && !reduceMotion)
-                Text(tile.label ?? doorbell.name).font(.system(size: 12, weight: .medium)).wordLines(tile.label ?? doorbell.name, 2)
-                Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1)
-            }
-            .foregroundStyle(tone.primary)
-            .padding(8)
-        } else {
+        if tile.size.rows == 1, tile.size.columns > 1 {
             HStack(spacing: 12) {
-                TileBadge(symbol: symbol, tone: tone, tint: tint)
+                TileBadge(symbol: symbol, tone: tone, tint: tint, size: type.badge)
+                    .symbolVariant(ringing ? .fill : .none)
                     .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing && !reduceMotion)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? doorbell.name).font(.subheadline.weight(.medium)).wordLines(tile.label ?? doorbell.name, 2)
-                    Text([tile.options.flag("hideRoom") ? nil : doorbell.room, text].compactMap(\.self).joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(tone.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if doorbell.camera != nil { Image(systemName: "video.fill").font(.caption).foregroundStyle(tone.secondary) }
+                TileCaption(name: tile.label ?? doorbell.name, room: room, state: text, type: type, ink: tone)
             }
-            .foregroundStyle(tone.primary)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, type.padding)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    Image(systemName: symbol)
+                        .font(.system(size: type.icon))
+                        .symbolVariant(ringing ? .fill : .none)
+                        .foregroundStyle(ringing ? tint : TileTone.rest.secondary)
+                        .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: ringing && !reduceMotion)
+                    Spacer(minLength: 0)
+                    if doorbell.camera != nil, type.shape != .small { Image(systemName: "video.fill").font(.system(size: type.stateSize)).foregroundStyle(tone.secondary) }
+                }
+                Spacer(minLength: 4)
+                TileCaption(name: tile.label ?? doorbell.name, room: type.shape == .small ? nil : room, state: text, type: type, ink: tone)
+            }
+            .padding(type.padding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 

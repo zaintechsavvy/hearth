@@ -7,31 +7,31 @@ struct SceneTile: View {
     @Environment(HomeStore.self) private var store
     @State private var running = false
     @State private var status: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var symbol: String { TileIcons.symbol(tile.icon ?? scene.icon ?? "clapperboard") }
     private var tint: Color { Color.tile(tile.color ?? scene.color ?? HearthScene.defaultColor) }
     private var tone: TileTone { running || status == "Done" ? .on : .rest }
     private var count: Int { Set(scene.actions.map(\.deviceId)).count }
+    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
     private var meta: String { running ? "Running" : status ?? "\(count) \(count == 1 ? "device" : "devices")" }
 
     var body: some View {
         Group {
-            if tile.size == TileSize(1, 1) {
-                VStack(spacing: 8) {
-                    Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(tone == .rest ? Color.secondary : tint)
-                    Text(tile.label ?? scene.name).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center).wordLines(tile.label ?? scene.name, 2)
-                }
-                .padding(8)
-            } else {
+            if tile.size.rows == 1, tile.size.columns > 1 {
                 HStack(spacing: 12) {
-                    TileBadge(symbol: symbol, tone: tone, tint: tint)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(tile.label ?? scene.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? scene.name, 2)
-                        Text(meta).font(.caption).foregroundStyle(tone.secondary).lineLimit(1).contentTransition(.opacity)
-                    }
-                    Spacer(minLength: 0)
+                    TileBadge(symbol: symbol, tone: tone, tint: tint, size: type.badge)
+                    TileCaption(name: tile.label ?? scene.name, state: meta, type: type, ink: tone)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, type.padding)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Image(systemName: symbol).font(.system(size: type.icon)).foregroundStyle(tone == .rest ? TileTone.rest.secondary : tint)
+                    Spacer(minLength: 4)
+                    TileCaption(name: tile.label ?? scene.name, state: meta, type: type, ink: tone)
+                }
+                .padding(type.padding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .foregroundStyle(tone.primary)

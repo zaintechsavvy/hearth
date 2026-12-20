@@ -18,5 +18,6 @@ struct SyncedBackground: Codable, Hashable, Sendable {
     var gradient: Gradient?
     var photo: Photo?
 
-    static let lake = SyncedBackground(wallpaper: "lake", gradient: nil, photo: nil)
+    /// Shown until a person picks one: the Lake photo, blurred until only its colours remain.
+    static let standard = SyncedBackground(wallpaper: "lake", gradient: nil, photo: nil)
 }

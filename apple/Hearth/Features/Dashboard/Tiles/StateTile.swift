@@ -8,6 +8,7 @@ struct StateTile: View {
     @Environment(HomeStore.self) private var store
     @Environment(\.openTile) private var open
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var error: String?
     @State private var ran = false
     @State private var hold = HoldState()
@@ -15,8 +16,9 @@ struct StateTile: View {
     private var style: (icon: String, color: String) { TileIcons.defaultStyle(device) }
     private var icon: String { TileIcons.stateSymbol(device, icon: tile.icon ?? style.icon) }
     private var tint: Color { Color.tile(tile.color ?? style.color) }
+    /// Unlocked or open stays on the resting surface, told by `stateColor` alone, rather than lit like a switch.
     private var tone: TileTone {
-        guard device.state.active || ran else { return .rest }
+        guard (device.state.active && !guards) || ran else { return .rest }
         return tile.options.flag("glow") ? .lit(tint) : .on
     }
     private var text: String { error.map { _ in "Try again" } ?? (ran ? "Done" : device.state.text) }
@@ -27,9 +29,8 @@ struct StateTile: View {
     }
     private var tall: Bool { tile.size.rows >= 2 && ["lock", "cover"].contains(device.kind) }
     private var hintText: String? { hold.hint ? held.map { "Hold to \($0.actionWord.lowercased())" } : nil }
-    private var meta: String {
-        hintText ?? error ?? [tile.options.flag("hideRoom") ? nil : device.room, tile.options.flag("hideStatus") && device.kind != "sensor" ? nil : text].compactMap(\.self).joined(separator: " · ")
-    }
+    /// Under the name: how to hold, an error, or the state, hidden on request except a sensor's reading, which is the point.
+    private var state: String? { hintText ?? error ?? (tile.options.flag("hideStatus") && device.kind != "sensor" ? nil : text) }
 
     var body: some View {
         content
@@ -51,32 +52,44 @@ struct StateTile: View {
             }
     }
 
+    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
+    private var name: String { tile.label ?? device.name }
+    private var room: String? { tile.options.flag("hideRoom") || hintText != nil || error != nil ? nil : device.room }
+
+    /// A lock, garage, door or gate, which shuts the home.
+    private var guards: Bool {
+        if case .cover(let cover) = device { return ["garage", "door", "gate"].contains(cover.coverClass) }
+        return device.kind == "lock"
+    }
+
+    /// A lock, garage, door or gate reads calm while shut and in the warning tone while open, from across a room.
+    private var stateColor: Color? {
+        if error != nil { return .red }
+        guard hintText == nil, device.available, guards else { return nil }
+        return device.state.active ? tone.warning : tone.calm
+    }
+
+    private var iconColor: Color {
+        if let stateColor, error == nil { return stateColor }
+        return tone == .rest ? TileTone.rest.secondary : tone == .on ? tint : tone.primary
+    }
+
     @ViewBuilder private var content: some View {
         if tall, let command = device.tapCommand {
-            let large = tile.size.columns >= 2
-            let inset: CGFloat = large ? 10 : 8
-            VStack(alignment: .leading, spacing: large ? 12 : 8) {
-                VStack(alignment: .leading, spacing: large ? 10 : 6) {
-                    Image(systemName: icon)
-                        .font(.system(size: large ? 30 : 24, weight: .regular))
-                        .foregroundStyle(tone == .rest ? Color.secondary : tone == .on ? tint : tone.primary)
+            let inset: CGFloat = type.shape == .large ? 10 : 8
+            VStack(alignment: .leading, spacing: type.shape == .large ? 12 : 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    TileBadge(symbol: icon, tone: tone, tint: tint, size: type.badge, color: iconColor)
                         .contentTransition(.symbolEffect(.replace))
-                        .padding(.top, 4)
-                    Spacer(minLength: 0)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(text)
-                            .font(large ? .title.weight(.semibold) : .title3.weight(.semibold))
-                            .contentTransition(.interpolate)
-                        Text(tile.label ?? device.name).font(large ? .headline : .subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                        if let room = device.room, !tile.options.flag("hideRoom") { Text(room).font(.footnote).foregroundStyle(tone.secondary) }
-                    }
+                    Spacer(minLength: 4)
+                    TileCaption(name: name, room: type.shape == .large ? room : nil, state: text, type: type, ink: tone, stateColor: stateColor)
                 }
-                .padding([.top, .horizontal], (large ? 20 : 14) - inset)
+                .padding([.top, .horizontal], type.padding - inset)
                 let button = RoundedRectangle(cornerRadius: Tiles.radius - inset, style: .continuous)
                 HoldLabel(word: command.actionWord, state: hold)
-                    .font(large ? .body.weight(.medium) : .subheadline.weight(.medium))
+                    .font(.system(size: type.stateSize + 1, weight: .semibold))
                     .frame(maxWidth: .infinity)
-                    .frame(height: large ? 40 : 34)
+                    .frame(height: type.shape == .large ? 44 : 36)
                     .foregroundStyle(tone == .rest ? Color.primary : Color.white)
                     .background { HoldFill(state: hold, shape: button) }
                     .background(button.fill(actionFill))
@@ -84,35 +97,26 @@ struct StateTile: View {
                     .contentShape(button)
                     .holdToAct(command.actionWord, device.name, enabled: held != nil, state: $hold, perform: act)
             }
-            .foregroundStyle(tone.primary)
             .padding(inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        } else if tile.size == TileSize(1, 1) {
-            VStack(spacing: 6) {
-                if device.kind == "sensor" {
-                    Text(text).font(.title3.weight(.medium)).monospacedDigit()
-                } else {
-                    Image(systemName: icon)
-                        .font(.system(size: 28, weight: .regular))
-                        .foregroundStyle(tone == .rest ? Color.secondary : tint)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                Text(hintText ?? tile.label ?? device.name).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center).wordLines(hintText ?? tile.label ?? device.name, 2).contentTransition(.opacity)
-                if device.kind != "sensor", hintText == nil { Text(text).font(.system(size: 11)).foregroundStyle(tone.secondary).lineLimit(1) }
-            }
-            .foregroundStyle(tone.primary)
-            .padding(8)
-        } else {
+        } else if tile.size.rows == 1, tile.size.columns > 1 {
             HStack(spacing: 12) {
-                TileBadge(symbol: icon, tone: tone, tint: tint)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(tile.label ?? device.name).font(.subheadline.weight(.semibold)).wordLines(tile.label ?? device.name, 2)
-                    Text(meta).contentTransition(.opacity).font(.caption).foregroundStyle(error == nil ? tone.secondary : .red).lineLimit(1).minimumScaleFactor(0.85)
-                }
-                Spacer(minLength: 0)
+                TileBadge(symbol: icon, tone: tone, tint: tint, size: type.badge, color: iconColor)
+                    .contentTransition(.symbolEffect(.replace))
+                TileCaption(name: name, room: room, state: state, type: type, ink: tone, stateColor: stateColor)
             }
-            .foregroundStyle(tone.primary)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, type.padding)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                Image(systemName: icon)
+                    .font(.system(size: type.icon))
+                    .foregroundStyle(iconColor)
+                    .contentTransition(.symbolEffect(.replace))
+                Spacer(minLength: 4)
+                TileCaption(name: name, room: type.shape == .small ? nil : room, state: type.shape == .small && error != nil ? text : state, type: type, ink: tone, stateColor: stateColor)
+            }
+            .padding(type.padding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 

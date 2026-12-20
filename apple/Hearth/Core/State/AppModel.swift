@@ -21,7 +21,7 @@ final class AppModel {
 
     private(set) var phase: Phase = .signedOut
     private(set) var store: HomeStore?
-    private(set) var background: SyncedBackground = .lake
+    private(set) var background: SyncedBackground = .standard
     private(set) var photo: UIImage?
     private(set) var arrival: Arrival?
     /// A Hearth a link or QR code offered, for the server step to fill in.
@@ -164,7 +164,7 @@ final class AppModel {
         leaveHome()
         let store = HomeStore(backend: .demo(DemoHome()))
         self.store = store
-        background = .lake
+        background = .standard
         photo = nil
         restoreBackground()
         phase = .demo
@@ -183,7 +183,7 @@ final class AppModel {
         try? FileManager.default.removeItem(at: Self.photoURL)
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         UserDefaults.standard.set(false, forKey: Self.demoKey)
-        background = .lake
+        background = .standard
         photo = nil
         arrival = nil
         phase = .signedOut

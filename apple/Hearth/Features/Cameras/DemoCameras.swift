@@ -17,9 +17,9 @@ enum DemoCameras {
 
     static let tiles: [SavedTile] = [
         SavedTile(id: "tile-doorbell", kind: "event", link: doorbell, size: TileSize(2, 1), at: ["8": Cell(column: 6, row: 3)]),
-        SavedTile(id: "tile-front-camera", kind: "camera", link: "demo:front-camera", size: TileSize(4, 3), at: ["8": Cell(column: 0, row: 4)]),
-        SavedTile(id: "tile-driveway-camera", kind: "camera", link: "demo:driveway-camera", size: TileSize(4, 3), at: ["8": Cell(column: 4, row: 6)]),
-        SavedTile(id: "tile-backyard-camera", kind: "camera", link: "demo:backyard-camera", size: TileSize(4, 2), at: ["8": Cell(column: 0, row: 7)]),
+        SavedTile(id: "tile-front-camera", kind: "camera", link: "demo:front-camera", size: TileSize(4, 2), at: ["8": Cell(column: 2, row: 4)]),
+        SavedTile(id: "tile-driveway-camera", kind: "camera", link: "demo:driveway-camera", size: TileSize(4, 2), at: ["8": Cell(column: 0, row: 6)]),
+        SavedTile(id: "tile-backyard-camera", kind: "camera", link: "demo:backyard-camera", size: TileSize(4, 2), at: ["8": Cell(column: 4, row: 6)]),
     ]
 
     static let page = DashboardPage(id: "cameras", name: "Cameras", layout: [

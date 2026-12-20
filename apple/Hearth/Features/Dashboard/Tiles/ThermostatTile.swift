@@ -62,7 +62,7 @@ enum ThermostatModes {
 
 /// Ports the web's `Thermostat`: a dial on the 3x3 and 4x3 tiles, otherwise the target in large digits with arrows
 /// stacked to its right. Compact tiles keep icon modes, which a short one drops; wide ones set the controls to the right.
-/// A tap, or the header's history and settings, opens it full screen; only the dial's ring turns it, so a swipe across
+/// A tap opens it full screen, with its history and comfort settings; only the dial's ring turns it, so a swipe across
 /// the tile scrolls the page.
 struct ThermostatTile: View {
     let tile: Tile
@@ -111,37 +111,34 @@ struct ThermostatTile: View {
         .onChange(of: device.mode, initial: true) { _, mode in if mode != "off" { lastOn = mode } }
     }
 
+    /// The name in the tiles' type, and power as the one control up here: history and comfort are a tap away full screen.
     private var header: some View {
-        HStack(spacing: 2) {
-            Text(tile.label ?? device.name).font(.system(size: short ? 14 : 16, weight: .medium)).lineLimit(1)
-            Spacer(minLength: 12)
-            corner("chart.xyaxis.line", "\(device.name) temperature history") { open(tile.id) }
-            if !device.presets.isEmpty || !device.fanModes.isEmpty {
-                corner("slider.horizontal.3", "\(device.name) comfort and fan") { open(tile.id) }
-            }
-            Text("°\(device.unit)").font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 28, height: 28)
+        HStack(spacing: 8) {
+            Text(tile.label ?? device.name)
+                .font(.system(size: short ? type.stateSize + 1 : type.nameSize, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
             if device.canPower {
-                corner("power", device.off ? "Turn \(device.name) on" : "Turn \(device.name) off", lit: !device.off) {
+                Button {
                     Haptics.tap()
                     setter.send(.thermostatMode(device.off ? lastOn ?? device.modeOrder.first ?? "heat" : "off"), device, store)
+                } label: {
+                    Image(systemName: "power")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(device.off ? Color.secondary : Color.primary)
+                        .frame(width: 36, height: 36)
+                        .contentShape(.circle)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(device.off ? "Turn \(device.name) on" : "Turn \(device.name) off")
             }
         }
-        .frame(minHeight: 28)
+        .frame(minHeight: 36)
         .padding(.trailing, -4)
     }
 
-    private func corner(_ symbol: String, _ label: String, lit: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(lit ? Color.primary : Color.secondary)
-                .frame(width: 28, height: 28)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
+    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
 
     private func dial(_ target: Double) -> some View {
         HStack(spacing: 16) {
@@ -198,19 +195,20 @@ struct ThermostatTile: View {
             } else {
                 let text = setter.setting && target != nil ? "Setting to \(Temperature.format(target ?? 0))°" : device.status(showingTarget: showsTarget)
                 Text(text)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TileTone.rest.secondary)
                     .contentTransition(.opacity)
                     .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: text)
             }
         }
-        .font(.system(size: layout == .wide ? sizeClass == .compact ? 14 : 16 : short ? 12 : size.width <= 200 ? 11 : 14))
+        .font(.system(size: layout == .wide ? type.stateSize : short || size.width <= 200 ? 13 : type.stateSize))
         .lineLimit(1)
+        .minimumScaleFactor(0.85)
         .truncationMode(.tail)
     }
 
     @ViewBuilder private var fanLine: some View {
         if let fan = device.fanNote(Date()) {
-            Label(fan, systemImage: "fan").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+            Label(fan, systemImage: "fan").font(.system(size: 13)).monospacedDigit().foregroundStyle(TileTone.rest.secondary).labelStyle(.titleAndIcon)
         }
     }
 
@@ -226,7 +224,7 @@ struct ThermostatTile: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)
-        .opacity(disabled ? 0.3 : 1)
+        .opacity(disabled ? 0.35 : 1)
         .disabled(disabled)
         .accessibilityLabel(direction > 0 ? "Raise temperature" : "Lower temperature")
     }
