@@ -17,7 +17,7 @@ struct Wallpaper: View {
     ]
 
     private static let lake = UIImage(named: "Lake")
-    private static let lakeBlur: CGFloat = 34
+    private static let lakeBlur: CGFloat = 110
 
     private var still: (top: Color, bottom: Color) {
         let dark = scheme == .dark
