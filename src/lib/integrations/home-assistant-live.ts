@@ -77,6 +77,11 @@ const PING_MS = 20_000;
  * requests, and a socket that died meanwhile still reads as open when it thaws, with every state as it was then.
  */
 const STALE_MS = 45_000;
+/**
+ * Integrations whose battery, Thread, or Bluetooth accessories read as unavailable between polls while still taking
+ * commands, so unavailable from one means nothing until a command fails.
+ */
+const DOZING = new Set(["homekit_controller"]);
 
 export const webSocketUrl = (baseUrl: string) => {
   const url = new URL("api/websocket", baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
@@ -100,6 +105,8 @@ export class HomeAssistantLive {
   private readonly devices = new Map<string, DeviceEntry>();
   /** Each entity's last friendly name, which Home Assistant leaves out of some unavailable states. */
   private readonly lastNames = new Map<string, string>();
+  /** Each entity's last state other than unavailable, kept across reconnects. */
+  private readonly lastReal = new Map<string, HassState>();
   private readonly listeners = new Set<() => void>();
   private readonly waiting = new Map<number, Waiter>();
   private ready = false;
@@ -141,9 +148,16 @@ export class HomeAssistantLive {
     return this.lastNames.get(entityId) ?? null;
   }
 
+  /** The state to show: a dozing accessory's last real one while it reads unavailable, or the state itself. */
+  shown(state: HassState): HassState {
+    if (state.state !== "unavailable" || !DOZING.has(this.platforms.get(state.entity_id) ?? "")) return state;
+    return this.lastReal.get(state.entity_id) ?? state;
+  }
+
   private remember(state: HassState) {
     const name = state.attributes.friendly_name;
     if (typeof name === "string" && name) this.lastNames.set(state.entity_id, name);
+    if (state.state !== "unavailable") this.lastReal.set(state.entity_id, state);
   }
 
   /** Whether the mirror is loaded and heard from lately; a quiet one is dropped and opened afresh if anything listens. */
@@ -371,7 +385,10 @@ export class HomeAssistantLive {
           if (new_state) {
             this.states.set(entity_id, new_state);
             this.remember(new_state);
-          } else this.states.delete(entity_id);
+          } else {
+            this.states.delete(entity_id);
+            this.lastReal.delete(entity_id);
+          }
           if (this.ready && WATCHED.has(entity_id.split(".")[0])) this.notify();
           return;
         }

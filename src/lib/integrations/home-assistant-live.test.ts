@@ -171,6 +171,32 @@ describe("HomeAssistantLive", () => {
     stop();
   });
 
+  it("shows a dozing HomeKit accessory as it last was while Home Assistant reads it as unavailable", async () => {
+    const ha = fakeHomeAssistant("good-token", [
+      { entity_id: "lock.front_door", state: "locked", attributes: { friendly_name: "Front door" } },
+      { entity_id: "cover.garage", state: "unavailable", attributes: { friendly_name: "Garage", device_class: "garage" } },
+      { entity_id: "light.porch", state: "on", attributes: { friendly_name: "Porch" } },
+    ], [
+      { entity_id: "lock.front_door", platform: "homekit_controller" },
+      { entity_id: "cover.garage", platform: "homekit_controller" },
+      { entity_id: "light.porch", platform: "hue" },
+    ]);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const provider = new HomeAssistantProvider(`dozing-${ha.port()}`, { url: `http://127.0.0.1:${ha.port()}`, token: "good-token" });
+    const stop = provider.subscribe(() => {});
+    const shown = async () => Object.fromEntries((await provider.listDevices()).devices.map(device => [device.name, [device.available, device.kind === "lock" ? device.state : undefined]]));
+    await vi.waitFor(async () => expect(await shown()).toEqual({ "Front door": [true, "locked"], Garage: [false, undefined], Porch: [true, undefined] }));
+
+    ha.push("lock.front_door", "unavailable");
+    ha.push("light.porch", "unavailable");
+    await vi.waitFor(async () => expect((await shown()).Porch).toEqual([false, undefined]));
+    expect((await shown())["Front door"]).toEqual([true, "locked"]);
+
+    ha.push("lock.front_door", "unlocked");
+    await vi.waitFor(async () => expect((await shown())["Front door"]).toEqual([true, "unlocked"]));
+    stop();
+  });
+
   it("browses the top of a player's library without a content id", async () => {
     const ha = fakeHomeAssistant("good-token");
     await new Promise(resolve => setTimeout(resolve, 20));

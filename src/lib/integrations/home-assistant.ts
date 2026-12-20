@@ -586,10 +586,11 @@ export class HomeAssistantProvider implements Provider {
         this.request<HassState[]>("api/states"),
         this.areas(),
       ]);
+    const shown = states.map(state => this.live.shown(state));
     const devices: Device[] = [];
     const skipped: string[] = [];
-    const byId = new Map(states.map(state => [state.entity_id, state]));
-    for (const state of states) {
+    const byId = new Map(shown.map(state => [state.entity_id, state]));
+    for (const state of shown) {
       let device = mapHassState(this.integrationId, state, unit, areas.get(state.entity_id) ?? null, this.knownName(state));
       // A person's phone battery lives on the tracker that follows them.
       if (device?.kind === "person") device = { ...device, battery: num(byId.get(str(state.attributes.source) ?? "")?.attributes.battery_level) };
