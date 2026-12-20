@@ -16,7 +16,7 @@ struct WallSettings: Codable, Hashable, Sendable {
     var dimAtNight = true
     var dimFrom = "22:30"
     var dimTo = "07:00"
-    var dimLevel = 0.55
+    var dimLevel = 0.2
     var wakeSensors: [String] = []
     var keepAwake = KeepAwake.always
     var awakeMinutes: Double = 5
@@ -30,7 +30,7 @@ struct WallSettings: Codable, Hashable, Sendable {
     var digitLayout = DigitLayout.inline
     var digitScale = 1.0
     var nightRed = true
-    var redBrightness = 0.15
+    var redBrightness = 0.3
     var frame = false
     var frameSource = PhotoSource.uploads
     var frameSeconds: Double = 20
