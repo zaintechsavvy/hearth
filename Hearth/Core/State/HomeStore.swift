@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 enum Backend {
     case server(APIClient)
@@ -166,6 +167,7 @@ final class HomeStore {
 
     /// `live` is false while `reported` is still the home cached at launch, which Apple Home links never save over.
     private func receive(_ next: HomeSnapshot, live: Bool = true) {
+        let settling = !reportedLive
         reported = next
         reportedLive = live
         var merged = next
@@ -177,7 +179,10 @@ final class HomeStore {
         if inFlight > 0 { held = next; return }
         let reconciled = reconcile(merged)
         if reconciled != snapshot {
-            snapshot = reconciled
+            // The home cached at launch gives way to the live one without animating, so a tile settles rather than changes.
+            var transaction = Transaction()
+            transaction.disablesAnimations = settling
+            withTransaction(transaction) { snapshot = reconciled }
             changes += 1
         }
     }
