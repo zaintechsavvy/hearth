@@ -71,6 +71,8 @@ export interface HomeSnapshot {
   homekitSnapshots: Record<string, string>;
   /** The device a connection has for each Apple Home tile's accessory, by tile id. */
   twins: Record<string, string>;
+  /** Apple Home devices muted in Activity that no tile keeps out, by the `homekit:` key their changes are written under. */
+  appleQuiet: string[];
 }
 
 type Override = { name: string | null; room: string | null; kind?: SwitchableKind | null; camera?: string | null; quiet?: boolean; hideListen?: boolean; hideTalk?: boolean; asDoorbell?: boolean };
@@ -198,7 +200,7 @@ export async function loadHome(userId: string): Promise<HomeSnapshot> {
   const widgets = itemRows.map(row => ({ id: row.id, kind: row.kind, position: row.position, createdAt: row.createdAt.toISOString(), data: row.kind === "wifi" ? openWifi(row.data) : row.data }) as WidgetItem);
   const times = preferences.location ? sunTimes(new Date(), preferences.location.latitude, preferences.location.longitude) : null;
   const sun = times ? { sunrise: times.sunrise.toISOString(), sunset: times.sunset.toISOString() } : null;
-  return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots, twins };
+  return { devices, integrations, cameras, scenes, layout: pages[0].layout, pages, rooms: orderedRooms(preferences.rooms, devices), widgets, openMethod: preferences.security.method, pinLength: preferences.security.method === "pin" ? preferences.security.length ?? null : null, sun, bedtime: preferences.bedtime, transitReady: Boolean(preferences.transit), transitSample: Boolean(preferences.transit?.sample), photoAlbum: Boolean(preferences.photos), spotifyLinked: Boolean(spotify?.refreshToken), homekitSnapshots, twins, appleQuiet: overrideRows.filter(row => row.quiet && row.deviceId.startsWith("homekit:")).map(row => row.deviceId) };
 }
 
 /** Each connection's hardware, asked for only while an Apple Home tile carries a serial number or its own name to match. */

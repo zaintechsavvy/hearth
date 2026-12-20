@@ -52,7 +52,7 @@ export type AppleHomeReport = { ok: true; recorded: boolean } | { ok: false; err
  * Writes a change the Hearth app saw on an Apple Home device to Activity, once however many phones report it. A device
  * with a twin in a connection is written under the twin, so the twin's own line for the change, which a connection that
  * polls may miss, folds into it; a phone that made the change says who did, on whichever line came first. A tile kept
- * out of Activity is not written down.
+ * out of Activity, or a device muted there, is not written down.
  */
 export async function recordAppleHome(home: Pick<HomeAccess, "homeId" | "user">, body: unknown, now = new Date()): Promise<AppleHomeReport> {
   const parsed = reportSchema.safeParse(body);
@@ -63,7 +63,7 @@ export async function recordAppleHome(home: Pick<HomeAccess, "homeId" | "user">,
 
   const snapshot = await loadHome(home.homeId);
   const tile = appleHomeTile(snapshot.pages, link);
-  if (tile?.options?.quiet) return { ok: true, recorded: false };
+  if (tile?.options?.quiet || snapshot.appleQuiet.includes(key)) return { ok: true, recorded: false };
   const by = mine ? home.user.name.split(" ")[0] : null;
   const twin = (tile ? snapshot.twins[tile.id] : undefined) ?? (tile?.options?.twin === undefined
     ? homeKitTwin({ link, kind: KINDS[kind] }, snapshot.devices, /[?&](serial|own)=/.test(link) ? await homeHardware(home.homeId) : [])?.id

@@ -23,6 +23,7 @@ const { seal } = await import("@/lib/crypto");
 const { activityPage } = await import("./activity-feed");
 const { updateDevice, saveLayout } = await import("@/lib/actions");
 const { recordAppleHome } = await import("./apple-home-activity");
+const { appleHomeKey } = await import("@/lib/dashboard/apple-home");
 const { logActivity } = await import("@/lib/monitor/activity");
 const { noteCommand } = await import("@/lib/monitor/attribution");
 
@@ -166,6 +167,13 @@ describe("Activity on the Home Assistant the add-on runs inside", () => {
     expect(await saveLayout([{ id: "t1", kind: "cover", link: garageThere, size: "2x1", label: "Big door", options: { quiet: true } }], "home")).toEqual({ ok: true });
     expect(await garage(garageHere, "closed")).toEqual({ ok: true, recorded: false });
     expect((await lines()).some(line => line.startsWith("Big door") || line.startsWith("Garage door"))).toBe(false);
+  });
+
+  it("leaves out an Apple Home device on no tile once it is muted by the key its changes are written under", async () => {
+    const key = appleHomeKey(garageHere)!;
+    expect(await updateDevice(key, { quiet: true })).toEqual({ ok: true });
+    expect(await garage(garageHere, "closed")).toEqual({ ok: true, recorded: false });
+    expect((await lines()).some(line => line.startsWith("Garage door"))).toBe(false);
   });
 
   describe("an Apple Home tile renamed and given an icon in Hearth, for a device Home Assistant calls something else", () => {

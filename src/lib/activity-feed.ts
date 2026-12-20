@@ -83,7 +83,7 @@ export async function activityPage(homeId: string, filter: Filter): Promise<Acti
   const devices = new Map(home.devices.map(device => [device.id, device]));
   const apple = appleHomeActivity(home.pages, home.twins);
   const named = new Map<string, Named>([...apple.names, ...devices]);
-  const muted = new Set([...home.devices.filter(device => device.quiet).map(device => device.id), ...apple.quiet]);
+  const muted = new Set([...home.devices.filter(device => device.quiet).map(device => device.id), ...apple.quiet, ...home.appleQuiet]);
   const icons = new Map([...apple.icons, ...tileIcons(home.pages, home.twins)]);
   let to = filter.before ?? new Date();
   for (let window = 1; ; window++) {

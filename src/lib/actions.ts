@@ -545,6 +545,7 @@ const deviceChange = z.object({
 });
 
 async function ownsTarget(userId: string, id: string) {
+  if (id.startsWith("homekit:")) return true;
   if (id.startsWith("camera:")) return Boolean(await db.query.camera.findFirst({ where: and(eq(camera.id, id.slice(7)), eq(camera.userId, userId)) }));
   const parsed = parseDeviceId(id);
   return Boolean(parsed && await db.query.integration.findFirst({ where: and(eq(integration.id, parsed.integrationId), eq(integration.userId, userId)) }));

@@ -153,6 +153,7 @@ export class DemoHome {
       spotifyLinked: false,
       homekitSnapshots: {},
       twins: {},
+      appleQuiet: [],
     };
   }
 }
