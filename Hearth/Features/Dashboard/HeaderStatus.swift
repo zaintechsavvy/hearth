@@ -8,6 +8,7 @@ struct HeaderStatus: View {
     @Environment(MusicStore.self) private var music: MusicStore?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var playing: String?
+    @ScaledMetric(relativeTo: .subheadline) private var artwork: CGFloat = 26
     @Namespace private var zoom
 
     var body: some View {
@@ -15,7 +16,7 @@ struct HeaderStatus: View {
             if sizeClass == .regular, let player = music?.nowPlaying, let title = player.title {
                 Button { playing = player.id } label: {
                     HStack(spacing: 8) {
-                        ArtworkView(address: player.artwork, radius: 13).frame(width: 26, height: 26).clipShape(.circle)
+                        ArtworkView(address: player.artwork, radius: artwork / 2).frame(width: artwork, height: artwork).clipShape(.circle)
                         Text(player.artist.map { "\(title) – \($0)" } ?? title).font(.subheadline).lineLimit(1)
                     }
                     .padding(3)

@@ -225,11 +225,16 @@ struct Chip: View {
     }
 }
 
+/// A row of chips: wrapped onto lines in an iPad's card, which has the room, and scrolling sideways on a phone.
 struct ChipFlow<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { content } }.scrollClipDisabled()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            FlowLayout(spacing: 8) { content }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { content } }.scrollClipDisabled()
+        }
     }
 }
 

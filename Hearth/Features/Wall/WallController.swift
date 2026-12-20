@@ -158,7 +158,7 @@ final class WallController {
         let entering = savedBrightness == nil
         let saved = savedBrightness ?? screen.brightness
         savedBrightness = saved
-        let target = night ? min(saved, 0.12) : saved * CGFloat(max(0.35, settings.clockBrightness * 0.7))
+        let target = saved * CGFloat(night ? max(0.12, 1 - settings.dimLevel * 2) : max(0.35, settings.clockBrightness))
         guard target != dimmedTo else { return }
         dimmedTo = target
         ramp?.cancel()
