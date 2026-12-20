@@ -236,7 +236,7 @@ export async function runCommand(userId: string, id: string, command: DeviceComm
   publish(integrationTopic(row.id));
   // A hosted Hearth has no monitor watching for the change, so it writes down who made it; Activity fills in the name.
   const change = by && isServerless() ? commandChange(command) : null;
-  if (change) await db.insert(activity).values({ userId, at: new Date(), deviceId: id, name: "", room: null, by, ...change }).then(() => publish(activityTopic(userId)), () => {});
+  if (change) await db.insert(activity).values({ userId, at: new Date(), deviceId: id, name: "", room: null, by, source: "hearth", ...change }).then(() => publish(activityTopic(userId)), () => {});
 }
 
 /** Has each integration read its doors and locks again, for a person pulling to refresh; one that cannot is skipped. */

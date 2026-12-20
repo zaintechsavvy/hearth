@@ -432,17 +432,27 @@ export interface HassLogbookRow {
   context_event_type?: string;
 }
 
+interface HassUser {
+  id: string;
+  name?: string | null;
+  system_generated?: boolean;
+}
+
 /** Things someone switches by hand; a change to one with no context behind it came from the device itself. */
 const HANDS_ON = new Set(["light", "switch", "fan", "lock", "cover", "climate", "input_boolean"]);
 
 const PEOPLE_TEMPLATE = "{% for person in states.person %}{{ person.attributes.user_id }}|{{ person.name }}\n{% endfor %}";
 
-/** Logbook rows as entries, crediting the automation or script that made a change, or the person whose Home Assistant user did. */
-export function logbookEntries(rows: HassLogbookRow[], people: Map<string, string>): LogbookEntry[] {
+/**
+ * Logbook rows as entries, crediting the automation or script that made a change, or the person whose Home Assistant
+ * user did, and saying where it was made: HomeKit Bridge acting for Apple Home, or Home Assistant. A change made by a
+ * user in `system`, such as the Supervisor that Hearth and other add-ons speak through, is not credited to anyone.
+ */
+export function logbookEntries(rows: HassLogbookRow[], people: ReadonlyMap<string, string>, system: ReadonlySet<string> = new Set()): LogbookEntry[] {
   // The state each entity last had while reachable, and which are unreachable now, so a return reads as one.
   const settled = new Map<string, string>();
   const away = new Set<string>();
-  return rows.flatMap(row => {
+  return rows.flatMap((row): LogbookEntry[] => {
     const at = typeof row.when === "number" ? new Date(row.when * 1000) : new Date(row.when);
     let what = logbookWords(row);
     const name = row.name ?? (row.entity_id && humanize(row.entity_id));
@@ -458,13 +468,17 @@ export function logbookEntries(rows: HassLogbookRow[], people: Map<string, strin
     if (Number.isNaN(at.getTime()) || !name || !what) return [];
     if (what === "came back online" || what === "went offline") return [{ at, nativeId: row.entity_id ?? null, name, what, by: null, via: null }];
     const automated = row.context_domain === "automation" || row.context_domain === "script";
-    const by = automated && row.context_name ? `the ${row.context_name} ${row.context_domain}`
-      : row.context_user_id ? people.get(row.context_user_id) ?? null : null;
+    const machine = row.context_user_id !== undefined && system.has(row.context_user_id);
+    const homeKit = row.context_domain === "homekit";
+    const user = row.context_user_id && !machine ? row.context_user_id : null;
+    const by = automated && row.context_name ? `the ${row.context_name} ${row.context_domain}` : user ? people.get(user) ?? null : null;
     const domain = row.entity_id?.split(".")[0] ?? "";
-    const via = automated ? null
-      : row.context_user_id || row.context_event_type === "call_service" ? "in Home Assistant"
+    const inHomeAssistant = !machine && (automated || user !== null || row.context_event_type === "call_service");
+    const via = automated || machine || homeKit ? null
+      : inHomeAssistant ? "in Home Assistant"
         : HANDS_ON.has(domain) && !row.context_event_type ? "at the device" : null;
-    return [{ at, nativeId: row.entity_id ?? null, name, what, by, via }];
+    const source = homeKit ? "apple-home" : inHomeAssistant ? "home-assistant" : null;
+    return [{ at, nativeId: row.entity_id ?? null, name, what, by, via, source }];
   });
 }
 
@@ -498,6 +512,7 @@ export class HomeAssistantProvider implements Provider {
   /** Reached through the Supervisor's proxy, which wants its token on every request and holds each answer until it ends. */
   private readonly supervisor: boolean;
   private static readonly areaCache = new Map<string, { at: number; areas: Map<string, string> }>();
+  private static readonly peopleCache = new Map<string, { at: number; people: Map<string, string>; system: Set<string> }>();
   private static readonly hardwareCache = new Map<string, { at: number; hardware: DeviceHardware[] }>();
 
   constructor(private readonly integrationId: string, config: HomeAssistantAccess) {
@@ -520,6 +535,25 @@ export class HomeAssistantProvider implements Provider {
     const doors = states.map(state => state.entity_id).filter(id => REREAD.has(id.split(".")[0]));
     if (doors.length) await this.call("homeassistant", "update_entity", { entity_id: doors }, REREAD_MS).catch(() => {});
     await this.live.reload();
+  }
+
+  /**
+   * Who each Home Assistant user is, for crediting changes: the person tied to the user, else the user's own name, and
+   * which users are system ones, such as the Supervisor. Kept a few minutes, as areas are.
+   */
+  private async people() {
+    const cached = HomeAssistantProvider.peopleCache.get(this.integrationId);
+    if (cached && Date.now() - cached.at < 300_000) return cached;
+    const [persons, users] = await Promise.all([
+      this.request<string>("api/template", { method: "POST", body: JSON.stringify({ template: PEOPLE_TEMPLATE }) }, "text")
+        .then(text => text.split("\n").map(line => line.split("|")).filter(([id, name]) => id && name).map(([id, name]) => [id.trim(), name.trim()] as const), () => []),
+      this.live.request<HassUser[]>({ type: "config/auth/list" }).then(answer => answer.result ?? [], () => []),
+    ]);
+    const people = new Map([...users.filter(user => !user.system_generated && user.name?.trim()).map(user => [user.id, user.name!.trim()] as const), ...persons]);
+    const found = { at: Date.now(), people, system: new Set(users.filter(user => user.system_generated).map(user => user.id)) };
+    // An answer lost to a dropped connection is asked again next time rather than kept.
+    if (persons.length || users.length) HomeAssistantProvider.peopleCache.set(this.integrationId, found);
+    return found;
   }
 
   /** Areas change rarely and cost a template render, so they are cached for a few minutes. */
@@ -756,12 +790,8 @@ export class HomeAssistantProvider implements Provider {
     const rows = nativeIds?.length
       ? this.live.request<HassLogbookRow[]>({ type: "logbook/get_events", start_time: from.toISOString(), end_time: to.toISOString(), entity_ids: nativeIds }).then(answer => answer.result, everything)
       : everything();
-    const [found, people] = await Promise.all([
-      rows,
-      this.request<string>("api/template", { method: "POST", body: JSON.stringify({ template: PEOPLE_TEMPLATE }) }, "text")
-        .then(text => new Map(text.split("\n").map(line => line.split("|")).filter(([id, name]) => id && name).map(([id, name]) => [id.trim(), name.trim()])), () => new Map<string, string>()),
-    ]);
-    return logbookEntries(found, people);
+    const [found, { people, system }] = await Promise.all([rows, this.people()]);
+    return logbookEntries(found, people, system);
   }
 
   /**

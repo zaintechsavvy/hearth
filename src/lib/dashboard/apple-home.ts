@@ -129,22 +129,44 @@ export function appleHomeTile(pages: readonly { layout: SavedTile[] }[], link: s
   return key ? appleTiles(pages).find(tile => appleHomeKey(tile.link) === key) : undefined;
 }
 
-/** What the Hearth app reported of Apple Home devices reads under their tiles' names and icons, and not at all from a tile kept out of Activity. */
-export function appleHomeActivity(pages: readonly { layout: SavedTile[] }[]) {
+/**
+ * What Activity shows of Apple Home tiles, by the key the Hearth app's reports are filed under and by the tile's twin:
+ * the tile's name (its label, else its Apple Home name), room and icon, the twin each key's lines belong to, and the keys
+ * and twins of tiles kept out of Activity. A labelled tile names a device before one without.
+ */
+export function appleHomeActivity(pages: readonly { layout: SavedTile[] }[], twins: Readonly<Record<string, string>> = {}) {
   const names = new Map<string, { name: string; room: string | null }>();
+  const labelled = new Set<string>();
   const icons = new Map<string, TileIcon>();
   const kinds = new Map<string, TileKind>();
+  const twinOf = new Map<string, string>();
   const quiet = new Set<string>();
   for (const tile of appleTiles(pages)) {
     const key = appleHomeKey(tile.link);
     if (!key) continue;
-    const name = tile.label?.trim();
-    if (name && !names.has(key)) names.set(key, { name, room: appleHomeFields(tile.link)?.get("room") ?? null });
-    if (tile.icon && !icons.has(key)) icons.set(key, tile.icon);
+    const fields = appleHomeFields(tile.link)!;
+    const twin = twins[tile.id];
+    const label = tile.label?.trim();
+    const name = label || fields.get("name")!;
+    for (const id of twin ? [key, twin] : [key]) {
+      if (!names.has(id) || (label && !labelled.has(id))) names.set(id, { name, room: fields.get("room") ?? null });
+      if (label) labelled.add(id);
+      if (tile.icon && !icons.has(id)) icons.set(id, tile.icon);
+      if (tile.options?.quiet) quiet.add(id);
+    }
+    if (twin && !twinOf.has(key)) twinOf.set(key, twin);
     if (!kinds.has(key)) kinds.set(key, tile.kind);
-    if (tile.options?.quiet) quiet.add(key);
   }
-  return { names, icons, kinds, quiet };
+  return { names, icons, kinds, twinOf, quiet };
+}
+
+/** A line about an Apple Home device under its tile's name and room, and under its twin's id when it has one, so the app's reports and the twin's own lines are one device's. */
+export function asTiled(entry: ActivityEntry, apple: Pick<ReturnType<typeof appleHomeActivity>, "names" | "twinOf">): ActivityEntry {
+  if (!entry.deviceId || entry.deviceIds) return entry;
+  const deviceId = apple.twinOf.get(entry.deviceId) ?? entry.deviceId;
+  const named = apple.names.get(deviceId);
+  if (!named && deviceId === entry.deviceId) return entry;
+  return { ...entry, deviceId, ...(named ? { name: named.name, room: named.room ?? entry.room } : {}) };
 }
 
 /** A line the Hearth app reported and one from a connection this close together, telling the same change, may be one change. */

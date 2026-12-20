@@ -1,6 +1,7 @@
 import "server-only";
 import { lt } from "drizzle-orm";
 import { describeChange, type Change } from "@/lib/activity-diff";
+import type { ActivitySource } from "@/lib/activity-types";
 import { db } from "@/lib/db";
 import { activity } from "@/lib/db/schema";
 import type { Device } from "@/lib/devices/types";
@@ -15,6 +16,7 @@ const registry = globalThis as unknown as { hearthActivityPruned?: number };
 export interface LoggedChange extends Change {
   device: Device;
   by: string | null;
+  source?: ActivitySource | null;
 }
 
 type Listener = (userId: string, changes: LoggedChange[], at: Date) => unknown;
@@ -33,11 +35,13 @@ export async function logActivity({ userId, before, after, at }: HomeChange) {
     const previous = before.get(id);
     if (!previous) continue;
     const change = describeChange(previous, device);
-    if (change) changes.push({ ...change, device, by: creditFor(userId, id, at.getTime()) });
+    if (!change) continue;
+    const credit = creditFor(userId, id, at.getTime());
+    changes.push({ ...change, device, by: credit?.by ?? null, source: credit?.source ?? null });
   }
   if (changes.length) {
     await db.insert(activity).values(changes.map(change => ({
-      userId, at, deviceId: change.device.id, name: change.device.name, room: change.device.room, what: change.what, category: change.category, tone: change.tone, by: change.by,
+      userId, at, deviceId: change.device.id, name: change.device.name, room: change.device.room, what: change.what, category: change.category, tone: change.tone, by: change.by, source: change.source,
     })));
     publish(activityTopic(userId));
     for (const listener of listeners) await listener(userId, changes, at);

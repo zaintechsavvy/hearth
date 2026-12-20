@@ -1,10 +1,15 @@
-import type { ActivityEntry } from "@/lib/activity-types";
+import type { ActivityEntry, ActivitySource } from "@/lib/activity-types";
 
 /** Someone sitting in a room keeps an occupancy or motion sensor firing; one line every quarter of an hour is enough. */
 const PRESENCE = new Set(["noticed motion", "noticed someone"]);
 const PRESENCE_GAP_MS = 15 * 60_000;
 /** The same change written down twice this close together, by Hearth and by an integration or for two entities of one device, is one change. */
 const SAME_CHANGE_MS = 20_000;
+/**
+ * A connection's line this soon after the Hearth app reported the same change to an Apple Home device is that change:
+ * Home Assistant's HomeKit Controller reads accessories that send no events once a minute.
+ */
+const REPORTED_CHANGE_MS = 65_000;
 /** Changes this close together, alike and by the same hand, happened as one: a scene, a group, or Good night. */
 const TOGETHER_MS = 5000;
 
@@ -23,6 +28,13 @@ const OFFLINE_MS = 10 * 60_000;
 
 /** Changes that undo each other, and how a stretch of them reads: "turned on and off". */
 const PAIRS = [["turned on", "turned off", "turned on and off"], ["opened", "closed", "opened and closed"], ["locked", "unlocked", "locked and unlocked"]] as const;
+
+/** Two changes that undo each other, such as "turned on" and "turned off", which are never one change told twice. */
+export const contrary = (a: string, b: string) => a !== b && PAIRS.some(pair => pair.includes(a as never) && pair.includes(b as never));
+
+/** Where the change was made, of two lines telling it: Hearth knows it sent it, and Home Assistant knows better than the app that saw it. */
+const SOURCES: ActivitySource[] = ["hearth", "home-assistant", "apple-home"];
+export const sourceOf = (a: ActivityEntry, b: ActivityEntry) => SOURCES.find(source => a.source === source || b.source === source) ?? null;
 
 /** Wording that reads the same for one device or several: "turned on", not "was armed". */
 const sharesWords = (what: string) => !/^(was|is|has) /.test(what) && what !== "rang";
@@ -51,7 +63,7 @@ export function settle(entries: ActivityEntry[], muted: ReadonlySet<string>, now
     const group = merged.at(-1);
     const ids = group?.deviceIds ?? (group?.deviceId ? [group.deviceId] : []);
     const together = group && entry.deviceId && group.deviceId && !ids.includes(entry.deviceId) && !group.picture && !entry.picture
-      && group.what === entry.what && sharesWords(entry.what) && group.by === entry.by && (group.via ?? null) === (entry.via ?? null)
+      && group.what === entry.what && sharesWords(entry.what) && group.by === entry.by && sameWay(group, entry)
       && Date.parse(entry.at) - Date.parse(group.at) <= TOGETHER_MS;
     if (!together) {
       merged.push(entry);
@@ -65,6 +77,9 @@ export function settle(entries: ActivityEntry[], muted: ReadonlySet<string>, now
   }
   return repeats(steps(merged)).reverse();
 }
+
+/** Both made the same way: from the same place, by the same means. */
+const sameWay = (a: ActivityEntry, b: ActivityEntry) => (a.via ?? null) === (b.via ?? null) && (a.source ?? null) === (b.source ?? null);
 
 /** A logged line under the device's name and room now, rather than the ones it had when it happened. */
 export function withCurrentName<T extends { deviceId: string | null; name: string; room: string | null }>(line: T, devices: ReadonlyMap<string, { name: string; room: string | null }>): T {
@@ -82,8 +97,9 @@ function once(lines: ActivityEntry[]) {
   for (const line of lines) {
     const index = line.deviceId ? out.findLastIndex(other => other.deviceId === line.deviceId || (other.deviceId !== null && other.name === line.name && other.room === line.room)) : -1;
     const twin = index < 0 ? undefined : out[index];
-    if (twin && twin.what === line.what && Date.parse(line.at) - Date.parse(twin.at) < SAME_CHANGE_MS) {
-      out[index] = { ...twin, by: twin.by ?? line.by, via: twin.via ?? line.via };
+    const window = twin && (twin.source === "apple-home" || line.source === "apple-home") && twin.deviceId === line.deviceId ? REPORTED_CHANGE_MS : SAME_CHANGE_MS;
+    if (twin && twin.what === line.what && Date.parse(line.at) - Date.parse(twin.at) < window) {
+      out[index] = { ...twin, by: twin.by ?? line.by, via: twin.via ?? line.via, source: sourceOf(twin, line) };
       continue;
     }
     out.push(line);
@@ -138,7 +154,7 @@ function steps(lines: ActivityEntry[]) {
   for (const line of lines) {
     const last = run[run.length - 1];
     const joins = last && SET_TO.test(line.what) && line.deviceId && line.deviceId === last.deviceId && !line.deviceIds && line.by === last.by
-      && (line.via ?? null) === (last.via ?? null) && Date.parse(line.at) - Date.parse(last.at) <= STEPS_GAP_MS;
+      && sameWay(line, last) && Date.parse(line.at) - Date.parse(last.at) <= STEPS_GAP_MS;
     if (!joins) {
       flush();
       if (SET_TO.test(line.what) && line.deviceId && !line.deviceIds) { run = [line]; continue; }
@@ -157,7 +173,7 @@ function repeats(lines: ActivityEntry[]) {
   const keyOf = (line: ActivityEntry) => {
     const pair = pairOf(line.what);
     const devices = line.deviceIds ?? (line.deviceId ? [line.deviceId] : null);
-    return pair && devices && !line.picture ? `${devices.join("|")}#${pair[2]}#${line.by ?? ""}#${line.via ?? ""}` : null;
+    return pair && devices && !line.picture ? `${devices.join("|")}#${pair[2]}#${line.by ?? ""}#${line.via ?? ""}#${line.source ?? ""}` : null;
   };
   const runs: ActivityEntry[][] = [];
   const open = new Map<string, ActivityEntry[]>();
