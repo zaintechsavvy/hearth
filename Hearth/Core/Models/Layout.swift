@@ -296,11 +296,13 @@ enum Placement {
 
     static func within(_ span: TileSize, _ columns: Int) -> TileSize { TileSize(min(span.columns, columns), span.rows) }
 
-    static func arrange(_ tiles: [Tile], columns: Int, placed: Bool, span spanOf: (Tile) -> TileSize = \.size) -> [String: Cell] {
+    /// `yielding` tiles, hidden on this screen, claim their saved cell only after the rest, so a tile shown here keeps a
+    /// cell it shares with one kept for another kind of screen.
+    static func arrange(_ tiles: [Tile], columns: Int, placed: Bool, yielding: Set<String> = [], span spanOf: (Tile) -> TileSize = \.size) -> [String: Cell] {
         var board = Board(columns: columns)
         var cells: [String: Cell] = [:]
         if placed {
-            for tile in tiles {
+            for tile in tiles.filter({ !yielding.contains($0.id) }) + tiles.filter({ yielding.contains($0.id) }) {
                 let span = within(spanOf(tile), columns)
                 if let cell = tile.at[String(columns)], board.fits(cell, span) {
                     board.take(cell, span)

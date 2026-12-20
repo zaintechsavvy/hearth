@@ -61,7 +61,7 @@ final class WallUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Face"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["At night"].firstMatch.waitForExistence(timeout: 5))
             app.buttons["At night"].firstMatch.tap()
-            XCTAssertTrue(app.switches["Red at night"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.switches["Dim at night"].waitForExistence(timeout: 5))
             app.terminate()
         }
     }

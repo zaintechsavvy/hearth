@@ -13,7 +13,7 @@ struct WallSettings: Codable, Hashable, Sendable {
 
     var enabled = false
     var idleMinutes: Double = 5
-    var dimAtNight = true
+    var dimAtNight = false
     var dimFrom = "22:30"
     var dimTo = "07:00"
     var dimLevel = 0.2
@@ -23,7 +23,7 @@ struct WallSettings: Codable, Hashable, Sendable {
     var darkRest = false
     var clockColor = "white"
     var customColor = "#7aa7ff"
-    var clockBrightness = 0.85
+    var clockBrightness = 1.0
     var clockFace = Face.digital
     var handColor: String?
     var secondHand = SecondHand.tick

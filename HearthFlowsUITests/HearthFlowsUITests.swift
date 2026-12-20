@@ -273,14 +273,14 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Turn on the ceiling fan\n")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Bedroom fan · '")).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Standing fan · '")).firstMatch.waitForExistence(timeout: 20))
         field.tap()
         field.typeText("Turn it off\n")
-        XCTAssertTrue(app.staticTexts["Bedroom fan · Off"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Standing fan · Off"].waitForExistence(timeout: 20))
         field.tap()
         field.typeText("Turn it back on\n")
         XCTAssertFalse(app.staticTexts["Which device?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Bedroom fan · ' AND NOT label ENDSWITH 'Off'")).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Standing fan · ' AND NOT label ENDSWITH 'Off'")).firstMatch.waitForExistence(timeout: 20))
     }
 
     func testAskHearthActsOnAFollowUpAfterSmallTalk() {
@@ -289,8 +289,8 @@ final class HearthFlowsUITests: XCTestCase {
         tab(app, "Ask Hearth").tap()
         let field = app.textFields["Ask Hearth"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let off = app.staticTexts.matching(NSPredicate(format: "label == 'Bedroom fan · Off'"))
-        let on = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bedroom fan · ' AND NOT label ENDSWITH 'Off'"))
+        let off = app.staticTexts.matching(NSPredicate(format: "label == 'Standing fan · Off'"))
+        let on = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Standing fan · ' AND NOT label ENDSWITH 'Off'"))
         let ask = { (question: String) in
             field.tap()
             field.typeText(question + "\n")
@@ -304,11 +304,11 @@ final class HearthFlowsUITests: XCTestCase {
         ask("Turn it back on")
         wait(on, 1)
         ask("Actually never mind, I'm getting cold")
-        XCTAssertTrue(app.staticTexts["Want me to turn off the bedroom fan?"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Want me to turn off the standing fan?"].waitForExistence(timeout: 20))
         ask("Turn it off, actually")
         wait(off, 2)
         ask("Is the ceiling fan on?")
-        XCTAssertTrue(app.staticTexts["No, the bedroom fan is off."].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["No, the standing fan is off."].waitForExistence(timeout: 20))
         ask("It's not. Now turn it on.")
         wait(on, 2)
     }
@@ -324,7 +324,7 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Music · Paused"].waitForExistence(timeout: 20))
         field.tap()
         field.typeText("Turn off the lamp\n")
-        XCTAssertTrue(app.staticTexts["Which one, Floor lamp or Bedside lamp?"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Which one, Floor lamp, Bedside lamp or Night lamp?"].waitForExistence(timeout: 20))
         field.tap()
         field.typeText("The floor one\n")
         XCTAssertTrue(app.staticTexts["Floor lamp · Off"].waitForExistence(timeout: 20))
