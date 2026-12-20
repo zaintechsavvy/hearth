@@ -17,8 +17,20 @@ struct ActivityEntry: Codable, Hashable, Sendable, Identifiable {
     var deviceIds: [String]?
     /// Each device in a line of several changing together and when it changed, newest first.
     var members: [ActivityMember]?
+    /// Where the change was made: hearth, apple-home or home-assistant.
+    var source: String?
 
     var date: Date { ISO8601.parse(at) ?? .distantPast }
+
+    /// Where the change was made, "Apple Home" or "at the device", when the server knows.
+    var place: String? {
+        switch source {
+        case "hearth": "Hearth"
+        case "apple-home": "Apple Home"
+        case "home-assistant": "Home Assistant"
+        default: via
+        }
+    }
 
     /// Something switched on, opened, or set going, shown warm like a lit tile.
     var lit: Bool {

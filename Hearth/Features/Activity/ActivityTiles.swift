@@ -34,6 +34,11 @@ struct ActivityTiles {
 
     func tile(_ id: String?) -> SavedTile? { id.flatMap { tiles[$0] } }
 
+    /// The line's tile is kept out of Activity, which the server applies once the tile is saved; until then, here.
+    func hidden(_ entry: ActivityEntry) -> Bool {
+        (entry.deviceIds ?? entry.deviceId.map { [$0] } ?? []).contains { tile($0)?.options?.flag("quiet") == true }
+    }
+
     /// The tile's id for the device a line is about, else the line's own key for it, so two ids for one device compare equal.
     func identity(_ id: String?) -> String? {
         guard let id else { return nil }
@@ -83,16 +88,18 @@ struct ActivityTiles {
 }
 
 extension HomeStore {
-    /// `entries` with the lines for changes sent from here that none of them tells of yet, by `by`, newest first.
+    /// `entries` with the lines for changes sent from here that none of them tells of yet, by `by`, newest first, leaving
+    /// out tiles kept out of Activity.
     func withSent(_ entries: [ActivityEntry], tiles: ActivityTiles, by: String?) -> [ActivityEntry] {
         let told = entries.flatMap { [$0] + ($0.group ?? []) }
         let pending = sentLines.filter { sent in
             let device = tiles.identity(sent.deviceId)
-            return tiles.tile(sent.deviceId)?.options?.flag("quiet") != true && !told.contains { line in
+            return !tiles.hidden(sent) && !told.contains { line in
                 line.what == sent.what && line.date > sent.date.addingTimeInterval(-15)
                     && (line.deviceIds ?? line.deviceId.map { [$0] } ?? []).contains { tiles.identity($0) == device }
             }
         }
+        let entries = entries.filter { !tiles.hidden($0) }
         guard !pending.isEmpty else { return entries }
         return (pending.map { line in
             var line = line

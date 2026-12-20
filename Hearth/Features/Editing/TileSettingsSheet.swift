@@ -70,7 +70,7 @@ struct TileSettingsSheet: View {
                             .accessibilityIdentifier("settings-done")
                     }
                 }
-                .task(id: muted(tile, device: device)?.id) { inActivity = !editor.store.muted.contains { $0.id == muted(tile, device: device)?.id } }
+                .task(id: device?.id) { inActivity = !editor.store.muted.contains { $0.id == device?.id } }
                 .onDisappear { if let device { editor.rename(tileId, device: device, to: name) } }
             }
         }
@@ -150,32 +150,7 @@ struct TileSettingsSheet: View {
             link(tile)
             if let twin = twin(of: tile) {
                 Text("Also in \(source(of: twin)) as \(twin.base.sourceName ?? twin.name)").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
-            } else if unlinked(tile) {
-                NavigationLink { twinChooser(tile) } label: {
-                    rowLabel("Pick") {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Not linked to Home Assistant").font(.body.weight(.medium))
-                            Text("So Activity uses this name").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        .lineLimit(1)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("tile-twin-missing")
             }
-        }
-    }
-
-    /// An Apple Home tile whose device Home Assistant also has, as far as anyone knows, but which the server could not
-    /// match, so Activity tells of it under Home Assistant's name. Picking None says Home Assistant does not have it.
-    private func unlinked(_ tile: Tile) -> Bool {
-        snapshot.device(tile.link)?.isHomeKit == true && tile.options.text("twin") == nil && snapshot.integrations.contains { $0.kind == "home-assistant" }
-    }
-
-    private func twinChooser(_ tile: Tile) -> some View {
-        TwinChooser(kind: tile.kind, editor: editor, snapshot: snapshot, current: twin(of: tile)?.id, noneChosen: tile.options.text("twin") == "") { id in
-            Haptics.tick()
-            editor.setValue(tileId, "twin", .string(id ?? ""))
         }
     }
 
@@ -183,16 +158,10 @@ struct TileSettingsSheet: View {
         snapshot.integrations.first { $0.id == device.base.integrationId }?.name ?? "its app"
     }
 
-    /// The device a connection has for an Apple Home tile's accessory: the one picked here, else the one the server found.
+    /// The device a connection has for an Apple Home tile's accessory: the one named by the tile's `twin` option, else the one the server found.
     private func twin(of tile: Tile) -> Device? {
         guard snapshot.device(tile.link)?.isHomeKit == true, let id = tile.options.text("twin") ?? snapshot.twins?[tileId], !id.isEmpty else { return nil }
         return snapshot.device(id)
-    }
-
-    /// The device whose Activity Show in Activity mutes for everyone: the tile's own, or an Apple Home tile's twin. An
-    /// Apple Home tile without one is kept out of Activity by the tile itself.
-    private func muted(_ tile: Tile, device: Device?) -> Device? {
-        device?.isHomeKit == true ? twin(of: tile) : device
     }
 
     /// The tile as it will look once the name being typed is saved, which happens on Done.
@@ -266,7 +235,6 @@ struct TileSettingsSheet: View {
                 if let device { section("Colour") { colors(tile.color ?? TileIcons.defaultStyle(device).color) } }
                 if tile.kind == "camera" { section("Video") { video(tile) } }
                 if device != nil { section("On this tile") { toggles(tile) } }
-                if device?.isHomeKit == true { section("Home Assistant device") { twinRow(tile) } }
                 if let device { section("Activity") { activity(tile, device: device) } }
                 section("Show when") { showWhen(tile) }
                 if tile.kind == "scene" {
@@ -380,33 +348,24 @@ struct TileSettingsSheet: View {
         .background(Self.row)
     }
 
-    /// Picks the device a connection has for this Apple Home accessory, when the server cannot tell which it is, or none.
-    private func twinRow(_ tile: Tile) -> some View {
-        let twin = twin(of: tile)
-        return NavigationLink { twinChooser(tile) } label: {
-            rowLabel("Change") {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(twin.map { $0.base.sourceName ?? $0.name } ?? "None").font(.body.weight(.medium)).foregroundStyle(twin == nil ? .secondary : .primary)
-                    Text(twin.map { $0.room ?? "No room" } ?? "Activity comes from this app").font(.footnote).foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("tile-twin")
-    }
-
-    /// Keeps the device's changes out of Activity, the Activity tile and widget for everyone at home, as muting does.
+    /// Keeps the device's changes out of Activity, the Activity tile and widget for everyone at home, as muting does. An
+    /// Apple Home tile keeps itself out, which also hides its twin's lines; showing it again unmutes the twin too.
     private func activity(_ tile: Tile, device: Device) -> some View {
-        let target = muted(tile, device: device)
+        let twin = device.isHomeKit ? twin(of: tile) : nil
+        let store = editor.store
         return VStack(alignment: .leading, spacing: 8) {
-            Toggle("Show in Activity", isOn: target == nil ? binding(tile, "quiet", inverted: true) : Binding(get: { inActivity }, set: { on in
-                guard let target else { return }
+            Toggle("Show in Activity", isOn: Binding(get: {
+                device.isHomeKit ? !tile.options.flag("quiet") && !store.muted.contains { $0.id == twin?.id } : inActivity
+            }, set: { on in
                 Haptics.tick()
+                if device.isHomeKit {
+                    editor.setOption(tileId, "quiet", !on)
+                    if on, let twin, store.muted.contains(where: { $0.id == twin.id }) { Task { try? await store.setQuiet([twin.id], false) } }
+                    return
+                }
                 inActivity = on
-                let store = editor.store
                 Task {
-                    do { try await store.setQuiet([target.id], !on) } catch {
+                    do { try await store.setQuiet([device.id], !on) } catch {
                         Haptics.error()
                         inActivity = !on
                     }
@@ -438,51 +397,6 @@ struct TileSettingsSheet: View {
         } set: { on in
             editor.setOption(tileId, key, on != inverted)
         }
-    }
-}
-
-/// The connection's devices a tile of this kind could stand for, and None.
-private struct TwinChooser: View {
-    let kind: String
-    let editor: DashboardEditor
-    let snapshot: HomeSnapshot
-    let current: String?
-    /// None was picked, rather than nothing found.
-    let noneChosen: Bool
-    let choose: (String?) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Button {
-                    choose(nil)
-                    dismiss()
-                } label: {
-                    HStack {
-                        Text("None").font(.body.weight(.medium)).foregroundStyle(.primary)
-                        Spacer()
-                        if noneChosen { Text("Linked").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 50)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                .accessibilityIdentifier("twin-none")
-                DeviceList(kind: kind, query: query, editor: editor, snapshot: snapshot, current: current, source: .homeAssistant) { _, id in
-                    choose(id)
-                    dismiss()
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
-        }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or room")
-        .navigationTitle("Home Assistant device")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
