@@ -13,10 +13,15 @@ struct ActivityRow: View {
     var tileIcon: String?
     var style = Style.page
     var showsIcon = true
+    /// Two lines on a tile with room for few rows: the change, then who and where.
+    var roomy = false
     /// Set for a line standing for several changes, which opens to list each.
     var expanded: Bool?
 
     static let tileHeight: CGFloat = 28
+    static let roomyHeight: CGFloat = 42
+
+    static func height(roomy: Bool) -> CGFloat { roomy ? roomyHeight : tileHeight }
 
     private static let categoryIcons = ["doors": "door.left.hand.open", "lights": "lightbulb", "sensors": "bell.and.waves.left.and.right", "climate": "thermometer.medium", "household": "clock.arrow.circlepath", "automations": "point.3.filled.connected.trianglepath.dotted", "system": "cpu"]
 
@@ -51,7 +56,7 @@ struct ActivityRow: View {
 
     var body: some View {
         switch style {
-        case .tile: tileBody
+        case .tile: if roomy { roomyBody } else { tileBody }
         case .page: pageBody
         }
     }
@@ -68,6 +73,25 @@ struct ActivityRow: View {
                 .fixedSize()
         }
         .frame(height: Self.tileHeight)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var roomyBody: some View {
+        let detail = [entry.by.map { "by \($0)" }, entry.place].compactMap(\.self).joined(separator: " · ")
+        return HStack(spacing: 12) {
+            if showsIcon { icon }
+            VStack(alignment: .leading, spacing: 2) {
+                line
+                HStack(spacing: 8) {
+                    Text(detail.isEmpty ? entry.room ?? "" : detail).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(RelativeTime.clock(entry.date)).monospacedDigit().fixedSize()
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .frame(height: Self.roomyHeight)
         .accessibilityElement(children: .combine)
     }
 
@@ -102,9 +126,10 @@ struct ActivityRow: View {
         let image = Image(systemName: symbol).foregroundStyle(tint ?? .secondary)
         switch style {
         case .tile:
+            let side: CGFloat = roomy ? 38 : Self.tileHeight
             image
-                .font(.system(size: 13))
-                .frame(width: Self.tileHeight, height: Self.tileHeight)
+                .font(.system(size: roomy ? 17 : 13))
+                .frame(width: side, height: side)
                 .background(Circle().fill(tint?.opacity(0.2) ?? Color.gray.opacity(0.1)))
         case .page:
             image.font(.system(size: 15)).frame(width: 20)
@@ -114,7 +139,7 @@ struct ActivityRow: View {
     private var line: some View {
         let what = style == .tile ? Text(entry.what).foregroundStyle(.secondary) : Text(entry.what)
         return Text("\(Text(entry.name).fontWeight(.medium)) \(what)")
-            .font(style == .tile ? .system(size: 15) : .subheadline)
+            .font(style == .page ? .subheadline : .system(size: roomy ? 17 : 15))
             .lineLimit(style == .tile ? 1 : nil)
             .fixedSize(horizontal: false, vertical: style == .page)
     }

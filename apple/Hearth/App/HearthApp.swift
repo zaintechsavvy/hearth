@@ -99,6 +99,7 @@ struct MainTabs: View {
     @State private var asking = false
     @State private var assistant: OnDeviceAssistant?
     @State private var rests = 0
+    @State private var arrivals = 0
 
     private var bar: Visibility { wall.settings.enabled ? .hidden : .automatic }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -106,7 +107,7 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: AppTab.home) { ask(HomeView().toolbarVisibility(editing || welcoming ? .hidden : bar, for: .tabBar)) } label: { Label("Home", systemImage: "house") }
-            Tab(value: AppTab.activity) { ask(place(ActivityView())).id(rests) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
+            Tab(value: AppTab.activity) { ask(place(ActivityView().arriving(arrivals))).id(rests) } label: { Label("Activity", systemImage: "waveform.path.ecg") }
             Tab(value: AppTab.settings) { ask(place(SettingsView())).id(rests) } label: { Label("Settings", systemImage: "gearshape") }
             if !pad { Tab("Ask Hearth", systemImage: "apple.intelligence", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
         }
@@ -130,7 +131,10 @@ struct MainTabs: View {
         }
         .onChange(of: wall.resting) { _, resting in if resting { Task { await homeWhileDark() } } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
-        .environment(\.showActivity, EnvironmentAction { _ in tab = .activity })
+        .environment(\.showActivity, EnvironmentAction { _ in
+            arrivals += 1
+            tab = .activity
+        })
         .environment(\.homeRoom, $room)
         .environment(\.homeWelcoming, $welcoming)
         .environment(\.homeEditing, $editing)
