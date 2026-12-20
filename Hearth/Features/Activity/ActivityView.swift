@@ -164,12 +164,12 @@ struct ActivityView: View {
     }
 
     private func row(_ entry: ActivityEntry, tiles: ActivityTiles) -> some View {
-        let device = store.snapshot?.device(entry.deviceId)
+        let device = tiles.device(entry)
         let group = entry.group ?? []
         let members = group.isEmpty ? entry.members ?? [] : []
         let opens = !group.isEmpty || members.count > 1
         let open = opened.contains(entry.id)
-        let ids = entry.deviceIds ?? entry.deviceId.map { [$0] } ?? []
+        let ids = entry.deviceIds ?? device.map { [$0.id] } ?? []
         return VStack(alignment: .leading, spacing: 4) {
             Button {
                 if opens {
@@ -234,7 +234,8 @@ struct ActivityView: View {
             do {
                 try await store.setQuiet(ids, on)
                 withAnimation(Motion.gentle) {
-                    if on { entries.removeAll { ids.contains($0.deviceId ?? "") } }
+                    let tiles = ActivityTiles(store.snapshot, homeKit: store.homeKit)
+                    if on { entries.removeAll { ids.contains($0.deviceId ?? "") || ids.contains(tiles.device($0)?.id ?? "") } }
                     muted = store.muted
                     if muted.isEmpty { showsMuted = false }
                     undo = offer ? (ids, name, on) : nil

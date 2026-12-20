@@ -414,7 +414,10 @@ final class HomeStore {
 
     /// Saves a page's tiles, showing them at once; the server's next snapshot confirms them, and a refusal reloads.
     func saveLayout(pageId: String, tiles: [Tile]) async throws {
-        let saved = tiles.map(\.saved)
+        try await saveLayout(pageId: pageId, saved: tiles.map(\.saved))
+    }
+
+    private func saveLayout(pageId: String, saved: [SavedTile]) async throws {
         if var current = snapshot, let index = current.pages.firstIndex(where: { $0.id == pageId }) {
             current.pages[index].layout = saved
             snapshot = current
@@ -525,7 +528,8 @@ final class HomeStore {
     var muted: [Device] {
         let devices = snapshot?.devices ?? []
         if case .demo(let demo) = backend { return devices.filter { demo.quiet.contains($0.id) } }
-        return devices.filter { $0.base.quiet == true }
+        let quietTiles = Set(snapshot?.pages.flatMap(\.layout).filter { $0.options?.flag("quiet") == true }.compactMap(\.link) ?? [])
+        return devices.filter { $0.isHomeKit ? quietTiles.contains($0.id) : $0.base.quiet == true }
     }
 
     /// Tells the server of a change seen on an Apple Home device, so Activity shows it. Several phones may tell the same
@@ -536,15 +540,43 @@ final class HomeStore {
     }
 
     /// Hides devices from Activity, or shows them again.
+    /// An Apple Home device is kept out by its tiles, which the server applies to its Home Assistant twin too; showing it
+    /// again unmutes the twin as well.
     func setQuiet(_ deviceIds: [String], _ quiet: Bool) async throws {
+        let apple = Set(deviceIds.filter { snapshot?.device($0)?.isHomeKit == true })
+        var others = deviceIds.filter { !apple.contains($0) }
+        if !apple.isEmpty {
+            if !quiet { others += twins(of: apple).filter { snapshot?.device($0)?.base.quiet == true } }
+            try await quietTiles(apple, quiet)
+        }
         switch backend {
-        case .demo(let demo): demo.setQuiet(deviceIds, quiet)
+        case .demo(let demo): demo.setQuiet(others, quiet)
         case .server(let client):
-            for id in deviceIds { try await client.change("devices", "PATCH", ["id": .string(id), "change": .object(["quiet": .bool(quiet)])]) }
+            guard !others.isEmpty else { break }
+            for id in others { try await client.change("devices", "PATCH", ["id": .string(id), "change": .object(["quiet": .bool(quiet)])]) }
             await refresh()
         }
         changes += 1
         activityChanges += 1
+    }
+
+    private func twins(of links: Set<String>) -> [String] {
+        (snapshot?.pages.flatMap(\.layout) ?? []).compactMap { tile in
+            guard let link = tile.link, links.contains(link) else { return nil }
+            return tile.options?.text("twin").flatMap { $0.isEmpty ? nil : $0 } ?? snapshot?.twins?[tile.id]
+        }
+    }
+
+    private func quietTiles(_ links: Set<String>, _ quiet: Bool) async throws {
+        for page in snapshot?.pages ?? [] where page.layout.contains(where: { $0.link.map(links.contains) == true }) {
+            try await saveLayout(pageId: page.id, saved: page.layout.map { tile in
+                guard let link = tile.link, links.contains(link) else { return tile }
+                var tile = tile, options = tile.options ?? [:]
+                options["quiet"] = quiet ? .bool(true) : nil
+                tile.options = options.isEmpty ? nil : options
+                return tile
+            })
+        }
     }
 
     /// Renames a device everywhere in Hearth, Activity included, or gives it back the integration's name when `name` is nil.
