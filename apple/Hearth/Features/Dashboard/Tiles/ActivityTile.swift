@@ -20,11 +20,11 @@ struct ActivityTile: View {
         let tiles = ActivityTiles(store.snapshot, homeKit: store.homeKit)
         let entries = latest(tiles)
         let roomy = tile.size.rows <= 2
-        return VStack(alignment: .leading, spacing: roomy ? 12 : 10) {
+        return VStack(alignment: .leading, spacing: roomy ? 11 : 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Activity").font(roomy ? .headline : .subheadline.weight(.medium))
+                Text("Activity").font(roomy ? .subheadline.weight(.semibold) : .subheadline.weight(.medium))
                 Spacer()
-                Text("See all").font((roomy ? Font.subheadline : .footnote).weight(.medium)).foregroundStyle(.secondary)
+                Text("See all").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
             }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.secondary)

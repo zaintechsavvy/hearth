@@ -315,6 +315,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     }
 
     func link(_ id: String) -> String { shown[id].map(Self.link) ?? id }
+    func activityKey(_ id: String) -> String? { ActivityTiles.appleKey(id, homeKit: self) }
 
     /// The id on this device of the device a link stands for: the same id, a match remembered here, then the shown
     /// device the link's names narrow to one, from home, room, accessory and service down to the accessory alone, then

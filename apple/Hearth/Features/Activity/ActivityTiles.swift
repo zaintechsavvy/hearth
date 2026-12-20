@@ -78,8 +78,11 @@ struct ActivityTiles {
     }
 
     /// The device whose kind gives a line its icon when none was picked: its tile's device, else its own.
+    /// An Apple Home device on no tile is found by the key the server writes its changes under.
     func device(_ entry: ActivityEntry) -> Device? {
-        snapshot?.device(tile(entry.deviceId)?.link) ?? snapshot?.device(entry.deviceId)
+        if let device = snapshot?.device(tile(entry.deviceId)?.link) ?? snapshot?.device(entry.deviceId) { return device }
+        guard let key = entry.deviceId, key.hasPrefix("homekit:"), key.contains("|") else { return nil }
+        return snapshot?.devices.first { $0.isHomeKit && Self.appleKey($0.id, homeKit: homeKit) == key }
     }
 
     private static func list(_ names: [String]) -> String {

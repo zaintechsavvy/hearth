@@ -529,7 +529,11 @@ final class HomeStore {
         let devices = snapshot?.devices ?? []
         if case .demo(let demo) = backend { return devices.filter { demo.quiet.contains($0.id) } }
         let quietTiles = Set(snapshot?.pages.flatMap(\.layout).filter { $0.options?.flag("quiet") == true }.compactMap(\.link) ?? [])
-        return devices.filter { $0.isHomeKit ? quietTiles.contains($0.id) : $0.base.quiet == true }
+        let quietKeys = Set(snapshot?.appleQuiet ?? [])
+        return devices.filter { device in
+            guard device.isHomeKit else { return device.base.quiet == true }
+            return quietTiles.contains(device.id) || homeKit?.activityKey(device.id).map(quietKeys.contains) == true
+        }
     }
 
     /// Tells the server of a change seen on an Apple Home device, so Activity shows it. Several phones may tell the same
@@ -540,15 +544,18 @@ final class HomeStore {
     }
 
     /// Hides devices from Activity, or shows them again.
-    /// An Apple Home device is kept out by its tiles, which the server applies to its Home Assistant twin too; showing it
-    /// again unmutes the twin as well.
+    /// An Apple Home device is kept out by its tiles, which the server applies to its Home Assistant twin too, and showing
+    /// it again unmutes the twin as well; one on no tile is muted by the key the server writes its changes under.
     func setQuiet(_ deviceIds: [String], _ quiet: Bool) async throws {
+        let tiled = Set((snapshot?.pages.flatMap(\.layout) ?? []).compactMap(\.link))
         let apple = Set(deviceIds.filter { snapshot?.device($0)?.isHomeKit == true })
-        var others = deviceIds.filter { !apple.contains($0) }
-        if !apple.isEmpty {
-            if !quiet { others += twins(of: apple).filter { snapshot?.device($0)?.base.quiet == true } }
-            try await quietTiles(apple, quiet)
+        let onTiles = apple.intersection(tiled)
+        var others = deviceIds.filter { !apple.contains($0) } + apple.subtracting(tiled).compactMap { homeKit?.activityKey($0) }
+        if !onTiles.isEmpty {
+            if !quiet { others += twins(of: onTiles).filter { snapshot?.device($0)?.base.quiet == true } }
+            try await quietTiles(onTiles, quiet)
         }
+        if !quiet { others += apple.intersection(tiled).compactMap { homeKit?.activityKey($0) }.filter { snapshot?.appleQuiet?.contains($0) == true } }
         switch backend {
         case .demo(let demo): demo.setQuiet(others, quiet)
         case .server(let client):

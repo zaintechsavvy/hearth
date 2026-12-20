@@ -19,7 +19,7 @@ struct ActivityRow: View {
     var expanded: Bool?
 
     static let tileHeight: CGFloat = 28
-    static let roomyHeight: CGFloat = 42
+    static let roomyHeight: CGFloat = 36
 
     static func height(roomy: Bool) -> CGFloat { roomy ? roomyHeight : tileHeight }
 
@@ -78,16 +78,16 @@ struct ActivityRow: View {
 
     private var roomyBody: some View {
         let detail = [entry.by.map { "by \($0)" }, entry.place].compactMap(\.self).joined(separator: " · ")
-        return HStack(spacing: 12) {
+        return HStack(spacing: 10) {
             if showsIcon { icon }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 line
                 HStack(spacing: 8) {
                     Text(detail.isEmpty ? entry.room ?? "" : detail).lineLimit(1)
                     Spacer(minLength: 0)
                     Text(RelativeTime.clock(entry.date)).monospacedDigit().fixedSize()
                 }
-                .font(.footnote)
+                .font(.caption)
                 .foregroundStyle(.secondary)
             }
         }
@@ -126,9 +126,9 @@ struct ActivityRow: View {
         let image = Image(systemName: symbol).foregroundStyle(tint ?? .secondary)
         switch style {
         case .tile:
-            let side: CGFloat = roomy ? 38 : Self.tileHeight
+            let side: CGFloat = roomy ? 32 : Self.tileHeight
             image
-                .font(.system(size: roomy ? 17 : 13))
+                .font(.system(size: roomy ? 15 : 13))
                 .frame(width: side, height: side)
                 .background(Circle().fill(tint?.opacity(0.2) ?? Color.gray.opacity(0.1)))
         case .page:
@@ -139,7 +139,7 @@ struct ActivityRow: View {
     private var line: some View {
         let what = style == .tile ? Text(entry.what).foregroundStyle(.secondary) : Text(entry.what)
         return Text("\(Text(entry.name).fontWeight(.medium)) \(what)")
-            .font(style == .page ? .subheadline : .system(size: roomy ? 17 : 15))
+            .font(style == .page ? .subheadline : .system(size: roomy ? 15.5 : 15))
             .lineLimit(style == .tile ? 1 : nil)
             .fixedSize(horizontal: false, vertical: style == .page)
     }
