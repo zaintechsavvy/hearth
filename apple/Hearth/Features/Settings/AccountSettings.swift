@@ -36,23 +36,30 @@ struct AccountSettings: View {
                 }
             }
             Section {
-                LabeledContent("Server", value: server)
-                    .contextMenu {
-                        if !store.isDemo { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = app.server } }
-                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Server")
+                    Text(server).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .contextMenu {
+                    if !store.isDemo { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = app.server } }
+                }
                 if !store.isDemo {
-                    LabeledContent {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: Space.xs) {
+                            Text("Away")
+                            if app.awayFound && away == app.away { Text("Found automatically").font(.caption).foregroundStyle(.secondary) }
+                        }
                         TextField("Away", text: $away, prompt: Text("Optional"))
-                            .multilineTextAlignment(.trailing)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                             .keyboardType(.URL)
                             .textContentType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .submitLabel(.done)
                             .onSubmit(saveAway)
-                    } label: {
-                        Text("Away")
-                        if app.awayFound && away == app.away { Text("Found automatically") }
                     }
                 }
             } footer: {

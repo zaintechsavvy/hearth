@@ -28,9 +28,11 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private static let timerPrefix = "Hearth timer "
     /// A change this soon after a command sent from here was made by the person signed in.
     private static let mineWindow: TimeInterval = 15
-    /// HomeKit reports accessories behind a hub as unreachable for moments at a time while they still answer, so a
-    /// device is shown as not responding only after this long unreachable with no read or write getting through.
-    private static let unreachableGrace: TimeInterval = 30
+    /// Errors that mean the accessory itself did not answer, as opposed to a refused or malformed request.
+    private static let silences: Set<HMError.Code> = [
+        .accessoryNotReachable, .bridgedAccessoryNotReachable, .communicationFailure, .accessoryCommunicationFailure,
+        .operationTimedOut, .timedOutWaitingForAccessory,
+    ]
     private static let log = Logger(subsystem: "Hearth", category: "HomeKitDevices")
 
     var enabled: Bool {
@@ -79,10 +81,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     /// Values read on return from the background or a reload changed at times nobody saw, so they are not reported.
     @ObservationIgnored private var unreportedUntil = Date.distantPast
     @ObservationIgnored private var sentAt: [String: Date] = [:]
-    @ObservationIgnored private var unreachableSince: [UUID: Date] = [:]
-    @ObservationIgnored private var answeredAt: [UUID: Date] = [:]
+    /// Accessories whose latest read or write went unanswered, with nothing getting through since.
     @ObservationIgnored private var silent: Set<UUID> = []
-    @ObservationIgnored private var recheckAt: Date?
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
@@ -120,8 +120,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         manager?.delegate = nil
         manager = nil
         reported = [:]
-        unreachableSince = [:]
-        answeredAt = [:]
         silent = []
         choices = []
         loaded = false
@@ -181,7 +179,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
                 let shared = accessory.services.count(where: { Self.kinds.contains($0.serviceType) }) > 1
                 let hardware = Self.hardware(accessory)
                 return accessory.services.compactMap { service in
-                    Self.device(service, of: accessory, room: room, available: available(accessory)).map {
+                    Self.device(service, of: accessory, room: room, available: !silent.contains(accessory.uniqueIdentifier)).map {
                         Choice(device: $0, home: home.name, accessory: accessory.name, service: service.name, type: Self.short(service.serviceType), shared: shared,
                                own: hardware.own, maker: hardware.maker, model: hardware.model)
                     }
@@ -192,43 +190,16 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         reportChanges()
     }
 
-    /// A read, write or change that got through shows the accessory is there, whatever `isReachable` says; a failed read
-    /// changes nothing, since reads time out on reachable accessories too.
+    /// As in the Home app, an accessory is not responding only once a read or write to it goes unanswered, until anything
+    /// gets through again. `isReachable` is ignored: accessories behind a hub often report false while fully controllable.
     private func answered(_ id: UUID, _ error: (any Error)? = nil) {
-        if error == nil { answeredAt[id] = Date() }
+        let name = manager?.homes.lazy.flatMap(\.accessories).first { $0.uniqueIdentifier == id }?.name ?? id.uuidString
+        if let error = error as? HMError, Self.silences.contains(error.code) {
+            if silent.insert(id).inserted { Self.log.notice("\(name, privacy: .private) did not answer (HMError \(error.code.rawValue)); shown as not responding") }
+        } else if error == nil, silent.remove(id) != nil {
+            Self.log.info("\(name, privacy: .private) answered; shown as available")
+        }
         soon()
-    }
-
-    private func available(_ accessory: HMAccessory) -> Bool {
-        let id = accessory.uniqueIdentifier, now = Date()
-        if accessory.isReachable {
-            unreachableSince[id] = nil
-            if silent.remove(id) != nil { Self.log.info("\(accessory.name, privacy: .private) is reachable again") }
-            return true
-        }
-        let since = unreachableSince[id] ?? now
-        unreachableSince[id] = since
-        let quietSince = max(since, answeredAt[id] ?? .distantPast)
-        guard now.timeIntervalSince(quietSince) >= Self.unreachableGrace else {
-            if silent.remove(id) != nil { Self.log.info("\(accessory.name, privacy: .private) answered while unreachable; shown as available") }
-            recheck(at: quietSince.addingTimeInterval(Self.unreachableGrace))
-            return true
-        }
-        if silent.insert(id).inserted {
-            Self.log.notice("\(accessory.name, privacy: .private) unreachable for \(Int(now.timeIntervalSince(since)))s with nothing getting through; shown as not responding")
-        }
-        return false
-    }
-
-    private func recheck(at date: Date) {
-        if let recheckAt, recheckAt <= date, recheckAt > Date() { return }
-        recheckAt = date
-        Task {
-            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow) + 0.1))
-            guard recheckAt == date else { return }
-            recheckAt = nil
-            rebuild()
-        }
     }
 
     /// The name the accessory gives itself, which renaming it in Apple Home leaves alone, its maker and model, from its
@@ -249,15 +220,19 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         unreportedUntil = Date().addingTimeInterval(5)
     }
 
-    /// Reports each shown device whose state settled on another since the last look, unless the values were only read afresh.
+    /// Reports each shown device whose state settled on another since the last look, unless the values were only read
+    /// afresh or its tile is kept out of Activity.
     private func reportChanges() {
         let reporting = loaded && Date() >= unreportedUntil && UIApplication.shared.applicationState == .active
+        let quiet = Set((store?.snapshot?.pages.flatMap(\.layout) ?? []).filter { $0.options?.flag("quiet") == true }.compactMap { $0.link.flatMap { ActivityTiles.appleKey($0, homeKit: self) } })
         for choice in choices {
             guard let now = Self.reportable(choice.device) else { continue }
             let was = reported.updateValue(now.state, forKey: choice.id)
             guard reporting, let was, was != now.state, !hidden.contains(choice.key) else { continue }
+            let link = Self.link(choice)
+            if let key = ActivityTiles.appleKey(link, homeKit: self), quiet.contains(key) { continue }
             let mine = sentAt[choice.id].map { -$0.timeIntervalSinceNow < Self.mineWindow } ?? false
-            store?.report(AppleHomeChange(link: Self.link(choice), name: choice.device.name, room: choice.device.room, kind: now.kind, state: now.state, mine: mine))
+            store?.report(AppleHomeChange(link: link, name: choice.device.name, room: choice.device.room, kind: now.kind, state: now.state, mine: mine))
         }
     }
 
@@ -443,8 +418,14 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let writes = planned.compactMap { type, value in service.characteristic(type).map { ($0, value) } }
         guard !planned.isEmpty, writes.count == planned.count else { throw APIError(status: 400, message: "\(device.name) cannot do that through Apple Home.") }
         sentAt[device.id] = Date()
-        for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }
-        if let accessory = service.accessory { answeredAt[accessory.uniqueIdentifier] = Date() }
+        let id = service.accessory?.uniqueIdentifier
+        do {
+            for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }
+        } catch {
+            if let id { answered(id, error) }
+            throw error
+        }
+        if let id { answered(id) }
         for characteristic in service.characteristics where characteristic.properties.contains(HMCharacteristicPropertyReadable) { try? await characteristic.readValue() }
         rebuild()
     }
@@ -632,7 +613,13 @@ extension HomeKitDevices: HMHomeManagerDelegate, HMHomeDelegate, HMAccessoryDele
     nonisolated func home(_ home: HMHome, didUpdateNameFor room: HMRoom) { Task { @MainActor in rebuild() } }
     nonisolated func accessoryDidUpdateName(_ accessory: HMAccessory) { Task { @MainActor in rebuild() } }
     nonisolated func accessory(_ accessory: HMAccessory, didUpdateNameFor service: HMService) { Task { @MainActor in rebuild() } }
-    nonisolated func accessoryDidUpdateReachability(_ accessory: HMAccessory) { Task { @MainActor in reload() } }
+    nonisolated func accessoryDidUpdateReachability(_ accessory: HMAccessory) {
+        let name = accessory.name, reachable = accessory.isReachable
+        Task { @MainActor in
+            Self.log.info("\(name, privacy: .private) reports isReachable \(reachable)")
+            reload()
+        }
+    }
     nonisolated func accessoryDidUpdateServices(_ accessory: HMAccessory) { Task { @MainActor in reload() } }
     nonisolated func accessory(_ accessory: HMAccessory, service: HMService, didUpdateValueFor characteristic: HMCharacteristic) {
         let id = accessory.uniqueIdentifier
