@@ -63,7 +63,7 @@ final class DemoHome {
             tile("inside-door", "binary_sensor", TileSize(1, 1), at: (3, 3)),
             tile("activity", "activity", TileSize(2, 2), at: (4, 2), phone: TileSize(4, 2)),
             tile("humidifier", "switch", TileSize(2, 1), at: (6, 2)),
-            tile("music", "media_player", TileSize(2, 2), at: (4, 4), screen: "tablet"),
+            tile("music", "media_player", TileSize(2, 2), at: (0, 4), screen: "tablet"),
             tile("kitchen-pendants", "light", TileSize(2, 2), at: (6, 4), screen: "tablet"),
         ] + DemoCameras.tiles
         let minimal = [
