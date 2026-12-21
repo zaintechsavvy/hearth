@@ -96,10 +96,10 @@ Not collected: audio (speech is transcribed on the device and only the text is u
 | Category | Reason | Why |
 | --- | --- | --- |
 | UserDefaults | CA92.1 | Settings the app reads and writes for itself (theme, tile style, wall tablet). |
-| UserDefaults | 1C8F.1 | The App Group suite that shares the server address and last home snapshot with the widgets and notification extension. |
+| UserDefaults | 1C8F.1 | The App Group suite that shares the server address and last home snapshot with the notification extension. |
 | System boot time | 35F9.1 | `ProcessInfo.systemUptime` in `LevelPan` measures how long a finger has rested on a slider before it starts sliding. |
 
-The widgets and notification service extensions compile the shared `Core` sources, so each ships its own manifest with the same API reasons and no collected data.
+The notification service extension compiles the shared `Core` sources, so it ships its own manifest with the same API reasons and no collected data.
 
 ## Screenshots
 
@@ -122,11 +122,11 @@ Raw simulator captures of the demo home on iOS 27, dark mode, Lake background, F
 
 ## Archive, TestFlight, submit
 
-1. In Certificates, Identifiers & Profiles, confirm the App IDs `com.zaintechsavvy.hearth`, `.widgets` and `.notification-service` have App Groups (`group.com.zaintechsavvy.hearth`), and the app has HomeKit, Push Notifications and Time Sensitive Notifications.
+1. In Certificates, Identifiers & Profiles, confirm the App IDs `com.zaintechsavvy.hearth` and `.notification-service` have App Groups (`group.com.zaintechsavvy.hearth`), and the app has HomeKit, Push Notifications and Time Sensitive Notifications.
 2. Create the app in App Store Connect with bundle ID `com.zaintechsavvy.hearth` and SKU `hearth-ios`.
 3. Bump `CURRENT_PROJECT_VERSION` for every target (keep them equal) before each new upload; bump `MARKETING_VERSION` for each release.
 4. In Xcode, choose Any iOS Device, then Product > Archive. Automatic signing switches `aps-environment` to production for distribution.
 5. In the Organizer, Validate App, then Distribute App > App Store Connect > Upload.
 6. In App Store Connect, wait for processing, answer the export compliance question (already answered by `ITSAppUsesNonExemptEncryption = NO`), and add the build to an internal TestFlight group.
-7. Test on a real iPhone and iPad: sign in, the demo home, push alerts with the production APNs key on the server, HomeKit, widgets and Picture in Picture.
+7. Test on a real iPhone and iPad: sign in, the demo home, push alerts with the production APNs key on the server, HomeKit and Picture in Picture.
 8. Fill in the fields above, the App Privacy answers, the age rating and the screenshots, then attach the build and Submit for Review.

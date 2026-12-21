@@ -414,7 +414,7 @@ enum PhoneLayout {
 
     /// The cells a tile covers on a phone, which can be wider than the template it draws.
     static func span(_ tile: Tile) -> TileSize {
-        if tile.kind == "media_player", tile.size == TileSize(4, 2) { return TileSize(4, tile.options.text("variant") == "upnext" ? 4 : 3) }
+        if tile.kind == "media_player", tile.size == TileSize(4, 2), tile.options.text("variant") == "upnext" { return TileSize(4, 4) }
         return lists.contains(tile.kind) || cramped[tile.kind]?.contains(tile.size.description) == true ? TileSize(4, tile.size.rows) : tile.size
     }
 

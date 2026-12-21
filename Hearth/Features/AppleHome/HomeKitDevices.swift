@@ -463,8 +463,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     // MARK: Timers
 
     /// Has the home hub switch a device on or off later, so it happens with the app closed, replacing the timer Hearth set
-    /// for it before. HomeKit fires timers only on the minute, so this returns the minute it fires.
-    func switchLater(_ device: Device, on: Bool, after seconds: Int) async throws -> Date {
+    /// for it before. HomeKit fires timers only on the minute, so it fires on the nearest one at least 30 seconds away.
+    func switchLater(_ device: Device, on: Bool, after seconds: Int) async throws {
         guard let service = service(device.id), let home = manager?.homes.first(where: { $0.accessories.contains { $0 === service.accessory } }),
               let (type, value) = Self.writes(.power(on), to: service)?.first, let characteristic = service.characteristic(type)
         else { throw APIError(status: 404, message: "\(device.name) is no longer in Apple Home.") }
@@ -491,7 +491,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
             try? await Task.sleep(for: .seconds(fire.timeIntervalSinceNow + 90))
             self?.sweep()
         }
-        return fire
     }
 
     /// Removes the timers Hearth set that have fired, with their action sets.

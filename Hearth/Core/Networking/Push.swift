@@ -57,29 +57,12 @@ enum Push {
     }
 }
 
-/// What the server pushes to this app through APNs: Live Activity updates and alerts on change, and doors left open.
+/// What the server pushes to this app through APNs: alerts on change, and doors left open.
 struct ServerPush: Codable, Sendable {
     static let none = ServerPush(push: false, leftOpen: false)
 
     var push: Bool
     var leftOpen: Bool
-}
-
-/// A Live Activity's push token for `/api/v1/push/live-activity`, with what the activity shows now.
-struct LiveActivityRegistration: Encodable, Sendable {
-    struct Shown: Encodable, Sendable {
-        var state: String
-        var since: String
-        var endsAt: String?
-        var moving: Bool
-    }
-
-    var activityId: String
-    var token: String
-    var kind: String
-    var deviceId: String
-    var environment: String
-    var shown: Shown
 }
 
 extension UNNotificationAttachment {

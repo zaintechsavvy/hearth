@@ -249,15 +249,6 @@ struct APIClient: Sendable {
         return try? Self.decoder.decode(ServerPush.self, from: reply)
     }
 
-    /// Keeps a Live Activity's push token on the server, which answers whether it will update the activity itself.
-    func liveActivityToken(_ registration: LiveActivityRegistration) async throws -> ServerPush? {
-        try? Self.decoder.decode(ServerPush.self, from: try await post("/api/v1/push/live-activity", registration))
-    }
-
-    func forgetLiveActivity(_ activityId: String) async throws {
-        _ = try await data(request("/api/v1/push/live-activity", method: "DELETE", body: try Self.encoder.encode(["activityId": activityId])))
-    }
-
     /// Sends a change to `/api/v1/<path>` with a JSON body and returns what it made.
     @discardableResult
     func change(_ path: String, _ method: String, _ body: [String: JSONValue] = [:]) async throws -> ActionReply {

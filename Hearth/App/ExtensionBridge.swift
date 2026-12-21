@@ -1,16 +1,14 @@
 import AppIntents
 import CoreSpotlight
 import SwiftUI
-import WidgetKit
 
-/// Ties the running app to its intents, Spotlight and extensions: intents act through the live store, a command that
-/// opens the home opens that device's controls to be held or given the PIN, and each change to the home is shared with the widgets.
+/// Ties the running app to its intents, Spotlight and notifications: intents act through the live store, and a command
+/// that opens the home opens that device's controls to be held or given the PIN.
 struct ExtensionBridge: ViewModifier {
     let store: HomeStore
     @Environment(\.scenePhase) private var phase
     @State private var inbox = IntentInbox.shared
     @State private var indexed: [String] = []
-    @State private var activities = LiveActivityCenter()
 
     func body(content: Content) -> some View {
         content
@@ -19,37 +17,14 @@ struct ExtensionBridge: ViewModifier {
                 HomeKitDevices.shared.attach(store)
                 collect()
                 await Push.register()
-                #if DEBUG
-                for sample in UserDefaults.standard.string(forKey: "activity")?.split(separator: ",") ?? [] { activities.sample(String(sample)) }
-                #endif
             }
             .task(id: ObjectIdentifier(store)) { await HomeAlerts(store: store).watch() }
-            .onChange(of: phase) { _, phase in
-                if phase == .active { collect() } else if phase == .background { activities.leave() }
-            }
-            .task(id: phase) {
-                guard phase == .active, !store.isDemo else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(5))
-                    if let snapshot = store.snapshot, store.isCurrent {
-                        activities.update(snapshot)
-                        activities.confirm()
-                    }
-                    try? await Task.sleep(for: .seconds(25))
-                }
-            }
+            .onChange(of: phase) { _, phase in if phase == .active { collect() } }
             .onChange(of: inbox.camera) { _, camera in if camera != nil { inbox.pending = nil } }
-            .onChange(of: store.snapshot, initial: true) { _, snapshot in
-                if store.isDemo { LiveActivityCenter.endAll() } else if let snapshot, store.isCurrent { activities.update(snapshot) }
-            }
             .task(id: store.snapshot) {
                 guard let snapshot = store.snapshot else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                await Task.detached(priority: .utility) { AppGroup.cache(snapshot) }.value
-                guard !Task.isCancelled else { return }
-                ControlCenter.shared.reloadAllControls()
-                WidgetCenter.shared.reloadAllTimelines()
                 await index(snapshot)
             }
             .sheet(item: $inbox.pending) { pending in
@@ -62,16 +37,10 @@ struct ExtensionBridge: ViewModifier {
                     ContentUnavailableView("This camera is no longer connected", systemImage: "video.slash")
                 }
             }
-            #if DEBUG
-            .fullScreenCover(isPresented: .constant(["widgets", "activity"].contains(UserDefaults.standard.string(forKey: "gallery")))) {
-                if UserDefaults.standard.string(forKey: "gallery") == "activity" { ActivityGallery() } else if let snapshot = store.snapshot { WidgetGallery(snapshot: snapshot) }
-            }
-            #endif
     }
 
-    /// Picks up what an extension left for the app: a command to confirm, and anything sent to the demo home.
+    /// Replays what an intent sent to the demo home before the app's store was running.
     private func collect() {
-        inbox.collect()
         let commands = AppGroup.takeDemoCommands()
         guard store.isDemo, !commands.isEmpty else { return }
         Task {

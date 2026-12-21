@@ -39,6 +39,7 @@ struct TrackText: View {
     let player: Player
     var titleFont: Font = .subheadline.weight(.semibold)
     var detailFont: Font = .footnote
+    var titleLines = 1
     var album = false
     var alignment: HorizontalAlignment = .leading
 
@@ -46,7 +47,7 @@ struct TrackText: View {
         let title = player.title ?? (player.state == "off" && !player.can.play ? "Off" : "Nothing playing")
         let by = player.title == nil ? Speakers.playingOn(player) : [player.artist, album && player.album != player.artist && player.album != player.title ? player.album : nil].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
         VStack(alignment: alignment, spacing: 2) {
-            Text(title).font(titleFont).lineLimit(1)
+            Text(title).font(titleFont).lineLimit(titleLines)
             if !by.isEmpty { Text(by).font(detailFont).foregroundStyle(.secondary).lineLimit(1) }
         }
         .multilineTextAlignment(alignment == .center ? .center : .leading)
@@ -132,10 +133,10 @@ struct Timeline: View {
 }
 
 /// The transport: `bar` keeps play and next, and `mini` adds previous. With `onSkip`, ten seconds back and forward sit
-/// either side of previous and next. `full` is previous, play and next alone, as bare
-/// glyphs spread evenly, for the open player.
+/// either side of previous and next. `full` is previous, play and next alone, as bare glyphs spread evenly, for the open
+/// player, and `even` is the same at a tile's size.
 struct Transport: View {
-    enum Size { case bar, mini, full }
+    enum Size { case bar, mini, even, full }
 
     let player: Player
     var size: Size
@@ -145,31 +146,32 @@ struct Transport: View {
 
     var body: some View {
         Group {
-            if size == .full { full } else { row }
+            if size == .full || size == .even { spread } else { row }
         }
         .buttonStyle(.plain)
         .feedback(trigger: taps)
     }
 
-    private var full: some View {
-        HStack(spacing: 0) {
-            button("backward.fill", font: .system(size: 30), label: "Previous") { music.act(player, .previous) }
+    private var spread: some View {
+        let full = size == .full
+        return HStack(spacing: 0) {
+            button("backward.fill", font: .system(size: full ? 30 : 20), label: "Previous") { music.act(player, .previous) }
                 .disabled(!player.can.previous)
             Button {
                 press(player.playing ? "pause" : "play")
                 music.act(player, player.playing ? .pause : .play)
             } label: {
                 Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                    .font(.system(size: 40))
+                    .font(.system(size: full ? 40 : 28))
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .frame(maxWidth: .infinity, minHeight: full ? 64 : 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(player.playing ? "Pause" : "Play")
-            button("forward.fill", font: .system(size: 30), label: "Next") { music.act(player, .next) }
+            button("forward.fill", font: .system(size: full ? 30 : 20), label: "Next") { music.act(player, .next) }
                 .disabled(!player.can.next)
         }
-        .frame(maxWidth: 320)
+        .frame(maxWidth: full ? 320 : nil)
     }
 
     private var row: some View {
@@ -224,8 +226,8 @@ struct Transport: View {
             Image(systemName: symbol)
                 .font(font)
                 .symbolEffect(.bounce.down, options: .speed(1.5), value: taps[symbol, default: 0])
-                .frame(maxWidth: size == .full ? .infinity : nil)
-                .frame(minWidth: 34, minHeight: size == .full ? 64 : 34)
+                .frame(maxWidth: size == .full || size == .even ? .infinity : nil)
+                .frame(minWidth: 34, minHeight: size == .full ? 64 : size == .even ? 44 : 34)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
