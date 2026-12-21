@@ -105,7 +105,7 @@ export function IntegrationsSection({ integrations, webhook }: { integrations: I
             <BellRing className={styles.rowIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
             <div className={styles.rowText}>
               <span className={styles.rowTitle}>Instant updates</span>
-              <span className={styles.rowMeta}>Home Assistant tells Hearth when a door, lock, or sensor changes, so alerts and Live Activities reach the iPhone app while it is closed. Paste the address and token into the automation in docs/push.md.</span>
+              <span className={styles.rowMeta}>Home Assistant tells Hearth when a door, lock, or sensor changes, so alerts reach the iPhone app while it is closed. Paste the address and token into the automation in docs/push.md.</span>
               {copied === "blocked" && <span className={styles.rowNote}>Copying was blocked here. Try again from another browser.</span>}
             </div>
             <div className={styles.rowActions}>

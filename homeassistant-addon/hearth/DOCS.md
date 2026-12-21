@@ -42,6 +42,10 @@ You can still add it to the sidebar: open **Settings**, **Dashboards**, **Add da
 
 Phones need HTTPS to install Hearth as an app and to receive alerts. Put an HTTPS reverse proxy in front of port 3000, such as the NGINX Proxy Manager add-on with your own domain, set that `https://` address as `url`, and restart. The install guide, [docs/install.md](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md), has recipes for Caddy, nginx, Traefik and Tailscale.
 
+## Away from home
+
+Install the Tailscale add-on in Home Assistant and Hearth finds an address that works anywhere on your tailnet by itself. It shows in **Settings**, **Account**, under **Away from home**, where the owner can change it to another address. The iPhone and iPad app uses it whenever the home address does not answer, and the app's invite links carry it.
+
 ## Upgrading
 
 Updates appear in Home Assistant like any other add-on. Each add-on version runs the Hearth image with the same version number, and Hearth applies any database changes when it starts.

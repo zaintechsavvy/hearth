@@ -34,9 +34,9 @@ Your whole home on one calm screen: lights, climate, locks, cameras and music, w
 >
 > Lights, thermostats, locks, garage doors, blinds, fans and sensors sit on tiles you arrange yourself. Hold a tile to dim, tap to toggle, and open any tile full screen for every control. Cameras stream live, with Picture in Picture, and the doorbell rings on every screen.
 >
-> Turn an iPad into a wall tablet: the screen stays on, rests on a large clock or your photos, dims to red at night, and wakes on Home when you touch it, when someone walks up, or when the doorbell rings.
+> Turn an iPad into a wall tablet: the screen stays on, rests on a large clock or your photos, can dim to red at night, and wakes on Home when you touch it, when someone walks up, or when the doorbell rings.
 >
-> Ask Hearth in your own words to turn things off, set the temperature or check the doors. On devices with Apple Intelligence the answer is worked out on the device, and what you say aloud is turned into text on the device too.
+> Ask Hearth in your own words to turn things off, set the temperature, play the next song or check the doors, and follow up as you would in a conversation. On devices with Apple Intelligence the answer is worked out on the device, and what you say aloud is turned into text on the device too.
 >
 > Hearth works with your Apple Home directly, and with a Hearth server you run yourself for Home Assistant, Matter, Frigate cameras, Jellyfin, Spotify and more. Opening the home always asks you first: hold the tile or enter your PIN.
 >
@@ -103,7 +103,7 @@ The notification service extension compiles the shared `Core` sources, so it shi
 
 ## Screenshots
 
-Raw simulator captures of the demo home on iOS 27, dark mode, Lake background, Frosted tiles at 15% opacity, status bar at 9:41. App Store Connect adds no device frame; do not add one.
+Raw simulator captures of the demo home on iOS 27 (the app is dark only), Lake background, Frosted tiles at 15% opacity, status bar at 9:41. App Store Connect adds no device frame; do not add one.
 
 **iPhone 6.9" (1320 × 2868), in `appstore/`:**
 

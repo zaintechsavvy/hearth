@@ -28,10 +28,10 @@ This repository holds both halves of Hearth:
 The stock Home Assistant dashboard, Mushroom and Bubble Card are great if you enjoy building cards in YAML. Hearth is for a screen the whole household uses, and it does a few things card stacks do not:
 
 - **Arrange by dragging.** Tiles snap into any cell, gaps and all, from 1×1 to 4×3. Each screen width keeps its own layout. No YAML.
-- **Rests like a clock.** After a few quiet minutes the wall tablet rests on an analog face, a luxury dial, or large digits, dims at night, and wakes on motion, a door, or the doorbell.
+- **Rests like a clock.** After a few quiet minutes the wall tablet rests on an analog face, a luxury dial, or large digits, can dim at night, and wakes on motion, a door, or the doorbell.
 - **Shows what changed.** When someone switches a light or a fan, or opens a door, a window, the lock, or the garage from elsewhere, the tablet plays it full screen: a bulb on its cord, a pull-string lamp, a chandelier, a ceiling or standing fan, a padlock, a garage door rolling up.
 - **Doorbell takeover.** A ring fills the screen with that doorbell's camera.
-- **Activity that reads like a sentence.** "Garage door closed by Alex." Noisy devices fold into one line, and changes made while no screen was open are kept.
+- **Activity that reads like a sentence.** "Garage door closed by Alex." Each line says who and where, noisy devices fold into one line, and changes made while no screen was open are kept.
 - **Works on your phone too**, with the same tiles.
 
 Hearth sits on top of the Home Assistant you already run. It does not replace it, and your automations stay where they are.
@@ -49,7 +49,7 @@ Hearth sits on top of the Home Assistant you already run. It does not replace it
 
 ## iPhone & iPad app
 
-A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles, rooms, scenes and Activity, sending every command through the server so the household PIN and guest rules still apply. On an iPad on the wall it rests on the clock and wakes on a touch, the doorbell or someone walking by. It adds what only a native app can: Ask Hearth on device with Apple Intelligence, Apple Home devices, Control Center controls, Live Activities, and Siri and Shortcuts. [apple/README.md](apple/README.md) covers building it in Xcode and installing it on your iPhone or iPad.
+A native SwiftUI app for iPhone and iPad signs in to your own Hearth server with the same account and shows the same tiles, rooms, scenes and Activity, sending every command through the server so the household PIN and guest rules still apply. On an iPad on the wall it rests on the clock and wakes on a touch, the doorbell or someone walking by. The app is dark only, and on iPad its places sit in a Liquid Glass bar at the bottom corner beside Ask Hearth. It adds what only a native app can: Ask Hearth as a conversation on Apple's on-device model (it plays and skips music, follows up on what came before, answers questions about the home, and treats an Apple Home accessory and its Home Assistant twin as one device), Apple Home devices, Control Center controls, and Siri and Shortcuts. With the Tailscale add-on in Home Assistant, the server finds an away address by itself, and the app's invite links use it. [apple/README.md](apple/README.md) covers building it in Xcode and installing it on your iPhone or iPad.
 
 <table>
   <tr>
@@ -119,7 +119,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 | `DISABLE_SIGNUP` | `true` closes sign up completely, invites included. |
 | `SPOTIFY_CLIENT_ID` | Optional. Your Spotify app's Client ID, instead of pasting it in Settings, Spotify. |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Optional, for Vercel. Upstash QStash ends device timers there; see [docs/vercel.md](docs/vercel.md). |
-| `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` | Optional. An Apple push key, so alerts and Live Activities reach the iPhone app while it is closed; see [docs/push.md](docs/push.md). `APNS_BUNDLE_ID` and `APNS_ENV` are optional too. |
+| `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` | Optional. An Apple push key, so alerts reach the iPhone app while it is closed; see [docs/push.md](docs/push.md). `APNS_BUNDLE_ID` and `APNS_ENV` are optional too. |
 
 [docs/install.md](docs/install.md#environment-variables) lists every variable with an example value.
 
@@ -136,7 +136,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 
 <p align="center"><img src="docs/images/ipad-wall-home.webp" alt="The dashboard on an iPad in wall tablet mode" width="680"></p>
 
-**The thermostat** glows warm from the top when you raise it and cool from the bottom when you lower it.
+**The thermostat** glows warm from the top when you raise it and cool from the bottom when you lower it. Its tile comes in four layouts: Compact (2×2) is the temperature over minus and plus, Wide (4×2), the size new tiles take, puts arrows beside the target and the modes below, Large (3×3) is the dial over the modes, and Wide large (4×3) the dial with the modes stacked beside it.
 
 <p align="center"><img src="docs/images/iphone-thermostat.webp" alt="The thermostat heating, full screen on an iPhone" width="260"> <img src="docs/images/iphone-thermostat-cool.webp" alt="The thermostat switched to cool" width="260"></p>
 
@@ -163,7 +163,7 @@ Open http://localhost:3000. Without `DATABASE_URL`, Hearth keeps its data in an 
 | Kind | Home Assistant | Matter | Tile |
 | --- | --- | --- | --- |
 | Lights, switches, fans | `light`, `switch`, `input_boolean`, `fan` | OnOff, LevelControl, FanControl | Icon, card, vertical slider, large |
-| Thermostats | `climate` | Thermostat | Compact or large dial |
+| Thermostats | `climate` | Thermostat | Compact, wide, large dial, wide large dial |
 | Locks | `lock` | Door Lock | Lock and unlock, unlocking asks first |
 | Garage doors, gates, blinds | `cover` | Window Covering | Open, close, stop, and a position slider for blinds; opening a garage, door, or gate asks first |
 | Door, window, motion, leak, smoke | `binary_sensor` | Boolean State, Occupancy | Reading |
@@ -291,7 +291,7 @@ The best way to learn this codebase is to follow one request end to end. Here is
 | The home monitor (history, activity, alerts, automations) | `src/lib/monitor`, started by `src/instrumentation.ts` |
 | Automations | `src/lib/automations` (types, logic, sun times), UI in `src/components/automations` |
 | Web Push alerts | `src/lib/push.ts`, `public/sw.js`, Settings in `src/components/connections/alerts-section.tsx` |
-| iPhone push and Live Activities (APNs, Home Assistant webhook) | `src/lib/apns.ts`, `src/lib/live-activities.ts`, `src/app/api/v1/hooks/state/route.ts`; setup in `docs/push.md` |
+| iPhone push (APNs, Home Assistant webhook) | `src/lib/apns.ts`, `src/app/api/v1/hooks/state/route.ts`; setup in `docs/push.md` |
 | Households, members, and guests | `src/lib/household.ts`, `src/lib/household-actions.ts`, `getHome` in `src/lib/session.ts` |
 | Wall tablet and the installable app | `src/components/shell/wall-mode.tsx`, `src/app/manifest.ts`, `src/app/icons` |
 | Full-screen moments (bulb, lamp, chandelier, fans, lock, garage, door, window) | `src/components/shell/device-moment.tsx`, `hanging-bulb.tsx`, `desk-lamp.tsx`, notices in `state-notice.tsx` |

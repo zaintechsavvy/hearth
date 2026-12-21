@@ -45,7 +45,7 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
   {
     title: "What happened, and who did it",
     body: "Activity lists every change from Hearth and Home Assistant alike, even while no screen was open. Noisy devices fold into one line you can open.",
-    points: ["Credits the person, scene or automation", "Doorbell rings come with a picture", "Mute a device that talks too much"],
+    points: ["Credits the person, scene or automation, and says where", "Doorbell rings come with a picture", "Mute a device that talks too much, Apple Home ones too"],
     device: "phone",
     shots: [{ src: "/landing/iphone-activity.webp", ...IPHONE, alt: "Activity on an iPhone, grouping the day's changes and who made them" }],
   },
@@ -58,8 +58,8 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
   },
   {
     title: "Ask Hearth",
-    body: "Type or speak what you want and Ask Hearth does it on your devices. In the iPhone app it runs on device with Apple Intelligence.",
-    points: ["Follows along: turn it off, then back on", "Never unlocks or opens a door on its own"],
+    body: "Type or speak what you want and Ask Hearth does it on your devices. In the iPhone and iPad app it is a conversation on Apple's on-device model.",
+    points: ["Follows along: turn it off, then back on", "Plays, pauses and skips the music", "Never unlocks or opens a door on its own"],
     device: "phone",
     shots: [{ src: "/landing/iphone-ask.webp", ...IPHONE, alt: "Ask Hearth on an iPhone, turning the ceiling fan on, off and back on" }],
   },
@@ -146,11 +146,11 @@ export function Landing({ signIn }: { signIn: boolean }) {
           <motion.div className={styles.restCopy} {...rise()}>
             <h2 className={styles.heading}>When nobody is looking</h2>
             <p className={styles.body}>
-              After a few quiet minutes the wall tablet rests on a clock you can read across the room: an analog face in the colour you pick, a luxury dial with Roman numerals, or large digits. It dims at night, and wakes when someone walks by or rings the bell.
+              After a few quiet minutes the wall tablet rests on a clock you can read across the room: an analog face in the colour you pick, a luxury dial with Roman numerals, or large digits. It can dim at night, and wakes when someone walks by or rings the bell.
             </p>
             <ul className={styles.points}>
               <li>Analog, luxury, or digital, in the colour and brightness you pick</li>
-              <li>Night dim, and an optional red clock after dark</li>
+              <li>Optional night dim, and a red clock after dark</li>
               <li>A photo frame from your own pictures or Immich</li>
               <li>Wakes on motion, a door opening, or the doorbell</li>
             </ul>

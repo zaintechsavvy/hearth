@@ -210,7 +210,7 @@ export const CATALOG: CatalogIntegration[] = [
       "Works with Home Assistant doorbell events, Matter doorbell buttons, and Apple Home doorbells in the app",
       "A ring wakes a resting wall tablet and plays the doorbell's camera, with Listen and Talk",
       "Keeps a picture of each ring for 30 days, alongside the ring in Activity",
-      "Doorbell alerts on this device, and a Live Activity on iPhone",
+      "Doorbell alerts on this device and on iPhone",
     ],
     connect: [
       "Connect the doorbell's source: Home Assistant, a Matter Server, or Apple Home in the app.",

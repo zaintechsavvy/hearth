@@ -33,7 +33,7 @@ Hearth has two halves:
 - **The Hearth server**, a self-hosted Next.js app ([zaintechsavvy/hearth](https://github.com/zaintechsavvy/hearth), MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
 - **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Siri and Shortcuts, and notifications.
 
-The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo**, a sample home that runs entirely on the device.
+The app has no third-party packages and is dark only. You can try all of it without a server: the welcome screen offers **Try the demo**, a sample home that runs entirely on the device.
 
 ## Features
 
@@ -50,16 +50,20 @@ The app has no third-party packages. You can try all of it without a server: the
 
 ### Home dashboard and tiles
 
-- **A grid you build yourself.** Hold anywhere on Home to edit: drag tiles into any cell, resize them, change their icon, colour and label, and add new ones from **Add tile**. Start from a template (filled with your own devices) or an empty page, and split the home into pages and rooms.
+- **A grid you build yourself.** Hold anywhere on Home to edit: drag tiles into any cell, resize them, change their icon, colour, label and room, and add new ones from **Add tile**. Start from a template (filled with your own devices) or an empty page, and split the home into pages and rooms. A page's rooms sit in a row of glass chips; when they will not all fit, the rest fold into one chip that opens a menu of them.
+- **Rooms while you edit.** Customize has a Room row: any of the home's rooms, no room, or a new one made there and then. A Home Assistant device moves to it as it would from Settings, Rooms; an Apple Home device keeps its room on the tile, so the accessory never moves in Apple Home.
 - **Sizes per device.** Tiles run from 1×1 to 4×3 on the iPad's grid. A phone keeps the order and picks a phone template for each tile (lists and wide tiles take the full width), and a tile can have its own phone template without changing its size on the iPad or the web.
-- **Every kind of tile**: lights that dim and glow in their own colour, switches, fans, thermostats (tap to open full screen and turn the dial), locks, garage doors, gates and blinds, sensors, doorbells, cameras, scenes, music, weather, clock, calendar, reminders, departures, energy, charts, people, vacuums, alarms, leak sensors, and household tiles (timers, bins, plants, packages, medications, notes, appliances, Wi-Fi, countdowns).
+- **Every kind of tile**: lights that dim and glow in their own colour, switches, fans, thermostats, locks, garage doors, gates and blinds, sensors, doorbells, cameras, scenes, music, weather, clock, calendar, reminders, departures, energy, charts, people, vacuums, alarms, leak sensors, and household tiles (timers, bins, plants, packages, medications, notes, appliances, Wi-Fi, countdowns).
+- **Calm at a glance.** A lock, garage door, door or gate reads calm while shut and in the warning colour while unlocked or open, from across a room. Camera tiles keep to the camera's name and a dot, green while live and red offline.
+- **Thermostats in four layouts.** Compact (2×2) is the temperature over its name and state, with minus and plus along the bottom. Wide (4×2), the size a new thermostat tile takes, sets the target in large digits with arrows beside it and the modes below. Large (3×3) is the dial over the mode chips, and Wide large (4×3) the dial as large as fits, with the modes stacked beside it. A tap opens the thermostat full screen, with its history and comfort settings.
 - **Show When.** A tile can appear only while a device is in a state (the garage while it is open, a leak sensor while it is wet), only on one kind of screen, or both.
 - **Device health.** A health tile lists devices that are offline, longest gone first, then batteries that are running low, emptiest first.
+- **Background.** Until you pick one in Settings, Appearance, Home sits on the Lake photo, blurred until only its colours remain.
 - **Holding to open.** Unlock, Open and Disarm act on a press and hold of the button (about 0.6 seconds; a tap shows how), or open the PIN pad when the household uses a PIN. Scenes and automations can lock and close but never unlock or open.
 
 ### Activity
 
-Everything that happened at home, newest first, with who did it: a person, an automation, or a change made in Home Assistant's own app or at the switch on the wall. Noisy devices fold into one line, and tapping a line offers to mute that device; **Muted** lists what you muted.
+Everything that happened at home, newest first, with who did it and where: a person, an automation, or a change made in Home Assistant's own app or at the switch on the wall. Apple Home devices show there too, since the app tells the server what it sees change. Noisy devices fold into one line, and tapping a line offers to mute that device, Apple Home ones included (a tile's **Show in Activity** does the same); **Muted** lists what you muted.
 
 ### Automations and Scenes
 
@@ -67,9 +71,9 @@ When, only if, then: a time, sunrise or sunset, or a device changing; only after
 
 ### Ask Hearth
 
-Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run the fan for 10 minutes").
+Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run the fan for 10 minutes", "skip this song"). On iPad, Ask Hearth is the circle beside the Liquid Glass bar at the bottom corner.
 
-- **On device.** Plain commands and questions about the home are answered at once on the device. Anything open-ended goes to Apple's on-device model (Foundation Models) whenever Apple Intelligence is available. Its tools act through the same path as a tap, so the PIN and guest rules still apply, and an unlock or open waits for a hold below the reply.
+- **On device, as a conversation.** Plain commands and questions about the home are answered at once on the device. Anything open-ended goes to Apple's on-device model (Foundation Models) whenever Apple Intelligence is available, in one conversation, so a follow-up such as "turn it off" means what came before. It controls the music (pause, skip, volume on a speaker or room), answers what is on, locked, open or playing and what the thermostat is set to, and treats an Apple Home accessory and its Home Assistant twin as one device. Its tools act through the same path as a tap, so the PIN and guest rules still apply, and an unlock or open waits for a hold below the reply.
 - **Voice.** The microphone turns speech into text on the device, with `SpeechAnalyzer` where the device has a model for your language and `SFSpeechRecognizer` held to on-device recognition otherwise.
 - **Optional server assistant.** If the server's owner connects an AI provider (Claude, ChatGPT, Grok, Gemini, Groq, Meta, or any OpenAI-compatible server such as Ollama) with an API key, open-ended questions go there first, since it runs a larger model, except ones that name an Apple Home device the server cannot see. On a device without Apple Intelligence the server assistant is the only option.
 
@@ -91,14 +95,14 @@ Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run 
 
 Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 
-- **Rests like a clock** after a few quiet minutes: large digits, analog, a luxury dial, words or daylight, or your photos with the clock over them, in a colour and brightness you pick, with an optional dim red at night. The clock drifts a few pixels each minute so nothing burns in.
+- **Rests like a clock** after a few quiet minutes: large digits, analog, a luxury dial, words or daylight, or your photos with the clock over them, in a colour and brightness you pick. Nothing dims unless you ask: the clock rests at full brightness, and dimming at night, with an optional dim red clock, is off until you turn it on. The clock drifts a few pixels each minute so nothing burns in.
 - **Moments.** When someone switches a light or a fan, or opens a door, window, the lock or the garage from elsewhere, the tablet plays it full screen.
 - **Wakes** on a touch, a ring, a door, lock or garage change, the motion sensors you tick, or, with **Wake on approach**, the front camera noticing someone in front of it.
 - **Keep the screen awake** Always, While in use, or Never, with a live **Auto-Lock** row showing what is keeping the screen on.
 
 ### Apple Home devices, direct
 
-Settings, Home, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server never sees them, so Activity, automations and the web do not include them. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
+Settings, Home, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server cannot reach them, so automations and the web do not include them; the app tells it what changes, so they still show in Activity. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
 
 ### Siri and Shortcuts
 
@@ -114,7 +118,11 @@ Settings, Appearance, Back Up & Restore exports your pages, their tiles and your
 
 ### Onboarding and the demo home
 
-Signed out, the app opens on a welcome with **Connect to your Hearth** or **Try the demo**. Connecting asks for the Hearth's address, checks it, then signs in. After sign-in, a short first run asks for a name if there is none, shows what brings the home in, asks an iPad whether it lives on a wall, and offers a template; an empty Home then shows a card that opens Connections. The demo home has lights, thermostats, locks, a garage, cameras, a doorbell, music and household tiles, runs with no network, and is how every screenshot here was taken.
+Signed out, the app opens on a welcome with **Connect to your Hearth** or **Try the demo**. Connecting asks for the Hearth's address, checks it, then signs in. After sign-in, a short first run asks for a name if there is none, shows what brings the home in, offers a way to reach Hearth away from home, asks an iPad whether it lives on a wall, and offers a template; an empty Home then shows a card that opens Connections. The demo home has lights, thermostats, locks, a garage, cameras, a doorbell, music and household tiles, runs with no network, and is how every screenshot here was taken.
+
+### Away from home and invites
+
+With the Tailscale add-on in Home Assistant and the Tailscale app on the phone, the server finds an address that works anywhere and the app uses it whenever the home address does not answer. Settings, Account shows it as **Away**, where you can type another (Nabu Casa or your own domain). Settings, Household, **Invite Someone** makes a member or guest link and QR code with the away address, and says when a link only opens on the home network or only for people on your tailnet.
 
 ## Requirements
 
@@ -316,8 +324,9 @@ Development builds use a provisioning profile that expires (after 7 days with a 
 4. The first run, shown once per account on each Hearth:
    1. **What should we call you?**, if the account has no name yet.
    2. **Bring your home in**: what the server already connects, or Connect Home Assistant, and Add Apple Home from this device, which explains itself before iOS asks for Home access.
-   3. On iPad, **Will this iPad live on a wall?** Wall display turns on wall tablet mode.
-   4. **Start from a template**, filled with your own devices, once there are devices and the dashboard is empty.
+   3. **Use Hearth away from home**: the away address the server found, to keep or change, or how to set one up, now or later.
+   4. On iPad, **Will this iPad live on a wall?** Wall display turns on wall tablet mode.
+   5. **Start from a template**, filled with your own devices, once there are devices and the dashboard is empty.
 5. Hold anywhere on Home to edit. Settings, Notifications explains what notifications bring and asks for permission; Settings, Setup Guide opens the server's guide.
 
 Settings, Account has **Sign Out**. The session token stays in the Keychain; cookies are never stored.
@@ -381,7 +390,7 @@ Hearth is built so your home's data stays with you.
 
 **Sign-in fails.** Use the server's full address including `http://` or `https://` and the port. That address must be `BETTER_AUTH_URL` or in `TRUSTED_ORIGINS`. A plain `http://` address works only on the local network, and the app needs local network access (iOS Settings, Privacy & Security, Local Network, Hearth).
 
-**It works at home but not away.** A LAN address cannot be reached from outside; give the server an HTTPS address (Tailscale, or a reverse proxy) and sign in with that.
+**It works at home but not away.** A LAN address cannot be reached from outside. Install the Tailscale add-on in Home Assistant and the Tailscale app on the phone so the server finds an away address, or type one in Settings, Account, Away (a Tailscale, Nabu Casa or reverse proxy address).
 
 **Cameras do not play.** RTSP cameras need go2rtc running and reachable (on Docker Desktop for Mac or Windows, turn on host networking). Home Assistant and Frigate cameras stream through them and need no relay. While a stream cannot start, the tile shows stills and retries.
 
@@ -428,7 +437,7 @@ runs both UI test targets against the demo home and attaches a screenshot at eac
 
 | Folder | What lives there |
 | --- | --- |
-| `Hearth/App` | The app entry, the root view, and the tabs: Home, Activity, Automations and Settings, a bottom bar on iPhone and a top bar that opens into a sidebar on iPad |
+| `Hearth/App` | The app entry, the root view, and the tabs: Home, Activity, Automations and Settings, in a bottom bar on iPhone and, on iPad, a Liquid Glass bar at the bottom corner with Ask Hearth in a circle beside it |
 | `Hearth/Core/Models` | Codable types matching the server JSON: `Device`, `DeviceCommand`, `HomeSnapshot`, layout tiles, Activity |
 | `Hearth/Core/Networking` | `APIClient` (every server call), the `/api/home/stream` reader, the Keychain and the App Group |
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
@@ -487,7 +496,7 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-holdHint <seconds>` | Keep the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests |
 | `-signInServer`, `-signInEmail`, `-signInPassword` | Debug builds: sign in on launch |
 
-The screenshots in this README were taken on the demo home in dark mode with Frosted tiles at 15%, `-demo YES -theme dark -tileStyle frosted -tileOpacity '<real>0.15</real>'`, plus, for example, `-tile tile-thermostat`, `-ask YES` or `-tab settings`, and drawn in an iPhone or iPad frame; the animated preview was recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
+The screenshots in this README were taken on the demo home with Frosted tiles at 15%, `-demo YES -tileStyle frosted -tileOpacity '<real>0.15</real>'`, plus, for example, `-tile tile-thermostat`, `-ask YES` or `-tab settings`, and drawn in an iPhone or iPad frame; the animated preview was recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
 
 ### Notifications and push
 
