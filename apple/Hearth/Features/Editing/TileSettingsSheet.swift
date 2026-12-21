@@ -41,6 +41,7 @@ struct TileSettingsSheet: View {
                         if tile.slot != nil || AddTileSheet.deviceKinds.contains(tile.kind) { section("Device") { deviceRow(tile) } }
                         if let device {
                             section("Name") { nameField(device, original: original(of: device, on: tile)) }
+                            section("Room") { roomRow(tile, device: device) }
                             section("Icon") { icon(tile, device: device) }
                         }
                         if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 {
@@ -192,6 +193,30 @@ struct TileSettingsSheet: View {
                 .background(Self.row)
             if let original {
                 Text("Clear it to use \(original) again.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+            }
+        }
+    }
+
+    /// The device's room in Hearth. An Apple Home device's is its tile's, with the room Apple Home keeps beneath when they differ.
+    private func roomRow(_ tile: Tile, device: Device) -> some View {
+        let appleHome = device.isHomeKit ? editor.appleHomeRoom(device) : nil
+        let room = device.isHomeKit ? tile.options.text("room") ?? appleHome : device.room
+        return VStack(alignment: .leading, spacing: 8) {
+            NavigationLink {
+                RoomChooser(current: room, rooms: snapshot.rooms, appleHome: device.isHomeKit ? .some(appleHome) : nil) { picked in
+                    Haptics.tick()
+                    withAnimation(Tiles.spring) { editor.place(tileId, device: device, in: picked) }
+                }
+            } label: {
+                rowLabel { Text(room ?? "No room").font(.body.weight(.medium)).foregroundStyle(room == nil ? .secondary : .primary) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Room")
+            .accessibilityValue(room ?? "No room")
+            .accessibilityIdentifier("tile-room")
+            if device.isHomeKit {
+                Text(appleHome.map { room == $0 ? "As in Apple Home." : "\($0) in Apple Home, which stays as it is." } ?? "Only in Hearth. Apple Home stays as it is.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
             }
         }
     }
@@ -453,6 +478,68 @@ struct TemplatePicker: View, Equatable {
         var tile = tile
         tile.phone = PhoneTemplate(size: option.size, variant: option.variant)
         return tile
+    }
+}
+
+/// The home's rooms on their own page, as Settings › Rooms lists them, with a new one added and picked at once. An
+/// Apple Home device (`appleHome` set, to the room Apple Home keeps it in) can go back to that room instead of to none.
+private struct RoomChooser: View {
+    let current: String?
+    let rooms: [String]
+    let appleHome: String??
+    let pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding = false
+    @State private var name = ""
+
+    var body: some View {
+        Form {
+            Section {
+                if let appleHome {
+                    option(appleHome ?? "", title: "As in Apple Home", detail: appleHome ?? "No room", selected: current == appleHome)
+                } else {
+                    option("", title: "No room", selected: current == nil)
+                }
+            }
+            Section {
+                ForEach(rooms, id: \.self) { option($0, title: $0, selected: current == $0 && current != appleHome) }
+                AddRow(title: "New Room") { name = ""; adding = true }
+                    .accessibilityIdentifier("new-room")
+            } footer: {
+                Text("Rooms are Hearth's, the same everywhere you sign in. Manage them in Settings › Rooms.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Room")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("New Room", isPresented: $adding) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button("Add") {
+                let trimmed = name.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.isEmpty else { return }
+                pick(rooms.first { $0.localizedCaseInsensitiveCompare(trimmed) == .orderedSame } ?? String(trimmed.prefix(40)))
+                dismiss()
+            }
+        } message: {
+            Text("The device moves to it.")
+        }
+    }
+
+    private func option(_ value: String, title: String, detail: String? = nil, selected: Bool) -> some View {
+        Button {
+            pick(value)
+            dismiss()
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                if let detail { Text(detail).foregroundStyle(.secondary) }
+                Image(systemName: "checkmark").font(.body.weight(.semibold)).opacity(selected ? 1 : 0)
+            }
+            .contentShape(.rect)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
