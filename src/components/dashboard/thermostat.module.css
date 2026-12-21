@@ -134,36 +134,82 @@
   gap: var(--space-1);
 }
 
-.root[data-layout="compact"] .step {
-  width: clamp(36px, 15cqi, 48px);
-  height: clamp(34px, 13cqi, 44px);
+/* Compact: the reading leads with power in its corner, the name and state sit under it, and minus and plus share the bottom edge. */
+.root[data-layout="compact"] {
+  gap: var(--space-1);
+  padding: clamp(8px, 5cqi, 10px);
+}
+
+.compactTop,
+.compactText {
+  min-width: 0;
+  padding-inline: clamp(4px, 4cqi, 10px);
+}
+
+.compactTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-top: clamp(4px, 4cqi, 10px);
+}
+
+.compactTop .power {
+  margin: -4px -6px 0 0;
 }
 
 .root[data-layout="compact"] .reading {
-  font-size: clamp(34px, 22cqi, 60px);
+  font-size: clamp(36px, 26cqi, 60px);
 }
 
-.root[data-layout="compact"] .panel {
-  gap: var(--space-2);
+.compactText {
+  align-self: end;
+  display: grid;
 }
 
-.root[data-layout="compact"] .readout {
-  gap: 2px;
-  min-width: 0;
+.root[data-layout="compact"] .name {
+  font-size: clamp(var(--text-xs), 8cqi, var(--text-base));
 }
 
 .root[data-layout="compact"] .status {
+  min-height: 0;
   text-align: start;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: clamp(11px, 7cqi, var(--text-sm));
 }
 
-.root[data-layout="compact"] .steps {
-  gap: 0;
-  margin-right: calc(var(--space-2) * -1);
+.adjustRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  height: clamp(34px, 22cqi, 44px);
 }
 
-/* Compact and wide: the reading on the left, where its first digit always starts, and the arrows stacked to its right. */
+/* Drawn as the lock tile's button, so the two read as one quiet row on the glass. */
+.adjust {
+  display: grid;
+  place-items: center;
+  border: 1px solid oklch(0% 0 0 / .06);
+  border-radius: var(--radius-tile-control);
+  background: oklch(100% 0 0 / .46);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .5);
+  color: var(--foreground);
+  transition: background-color var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
+}
+
+:root[data-theme="dark"] .adjust {
+  border-color: oklch(100% 0 0 / .09);
+  background: oklch(100% 0 0 / .1);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .08);
+}
+
+.adjust:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+/* Wide: the reading on the left, where its first digit always starts, and the arrows stacked to its right. */
 .panel {
   min-height: 0;
   display: grid;
@@ -259,12 +305,6 @@
   color: var(--text-secondary);
 }
 
-.root[data-layout="compact"] .mode {
-  width: clamp(28px, 12cqi, 36px);
-  height: clamp(28px, 12cqi, 36px);
-  padding: 0;
-}
-
 .root[data-layout="wide"] .modes {
   gap: var(--space-2);
 }
@@ -283,16 +323,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reading, .step, .mode, .power { transition: none; }
+  .reading, .step, .adjust, .mode, .power { transition: none; }
   .spinner { animation-duration: 2s; }
 }
 
-/* A small compact tile keeps the reading and arrows and drops the modes. */
 @container cell (max-height: 240px) {
-  .root[data-layout="compact"] { gap: 0; padding: 12px 12px 8px; grid-template-rows: auto 1fr; }
-  .root[data-layout="compact"] .modes { display: none; }
-  .root[data-layout="compact"] .status { min-height: 16px; font-size: var(--text-xs); }
-  .root[data-layout="compact"] .fanNote { display: none; }
   .name { font-size: var(--text-sm); }
 }
 
@@ -351,7 +386,7 @@
   white-space: nowrap;
 }
 
-/* Dial: large tiles centre it over the modes; wide large ones set it left of the room's reading. */
+/* Dial: large tiles centre it over the modes; wide large ones set it as large as fits, left of the modes stacked in a column. */
 .dialPanel {
   min-height: 0;
   display: grid;
@@ -359,11 +394,29 @@
   justify-items: center;
 }
 
-.root[data-layout="wide"] .dialPanel {
-  grid-template-rows: none;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+.root[data-layout="wide-large"] .dialPanel {
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-4);
+  column-gap: var(--space-4);
+}
+
+.root[data-layout="wide-large"] .dialPanel > p {
+  grid-column: 1 / -1;
+}
+
+.root[data-layout="wide-large"] .modes {
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(4px, 2cqh, var(--space-2));
+  min-height: 0;
+}
+
+.root[data-layout="wide-large"] .mode {
+  justify-content: flex-start;
+  height: clamp(30px, 11cqh, 38px);
+  padding: 0 16px 0 14px;
+  font-size: var(--text-base);
 }
 
 .dialArea {
@@ -420,19 +473,3 @@
 
 .root[data-dial] .dialArea .fanNote { font-size: clamp(10px, 5cqi, var(--text-xs)); }
 
-.root[data-layout="wide"] .readout { gap: var(--space-1); }
-
-.caption {
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-}
-
-.indoor {
-  display: flex;
-  align-items: flex-start;
-  font-family: var(--font-display);
-  font-size: clamp(36px, 18cqh, 72px);
-  letter-spacing: var(--tracking-display);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}

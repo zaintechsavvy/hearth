@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { ChevronDown, ChevronUp, ChartLine, Droplets, Fan, Flame, Power, SlidersHorizontal, Snowflake, SunSnow, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronUp, ChartLine, Droplets, Fan, Flame, Minus, Plus, Power, SlidersHorizontal, Snowflake, SunSnow, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
 import { SlotText } from "@/components/arc/slot-text/slot-text";
@@ -28,11 +28,12 @@ const MODES: Record<ThermostatMode, { label: string; icon: LucideIcon }> = {
 };
 const ORDER: ThermostatMode[] = ["heat", "cool", "auto", "dry", "fan"];
 
-/** Compact puts the arrows beside the reading, large stacks them around it, and wide sets the controls to the right with the modes along the bottom. */
-type Layout = "compact" | "large" | "wide";
-const layoutOf = (size?: TileSize): Layout => size === "4x2" || size === "4x3" ? "wide" : size === "3x3" ? "large" : "compact";
-/** Tiles three cells tall have room for a dial a finger can drag; shorter ones keep the arrows. */
-const hasDial = (size?: TileSize) => size === "3x3" || size === "4x3";
+/**
+ * Compact is the reading over the name with minus and plus along the bottom; wide sets arrows right of the reading with
+ * the modes below; large is the dial over the modes, and wide large the dial with the modes stacked beside it.
+ */
+type Layout = "compact" | "wide" | "large" | "wide-large";
+const layoutOf = (size?: TileSize): Layout => size === "4x2" ? "wide" : size === "3x3" ? "large" : size === "4x3" ? "wide-large" : "compact";
 
 export const formatTemperature = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1);
 
@@ -48,7 +49,6 @@ interface ThermostatProps {
 export function Thermostat({ device, size, preview = false, onCommand, onOpenHistory }: ThermostatProps) {
   const reduce = useReducedMotion();
   const layout = layoutOf(size);
-  const dial = hasDial(size);
   const now = useNow(10_000);
   const root = useRef<HTMLElement>(null);
   /** The reading's digits measure their width once, so a resized tile gets fresh ones instead of digits that overlap. */
@@ -147,6 +147,8 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
   const action = !device.available ? "Unavailable" : device.mode === "off" ? "Off"
     : heating ? "Heating" : cooling ? "Cooling" : device.mode === "dry" ? "Drying" : device.mode === "fan" ? "Fan only" : "Holding";
   const status = device.available ? [action, indoor].filter(Boolean).join(" · ") : action;
+  const dial = (layout === "large" || layout === "wide-large") && target !== null;
+  const sideModes = dial && layout === "wide-large";
   const press = reduce ? undefined : { scale: 0.92 };
   const fail = (cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not change that.");
   /** Sends a change that shows at once; it settles when the thermostat answers, having shown any failure. */
@@ -175,13 +177,23 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
   );
   const canPower = device.modes.includes("off") && modes.length > 0;
 
+  const canRaise = !off && target !== null && target < device.max;
+  const canLower = !off && target !== null && target > device.min;
+  const adjust = (direction: 1 | -1) => (
+    <motion.button type="button" className={styles.adjust} onClick={() => nudge(direction)} whileTap={press} disabled={direction > 0 ? !canRaise : !canLower}
+      aria-label={direction > 0 ? "Raise temperature" : "Lower temperature"}>
+      {direction > 0 ? <Plus size={18} strokeWidth={2} aria-hidden="true" /> : <Minus size={18} strokeWidth={2} aria-hidden="true" />}
+    </motion.button>
+  );
+  const compactState = pending && target !== null ? `Setting to ${formatTemperature(target)}°`
+    : showsTarget && device.current !== null ? `${action} · Indoor ${formatTemperature(device.current)}°` : action;
   const up = (
-    <motion.button type="button" className={styles.step} onClick={() => nudge(1)} whileTap={press} disabled={off || target === null || target >= device.max} aria-label={target === null ? "Raise temperature" : `Raise to ${formatTemperature(Math.min(device.max, target + device.step))}°`}>
+    <motion.button type="button" className={styles.step} onClick={() => nudge(1)} whileTap={press} disabled={!canRaise} aria-label={target === null ? "Raise temperature" : `Raise to ${formatTemperature(Math.min(device.max, target + device.step))}°`}>
       <ChevronUp size={30} strokeWidth={1.75} aria-hidden="true" />
     </motion.button>
   );
   const down = (
-    <motion.button type="button" className={styles.step} onClick={() => nudge(-1)} whileTap={press} disabled={off || target === null || target <= device.min} aria-label={target === null ? "Lower temperature" : `Lower to ${formatTemperature(Math.max(device.min, target - device.step))}°`}>
+    <motion.button type="button" className={styles.step} onClick={() => nudge(-1)} whileTap={press} disabled={!canLower} aria-label={target === null ? "Lower temperature" : `Lower to ${formatTemperature(Math.max(device.min, target - device.step))}°`}>
       <ChevronDown size={30} strokeWidth={1.75} aria-hidden="true" />
     </motion.button>
   );
@@ -211,21 +223,41 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
         const busy = device.mode === mode && slow.mode === mode;
         return (
           <motion.button key={mode} type="button" role="radio" aria-checked={device.mode === mode} aria-busy={busy || undefined} className={styles.mode} data-mode={mode} whileTap={press} onClick={() => device.mode !== mode && setMode(mode)} aria-label={label} title={label}>
-            {busy ? <span className={styles.spinner} aria-hidden="true" /> : <Icon size={layout === "compact" ? 16 : 18} strokeWidth={1.75} aria-hidden="true" />}
-            {layout !== "compact" && <span>{label}</span>}
+            {busy ? <span className={styles.spinner} aria-hidden="true" /> : <Icon size={18} strokeWidth={1.75} aria-hidden="true" />}
+            <span>{label}</span>
           </motion.button>
         );
       })}
     </div>
   );
 
-  return (
-    <section ref={root} className={`${glassClass()} ${styles.root}`} aria-labelledby={`${device.id}-name`} data-off={off || undefined} data-layout={layout} data-dial={dial || undefined}>
+  const glow = (
+    <>
       <motion.span className={styles.warm} style={{ opacity: warmRest }} aria-hidden="true" />
       <motion.span className={styles.cool} style={{ opacity: coolRest }} aria-hidden="true" />
       <motion.span className={`${styles.warm} ${styles.flash}`} style={{ opacity: warmPulse }} aria-hidden="true" />
       <motion.span className={`${styles.cool} ${styles.flash}`} style={{ opacity: coolPulse }} aria-hidden="true" />
+    </>
+  );
+  const rootProps = { ref: root, className: `${glassClass()} ${styles.root}`, "aria-labelledby": `${device.id}-name`, "data-off": off || undefined, "data-layout": layout };
 
+  if (layout === "compact") return (
+    <section {...rootProps}>
+      {glow}
+      <div className={styles.compactTop}>{reading}{power}</div>
+      <div className={styles.compactText}>
+        <h2 id={`${device.id}-name`} className={styles.name}>{device.name}</h2>
+        <p className={styles.status} aria-live="polite">
+          {error ? <span className={styles.error}>{error}</span> : <TextShimmer active={pending}>{compactState}</TextShimmer>}
+        </p>
+      </div>
+      <div className={styles.adjustRow}>{adjust(-1)}{adjust(1)}</div>
+    </section>
+  );
+
+  return (
+    <section {...rootProps} data-dial={dial || undefined}>
+      {glow}
       <header className={styles.header}>
         <h2 id={`${device.id}-name`} className={styles.name}>{device.name}</h2>
         <span className={styles.headerEnd}>
@@ -240,37 +272,30 @@ export function Thermostat({ device, size, preview = false, onCommand, onOpenHis
         </span>
       </header>
 
-      {dial && target !== null ? (
+      {dial ? (
         <div className={styles.dialPanel}>
           <div className={styles.dialArea}>
             <ThermostatDial name={device.name} unit={device.unit} value={target} current={device.current} min={device.min} max={device.max} step={device.step}
               tone={tone} active={heating || cooling} disabled={off || preview} format={formatTemperature} onChange={change}>
               <span className={styles.dialAction}><TextShimmer active={pending}>{pending ? "Setting" : action}</TextShimmer></span>
               {reading}
-              {layout === "large" && indoor && <span className={styles.dialIndoor}>{indoor}</span>}
-              {layout === "large" && fanLine}
+              {indoor && <span className={styles.dialIndoor}>{indoor}</span>}
+              {fanLine}
             </ThermostatDial>
           </div>
-          {layout === "wide" ? (
-            <div className={styles.readout}>
-              {showsTarget && device.current !== null && <span className={styles.caption}>Indoor</span>}
-              {showsTarget && device.current !== null && <p className={styles.indoor}>{formatTemperature(device.current)}<span className={styles.degree} aria-hidden="true">°</span></p>}
-              {device.humidity !== null && <p className={styles.status}>Humidity {Math.round(device.humidity)}%</p>}
-              {fanLine}
-              {errorLine}
-            </div>
-          ) : errorLine}
+          {sideModes && modeButtons}
+          {errorLine}
         </div>
-      ) : layout === "wide" || layout === "compact" ? (
+      ) : layout === "large" ? (
+        <div className={styles.stack}>{up}{reading}{statusLine}{fanLine}{down}</div>
+      ) : (
         <div className={styles.panel}>
           <div className={styles.readout}>{reading}{statusLine}{fanLine}</div>
           <div className={styles.steps}>{up}{down}</div>
         </div>
-      ) : (
-        <div className={styles.stack}>{up}{reading}{statusLine}{fanLine}{down}</div>
       )}
 
-      {modeButtons}
+      {!sideModes && modeButtons}
     </section>
   );
 }

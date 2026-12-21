@@ -124,10 +124,10 @@ const CAMERA_SIZE_NOTES: Partial<Record<TileSize, string>> = {
 };
 
 const THERMOSTAT_SIZE_NOTES: Partial<Record<TileSize, string>> = {
-  "2x2": "Arrows beside the reading",
-  "3x3": "A dial to drag",
+  "2x2": "Minus and plus under the reading",
+  "3x3": "A dial over the modes",
   "4x2": "Arrows, modes along the bottom",
-  "4x3": "A dial beside the room",
+  "4x3": "A dial beside the modes",
 };
 
 const NO_CAMERA = "__none";
