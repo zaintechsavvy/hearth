@@ -34,7 +34,9 @@ struct MusicTile: View {
         let shown = music.shown(player)
         content(shown)
             .background {
-                if face != .album, let tint = art?.tint {
+                if face == .player, let art {
+                    Image(uiImage: art.image).resizable().scaledToFill().blur(radius: 36).opacity(0.5).transition(.opacity)
+                } else if face != .album, let tint = art?.tint {
                     LinearGradient(colors: [tint.opacity(0.3), tint.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing).transition(.opacity)
                 }
             }
@@ -80,28 +82,23 @@ struct MusicTile: View {
         .overlay(alignment: .bottom) { ProgressRail(player: shown).padding(.horizontal, 18).padding(.bottom, 7) }
     }
 
+    /// The artwork as tall as the tile, and beside it the track, a slim rail and the transport spread along the bottom.
     private func inline(_ shown: Player) -> some View {
         GeometryReader { proxy in
-            let side = min(proxy.size.height - 28, proxy.size.width * 0.42)
+            let side = min(proxy.size.height - 28, proxy.size.width * 0.46)
             HStack(spacing: 16) {
                 ArtworkView(address: shown.artwork, radius: 14)
                     .frame(width: side, height: side)
-                    .overlay { SeekFlash(flash: seek.flash).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
-                    .shadow(color: (art?.tint ?? .black).opacity(0.3), radius: 12, y: 6)
+                    .shadow(color: .black.opacity(0.25), radius: 10, y: 5)
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        TrackText(player: shown, titleFont: .headline, detailFont: .subheadline)
-                        Spacer(minLength: 0)
-                    }
-                    Label(Speakers.playingOn(shown), systemImage: "hifispeaker")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .padding(.top, 6)
-                    Spacer(minLength: 6)
-                    Timeline(player: shown, compact: true)
-                    transport(shown).padding(.top, 6)
+                    TrackText(player: shown, titleFont: .headline, detailFont: .subheadline, titleLines: 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 2)
+                    Spacer(minLength: 8)
+                    if shown.title != nil { ProgressRail(player: shown) }
+                    Transport(player: shown, size: .even).padding(.horizontal, -6).padding(.top, 4).padding(.bottom, -6)
                 }
+                .frame(height: side)
             }
             .padding(14)
         }

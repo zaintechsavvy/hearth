@@ -9,30 +9,15 @@ struct PendingCommand: Codable, Hashable, Sendable, Identifiable {
     var id: String { deviceId }
 }
 
-/// Commands waiting for the app. An intent running in the app sets `pending`; one running in an extension leaves it in
-/// the app group, where the app picks it up as it comes to the front.
+/// Commands waiting for the app, from an intent or a notification action, to be confirmed on screen.
 @MainActor
 @Observable
 final class IntentInbox {
     static let shared = IntentInbox()
-    private static let key = "pendingCommand"
 
     var pending: PendingCommand?
     /// A camera to open full screen, named by a notification's `cameraId` or by the doorbell or camera it is about.
     var camera: String?
 
-    static func post(_ command: PendingCommand) {
-        if Bundle.main.bundleURL.pathExtension == "appex" {
-            AppGroup.defaults.set(try? JSONEncoder().encode(command), forKey: key)
-        } else {
-            shared.pending = command
-        }
-    }
-
-    func collect() {
-        let defaults = AppGroup.defaults
-        guard let data = defaults.data(forKey: Self.key) else { return }
-        defaults.removeObject(forKey: Self.key)
-        pending = try? JSONDecoder().decode(PendingCommand.self, from: data)
-    }
+    static func post(_ command: PendingCommand) { shared.pending = command }
 }

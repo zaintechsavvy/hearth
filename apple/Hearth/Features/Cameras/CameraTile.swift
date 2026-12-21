@@ -52,7 +52,7 @@ private struct CameraTileContent: View {
     @Environment(HomeStore.self) private var store
 
     var body: some View {
-        CameraPicture(feed: feed)
+        CameraPicture(feed: feed, onTile: true)
             .overlay(alignment: .bottomLeading) { CameraChip(feed: feed).padding(10) }
             .overlay(alignment: .center) {
                 if feed.stills != nil, !feed.watching, feed.status == .picture {

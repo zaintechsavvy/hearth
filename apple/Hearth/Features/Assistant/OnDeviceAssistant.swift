@@ -698,9 +698,8 @@ final class OnDeviceAssistant {
             }
             guard let command else { lines.append("\(device.name) cannot do that."); continue }
             guard let seconds, case .power(let on) = command else { lines.append(await send(device, command)); continue }
-            let until: Date
             do {
-                until = try await timer(device, on: !on, after: seconds)
+                try await timer(device, on: !on, after: seconds)
             } catch {
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "No timer", ok: false))
                 lines.append(Self.noTimer(device, error))
@@ -708,7 +707,6 @@ final class OnDeviceAssistant {
             }
             let line = await send(device, command)
             guard actions.last?.deviceId == device.id, actions.last?.ok == true else { lines.append(line); continue }
-            if on, !store.isDemo { LiveActivityCenter.deviceTimer(device, until: until) }
             lines.append(line + " It turns \(on ? "off" : "on") in \(Self.words(seconds)).")
         }
         return lines
@@ -732,8 +730,7 @@ final class OnDeviceAssistant {
         for device in Set(devices).sorted(by: { $0.name < $1.name }) {
             doing = "Setting a timer for \(device.name)…"
             do {
-                let until = try await timer(device, on: on, after: seconds)
-                if !on, device.isOn, !store.isDemo { LiveActivityCenter.deviceTimer(device, until: until) }
+                try await timer(device, on: on, after: seconds)
                 actions.append(.init(deviceId: device.id, name: device.name, summary: "\(on ? "On" : "Off") in \(Self.words(seconds))", ok: true))
                 scheduled.append(device.name)
             } catch {
@@ -753,9 +750,10 @@ final class OnDeviceAssistant {
 
     /// Switches a device once `seconds` pass, on the server or the Apple Home hub so it happens with the app closed, or
     /// here in the demo, returning when it will.
-    private func timer(_ device: Device, on: Bool, after seconds: Int) async throws -> Date {
-        if device.isHomeKit { return try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds) }
-        if store.isDemo {
+    private func timer(_ device: Device, on: Bool, after seconds: Int) async throws {
+        if device.isHomeKit {
+            try await HomeKitDevices.shared.switchLater(device, on: on, after: seconds)
+        } else if store.isDemo {
             Task { [store] in
                 try? await Task.sleep(for: .seconds(seconds))
                 if let current = store.snapshot?.device(device.id) { try? await store.send(current, .power(on)) }
@@ -763,7 +761,6 @@ final class OnDeviceAssistant {
         } else {
             try await store.perform("switchLater", .string(device.id), .bool(on), .number(Double(seconds)))
         }
-        return Date().addingTimeInterval(Double(seconds))
     }
 
     private func scene(named name: String) -> HearthScene? {

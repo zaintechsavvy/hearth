@@ -1,7 +1,7 @@
 import Foundation
 
-/// The home as an intent, widget or control reaches it: through the app's live store while the app runs, otherwise
-/// straight to the server with the shared token, or to the demo home's last saved snapshot.
+/// The home as an intent reaches it: through the app's live store once it runs, otherwise straight to the server with
+/// the shared token, or to the demo home's last saved snapshot.
 @MainActor
 enum HomeService {
     static weak var store: HomeStore?
@@ -40,8 +40,7 @@ enum HomeService {
 
     private static func deliver(_ deviceId: String, _ command: DeviceCommand, pin: String?) async throws {
         if let store, let device = store.snapshot?.device(deviceId) {
-            try await store.send(device, command, pin: pin)
-            return share(store)
+            return try await store.send(device, command, pin: pin)
         }
         switch AppGroup.connection {
         case .server(let url): try await client(url).send(deviceId, command, pin: pin)
@@ -52,11 +51,7 @@ enum HomeService {
 
     @discardableResult
     static func run(_ scene: HearthScene) async throws -> SceneRun {
-        if let store {
-            let result = try await store.run(scene)
-            share(store)
-            return result
-        }
+        if let store { return try await store.run(scene) }
         switch AppGroup.connection {
         case .server(let url):
             return try await client(url).runScene(scene.id)
@@ -68,17 +63,11 @@ enum HomeService {
         }
     }
 
-    /// Saves the change for the widget or control that asked, which reloads as soon as the intent returns, before the
-    /// app's own debounced save, and while the app is in the background.
-    private static func share(_ store: HomeStore) {
-        if let snapshot = store.snapshot { AppGroup.cache(snapshot) }
-    }
-
     private static var signedOut: APIError { APIError(status: 401, message: "Open Hearth and sign in first.") }
 
     private static func client(_ url: URL) -> APIClient { APIClient(server: url, token: Keychain.token()) }
 
-    /// Shows the change in the extensions at once and leaves it for the app's demo home, which takes it as it comes to the front.
+    /// Keeps the change for the next intent and leaves it for the app's demo home, which takes it as it comes to the front.
     private static func demo(_ commands: [PendingCommand]) async throws {
         var snapshot = try await snapshot()
         for command in commands {
