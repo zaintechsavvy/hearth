@@ -231,6 +231,7 @@ const tileSchema = z.object({
     itemId: z.string().max(100).optional(),
     hideRoom: z.boolean().optional(),
     hideStatus: z.boolean().optional(),
+    room: z.string().trim().min(1).max(40).optional(),
     glow: z.boolean().optional(),
     price: z.number().min(0).max(10).optional(),
     speakers: z.array(z.string().max(300)).max(20).optional(),

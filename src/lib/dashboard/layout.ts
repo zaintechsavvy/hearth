@@ -46,6 +46,8 @@ export interface TileOptions {
   /** Device tiles: leave the room or the status line off this tile. */
   hideRoom?: boolean;
   hideStatus?: boolean;
+  /** Apple Home tiles from the app: the Hearth room the device shows in, leaving its Apple Home room as it is. */
+  room?: string;
   /** Device tiles: fill with the tile's colour while on, instead of white. */
   glow?: boolean;
   /** What a press and hold does: a light's controls, a reading's history, a Hearth scene (`scene:<id>`), a scene from a connection (`device:<id>`), or nothing. */
