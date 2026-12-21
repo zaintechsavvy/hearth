@@ -194,7 +194,6 @@ final class AppModel {
         store?.stop()
         store = nil
         HomeStore.clearCache()
-        _ = AppGroup.takeDemoCommands()
         UserDefaults.standard.removeObject(forKey: "librarySource")
         DemoSettings.reset()
     }
