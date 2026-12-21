@@ -179,7 +179,7 @@ final class HomeStore {
         var merged = next
         merged.devices = next.devices.filter { !$0.isHomeKit } + (homeKit?.devices ?? [])
         if let homeKit {
-            merged = homeKit.localized(merged)
+            merged = placed(homeKit.localized(merged))
             if live { homeKit.migrate(next) }
         }
         if inFlight > 0 { held = next; return }
@@ -420,7 +420,7 @@ final class HomeStore {
     private func saveLayout(pageId: String, saved: [SavedTile]) async throws {
         if var current = snapshot, let index = current.pages.firstIndex(where: { $0.id == pageId }) {
             current.pages[index].layout = saved
-            snapshot = current
+            snapshot = placed(current)
         }
         switch backend {
         case .demo(let demo):
@@ -431,6 +431,23 @@ final class HomeStore {
                 throw error
             }
         }
+    }
+
+    /// Apple Home devices in the Hearth room a tile gives them, else in their Apple Home room, which Hearth never changes.
+    private func placed(_ snapshot: HomeSnapshot) -> HomeSnapshot {
+        guard let homeKit else { return snapshot }
+        var rooms: [String: String] = [:]
+        for tile in snapshot.pages.flatMap(\.layout) {
+            if let link = tile.link, let room = tile.options?.text("room"), rooms[link] == nil { rooms[link] = room }
+        }
+        let own = Dictionary(homeKit.devices.map { ($0.id, $0.room) }, uniquingKeysWith: { first, _ in first })
+        var snapshot = snapshot
+        snapshot.devices = snapshot.devices.map { device in
+            guard device.isHomeKit else { return device }
+            let room = rooms[device.id] ?? own[device.id].flatMap(\.self)
+            return device.room == room ? device : device.inRoom(room)
+        }
+        return snapshot
     }
 
     /// A page's tiles as the server keeps them, with Apple Home links that other devices can match.
@@ -593,6 +610,25 @@ final class HomeStore {
         case .demo(let demo): demo.rename(deviceId, to: name)
         case .server(let client):
             do { try await client.change("devices", "PATCH", ["id": .string(deviceId), "change": .object(["name": name.map(JSONValue.string) ?? .null])]) } catch {
+                await refresh()
+                throw error
+            }
+            await refresh()
+        }
+        changes += 1
+    }
+
+    /// Moves a device to a room in Hearth only, adding the room to the home's list; the integration keeps its own area.
+    func move(_ deviceId: String, to room: String) async throws {
+        if var current = snapshot, let index = current.devices.firstIndex(where: { $0.id == deviceId }) {
+            current.devices[index] = current.devices[index].inRoom(room.isEmpty ? nil : room)
+            if !room.isEmpty, !current.rooms.contains(room) { current.rooms.append(room) }
+            snapshot = current
+        }
+        switch backend {
+        case .demo(let demo): demo.move(deviceId, to: room)
+        case .server(let client):
+            do { try await client.change("devices", "PATCH", ["id": .string(deviceId), "change": .object(["room": .string(room)])]) } catch {
                 await refresh()
                 throw error
             }

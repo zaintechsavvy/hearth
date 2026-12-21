@@ -114,6 +114,29 @@ final class DashboardEditor {
         }
     }
 
+    /// Moves the tile's device to a room in Hearth, adding the room to the home's list when it is new. An Apple Home
+    /// device's room is its tile's, as its name is, so the accessory stays where it is in Apple Home.
+    func place(_ id: String, device: Device, in room: String) {
+        let own = device.isHomeKit && room == appleHomeRoom(device) ?? ""
+        if device.isHomeKit { update(id) { $0.options["room"] = own ? nil : .string(room) } }
+        let store = store
+        Task {
+            do {
+                if device.isHomeKit {
+                    if !own, store.snapshot?.rooms.contains(room) == false { try await store.change(HomeStore.RoomChange.add(room)) }
+                } else {
+                    try await store.move(device.id, to: room)
+                }
+                error = nil
+            } catch {
+                Haptics.error()
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    func appleHomeRoom(_ device: Device) -> String? { store.homeKit?.devices.first { $0.id == device.id }?.room }
+
     func setOption(_ id: String, _ key: String, _ on: Bool) {
         update(id) { $0.options[key] = on ? .bool(true) : nil }
     }
