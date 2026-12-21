@@ -60,10 +60,10 @@ enum ThermostatModes {
     static let symbols = ["off": "power", "heat": "flame", "cool": "snowflake", "auto": "thermometer.sun", "dry": "drop", "fan": "fan"]
 }
 
-/// Ports the web's `Thermostat`: a dial on the 3x3 and 4x3 tiles, otherwise the target in large digits with arrows
-/// stacked to its right. Compact tiles keep icon modes, which a short one drops; wide ones set the controls to the right.
-/// A tap opens it full screen, with its history and comfort settings; only the dial's ring turns it, so a swipe across
-/// the tile scrolls the page.
+/// Ports the web's `Thermostat`. The 3x3 and 4x3 tiles are the dial over the mode chips; the wide 4x2 is the target in
+/// large digits with arrows to its right and the chips below; the compact 2x2 is the temperature over its name and state,
+/// with minus and plus along the bottom. A tap opens it full screen, with its history and comfort settings; only the
+/// dial's ring turns it, so a swipe across the tile scrolls the page.
 struct ThermostatTile: View {
     let tile: Tile
     let device: Entity<Thermostat>
@@ -72,35 +72,37 @@ struct ThermostatTile: View {
     @Environment(\.tileNamespace) private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var scheme
     @State private var setter = ThermostatSetter()
     @State private var size = CGSize(width: 300, height: 300)
     @State private var lastOn: String?
 
-    private enum Layout { case compact, large, wide }
+    private enum Layout { case compact, dial, wide }
 
-    private var layout: Layout { tile.size.columns >= 4 ? .wide : tile.size == TileSize(3, 3) ? .large : .compact }
-    private var dialed: Bool { tile.size.rows >= 3 }
-    private var short: Bool { layout == .compact && size.height <= 240 }
+    private var layout: Layout { tile.size.rows >= 3 ? .dial : tile.size.columns >= 4 ? .wide : .compact }
     private var target: Double? { setter.target(device) }
     /// On, the set temperature is the large number with the room's under it; off, the room's own reading is.
     private var showsTarget: Bool { !device.off && target != nil }
     private var reading: Double? { showsTarget ? target : device.current }
     private var padding: CGFloat { min(24, max(12, size.width * 0.06)) }
-    /// The web's wide dial panel: the dial takes 1.1 parts and the room's reading 1, with 16 points between.
-    private var dialWidth: CGFloat { max(0, size.width - padding * 2 - 16) * 1.1 / 2.1 }
+    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: short ? 0 : 8) {
-            header
-            Group {
-                if dialed, let target { dial(target) } else { readout }
+        Group {
+            if layout == .compact {
+                compact
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    header
+                    Group {
+                        if layout == .dial, let target { dial(target) } else { readout }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    modes
+                }
+                .padding(padding)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if !short { modes }
         }
-        .padding(.horizontal, short ? 12 : min(24, max(12, size.width * 0.06)))
-        .padding(.top, short ? 12 : min(24, max(12, size.width * 0.06)))
-        .padding(.bottom, short ? 8 : min(24, max(12, size.width * 0.06)))
         .background { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse) }
         .zoomSource(tile.id, namespace)
         .tileSurface(.rest)
@@ -115,58 +117,79 @@ struct ThermostatTile: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text(tile.label ?? device.name)
-                .font(.system(size: short ? type.stateSize + 1 : type.nameSize, weight: .semibold))
+                .font(type.name)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 8)
-            if device.canPower {
-                Button {
-                    Haptics.tap()
-                    setter.send(.thermostatMode(device.off ? lastOn ?? device.modeOrder.first ?? "heat" : "off"), device, store)
-                } label: {
-                    Image(systemName: "power")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(device.off ? Color.secondary : Color.primary)
-                        .frame(width: 36, height: 36)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(device.off ? "Turn \(device.name) on" : "Turn \(device.name) off")
-            }
+            power
         }
         .frame(minHeight: 36)
         .padding(.trailing, -4)
     }
 
-    private var type: TileType { TileType(tile.size, regular: sizeClass == .regular) }
+    @ViewBuilder private var power: some View {
+        if device.canPower {
+            Button {
+                Haptics.tap()
+                setter.send(.thermostatMode(device.off ? lastOn ?? device.modeOrder.first ?? "heat" : "off"), device, store)
+            } label: {
+                Image(systemName: "power")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(device.off ? Color.secondary : Color.primary)
+                    .frame(width: 36, height: 36)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(device.off ? "Turn \(device.name) on" : "Turn \(device.name) off")
+        }
+    }
+
+    /// Apple Home's small thermostat: the temperature leads, the name and what it is doing sit under it, and minus and plus
+    /// share the bottom edge, drawn as a lock tile's button so the two read as one row.
+    private var compact: some View {
+        let inset: CGFloat = 10
+        let digits = min(60, max(40, size.width * (sizeClass == .compact ? 0.28 : 0.26)))
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 4) {
+                    BigDegrees(value: reading, size: digits)
+                        .opacity(device.off ? 0.45 : 1)
+                        .accessibilityLabel("\(showsTarget ? "Set to" : "Indoor") \(reading.map(Temperature.format) ?? "unknown") degrees")
+                    Spacer(minLength: 0)
+                    power.padding(.trailing, -8).padding(.top, -6)
+                }
+                Spacer(minLength: 4)
+                TileCaption(name: tile.label ?? device.name, state: setter.error ?? compactState, type: type, ink: .rest, stateColor: setter.error == nil ? nil : .red)
+                    .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: compactState)
+            }
+            .padding([.top, .horizontal], type.padding - inset)
+            HStack(spacing: 8) {
+                adjust(-1, shape: RoundedRectangle(cornerRadius: Tiles.radius - inset, style: .continuous))
+                adjust(1, shape: RoundedRectangle(cornerRadius: Tiles.radius - inset, style: .continuous))
+            }
+            .frame(height: 44)
+        }
+        .padding(inset)
+    }
+
+    private var compactState: String {
+        if setter.setting, let target { return "Setting to \(Temperature.format(target))°" }
+        guard showsTarget, let current = device.current else { return device.actionText }
+        return "\(device.actionText) · Indoor \(Temperature.format(current))°"
+    }
 
     private func dial(_ target: Double) -> some View {
-        HStack(spacing: 16) {
-            ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, tone: device.tone,
-                           active: device.heating || device.cooling, disabled: device.off, armDelay: 0.25) { value in
-                setter.preview(value)
-            } onCommit: { value in
-                setter.set(value, device, store, reduce: reduce)
-            } label: {
-                ThermostatReading(value: reading, setting: setter.setting, action: device.actionText, detail: layout == .wide ? nil : device.detail(showingTarget: showsTarget),
-                                  fan: layout == .wide ? nil : device.fanNote(Date()), dimmed: device.off)
-            }
-            .frame(width: layout == .wide ? dialWidth : nil)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier("thermostat-dial")
-            if layout == .wide {
-                VStack(alignment: .leading, spacing: 4) {
-                    if showsTarget, let current = device.current {
-                        Text("Indoor").font(.system(size: 14)).foregroundStyle(.secondary)
-                        BigDegrees(value: current, size: min(72, max(36, size.height * 0.18)))
-                    }
-                    if let humidity = device.humidity { Text("Humidity \(Int(humidity.rounded()))%").font(.system(size: 16)).foregroundStyle(.secondary) }
-                    fanLine
-                    if let error = setter.error { Text(error).font(.system(size: 14)).foregroundStyle(.red) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, tone: device.tone,
+                       active: device.heating || device.cooling, disabled: device.off, armDelay: 0.25) { value in
+            setter.preview(value)
+        } onCommit: { value in
+            setter.set(value, device, store, reduce: reduce)
+        } label: {
+            ThermostatReading(value: reading, setting: setter.setting, action: device.actionText, detail: device.detail(showingTarget: showsTarget),
+                              fan: device.fanNote(Date()), dimmed: device.off)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("thermostat-dial")
     }
 
     private var readout: some View {
@@ -177,7 +200,7 @@ struct ThermostatTile: View {
                     .opacity(device.off ? 0.45 : 1)
                     .accessibilityLabel("\(showsTarget ? "Set to" : "Indoor") \(reading.map(Temperature.format) ?? "unknown") degrees")
                 status
-                if !short { fanLine }
+                fanLine
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: layout == .wide ? 8 : 0) {
@@ -200,7 +223,7 @@ struct ThermostatTile: View {
                     .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: text)
             }
         }
-        .font(.system(size: layout == .wide ? type.stateSize : short || size.width <= 200 ? 13 : type.stateSize))
+        .font(type.state)
         .lineLimit(1)
         .minimumScaleFactor(0.85)
         .truncationMode(.tail)
@@ -212,8 +235,12 @@ struct ThermostatTile: View {
         }
     }
 
+    private func canStep(_ direction: Double) -> Bool {
+        guard !device.off, let target else { return false }
+        return direction > 0 ? target < device.max : target > device.min
+    }
+
     private func step(_ direction: Double) -> some View {
-        let disabled = device.off || target == nil || (direction > 0 ? (target ?? 0) >= device.max : (target ?? 0) <= device.min)
         let width = layout == .wide ? min(64, max(52, size.width * 0.1)) : min(48, max(36, size.width * 0.15))
         let height = layout == .wide ? min(56, max(44, size.height * 0.15)) : min(44, max(34, size.width * 0.13))
         return Button { setter.nudge(direction, device, store, reduce: reduce) } label: {
@@ -224,21 +251,37 @@ struct ThermostatTile: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)
-        .opacity(disabled ? 0.35 : 1)
-        .disabled(disabled)
+        .opacity(canStep(direction) ? 1 : 0.35)
+        .disabled(!canStep(direction))
         .accessibilityLabel(direction > 0 ? "Raise temperature" : "Lower temperature")
     }
 
-    @ViewBuilder private var modes: some View {
-        let style: ThermostatModeRow.Style = switch layout {
-        case .compact: .icons(min(36, max(28, size.width * 0.12)))
-        case .large: .pills(height: 34, text: 14)
-        case .wide: .pills(height: min(52, max(40, size.height * 0.15)), text: 16)
+    private func adjust(_ direction: Double, shape: some InsettableShape) -> some View {
+        Button { setter.nudge(direction, device, store, reduce: reduce) } label: {
+            Image(systemName: direction > 0 ? "plus" : "minus")
+                .font(.system(size: 18, weight: .semibold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(shape.fill(Color.white.opacity(scheme == .dark ? 0.1 : 0.7)))
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+                .contentShape(shape)
         }
-        ThermostatModeRow(device: device, style: style, spacing: layout == .wide ? 8 : 4) { mode in
+        .buttonStyle(PressStyle())
+        .foregroundStyle(Color.primary)
+        .opacity(canStep(direction) ? 1 : 0.4)
+        .disabled(!canStep(direction))
+        .accessibilityLabel(direction > 0 ? "Raise temperature" : "Lower temperature")
+    }
+
+    private var modes: some View {
+        let chip: ThermostatModeRow.Chip = switch layout {
+        case .wide: ThermostatModeRow.Chip(height: min(52, max(40, size.height * 0.15)), text: 16)
+        case .dial where tile.size.columns >= 4: ThermostatModeRow.Chip(height: 38, text: 15)
+        default: ThermostatModeRow.Chip(height: 34, text: 14)
+        }
+        return ThermostatModeRow(device: device, chip: chip, spacing: layout == .wide ? 8 : 6) { mode in
             setter.send(.thermostatMode(mode), device, store)
         }
-        .frame(maxWidth: .infinity, alignment: dialed ? .center : .leading)
+        .frame(maxWidth: .infinity, alignment: layout == .dial ? .center : .leading)
     }
 }
 
@@ -299,18 +342,24 @@ struct ThermostatReading: View {
     }
 }
 
-/// The modes as the web's pills: the current one filled with the ink, warm for heat and cool for cool, and quiet again
-/// while the thermostat is off.
+/// The modes as chips, an icon and a label in a capsule: the current one filled with the ink, warm for heat and cool for
+/// cool, and quiet again while the thermostat is off. A row too wide for its tile tightens its chips, and only past that
+/// drops their labels.
 struct ThermostatModeRow: View {
-    enum Style: Equatable {
-        case pills(height: CGFloat, text: CGFloat)
-        case icons(CGFloat)
+    struct Chip {
+        var height: CGFloat
+        var text: CGFloat
+        var inset: CGFloat = 12
+        var labelled = true
+
+        var tighter: Chip { Chip(height: max(30, height - 4), text: max(12, text - 1), inset: 9) }
+        var unlabelled: Chip { Chip(height: height, text: text, inset: height * 0.45, labelled: false) }
     }
 
     let device: Entity<Thermostat>
-    var style: Style = .pills(height: 34, text: 14)
+    var chip = Chip(height: 34, text: 14)
     var includeOff = false
-    var spacing: CGFloat = 4
+    var spacing: CGFloat = 6
     let choose: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -319,13 +368,14 @@ struct ThermostatModeRow: View {
     var body: some View {
         if modes.count > 1 {
             ViewThatFits(in: .horizontal) {
-                row(style)
-                if case .pills(let height, _) = style { row(.icons(height)) }
+                row(chip, spacing: spacing)
+                row(chip.tighter, spacing: min(spacing, 4))
+                row(chip.tighter.unlabelled, spacing: min(spacing, 4))
             }
         }
     }
 
-    private func row(_ style: Style) -> some View {
+    private func row(_ chip: Chip, spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
             ForEach(modes, id: \.self) { mode in
                 let selected = device.mode == mode && (!device.off || mode == "off")
@@ -333,11 +383,16 @@ struct ThermostatModeRow: View {
                     Haptics.tap()
                     if !selected { choose(mode) }
                 } label: {
-                    label(mode, style)
-                        .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
-                        .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
-                        .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color(white: 0.5).opacity(0.08)))
-                        .contentShape(.capsule)
+                    HStack(spacing: chip.text * 0.4) {
+                        Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: chip.text + 2))
+                        if chip.labelled { Text(mode.capitalized).font(.system(size: chip.text, weight: .medium)) }
+                    }
+                    .padding(.horizontal, chip.inset)
+                    .frame(height: chip.height)
+                    .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
+                    .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
+                    .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color.gray.opacity(0.1)))
+                    .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
@@ -347,19 +402,5 @@ struct ThermostatModeRow: View {
         }
         .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.mode)
         .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.off)
-    }
-
-    @ViewBuilder private func label(_ mode: String, _ style: Style) -> some View {
-        switch style {
-        case .pills(let height, let text):
-            HStack(spacing: 6) {
-                Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: text + 2))
-                Text(mode.capitalized).font(.system(size: text, weight: .medium))
-            }
-            .padding(.horizontal, 12)
-            .frame(height: height)
-        case .icons(let side):
-            Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: side * 0.44)).frame(width: side, height: side)
-        }
     }
 }

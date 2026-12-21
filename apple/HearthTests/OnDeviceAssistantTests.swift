@@ -42,7 +42,7 @@ final class OnDeviceAssistantTests: XCTestCase {
 
     func testAskingWhichOneThenActingOnTheAnswer() async {
         let question = await ask("Turn off the lamp")
-        XCTAssertEqual(question, "Which one, Floor lamp or Bedside lamp?")
+        XCTAssertEqual(question, "Which one, Floor lamp, Bedside lamp or Night lamp?")
         let done = await ask("the floor one")
         XCTAssertEqual(done, "Done.")
         XCTAssertEqual(store.snapshot?.device("demo:living-lamp")?.isOn, false)
@@ -96,8 +96,8 @@ final class OnDeviceAssistantTests: XCTestCase {
     }
 
     func testTheTilesNameIsUsed() async {
-        let done = await assistant.quick("Turn off the bedroom fan")
-        XCTAssertEqual(done?.actions.first?.name, "Bedroom fan")
+        let done = await assistant.quick("Turn off the standing fan")
+        XCTAssertEqual(done?.actions.first?.name, "Standing fan")
         XCTAssertEqual(store.snapshot?.device("demo:bedroom-fan")?.isOn, false)
     }
 }

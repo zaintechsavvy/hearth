@@ -97,7 +97,6 @@ struct SetupView: View {
             var settings = wallController.settings
             settings.enabled = true
             settings.keepAwake = .always
-            settings.dimAtNight = true
             withAnimation(WallMotion.wake) { wallController.settings = settings }
         }
         Haptics.tap()
