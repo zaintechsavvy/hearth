@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the app shares with its notification service and with intents run before the home loads: which Hearth it is
-/// signed in to, and the last home it saw. The token itself stays in the Keychain, under the same group.
+/// What the app shares with its notification service: which Hearth it is signed in to, and the last home it saw. The
+/// token itself stays in the Keychain, under the same group.
 enum AppGroup {
     static let id = "group.com.zaintechsavvy.hearth"
 
@@ -11,7 +11,7 @@ enum AppGroup {
         case signedOut
     }
 
-    private static let serverKey = "server", demoKey = "demo", demoCommandsKey = "demoCommands"
+    private static let serverKey = "server", demoKey = "demo"
 
     static var defaults: UserDefaults { UserDefaults(suiteName: id) ?? .standard }
 
@@ -19,7 +19,7 @@ enum AppGroup {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) ?? URL.cachesDirectory
     }
 
-    /// Without the group, as in a simulator build that lost its simulated entitlements, intents reach the demo home.
+    /// The demo home when the group is missing, as in a simulator build that lost its simulated entitlements.
     static var connection: Connection {
         #if targetEnvironment(simulator)
         if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) == nil { return .demo }
@@ -38,30 +38,5 @@ enum AppGroup {
         }
     }
 
-    /// Commands an intent sent to the demo home before the app's store was running, for the app to replay as it comes to the front.
-    static func queueDemo(_ command: PendingCommand) {
-        let queued = (defaults.data(forKey: demoCommandsKey).flatMap { try? JSONDecoder().decode([PendingCommand].self, from: $0) } ?? []) + [command]
-        defaults.set(try? JSONEncoder().encode(queued), forKey: demoCommandsKey)
-    }
-
-    static func takeDemoCommands() -> [PendingCommand] {
-        guard let data = defaults.data(forKey: demoCommandsKey) else { return [] }
-        defaults.removeObject(forKey: demoCommandsKey)
-        return (try? JSONDecoder().decode([PendingCommand].self, from: data)) ?? []
-    }
-
     static var snapshotURL: URL { container.appending(path: "home.json") }
-
-    static func cachedSnapshot() -> HomeSnapshot? {
-        guard let data = try? Data(contentsOf: snapshotURL) else { return nil }
-        return try? JSONDecoder().decode(HomeSnapshot.self, from: data)
-    }
-
-    static func cache(_ snapshot: HomeSnapshot) {
-        try? JSONEncoder().encode(snapshot.withoutHomeKit).write(to: snapshotURL, options: .atomic)
-    }
-
-    static func clearCache() {
-        try? FileManager.default.removeItem(at: snapshotURL)
-    }
 }

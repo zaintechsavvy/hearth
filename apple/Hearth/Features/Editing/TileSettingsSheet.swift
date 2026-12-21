@@ -15,6 +15,7 @@ struct TileSettingsSheet: View {
     @State private var choosing: Bool
     @State private var advanced = false
     @State private var inActivity = true
+    @Environment(\.dynamicTypeSize) private var dynamicType
 
     private static let row = RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.05))
     private static let colors = ["amber", "orange", "rose", "violet", "blue", "teal", "green", "graphite"]
@@ -40,8 +41,7 @@ struct TileSettingsSheet: View {
                         preview(tile)
                         if tile.slot != nil || AddTileSheet.deviceKinds.contains(tile.kind) { section("Device") { deviceRow(tile) } }
                         if let device {
-                            section("Name") { nameField(device, original: original(of: device, on: tile)) }
-                            section("Room") { roomRow(tile, device: device) }
+                            nameAndRoom(tile, device: device)
                             section("Icon") { icon(tile, device: device) }
                         }
                         if let options = DashboardLayout.sizeOptions[tile.kind], options.count > 1 {
@@ -112,7 +112,7 @@ struct TileSettingsSheet: View {
         HStack(spacing: 12) {
             leading()
             Spacer()
-            if let trailing { Text(trailing).foregroundStyle(.secondary) }
+            if let trailing { Text(trailing).foregroundStyle(.secondary).lineLimit(1) }
             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 16)
@@ -121,24 +121,17 @@ struct TileSettingsSheet: View {
         .background(Self.row)
     }
 
-    /// The device by the name Hearth gives it, with the name it has in its integration beneath when the two differ.
+    /// A linked device shows only where it comes from, since its name is in the field below; anything else shows its name.
     private func link(_ tile: Tile) -> some View {
         let unlinked = tile.link == nil || tile.slot != nil
         let device = unlinked ? nil : snapshot.device(tile.link)
-        let original = device.flatMap { original(of: $0, on: tile) }
         return Button { choosing = true } label: {
-            rowLabel(unlinked ? "Choose" : "Change") {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(device.map { $0.isHomeKit ? tile.label ?? $0.name : $0.name } ?? linkedName(tile) ?? "None")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(unlinked ? .secondary : .primary)
-                    if let device, let original {
-                        Text("\(original) in \(device.isHomeKit ? "Apple Home" : source(of: device))")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
+            if let device {
+                rowLabel(device.isHomeKit ? "Apple Home" : source(of: device)) { Text("Change device").font(.body.weight(.medium)) }
+            } else {
+                rowLabel(unlinked ? "Choose" : "Change") {
+                    Text(linkedName(tile) ?? "None").font(.body.weight(.medium)).foregroundStyle(unlinked ? .secondary : .primary).lineLimit(1)
                 }
-                .lineLimit(1)
             }
         }
         .buttonStyle(.plain)
@@ -180,44 +173,47 @@ struct TileSettingsSheet: View {
         return device.base.sourceName
     }
 
-    /// Renames the device everywhere in Hearth, Activity included, not this tile alone. An Apple Home device's name is
-    /// its tile's, which the server also gives the device Home Assistant has for the same accessory.
-    private func nameField(_ device: Device, original: String?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(original ?? device.name, text: $name)
-                .submitLabel(.done)
-                .onSubmit { editor.rename(tileId, device: device, to: name) }
-                .accessibilityLabel("Name")
-                .padding(.horizontal, 16)
-                .frame(minHeight: 50)
-                .background(Self.row)
-            if let original {
-                Text("Clear it to use \(original) again.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
-            }
-        }
-    }
-
-    /// The device's room in Hearth. An Apple Home device's is its tile's, with the room Apple Home keeps beneath when they differ.
-    private func roomRow(_ tile: Tile, device: Device) -> some View {
+    /// The name and room side by side, their notes beneath both. The name renames the device everywhere in Hearth,
+    /// Activity included, not this tile alone; an Apple Home device's name is its tile's, which the server also gives the
+    /// device Home Assistant has for the same accessory. Its room is its tile's too, with Apple Home's own left as it is.
+    private func nameAndRoom(_ tile: Tile, device: Device) -> some View {
+        let original = original(of: device, on: tile)
         let appleHome = device.isHomeKit ? editor.appleHomeRoom(device) : nil
         let room = device.isHomeKit ? tile.options.text("room") ?? appleHome : device.room
+        let notes = [
+            original.map { "Clear the name to use \($0) again." },
+            device.isHomeKit ? appleHome.map { room == $0 ? "Room as in Apple Home." : "\($0) in Apple Home, which stays as it is." } ?? "Room only in Hearth. Apple Home stays as it is." : nil,
+        ].compactMap(\.self)
+        let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 26)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         return VStack(alignment: .leading, spacing: 8) {
-            NavigationLink {
-                RoomChooser(current: room, rooms: snapshot.rooms, appleHome: device.isHomeKit ? .some(appleHome) : nil) { picked in
-                    Haptics.tick()
-                    withAnimation(Tiles.spring) { editor.place(tileId, device: device, in: picked) }
+            layout {
+                section("Name") {
+                    TextField(original ?? device.name, text: $name)
+                        .submitLabel(.done)
+                        .onSubmit { editor.rename(tileId, device: device, to: name) }
+                        .accessibilityLabel("Name")
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 50)
+                        .background(Self.row)
                 }
-            } label: {
-                rowLabel { Text(room ?? "No room").font(.body.weight(.medium)).foregroundStyle(room == nil ? .secondary : .primary) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                section("Room") {
+                    NavigationLink {
+                        RoomChooser(current: room, rooms: snapshot.rooms, appleHome: device.isHomeKit ? .some(appleHome) : nil) { picked in
+                            Haptics.tick()
+                            withAnimation(Tiles.spring) { editor.place(tileId, device: device, in: picked) }
+                        }
+                    } label: {
+                        rowLabel { Text(room ?? "No room").font(.body.weight(.medium)).foregroundStyle(room == nil ? .secondary : .primary).lineLimit(1) }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Room")
+                    .accessibilityValue(room ?? "No room")
+                    .accessibilityIdentifier("tile-room")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Room")
-            .accessibilityValue(room ?? "No room")
-            .accessibilityIdentifier("tile-room")
-            if device.isHomeKit {
-                Text(appleHome.map { room == $0 ? "As in Apple Home." : "\($0) in Apple Home, which stays as it is." } ?? "Only in Hearth. Apple Home stays as it is.")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
-            }
+            ForEach(notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary).padding(.leading, 4) }
         }
     }
 
@@ -435,43 +431,50 @@ struct TemplatePicker: View, Equatable {
     static func == (a: TemplatePicker, b: TemplatePicker) -> Bool { a.tile == b.tile && a.options == b.options && a.phone == b.phone }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: phone ? 150 : 220), spacing: 10)], spacing: 10) {
-            ForEach(options, id: \.self) { option in
-                let selected = phone ? PhoneLayout.template(tile) == PhoneTemplate(size: option.size, variant: option.variant)
-                    : option.size == tile.size && option.variant == tile.options.text("variant")
-                let span = phone ? PhoneLayout.span(PhoneLayout.drawn(picked(option))) : option.size
-                let wide = span.columns > option.size.columns ? "Full width" : nil
-                let note = SizeNotes.note(tile.kind, option.size)
-                Button {
-                    Haptics.tick()
-                    withAnimation(Tiles.spring) { pick(option) }
-                } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        SizePreview(size: span, selected: selected, unit: 8)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(option.label).font(.subheadline.weight(.medium))
-                                Text("\(option.size.columns)×\(option.size.rows)").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            if let wide {
-                                Label(wide, systemImage: "iphone").font(.caption.weight(.medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(selected ? 0.07 : 0.03)))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(selected ? 1 : 0.08), lineWidth: selected ? 2 : 1))
-                    .contentShape(.rect)
+        let rows = stride(from: 0, to: options.count, by: 2).map { Array(options[$0..<min($0 + 2, options.count)]) }
+        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                GridRow {
+                    ForEach(row, id: \.self, content: card)
+                    if row.count == 1 { Color.clear.gridCellUnsizedAxes(.vertical) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel([option.label, note, wide].compactMap(\.self).joined(separator: ", "))
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+
+    /// The name on one line, then the footprint and what it gives, so every card in a row is as tall as the tallest.
+    private func card(_ option: SizeOption) -> some View {
+        let selected = phone ? PhoneLayout.template(tile) == PhoneTemplate(size: option.size, variant: option.variant)
+            : option.size == tile.size && option.variant == tile.options.text("variant")
+        let span = phone ? PhoneLayout.span(PhoneLayout.drawn(picked(option))) : option.size
+        let wide = span.columns > option.size.columns ? "Full width" : nil
+        let note = SizeNotes.note(tile.kind, option.size)
+        return Button {
+            Haptics.tick()
+            withAnimation(Tiles.spring) { pick(option) }
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                SizePreview(size: span, selected: selected, unit: 7)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(option.label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(["\(option.size.columns)×\(option.size.rows)", note].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let wide {
+                        Label(wide, systemImage: "iphone").font(.caption.weight(.medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.primary)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(selected ? 0.07 : 0.03)))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(selected ? 1 : 0.08), lineWidth: selected ? 2 : 1))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([option.label, note, wide].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func picked(_ option: SizeOption) -> Tile {

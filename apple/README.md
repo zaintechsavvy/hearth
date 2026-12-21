@@ -31,7 +31,7 @@
 Hearth has two halves:
 
 - **The Hearth server**, a self-hosted Next.js app ([zaintechsavvy/hearth](https://github.com/zaintechsavvy/hearth), MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
-- **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Siri and Shortcuts, and notifications.
+- **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, and notifications.
 
 The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo**, a sample home that runs entirely on the device.
 
@@ -63,7 +63,7 @@ Everything that happened at home, newest first, with who did it: a person, an au
 
 ### Automations and Scenes
 
-When, only if, then: a time, sunrise or sunset, or a device changing; only after dark, between times, or while another device is in a state; then control devices, run a scene, or send an alert. Pause a rule with its switch or snooze it. Scenes are edited in the same place and can be run from the dashboard, Siri and Shortcuts. Ideas you have not tried yet wait behind one quiet row.
+When, only if, then: a time, sunrise or sunset, or a device changing; only after dark, between times, or while another device is in a state; then control devices, run a scene, or send an alert. Pause a rule with its switch or snooze it. Scenes are edited in the same place and can be run from the dashboard. Ideas you have not tried yet wait behind one quiet row.
 
 ### Ask Hearth
 
@@ -99,10 +99,6 @@ Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 ### Apple Home devices, direct
 
 Settings, Home, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server never sees them, so Activity, automations and the web do not include them. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
-
-### Siri and Shortcuts
-
-- **Siri and Shortcuts**, with no setup: open or close the garage, lock or unlock, run a scene, toggle a device, set brightness, set the thermostat, and turn a room's lights off ("Run Good night in Hearth"). Siri asks out loud before anything that opens the home. A **Focus filter** shows a chosen dashboard page while a Focus is on, such as the Bedroom page in Sleep.
 
 ### Notifications
 
@@ -433,8 +429,7 @@ runs both UI test targets against the demo home and attaches a screenshot at eac
 | `Hearth/Core/Networking` | `APIClient` (every server call), the `/api/home/stream` reader, the Keychain and the App Group |
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
 | `Hearth/Core/UI` | Shared styling, the tile surface and gestures, the wallpaper |
-| `Hearth/Core/Intents` | App Intents' devices, scenes and rooms, and the confirmation an intent hands to the app |
-| `Hearth/Features/<Feature>` | One folder per screen or area: Dashboard, Editing, Activity, Automations, Scenes, Assistant, Cameras, AppleHome, Music, Wall, Settings, Onboarding, Everyday, Household, Gadgets, Intents, Notifications |
+| `Hearth/Features/<Feature>` | One folder per screen or area: Dashboard, Editing, Activity, Automations, Scenes, Assistant, Cameras, AppleHome, Music, Wall, Settings, Onboarding, Everyday, Household, Gadgets, Notifications |
 | `HearthNotificationService` | The notification service extension |
 | `Config` | Entitlements and the notification service's Info.plist |
 
@@ -446,15 +441,11 @@ Signing in asks for an email and a password, against `https://hearth-kappa-six.v
 
 ### Notification service extension
 
-`Hearth/Core` is compiled into the app and into the notification service extension (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extension builds with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error. The demo home's cameras and music live under `Features`, so `DemoCameras.swift`, `DemoMusic.swift` and `SpotifyAPI.swift` are added to the extension one by one in the `Hearth` folder's exceptions, and it leaves out `Core/Intents` (its exceptions in the `Core (shared)` group); a model `Core` needs belongs in `Core/Models` rather than beside a view in `Features`. It reads the server address from the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group.
-
-### Intents
-
-Siri and Shortcuts actions (`Features/Intents`) run in the app, beside the `AppShortcutsProvider`, and reach the home through `HomeService`: the app's live `HomeStore` once it runs, otherwise the server address in the app group and the session token, or the demo home's `home.json`. An intent sent to the demo home before the store runs is queued in the group, and the app replays the queue as it comes to the front.
+`Hearth/Core` is compiled into the app and into the notification service extension (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extension builds with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error. The demo home's cameras and music live under `Features`, so `DemoCameras.swift`, `DemoMusic.swift` and `SpotifyAPI.swift` are added to the extension one by one in the `Hearth` folder's exceptions; a model `Core` needs belongs in `Core/Models` rather than beside a view in `Features`. It reads the server address from the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group.
 
 ### Confirming what opens the home
 
-In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. Siri asks out loud when the household holds to confirm; with the PIN method, or where Siri cannot ask, the intent continues in the app and opens that device's controls, to be held or given the PIN.
+In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. A notification's Open garage opens the app on the garage's controls, to be held or given the PIN.
 
 ### In the simulator
 
@@ -463,9 +454,8 @@ Simulator builds embed the entitlements, so the app group works without a team o
 What works in the simulator, checked with XCUITest driving SpringBoard (`XCUIApplication(bundleIdentifier: "com.apple.springboard")`):
 
 - **Notifications**: local notifications show the snapshot and actions. View camera opens that camera full screen; Open garage opens the garage's controls. `xcrun simctl push <udid> com.zaintechsavvy.hearth payload.apns` delivers a payload with the same actions, but the simulator does not run the notification service extension for it, so no snapshot is attached.
-- **App Intents**: Shortcuts, Library, Hearth lists the App Shortcuts with the demo home's devices and rooms; tapping one runs it in the app.
 
-What cannot be tried in the simulator: the Focus filter (the simulator's Settings has no Focus; the action shows in Shortcuts as Set Hearth Focus Filter), Face ID or a passcode before an Open or Unlock (the simulator has no passcode, so `.requiresAuthentication` never prompts), Siri by voice, APNs delivery, and the camera snapshot from the notification service extension. The simulator has no HomeKit cameras (the HomeKit Accessory Simulator does not stream video), so the demo home has a sample Apple Home camera, Garden, on its Cameras page once the switch is on; the permission prompt and its states are real.
+What cannot be tried in the simulator: Face ID or a passcode before an Open or Unlock (the simulator has no passcode, so `.requiresAuthentication` never prompts), APNs delivery, and the camera snapshot from the notification service extension. The simulator has no HomeKit cameras (the HomeKit Accessory Simulator does not stream video), so the demo home has a sample Apple Home camera, Garden, on its Cameras page once the switch is on; the permission prompt and its states are real.
 
 ### Launch arguments
 

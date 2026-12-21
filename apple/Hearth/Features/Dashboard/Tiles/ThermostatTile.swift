@@ -61,7 +61,8 @@ enum ThermostatModes {
 }
 
 /// Ports the web's `Thermostat`. The 3x3 tile is the dial over the mode chips, and the 4x3 the dial with the chips stacked
-/// beside it; the wide 4x2 is the target in large digits with arrows to its right and the chips below; the compact 2x2 is the temperature over its name and state,
+/// beside it, the name too where the tile is short, as a phone draws it; the wide 4x2 is the target in large digits with
+/// arrows to its right and the chips below; the compact 2x2 is the temperature over its name and state,
 /// with minus and plus along the bottom. A tap opens it full screen, with its history and comfort settings; only the
 /// dial's ring turns it, so a swipe across the tile scrolls the page.
 struct ThermostatTile: View {
@@ -92,13 +93,17 @@ struct ThermostatTile: View {
             if layout == .compact {
                 compact
             } else if layout == .dial, tile.size.columns >= 4, let target {
+                let short = size.width > size.height * 1.5
                 VStack(alignment: .leading, spacing: 8) {
-                    header
+                    if !short { header }
                     GeometryReader { proxy in
-                        let side = min(proxy.size.height, proxy.size.width * 0.66)
-                        HStack(spacing: 0) {
+                        let side = min(proxy.size.height, proxy.size.width * (short ? 0.56 : 0.66))
+                        HStack(spacing: short ? 12 : 0) {
                             dial(target).frame(width: side, height: side)
-                            modes(stacked: side).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            VStack(spacing: 8) {
+                                if short { header }
+                                modes(stacked: short ? side - 44 : side).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: short ? .leading : .center)
+                            }
                         }
                     }
                 }
@@ -363,7 +368,7 @@ struct ThermostatReading: View {
 
 /// The modes as chips, an icon and a label in a capsule: the current one filled with the ink, warm for heat and cool for
 /// cool, and quiet again while the thermostat is off. A row too wide for its tile tightens its chips, and only past that
-/// drops their labels; a column's chips share the widest one's width.
+/// drops their labels; a column's chips share the widest one's width, and a column too tall for its tile pairs them up.
 struct ThermostatModeRow: View {
     struct Chip {
         var height: CGFloat
@@ -391,39 +396,54 @@ struct ThermostatModeRow: View {
                 row(chip, spacing: spacing)
                 row(chip.tighter, spacing: min(spacing, 4))
                 row(chip.tighter.unlabelled, spacing: min(spacing, 4))
+                if axis == .vertical { pairs(chip.tighter.unlabelled) }
             }
+            .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.mode)
+            .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.off)
         }
     }
 
     private func row(_ chip: Chip, spacing: CGFloat) -> some View {
         let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: spacing)) : AnyLayout(VStackLayout(spacing: spacing))
         return stack {
-            ForEach(modes, id: \.self) { mode in
-                let selected = device.mode == mode && (!device.off || mode == "off")
-                Button {
-                    Haptics.tap()
-                    if !selected { choose(mode) }
-                } label: {
-                    HStack(spacing: chip.text * 0.4) {
-                        Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: chip.text + 2))
-                        if chip.labelled { Text(mode.capitalized).font(.system(size: chip.text, weight: .medium)) }
-                    }
-                    .padding(.horizontal, chip.inset)
-                    .frame(maxWidth: axis == .vertical ? .infinity : nil)
-                    .frame(height: chip.height)
-                    .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
-                    .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
-                    .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color.gray.opacity(0.1)))
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .fixedSize(horizontal: axis == .horizontal, vertical: true)
-                .accessibilityLabel(mode.capitalized)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
+            ForEach(modes, id: \.self) { button($0, chip: chip, fills: axis == .vertical) }
         }
         .fixedSize(horizontal: axis == .vertical, vertical: false)
-        .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.mode)
-        .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.off)
+    }
+
+    private func pairs(_ chip: Chip) -> some View {
+        VStack(spacing: 4) {
+            ForEach(Array(stride(from: 0, to: modes.count, by: 2)), id: \.self) { start in
+                HStack(spacing: 4) {
+                    ForEach(modes[start..<min(start + 2, modes.count)], id: \.self) { button($0, chip: chip, fills: true) }
+                    if start + 1 == modes.count { Color.clear.frame(height: chip.height) }
+                }
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func button(_ mode: String, chip: Chip, fills: Bool) -> some View {
+        let selected = device.mode == mode && (!device.off || mode == "off")
+        return Button {
+            Haptics.tap()
+            if !selected { choose(mode) }
+        } label: {
+            HStack(spacing: chip.text * 0.4) {
+                Image(systemName: ThermostatModes.symbols[mode] ?? "circle").font(.system(size: chip.text + 2))
+                if chip.labelled { Text(mode.capitalized).font(.system(size: chip.text, weight: .medium)) }
+            }
+            .padding(.horizontal, chip.inset)
+            .frame(maxWidth: fills ? .infinity : nil)
+            .frame(height: chip.height)
+            .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
+            .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
+            .background(Capsule().fill(selected ? mode == "heat" ? ThermostatModes.warm : mode == "cool" ? ThermostatModes.cool : ThermostatModes.ink : Color.gray.opacity(0.1)))
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: !fills, vertical: true)
+        .accessibilityLabel(mode.capitalized)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
