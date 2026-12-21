@@ -2,16 +2,20 @@ import AVFoundation
 import HomeKit
 import SwiftUI
 
-/// The feed's picture: the live video once it plays, the latest still under it, and what to do when neither arrives.
+/// The feed's picture: the live video once it plays, the latest still under it, and what to do when neither arrives. On
+/// a tile, a camera with no picture yet, or none at all, is a camera symbol on the tile's own surface.
 struct CameraPicture: View {
     let feed: CameraFeed
     var fill = true
+    var onTile = false
     /// The view whose player layer Picture in Picture follows.
     var offersPictureInPicture = false
     @State private var shown = false
 
+    private var blank: Bool { onTile && feed.still == nil && feed.status != .live && feed.homeKit?.snapshot == nil }
+
     var body: some View {
-        Color(white: 0.09).overlay {
+        (blank ? Color.clear : Color(white: 0.09)).overlay {
             if let still = feed.still {
                 Image(uiImage: still)
                     .resizable()
@@ -43,7 +47,13 @@ struct CameraPicture: View {
             }
         }
         .overlay {
-            if feed.status == .offline {
+            if blank {
+                Image(systemName: feed.status == .offline ? "video.slash" : "video")
+                    .font(.system(size: 30))
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityLabel(feed.status == .offline ? "Cannot reach this camera" : "No picture yet")
+            } else if feed.status == .offline {
                 VStack(spacing: 12) {
                     Image(systemName: "video.slash").font(.title2)
                     Text("Cannot reach this camera").font(.subheadline)

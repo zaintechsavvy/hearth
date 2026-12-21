@@ -1,7 +1,7 @@
 import AppIntents
 import CoreSpotlight
 
-/// A device Siri, Shortcuts, Spotlight, widgets and controls can name: anything Hearth can switch, lock, open or set.
+/// A device Siri, Shortcuts and Spotlight can name: anything Hearth can switch, lock, open or set.
 struct DeviceItem: AppEntity, IndexedEntity, Hashable {
     enum Filter: Sendable {
         case any, power, light, lock, garage, thermostat

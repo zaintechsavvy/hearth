@@ -60,8 +60,8 @@ enum ThermostatModes {
     static let symbols = ["off": "power", "heat": "flame", "cool": "snowflake", "auto": "thermometer.sun", "dry": "drop", "fan": "fan"]
 }
 
-/// Ports the web's `Thermostat`. The 3x3 and 4x3 tiles are the dial over the mode chips; the wide 4x2 is the target in
-/// large digits with arrows to its right and the chips below; the compact 2x2 is the temperature over its name and state,
+/// Ports the web's `Thermostat`. The 3x3 tile is the dial over the mode chips, and the 4x3 the dial with the chips stacked
+/// beside it; the wide 4x2 is the target in large digits with arrows to its right and the chips below; the compact 2x2 is the temperature over its name and state,
 /// with minus and plus along the bottom. A tap opens it full screen, with its history and comfort settings; only the
 /// dial's ring turns it, so a swipe across the tile scrolls the page.
 struct ThermostatTile: View {
@@ -91,6 +91,18 @@ struct ThermostatTile: View {
         Group {
             if layout == .compact {
                 compact
+            } else if layout == .dial, tile.size.columns >= 4, let target {
+                VStack(alignment: .leading, spacing: 8) {
+                    header
+                    GeometryReader { proxy in
+                        let side = min(proxy.size.height, proxy.size.width * 0.66)
+                        HStack(spacing: 0) {
+                            dial(target).frame(width: side, height: side)
+                            modes(stacked: side).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                }
+                .padding(padding)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     header
@@ -272,10 +284,17 @@ struct ThermostatTile: View {
         .accessibilityLabel(direction > 0 ? "Raise temperature" : "Lower temperature")
     }
 
+    /// The chips stacked beside a dial of `side` points, sized to it.
+    private func modes(stacked side: CGFloat) -> some View {
+        let chip = ThermostatModeRow.Chip(height: min(46, max(36, side * 0.17)), text: min(17, max(14, side * 0.062)))
+        return ThermostatModeRow(device: device, chip: chip, axis: .vertical, spacing: 8) { mode in
+            setter.send(.thermostatMode(mode), device, store)
+        }
+    }
+
     private var modes: some View {
         let chip: ThermostatModeRow.Chip = switch layout {
         case .wide: ThermostatModeRow.Chip(height: min(52, max(40, size.height * 0.15)), text: 16)
-        case .dial where tile.size.columns >= 4: ThermostatModeRow.Chip(height: 38, text: 15)
         default: ThermostatModeRow.Chip(height: 34, text: 14)
         }
         return ThermostatModeRow(device: device, chip: chip, spacing: layout == .wide ? 8 : 6) { mode in
@@ -344,7 +363,7 @@ struct ThermostatReading: View {
 
 /// The modes as chips, an icon and a label in a capsule: the current one filled with the ink, warm for heat and cool for
 /// cool, and quiet again while the thermostat is off. A row too wide for its tile tightens its chips, and only past that
-/// drops their labels.
+/// drops their labels; a column's chips share the widest one's width.
 struct ThermostatModeRow: View {
     struct Chip {
         var height: CGFloat
@@ -359,6 +378,7 @@ struct ThermostatModeRow: View {
     let device: Entity<Thermostat>
     var chip = Chip(height: 34, text: 14)
     var includeOff = false
+    var axis = Axis.horizontal
     var spacing: CGFloat = 6
     let choose: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -367,7 +387,7 @@ struct ThermostatModeRow: View {
 
     var body: some View {
         if modes.count > 1 {
-            ViewThatFits(in: .horizontal) {
+            ViewThatFits(in: axis == .horizontal ? .horizontal : [.horizontal, .vertical]) {
                 row(chip, spacing: spacing)
                 row(chip.tighter, spacing: min(spacing, 4))
                 row(chip.tighter.unlabelled, spacing: min(spacing, 4))
@@ -376,7 +396,8 @@ struct ThermostatModeRow: View {
     }
 
     private func row(_ chip: Chip, spacing: CGFloat) -> some View {
-        HStack(spacing: spacing) {
+        let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: spacing)) : AnyLayout(VStackLayout(spacing: spacing))
+        return stack {
             ForEach(modes, id: \.self) { mode in
                 let selected = device.mode == mode && (!device.off || mode == "off")
                 Button {
@@ -388,6 +409,7 @@ struct ThermostatModeRow: View {
                         if chip.labelled { Text(mode.capitalized).font(.system(size: chip.text, weight: .medium)) }
                     }
                     .padding(.horizontal, chip.inset)
+                    .frame(maxWidth: axis == .vertical ? .infinity : nil)
                     .frame(height: chip.height)
                     .symbolEffect(.breathe, isActive: selected && !reduceMotion && (mode == "heat" ? device.heating : mode == "cool" && device.cooling))
                     .foregroundStyle(selected ? ["heat", "cool"].contains(mode) ? Color.white : ThermostatModes.paper : Color.secondary)
@@ -395,11 +417,12 @@ struct ThermostatModeRow: View {
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
-                .fixedSize()
+                .fixedSize(horizontal: axis == .horizontal, vertical: true)
                 .accessibilityLabel(mode.capitalized)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .fixedSize(horizontal: axis == .vertical, vertical: false)
         .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.mode)
         .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.16), value: device.off)
     }

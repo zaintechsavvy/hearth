@@ -3,10 +3,12 @@
 <p align="center"><b>Home controls, beautifully calm, on iPhone and iPad.</b><br>A native SwiftUI app for a self-hosted Hearth server: the tiles you arrange, the whole household's Activity, Ask Hearth on device, and a wall tablet that rests like a clock.</p>
 
 <p align="center">
-  <img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="260">
+  <img src="docs/images/iphone-home.webp" alt="Hearth's Home dashboard on iPhone" width="260">
   <img src="docs/images/iphone-thermostat.webp" alt="A thermostat open full screen on iPhone" width="260">
   <img src="docs/images/iphone-ask.webp" alt="Ask Hearth on iPhone" width="260">
 </p>
+
+<p align="center"><img src="docs/images/preview-thermostat.webp" alt="An iPhone turning the living room thermostat up to 25 degrees on its tile, then down to 23" width="260"><br>Turning the thermostat</p>
 
 ## Contents
 
@@ -28,8 +30,8 @@
 
 Hearth has two halves:
 
-- **The Hearth server**, a self-hosted Next.js app at the [root of this repository](../README.md) (MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
-- **This app**, in the `apple/` folder of this repository, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Control Center controls, Live Activities, Siri and Shortcuts, and notifications.
+- **The Hearth server**, a self-hosted Next.js app ([zaintechsavvy/hearth](https://github.com/zaintechsavvy/hearth), MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
+- **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, Siri and Shortcuts, and notifications.
 
 The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo**, a sample home that runs entirely on the device.
 
@@ -61,7 +63,7 @@ Everything that happened at home, newest first, with who did it: a person, an au
 
 ### Automations and Scenes
 
-When, only if, then: a time, sunrise or sunset, or a device changing; only after dark, between times, or while another device is in a state; then control devices, run a scene, or send an alert. Pause a rule with its switch or snooze it. Scenes are edited in the same place and can be run from the dashboard, Siri and Control Center. Ideas you have not tried yet wait behind one quiet row.
+When, only if, then: a time, sunrise or sunset, or a device changing; only after dark, between times, or while another device is in a state; then control devices, run a scene, or send an alert. Pause a rule with its switch or snooze it. Scenes are edited in the same place and can be run from the dashboard, Siri and Shortcuts. Ideas you have not tried yet wait behind one quiet row.
 
 ### Ask Hearth
 
@@ -83,16 +85,7 @@ Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run 
 - **Spotify**, **Music Assistant** (through Home Assistant) and each **Jellyfin** server, one at a time behind a switcher in the library: search, playlists, albums, and for Spotify what played lately.
 - **Speakers and groups.** The speaker picker lists every speaker the player can reach: its own outputs, speakers it groups with, and the rest, which take the music over or, for Spotify, have Spotify Connect moved to them (an idle Google speaker is woken first). A group's volume moves all its speakers at once, keeping their balance, with each speaker below. Star the speakers you listen on, and music tiles show only what plays on them.
 
-<table>
-  <tr>
-    <td width="73%"><img src="docs/images/ipad-player.webp" alt="The music player on iPad, playing The Kid LAROI on the living room speaker"></td>
-    <td width="27%"><img src="docs/images/iphone-player.webp" alt="The music player on iPhone, playing The Kid LAROI on the living room speaker"></td>
-  </tr>
-  <tr>
-    <td align="center">Music on iPad</td>
-    <td align="center">Music on iPhone</td>
-  </tr>
-</table>
+<p align="center"><img src="docs/images/iphone-player.webp" alt="The music player on iPhone, playing on the living room speaker" width="260"></p>
 
 ### Wall tablet mode
 
@@ -107,19 +100,17 @@ Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 
 Settings, Home, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server never sees them, so Activity, automations and the web do not include them. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
 
-### Control Center, Live Activities, Siri and Shortcuts
+### Siri and Shortcuts
 
-- **Control Center controls**: **Accessory** (a light, switch or fan), **Door or garage** (locks and closes with one tap; unlocks and opens with two, the first arming the button for four seconds) and **Scene**. They work while the app is closed, through the app group.
-- **Live Activities** on the Lock Screen and in the Dynamic Island for an open garage (with a Close button), a fan or device timer, and the doorbell.
 - **Siri and Shortcuts**, with no setup: open or close the garage, lock or unlock, run a scene, toggle a device, set brightness, set the thermostat, and turn a room's lights off ("Run Good night in Hearth"). Siri asks out loud before anything that opens the home. A **Focus filter** shows a chosen dashboard page while a Focus is on, such as the Bedroom page in Sleep.
 
 ### Notifications
 
-While the app is open or in its short background time, it turns the home stream into notifications, each one you can switch off in Settings, Notifications: a doorbell ring (time sensitive, with the camera's snapshot and View camera), a leak or smoke, a jammed lock, and a door, gate or garage left open after the minutes you choose (with Close). Push delivery while the app is closed, and Live Activities that follow the garage then, need APNs configured on the server; see [Notifications and push](#notifications-and-push).
+While the app is open or in its short background time, it turns the home stream into notifications, each one you can switch off in Settings, Notifications: a doorbell ring (time sensitive, with the camera's snapshot and View camera), a leak or smoke, a jammed lock, and a door, gate or garage left open after the minutes you choose (with Close). Push delivery while the app is closed needs APNs configured on the server; see [Notifications and push](#notifications-and-push).
 
 ### Backup and restore
 
-Settings, Appearance, Back Up & Restore exports your pages, their tiles and your background as one file, and imports one to replace everything or add as new pages. Connections, passwords and people never go in the file. The server's own data is backed up on the server; see [Backup and restore](../docs/install.md#backup-and-restore).
+Settings, Appearance, Back Up & Restore exports your pages, their tiles and your background as one file, and imports one to replace everything or add as new pages. Connections, passwords and people never go in the file. The server's own data is backed up on the server; see [Backup and restore](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md#backup-and-restore).
 
 ### Onboarding and the demo home
 
@@ -144,7 +135,7 @@ Signed out, the app opens on a welcome with **Connect to your Hearth** or **Try 
 
 ### 1. Run the Hearth server
 
-Pick one. The server's [install guide](../docs/install.md) covers every option, upgrades, backups and HTTPS in more depth, and every running server has the same guide at `/install`.
+Pick one. The server's [install guide](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md) covers every option, upgrades, backups and HTTPS in more depth, and every running server has the same guide at `/install`.
 
 #### Docker Compose (recommended)
 
@@ -264,19 +255,19 @@ Save that secret, and stop it with `docker stop`, never `docker kill`, so the em
 2. Add `https://github.com/zaintechsavvy/hearth`.
 3. Install **Hearth**, start it, and choose **Open web UI** (or open `http://homeassistant.local:3000`).
 
-The add-on makes its own secret, keeps its database inside the add-on, and is included in Home Assistant backups. It runs on port 3000 rather than in the sidebar. Its options are `url`, `trusted_origins`, `secret`, `database_url`, `stream_relay_url` and `disable_signup`; see its [documentation](../homeassistant-addon/hearth/DOCS.md).
+The add-on makes its own secret, keeps its database inside the add-on, and is included in Home Assistant backups. It runs on port 3000 rather than in the sidebar. Its options are `url`, `trusted_origins`, `secret`, `database_url`, `stream_relay_url` and `disable_signup`; see its [documentation](https://github.com/zaintechsavvy/hearth/blob/main/homeassistant-addon/hearth/DOCS.md).
 
 #### Vercel
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth&project-name=hearth&repository-name=hearth&env=BETTER_AUTH_SECRET,BETTER_AUTH_URL&envDescription=BETTER_AUTH_SECRET%20is%20a%20long%20random%20value%20%28openssl%20rand%20-base64%2032%29%20that%20you%20keep%20forever.%20BETTER_AUTH_URL%20is%20the%20address%20you%20will%20open%20Hearth%20at%2C%20such%20as%20https%3A%2F%2F%3Cproject%3E.vercel.app%3B%20you%20can%20correct%20it%20after%20the%20first%20deploy.&envLink=https%3A%2F%2Fgithub.com%2Fzaintechsavvy%2Fhearth%2Fblob%2Fmain%2Fdocs%2Fvercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-The button copies Hearth into your GitHub account, creates a Neon Postgres database (`DATABASE_URL`), and asks for `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (correct it under **Settings**, **Environment Variables** if Vercel's address differs, then redeploy). Vercel gives you HTTPS, but Home Assistant then needs a public address (Home Assistant Cloud or a Tailscale Funnel), and alerts, automations and sensor history, which need a server that stays on, are limited. See [docs/vercel.md](../docs/vercel.md).
+The button copies Hearth into your GitHub account, creates a Neon Postgres database (`DATABASE_URL`), and asks for `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (correct it under **Settings**, **Environment Variables** if Vercel's address differs, then redeploy). Vercel gives you HTTPS, but Home Assistant then needs a public address (Home Assistant Cloud or a Tailscale Funnel), and alerts, automations and sensor history, which need a server that stays on, are limited. See [docs/vercel.md](https://github.com/zaintechsavvy/hearth/blob/main/docs/vercel.md).
 
 #### Then
 
 1. Open the server in a browser and **create your account**. Everyone in the household gets their own account (or an invite as a member or guest); once everyone has one, set `DISABLE_SIGNUP=true`.
 2. If you open Hearth by IP or another name, put that in `BETTER_AUTH_URL` or `TRUSTED_ORIGINS` and restart.
-3. For use away from home, give the server HTTPS: Caddy, nginx, Traefik or `tailscale serve --bg 3000` (see [Reverse proxy and HTTPS](../docs/install.md#reverse-proxy-and-https)).
+3. For use away from home, give the server HTTPS: Caddy, nginx, Traefik or `tailscale serve --bg 3000` (see [Reverse proxy and HTTPS](https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md#reverse-proxy-and-https)).
 
 ### 2. Connect your home
 
@@ -302,14 +293,14 @@ Connections are made once, by the household's owner, and every screen picks them
 
 ### 3. Build and install the app
 
-1. Clone this repository and open `apple/Hearth.xcodeproj` in Xcode 26 or later.
-2. **Signing.** Select the project, then for each target (**Hearth**, **HearthWidgets**, **HearthNotificationService**, and the two UI test targets if you run them) open **Signing & Capabilities** and choose your **Team**.
-3. **Bundle identifiers and the App Group.** Bundle IDs are unique across Apple accounts, so on your own team replace the `com.zaintechsavvy.hearth` prefix with your own (for example `com.example.hearth`) on every target, keeping the suffixes: `.widgets`, `.notification-service`, `.uitests`, `.flows-uitests`. The app and both extensions share the App Group `group.com.zaintechsavvy.hearth` for the server address, the Keychain session and the controls' snapshot; change it to your own (`group.com.example.hearth`) in all three `.entitlements` files under `Config/` and in `AppGroup.id` (`Hearth/Core/Networking/AppGroup.swift`), and register it on your App IDs. Keep the HomeKit, Push Notifications and Time Sensitive Notifications capabilities.
+1. Clone this repository and open `Hearth.xcodeproj` in Xcode 26 or later.
+2. **Signing.** Select the project, then for each target (**Hearth**, **HearthNotificationService**, and the two UI test targets if you run them) open **Signing & Capabilities** and choose your **Team**.
+3. **Bundle identifiers and the App Group.** Bundle IDs are unique across Apple accounts, so on your own team replace the `com.zaintechsavvy.hearth` prefix with your own (for example `com.example.hearth`) on every target, keeping the suffixes: `.notification-service`, `.uitests`, `.flows-uitests`. The app and its notification service share the App Group `group.com.zaintechsavvy.hearth` for the server address and the Keychain session; change it to your own (`group.com.example.hearth`) in both `.entitlements` files under `Config/` and in `AppGroup.id` (`Hearth/Core/Networking/AppGroup.swift`), and register it on your App IDs. Keep the HomeKit, Push Notifications and Time Sensitive Notifications capabilities.
 4. **Run on a device.** Connect the iPhone or iPad (turn on **Developer Mode** in Settings, Privacy & Security the first time), choose it as the destination, and run the **Hearth** scheme. The first install may ask you to trust the developer in Settings, General, VPN & Device Management.
 5. **Simulator.** Choose any iOS 26 or later simulator and run; simulator builds need no team. From the command line:
 
    ```bash
-   xcodebuild -project apple/Hearth.xcodeproj -scheme Hearth \
+   xcodebuild -project Hearth.xcodeproj -scheme Hearth \
      -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' build
    ```
 
@@ -406,7 +397,7 @@ Hearth is built so your home's data stays with you.
 
 ### Build and run
 
-From the `apple/` folder, open `Hearth.xcodeproj` and run the **Hearth** scheme, or:
+Open `Hearth.xcodeproj` and run the **Hearth** scheme, or:
 
 ```bash
 xcodebuild -project Hearth.xcodeproj -scheme Hearth \
@@ -420,7 +411,6 @@ No third-party packages. The project uses Xcode's synchronized folders, so a fil
 | Target | What it is |
 | --- | --- |
 | `Hearth` | The app |
-| `HearthWidgets` | The widget extension: the Hearth widget, Control Center controls and the Live Activity UI |
 | `HearthNotificationService` | Adds a camera snapshot to a notification |
 | `HearthFlowsUITests` | UI tests for the welcome, choosing a Hearth, signing in without a name, Appearance, the demo doorbell's notification on the Home Screen, signing in, leaving the demo from Account, the first run's home, Apple Home primer, name, wall and template steps, tabs, Ask Hearth from Home, a new automation, a room, waking the sleeping Google speaker from the speaker picker, Activity's grouped lines and muting from an entry, and wall tablet mode upright and on its side (nothing under the corner menu, no tiles overlapping, its settings unfolding in place, waking and closing a moment) |
 | `HearthUITests` | UI tests for the dashboard: holding to edit, moving, customizing, adding, identifying a light while adding, leaving editing, dimming a light, the thermostat opening full screen, shrinking back and turning, and holding Unlock on the front door (a full hold unlocks, an early release does nothing, a tap shows the hint, and with the PIN a tap opens the PIN pad) |
@@ -443,11 +433,10 @@ runs both UI test targets against the demo home and attaches a screenshot at eac
 | `Hearth/Core/Networking` | `APIClient` (every server call), the `/api/home/stream` reader, the Keychain and the App Group |
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
 | `Hearth/Core/UI` | Shared styling, the tile surface and gestures, the wallpaper |
-| `Hearth/Core/Intents`, `Core/Widgets`, `Core/LiveActivities` | App Intents (devices, scenes, rooms), widget tiles and views with the two-tap `ArmedAction`, and Live Activity attributes and views, shared with the extensions |
+| `Hearth/Core/Intents` | App Intents' devices, scenes and rooms, and the confirmation an intent hands to the app |
 | `Hearth/Features/<Feature>` | One folder per screen or area: Dashboard, Editing, Activity, Automations, Scenes, Assistant, Cameras, AppleHome, Music, Wall, Settings, Onboarding, Everyday, Household, Gadgets, Intents, Notifications |
-| `HearthWidgets` | The widget extension: the Hearth widget, Control Center controls, and the Live Activity UI |
 | `HearthNotificationService` | The notification service extension |
-| `Config` | Entitlements and the extensions' Info.plists |
+| `Config` | Entitlements and the notification service's Info.plist |
 
 ### Signing in, against a server
 
@@ -455,50 +444,28 @@ Signing in asks for an email and a password, against `https://hearth-kappa-six.v
 
 **Try the demo home** runs a sample home on the device, with no server and no network. A device picker's Start Identifying moves the next device someone switches or presses to the top; the demo home has nothing to press, so there it switches one of the listed lights or switches two seconds later.
 
-### Extensions
+### Notification service extension
 
-`Hearth/Core` is compiled into the app and into both extensions (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extensions build with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error. The demo home's cameras and music live under `Features`, so `DemoCameras.swift`, `DemoMusic.swift` and `SpotifyAPI.swift` are added to the extensions one by one in the `Hearth` folder's exceptions; a model `Core` needs belongs in `Core/Models` rather than beside a view in `Features`.
+`Hearth/Core` is compiled into the app and into the notification service extension (a second synchronized group, `Core (shared)`, points at it), so anything added there must be extension-safe: no `UIApplication.shared`, and nothing that only the app target defines. The extension builds with `APPLICATION_EXTENSION_API_ONLY`, which turns a slip into a compile error. The demo home's cameras and music live under `Features`, so `DemoCameras.swift`, `DemoMusic.swift` and `SpotifyAPI.swift` are added to the extension one by one in the `Hearth` folder's exceptions, and it leaves out `Core/Intents` (its exceptions in the `Core (shared)` group); a model `Core` needs belongs in `Core/Models` rather than beside a view in `Features`. It reads the server address from the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group.
 
-They reach the home through `HomeService`: the app's live `HomeStore` while the app runs, otherwise the server address in the app group `group.com.zaintechsavvy.hearth` and the session token, which the Keychain keeps under the same group. The app writes its latest snapshot to the group as `home.json` and reloads widgets and controls whenever the home changes.
+### Intents
 
-The demo home lives in the app's memory. A widget or control that runs while the app is closed changes `home.json` at once and queues the command in the group, and the app replays the queue as it comes to the front, so both agree. Siri and Shortcuts actions (`Features/Intents`) are compiled into the app alone: the system runs an App Shortcut in a bundle that declares its intent and needs the `AppShortcutsProvider` there, so the widget extension declares only what its buttons and controls run (`DeviceActionIntent`, `ConfirmedActionIntent`, `SetPowerIntent`, `SceneButtonIntent` and `ThermostatStepIntent`), and the notification service extension leaves out `Core/Intents`, `Core/Widgets` and `Core/LiveActivities` (its exceptions in the `Core (shared)` group).
+Siri and Shortcuts actions (`Features/Intents`) run in the app, beside the `AppShortcutsProvider`, and reach the home through `HomeService`: the app's live `HomeStore` once it runs, otherwise the server address in the app group and the session token, or the demo home's `home.json`. An intent sent to the demo home before the store runs is queued in the group, and the app replays the queue as it comes to the front.
 
 ### Confirming what opens the home
 
-In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. Siri asks out loud when the household holds to confirm; with the PIN method, or from a widget or control, the intent continues in the app and opens that device's controls, to be held or given the PIN.
-
-Widgets and controls only get taps, so opening a garage, door or gate and unlocking take two: the first tap arms the button, which reads "Tap to open" for four seconds (`ArmedAction`, kept in the app group so every widget and control showing the device agrees), and a second tap inside that window sends it. A widget's timeline has an entry at the moment it lapses, so its button reverts on its own; a control reverts the next time Control Center asks for its value, and a tap after it lapsed arms it again rather than acting. `ConfirmedActionIntent` requires an unlocked device. With the PIN method the second tap continues in the app's PIN pad. Locking and closing take one tap. The server enforces the PIN and the guest rules either way.
-
-### Widget
-
-There is one widget, **Hearth**, on the Home Screen (small, medium, large), in StandBy and on the Lock Screen (circular, rectangular, inline). Edit Widget has one setting, an ordered list of accessories: any light, switch, fan, blind, lock, garage door or gate, thermostat or scene, up to four on a small widget, six on a medium, eight on a large, one on the Lock Screen and two in its rectangle. Left empty, it shows the top of the first dashboard page (two, four or eight tiles). It keeps the Favourites widget's kind and identifiers, so a placed Favourites widget becomes Hearth with its picks.
-
-The grid follows what is chosen and the size, like a small dashboard. One fills the widget; two stack on a small or large widget and sit side by side on a medium; three or four make a two by two grid, and a medium's five or six three columns; a short last row stretches across. The widget turns off the system's content margins and insets its tiles by Apple's tighter 11 point margin for grouped shapes (less where the system's own margins are smaller, as in StandBy), with 6 points between tiles, whose corners follow the widget's (`ContainerRelativeShape`). Each tile is the whole button and lays itself out for its cell, roomy, a short strip or a small square:
-
-| Accessory | Tile |
-| --- | --- |
-| Light, switch, fan, blind | Lit when on, with its level; a tap toggles it, or opens or closes a blind |
-| Lock, garage door, gate | Its state, such as Open 12 min, beside or above a large action area; two taps to unlock or open, one to lock or close |
-| Thermostat | The dashboard's tile without the dial: the target in large digits, tinted warm or cool by its mode, with minus and plus |
-| Scene | A tap runs it |
-
-### Controls
-
-**Accessory**, a toggle for a light, switch or fan (it keeps the old Light or switch control's kind and configuration); **Door or garage**, for a lock, garage door or gate, which locks or closes with one tap and unlocks or opens with two through `ConfirmedActionIntent` (it keeps the old Garage door control's kind; a lock or garage left on an Accessory control reads as unchosen); and **Scene**. Each picker offers only its own kinds. Cameras are not offered.
+In the app, Unlock, Open and Disarm act on a press and hold of the button itself (about 0.6 seconds; a tap shows how, and VoiceOver asks first), or with the PIN method open the PIN pad straight away. Siri asks out loud when the household holds to confirm; with the PIN method, or where Siri cannot ask, the intent continues in the app and opens that device's controls, to be held or given the PIN.
 
 ### In the simulator
 
-Simulator builds embed the entitlements, so the app group works without a team or provisioning profile, and the extensions see the demo home through it. If the group is missing in a simulator build, the extensions fall back to their own demo home.
+Simulator builds embed the entitlements, so the app group works without a team or provisioning profile.
 
 What works in the simulator, checked with XCUITest driving SpringBoard (`XCUIApplication(bundleIdentifier: "com.apple.springboard")`):
 
-- **Widgets**: the Home Screen gallery shows Hearth in its three sizes, and the Lock Screen gallery in its circle, rectangle and line. Touch and hold it, Edit Widget, picks its accessories, in order. Tapping a tile toggles the device; with the app closed the system launches it in the background to run the intent, and the app shows the change when opened. Open and Unlock arm on the first tap and act on the second; the simulator redraws a widget a second or two after the tap, so the ring shows about two of its four seconds. Customize on the Home Screen switches to Dark, Clear and Tinted, and `xcrun simctl ui <udid> appearance dark` switches the app's own light and dark.
-- **Controls**: Control Center, touch and hold, Add a Control lists Accessory, Door or garage and Scene. Accessory switches a light with no prompt; Door or garage locks and closes with one tap and unlocks and opens with two, the first showing a tapping hand (in a large control, "Tap to unlock").
-- **Live Activities**: Lock Screen and Dynamic Island on an iPhone with an island. The garage's Close button closes the demo garage.
 - **Notifications**: local notifications show the snapshot and actions. View camera opens that camera full screen; Open garage opens the garage's controls. `xcrun simctl push <udid> com.zaintechsavvy.hearth payload.apns` delivers a payload with the same actions, but the simulator does not run the notification service extension for it, so no snapshot is attached.
 - **App Intents**: Shortcuts, Library, Hearth lists the App Shortcuts with the demo home's devices and rooms; tapping one runs it in the app.
 
-What cannot be tried in the simulator: the Focus filter (the simulator's Settings has no Focus; the action shows in Shortcuts as Set Hearth Focus Filter), Face ID or a passcode before an Open or Unlock (the simulator has no passcode, so `.requiresAuthentication` never prompts), Siri by voice, APNs delivery and Live Activity push updates, and the camera snapshot from the notification service extension. The simulator has no HomeKit cameras (the HomeKit Accessory Simulator does not stream video), so the demo home has a sample Apple Home camera, Garden, on its Cameras page once the switch is on; the permission prompt and its states are real.
+What cannot be tried in the simulator: the Focus filter (the simulator's Settings has no Focus; the action shows in Shortcuts as Set Hearth Focus Filter), Face ID or a passcode before an Open or Unlock (the simulator has no passcode, so `.requiresAuthentication` never prompts), Siri by voice, APNs delivery, and the camera snapshot from the notification service extension. The simulator has no HomeKit cameras (the HomeKit Accessory Simulator does not stream video), so the demo home has a sample Apple Home camera, Garden, on its Cameras page once the switch is on; the permission prompt and its states are real.
 
 ### Launch arguments
 
@@ -519,7 +486,6 @@ What cannot be tried in the simulator: the Focus filter (the simulator's Setting
 | `-wallRest YES`, `-wallNight YES\|NO`, `-wallTime HH:mm`, `-wallMoment light\|fan\|lock\|garage\|door\|window\|leak\|doorbell` | Wall tablet: start resting, pin the night window, set the clock, play a moment |
 | `-holdHint <seconds>` | Keep the "Hold to unlock" hint up longer than its 1.5 seconds, for UI tests |
 | `-signInServer`, `-signInEmail`, `-signInPassword` | Debug builds: sign in on launch |
-| `-gallery widgets`, `-gallery activity`, `-activity garage,fan,doorbell,timer` | Debug builds: draw the Hearth widget with one, two and four accessories or the Live Activities in the app for screenshots, or start sample Live Activities |
 
 The screenshots in this README were taken on the demo home in dark mode with Frosted tiles at 15%, `-demo YES -theme dark -tileStyle frosted -tileOpacity '<real>0.15</real>'`, plus, for example, `-tile tile-thermostat`, `-ask YES` or `-tab settings`, and drawn in an iPhone or iPad frame; the animated preview was recorded with `xcrun simctl io <udid> recordVideo` while a UI test drove the demo home.
 
@@ -532,8 +498,6 @@ While the app runs, in front or in the background, `HomeAlerts` turns what the h
 The app registers its APNs token with `POST /api/v1/push/apns` (`{ token, environment, bundleId, label }`; `DELETE` with `{ token }` on sign out), stored per person in `apns_device` beside the Web Push subscriptions. A server with an Apple key (`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`; see the server's `docs/push.md`) sends its alerts there and answers `{ push, leftOpen }`, kept in `Push.server`: with `push`, `HomeAlerts` leaves the doorbell, leaks and smoke and jammed locks to the server, and with `leftOpen` (a server with a monitor) doors left open too, so nothing arrives twice. A server without a key answers `{ push: false }` and the app posts them all itself.
 
 Payloads the app understands: `aps.category` is `garage` (Open garage, View camera), `doorbell` (View camera, Dismiss), `camera` (View camera) or `left-open` (Close); `deviceId` names the device; `cameraId` with `"mutable-content": 1` makes the service extension attach `/api/cameras/<id>/snapshot`; `"interruption-level": "time-sensitive"` breaks through Focus, and once the entitlement above is granted, a leak or smoke can send `"interruption-level": "critical"` with `"sound": { "critical": 1, "name": "default", "volume": 1 }`. Open garage opens the garage's controls. A door's "still open" notification is removed once the stream reports it shut.
-
-**Live Activities never claim a state nobody confirmed.** They start locally from the stream, but only from a home the stream just reported (`HomeStore.isCurrent`), never the one cached at launch. A garage activity is requested with `pushType: .token`, and each token from `pushTokenUpdates` goes to `POST /api/v1/push/live-activity` (`{ activityId, token, kind, deviceId, environment, shown }`). When the server answers `push: true`, it updates the activity through APNs as the door moves and ends it once closed, and the activity is trusted for an hour (`stale-date`). Otherwise the app keeps it: its stale date is three minutes out, extended while the stream is live, after which the widget shows "Last seen open · 2:14 PM" dimmed; and when the app leaves the screen the activity ends with its last state and leaves the Lock Screen four minutes later, coming back if the door is still open when the app returns. Push-to-start is not used.
 
 ### Cameras
 

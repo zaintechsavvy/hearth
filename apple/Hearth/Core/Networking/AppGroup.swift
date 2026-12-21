@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the app shares with its widgets, controls and extensions: which Hearth it is signed in to, and the last home it saw.
-/// The token itself stays in the Keychain, under the same group.
+/// What the app shares with its notification service and with intents run before the home loads: which Hearth it is
+/// signed in to, and the last home it saw. The token itself stays in the Keychain, under the same group.
 enum AppGroup {
     static let id = "group.com.zaintechsavvy.hearth"
 
@@ -19,7 +19,7 @@ enum AppGroup {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) ?? URL.cachesDirectory
     }
 
-    /// Without the group, as in a simulator build that lost its simulated entitlements, the extensions show the demo home.
+    /// Without the group, as in a simulator build that lost its simulated entitlements, intents reach the demo home.
     static var connection: Connection {
         #if targetEnvironment(simulator)
         if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) == nil { return .demo }
@@ -38,7 +38,7 @@ enum AppGroup {
         }
     }
 
-    /// Commands an extension sent to the demo home, which lives in the app, for the app to replay as it comes to the front.
+    /// Commands an intent sent to the demo home before the app's store was running, for the app to replay as it comes to the front.
     static func queueDemo(_ command: PendingCommand) {
         let queued = (defaults.data(forKey: demoCommandsKey).flatMap { try? JSONDecoder().decode([PendingCommand].self, from: $0) } ?? []) + [command]
         defaults.set(try? JSONEncoder().encode(queued), forKey: demoCommandsKey)
