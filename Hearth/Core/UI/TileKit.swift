@@ -98,7 +98,7 @@ struct TileCaption: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(type.name).foregroundStyle(ink.primary).wordLines(name, 2).contentTransition(.opacity)
+            Text(name).font(type.name).foregroundStyle(ink.primary).wordLines(name, type.shape == .wide ? 1 : 2).contentTransition(.opacity)
             ViewThatFits(in: .horizontal) {
                 line(room: room)?.fixedSize()
                 line(room: nil)?.minimumScaleFactor(0.8)
