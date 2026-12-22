@@ -375,15 +375,17 @@ final class HearthFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kettle reminder")).firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// A room gathers its devices' tiles from every page: Kitchen's back door sensor is on Climate, not Home.
     func testOpeningARoom() {
-        let app = launch("-demo", "YES")
-        let room = app.buttons["Kitchen"]
+        let app = launch("-demo", "YES", "-page", "home", "-tile", "")
+        let room = app.buttons["place-room-Kitchen"]
         XCTAssertTrue(room.waitForExistence(timeout: 10))
         room.tap()
         XCTAssertTrue(app.buttons["Pendants"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Garage door"].exists)
-        app.buttons["All"].tap()
-        XCTAssertTrue(app.buttons["Garage door"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["tile-back-door"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garage door'")).firstMatch.exists)
+        app.buttons["place-page-home"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garage door'")).firstMatch.waitForExistence(timeout: 5))
     }
 
     func testWakingASleepingGoogleSpeaker() {
