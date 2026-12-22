@@ -153,12 +153,9 @@ struct MainTabs: View {
         .task(id: store.loaded) {
             guard store.loaded, !launched else { return }
             launched = true
-            let assistant = self.assistant ?? OnDeviceAssistant(store: store)
-            assistant.prewarm()
-            self.assistant = assistant
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
-            asking = UserDefaults.standard.bool(forKey: "ask")
+            if UserDefaults.standard.bool(forKey: "ask") { openAsk() }
         }
     }
 
