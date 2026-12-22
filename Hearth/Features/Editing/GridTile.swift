@@ -65,7 +65,7 @@ struct GridTile<Content: View>: View {
             return startEditing(tile.id)
         }
         if editor.dragging == nil { lock?.locked = true }
-        editor.drag(tile.id, offset: value.translation, step: step, cells: cells, spans: spans, columns: columns)
+        editor.drag(tile.id, offset: value.translation, at: value.location, step: step, cells: cells, spans: spans, columns: columns, phone: phone)
     }
 
     private func released() {
