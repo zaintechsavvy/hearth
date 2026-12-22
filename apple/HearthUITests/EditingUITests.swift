@@ -48,16 +48,20 @@ final class EditingUITests: XCTestCase {
         snap("hold-to-edit")
     }
 
+    /// Front door and garage door are the same size, so they trade places and the thermostat between them stays put. Frames
+    /// are compared from the thermostat, as the grid moves down a row when editing begins.
     func testHoldThenDragReordersInOneTouch() {
         launch()
-        let moving = tile("tile-front-lock"), target = tile("tile-garage")
-        let start = moving.frame, destination = target.frame
-        let away = hypot(start.midX - destination.midX, start.midY - destination.midY)
+        let moving = tile("tile-front-lock"), target = tile("tile-garage"), thermostat = tile("tile-thermostat")
+        let from = { (element: XCUIElement) in CGVector(dx: element.frame.midX - thermostat.frame.midX, dy: element.frame.midY - thermostat.frame.midY) }
+        let start = from(moving), destination = from(target), width = thermostat.frame.width
         moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
             .press(forDuration: 0.8, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.4)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
-        let moved = expectation(for: NSPredicate { _, _ in hypot(moving.frame.midX - destination.midX, moving.frame.midY - destination.midY) < away / 2 }, evaluatedWith: nil)
-        wait(for: [moved], timeout: 4)
+        let near = { (a: CGVector, b: CGVector) in hypot(a.dx - b.dx, a.dy - b.dy) < 8 }
+        let swapped = expectation(for: NSPredicate { _, _ in near(from(moving), destination) && near(from(target), start) }, evaluatedWith: nil)
+        wait(for: [swapped], timeout: 4)
+        XCTAssertEqual(thermostat.frame.width, width, accuracy: 2)
         snap("drag-to-reorder")
     }
 

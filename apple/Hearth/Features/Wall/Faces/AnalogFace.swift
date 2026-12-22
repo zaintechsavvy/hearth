@@ -1,74 +1,88 @@
 import SwiftUI
 
-/// Four large numerals that overlap at the middle, white hands over them, and the day in the corner, on the face colour.
+/// A round dial over the home's own wallpaper, dimmed: 12, 3, 6 and 9, a minute track, hands in the chosen colour, and the
+/// day (and the weather, when there is a reading) set into the lower half. The accent, the hand colour picked in Settings
+/// or ember when none is, marks only the seconds hand and the centre cap.
 struct AnalogFace: View {
     let settings: WallSettings
     let night: Bool
     var note: String?
+    @Environment(AppModel.self) private var app
 
-    private struct Layout {
-        var width: CGFloat, height: CGFloat, cx: CGFloat, cy: CGFloat
-        var numerals: [(String, CGFloat, CGFloat)]
-    }
-
-    private static let landscape = Layout(width: 1400, height: 984, cx: 700, cy: 490, numerals: [("12", 690, 282), ("3", 990, 492), ("6", 684, 744), ("9", 408, 492)])
-    private static let portrait = Layout(width: 984, height: 1400, cx: 492, cy: 700, numerals: [("12", 482, 380), ("3", 748, 702), ("6", 476, 1030), ("9", 232, 702)])
+    static let ember = OKLCH(0.74, 0.15, 52)
 
     var body: some View {
         let red = night && settings.nightRed
-        let (fill, lightFill) = WallPalette.pick(WallPalette.face, settings)
-        let face = night ? OKLCH(0.09, 0.004, 260).color : fill
-        let ink = red ? OKLCH(0.40, 0.12, 25).color : night ? OKLCH(0.46, 0.008, 260).color : lightFill ? OKLCH(0.18, 0.04, 255).color : OKLCH(0.95, 0.01, 255).color
-        let hand = red ? OKLCH(0.58, 0.15, 25).color : night ? OKLCH(0.66, 0, 0).color : settings.handColor.map(Color.init(hex:)) ?? OKLCH(0.99, 0, 0).color
+        let ink = red ? OKLCH(0.52, 0.14, 25).color : night ? OKLCH(0.62, 0.008, 260).color : WallPalette.pick(WallPalette.face, settings).color
+        let accent = red ? OKLCH(0.6, 0.16, 25).color : night ? OKLCH(0.55, 0.06, 52).color : settings.handColor.map(Color.init(hex:)) ?? Self.ember.color
         let seconds = settings.secondHand
 
-        GeometryReader { proxy in
-            let size = proxy.size
-            let layout = size.width < size.height ? Self.portrait : Self.landscape
-            ZStack(alignment: .bottomLeading) {
-                face
-                WallTimeline(smooth: seconds == .smooth) { date in
-                    Canvas { context, size in
-                        let scale = min(size.width / layout.width, size.height / layout.height)
-                        context.translateBy(x: (size.width - layout.width * scale) / 2, y: (size.height - layout.height * scale) / 2)
-                        context.scaleBy(x: scale, y: scale)
-                        for (text, x, y) in layout.numerals {
-                            context.draw(Text(text).font(.system(size: 500, weight: .regular)).tracking(-10).foregroundStyle(ink), at: CGPoint(x: x, y: y))
-                        }
-                        let parts = Calendar.current.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
-                        let second = Double(parts.second ?? 0) + (seconds == .smooth ? Double(parts.nanosecond ?? 0) / 1e9 : 0)
-                        let minutes = Double(parts.minute ?? 0) + Double(parts.second ?? 0) / 60
-                        let hours = Double((parts.hour ?? 0) % 12) + minutes / 60
-                        let center = CGPoint(x: layout.cx, y: layout.cy)
-                        func sweep(_ angle: Double, _ from: CGFloat, _ to: CGFloat, _ width: CGFloat) {
-                            let radians = angle * .pi / 180
-                            let point = { (r: CGFloat) in CGPoint(x: center.x + sin(radians) * r, y: center.y - cos(radians) * r) }
-                            var path = Path()
-                            path.move(to: point(from))
-                            path.addLine(to: point(to))
-                            context.stroke(path, with: .color(hand), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                        }
-                        sweep(hours * 30, 0, 52, 8)
-                        sweep(hours * 30, 52, 250, 34)
-                        sweep(minutes * 6, 0, 52, 8)
-                        sweep(minutes * 6, 52, 410, 30)
-                        if seconds != .off { sweep(second * 6, -80, 460, 4) }
-                        context.fill(Path(ellipseIn: CGRect(x: center.x - 16, y: center.y - 16, width: 32, height: 32)), with: .color(hand))
-                    }
+        ZStack {
+            if night {
+                OKLCH(0.06, 0.004, 260).color
+            } else {
+                Wallpaper(background: app.background, photo: app.photo)
+                Color.black.opacity(0.42)
+            }
+            WallTimeline(smooth: seconds == .smooth) { date in
+                Canvas { context, size in
+                    let scale = min(size.width, size.height) * 0.88 / 1000
+                    context.translateBy(x: size.width / 2, y: size.height / 2)
+                    context.scaleBy(x: scale, y: scale)
+                    Self.dial(&context, ink: ink, night: night)
+                    let day = date.formatted(.dateTime.weekday(.abbreviated)).uppercased() + " " + date.formatted(.dateTime.day())
+                    context.draw(Text(day).font(.system(size: 34, weight: .medium)).tracking(5).foregroundStyle(ink.opacity(0.62)), at: CGPoint(x: 0, y: 190))
+                    if let note { context.draw(Text(note).font(.system(size: 28)).foregroundStyle(ink.opacity(0.5)), at: CGPoint(x: 0, y: 238)) }
+                    Self.hands(&context, date: date, ink: ink, accent: accent, seconds: seconds, night: night)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    WallTimeline { date in Text(date.formatted(.dateTime.weekday(.abbreviated)).uppercased() + " " + date.formatted(.dateTime.day())) }
-                    if let note { Text(note).font(.system(size: ClockWords.clamp(14, max(size.width, size.height) * 0.014, 20))).tracking(0) }
-                }
-                .font(.system(size: ClockWords.clamp(20, max(size.width, size.height) * 0.03, 44), weight: .medium))
-                .tracking(1)
-                .foregroundStyle(ink.mix(with: face, by: 0.3))
-                .padding(.leading, ClockWords.clamp(28, size.width * 0.05, 72))
-                .padding(.bottom, ClockWords.clamp(24, size.height * 0.05, 56))
             }
         }
         .animation(WallMotion.night, value: night)
         .accessibilityElement()
         .accessibilityLabel("Clock")
+    }
+
+    /// The face in a 1000-point square around its centre: a soft disc, the minute track, and the four numerals.
+    private static func dial(_ context: inout GraphicsContext, ink: Color, night: Bool) {
+        let disc = Path(ellipseIn: CGRect(x: -490, y: -490, width: 980, height: 980))
+        if !night { context.fill(disc, with: .color(.black.opacity(0.22))) }
+        context.stroke(disc, with: .color(ink.opacity(0.1)), lineWidth: 2)
+        for minute in 0..<60 where minute % 15 != 0 {
+            let hour = minute % 5 == 0
+            let angle = Double(minute) * .pi / 30
+            let point = { (r: CGFloat) in CGPoint(x: sin(angle) * r, y: -cos(angle) * r) }
+            var tick = Path()
+            tick.move(to: point(hour ? 418 : 440))
+            tick.addLine(to: point(458))
+            context.stroke(tick, with: .color(ink.opacity(hour ? 0.6 : 0.24)), style: StrokeStyle(lineWidth: hour ? 7 : 3, lineCap: .round))
+        }
+        for (numeral, x, y) in [("12", 0.0, -372.0), ("3", 384.0, 0.0), ("6", 0.0, 376.0), ("9", -384.0, 0.0)] {
+            context.draw(Text(numeral).font(.system(size: 124, weight: .light)).tracking(-4).foregroundStyle(ink), at: CGPoint(x: x, y: y))
+        }
+    }
+
+    private static func hands(_ context: inout GraphicsContext, date: Date, ink: Color, accent: Color, seconds: WallSettings.SecondHand, night: Bool) {
+        let parts = Calendar.current.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
+        let second = Double(parts.second ?? 0) + (seconds == .smooth ? Double(parts.nanosecond ?? 0) / 1e9 : 0)
+        let minutes = Double(parts.minute ?? 0) + Double(parts.second ?? 0) / 60
+        let hours = Double((parts.hour ?? 0) % 12) + minutes / 60
+        context.drawLayer { layer in
+            if !night { layer.addFilter(.shadow(color: .black.opacity(0.4), radius: 12, y: 5)) }
+            func sweep(_ degrees: Double, _ from: CGFloat, _ to: CGFloat, _ width: CGFloat, _ color: Color) {
+                let angle = degrees * .pi / 180
+                let point = { (r: CGFloat) in CGPoint(x: sin(angle) * r, y: -cos(angle) * r) }
+                var path = Path()
+                path.move(to: point(from))
+                path.addLine(to: point(to))
+                layer.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
+            sweep(hours * 30, 0, 44, 9, ink)
+            sweep(hours * 30, 44, 262, 26, ink)
+            sweep(minutes * 6, 0, 44, 9, ink)
+            sweep(minutes * 6, 44, 408, 17, ink)
+            if seconds != .off { sweep(second * 6, -72, 438, 3.5, accent) }
+            layer.fill(Path(ellipseIn: CGRect(x: -17, y: -17, width: 34, height: 34)), with: .color(accent))
+            layer.fill(Path(ellipseIn: CGRect(x: -5, y: -5, width: 10, height: 10)), with: .color(.black.opacity(0.55)))
+        }
     }
 }

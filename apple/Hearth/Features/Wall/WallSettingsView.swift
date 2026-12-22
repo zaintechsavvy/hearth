@@ -111,14 +111,14 @@ struct WallSettingsView: View {
             }
         }
         StackedRow(title: "Look") {
-            Swatches(title: value.clockFace == .luxury ? "Dial" : value.clockFace == .analog ? "Face" : "Colour",
+            Swatches(title: value.clockFace == .luxury ? "Dial" : "Colour",
                      palette: value.clockFace == .luxury ? WallPalette.dial : value.clockFace == .analog ? WallPalette.face : WallPalette.clock, settings: settings)
             if value.clockFace == .digital {
                 SegmentedChoice(options: [(WallSettings.DigitLayout.inline, "Side by side"), (.stacked, "Stacked")], selection: settings.digitLayout)
                 SettingsSlider(title: "Size", value: "\(Int((value.digitScale * 100).rounded()))%", amount: settings.digitScale, range: 0.7...1.3, step: 0.05)
             }
             if hands {
-                HandSwatches(hand: settings.handColor)
+                HandSwatches(analog: value.clockFace == .analog, hand: settings.handColor)
                 SegmentedChoice(options: [(WallSettings.SecondHand.tick, "Ticks"), (.smooth, "Sweeps"), (.off, "None")], selection: settings.secondHand)
             }
             SettingsSlider(title: "Brightness by day", value: "\(Int((value.clockBrightness * 100).rounded()))%", amount: settings.clockBrightness, range: 0.15...1, step: 0.05)
@@ -351,16 +351,18 @@ private struct Swatches: View {
     }
 }
 
+/// The analog face's hands take its colour, so there this picks only its accent, which black would hide on the dark dial.
 private struct HandSwatches: View {
+    let analog: Bool
     @Binding var hand: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Hands").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            Text(analog ? "Accent" : "Hands").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                ForEach(WallPalette.handChoices, id: \.label) { choice in
-                    Swatch(color: choice.hex.map(Color.init(hex:)), chosen: hand == choice.hex) { hand = choice.hex }
-                        .accessibilityLabel(choice.label)
+                ForEach(WallPalette.handChoices.filter { !analog || $0.label != "Black" }, id: \.label) { choice in
+                    Swatch(color: choice.hex.map(Color.init(hex:)) ?? (analog ? AnalogFace.ember.color : nil), chosen: hand == choice.hex) { hand = choice.hex }
+                        .accessibilityLabel(analog && choice.hex == nil ? "Ember" : choice.label)
                 }
                 ColorPicker("Your own hand colour", selection: Binding { Color(hex: hand ?? "#ffffff") } set: { hand = WallPalette.hex($0) }, supportsOpacity: false)
                     .labelsHidden()
