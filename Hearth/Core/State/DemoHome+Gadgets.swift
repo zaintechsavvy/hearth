@@ -14,7 +14,7 @@ extension DemoHome {
             .person(Entity(base: base("sam", "Sam", nil), state: Person(home: false, place: "Work", picture: nil, since: ISO8601.string(now.addingTimeInterval(-4 * 3600)), battery: 14))),
             .vacuum(Entity(base: base("vacuum", "Robot vacuum", "Living room"), state: Vacuum(state: "docked", battery: 86, fanSpeed: "standard", fanSpeeds: ["quiet", "standard", "turbo", "max"],
                                                                                          can: .init(start: true, pause: true, stop: true, dock: true, locate: true, spot: true, areas: true)))),
-            .alarm(Entity(base: base("alarm", "House alarm", "Entry"), state: Alarm(state: "disarmed", modes: ["home", "away", "night"], codeFormat: "number", codeToArm: false))),
+            .alarm(Entity(base: base("alarm", "House alarm", "Living room"), state: Alarm(state: "disarmed", modes: ["home", "away", "night"], codeFormat: "number", codeToArm: false))),
             .todo(Entity(base: base("shopping", "Shopping list", "Kitchen"), state: Todo(open: 4, can: .init(add: true, remove: true, check: true)))),
             .binarySensor(Entity(base: base("sink-leak", "Under the sink", "Kitchen", changed: 3 * 24 * 60), state: BinarySensor(sensorClass: "leak", active: false))),
             .binarySensor(Entity(base: base("basement-leak", "Water heater", "Basement", changed: 4), state: BinarySensor(sensorClass: "leak", active: true))),
@@ -34,27 +34,20 @@ extension DemoHome {
             tile("people", "people", TileSize(2, 2), (0, 0)),
             tile("alarm", "alarm", TileSize(2, 3), (2, 0), link: "alarm"),
             tile("energy", "energy", TileSize(4, 2), (4, 0)),
-            tile("alex", "person", TileSize(2, 1), (0, 2), link: "alex"),
+            tile("alex", "person", TileSize(1, 1), (0, 2), link: "alex"),
+            tile("sam", "person", TileSize(1, 1), (1, 2), link: "sam"),
             tile("vacuum", "vacuum", TileSize(2, 2), (4, 2), link: "vacuum"),
             tile("shopping", "todo", TileSize(2, 3), (6, 2), link: "shopping"),
-            tile("sam", "person", TileSize(1, 1), (0, 3), link: "sam"),
-            tile("sink-leak", "leak", TileSize(1, 1), (1, 3), link: "sink-leak"),
-            tile("people-card", "people", TileSize(2, 1), (2, 3)),
+            tile("sink-leak", "leak", TileSize(2, 1), (0, 3), link: "sink-leak"),
+            tile("basement-leak", "leak", TileSize(2, 1), (2, 3), link: "basement-leak"),
             tile("bedroom-temp", "sensor", TileSize(4, 2), (0, 4), link: "bedroom-temp"),
             tile("announce", "announce", TileSize(2, 2), (4, 4)),
-            tile("basement-leak", "leak", TileSize(2, 2), (6, 5), link: "basement-leak"),
-            tile("bathroom-humidity", "sensor", TileSize(2, 2), (0, 6), link: "bathroom-humidity"),
-            tile("vacuum-card", "vacuum", TileSize(2, 1), (2, 6), link: "vacuum"),
-            tile("alarm-card", "alarm", TileSize(2, 1), (2, 7), link: "alarm"),
-            tile("energy-small", "energy", TileSize(2, 2), (4, 6)),
-            tile("alarm-large", "alarm", TileSize(2, 2), (6, 7), link: "alarm"),
-            tile("people-wide", "people", TileSize(4, 1), (0, 8)),
-            tile("sink-card", "leak", TileSize(2, 1), (4, 8), link: "sink-leak"),
+            tile("bathroom-humidity", "sensor", TileSize(2, 1), (6, 5), link: "bathroom-humidity"),
         ]
         let items = [("Milk", false), ("Eggs", false), ("Sourdough", false), ("Lemons", false), ("Coffee beans", true)].enumerated().map { index, item in
             TodoItem(uid: "item-\(index)", summary: item.0, done: item.1)
         }
-        return DemoArea(devices: devices, page: DashboardPage(id: "gadgets", name: "Devices", layout: layout), data: ["todo:demo:shopping": JSONValue(items)])
+        return DemoArea(devices: devices, template: LayoutTemplate(id: "gadgets", name: "Devices", description: "Who is home, the alarm, energy, the vacuum, the shopping list, and leaks", tiles: layout, usable: true), data: ["todo:demo:shopping": JSONValue(items)])
     }
 
     static let vacuumAreas = VacuumAreas(areas: [

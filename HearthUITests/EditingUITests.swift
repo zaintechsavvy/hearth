@@ -143,13 +143,13 @@ final class EditingUITests: XCTestCase {
     func testSelectAndDelete() {
         edit()
         app.buttons["Select"].tap()
-        tile("tile-main-chandelier").tap()
+        tile("tile-tv").tap()
         tile("tile-side-light").tap()
         XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 3))
         snap("select")
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
-        XCTAssertFalse(tile("tile-main-chandelier").exists)
+        XCTAssertFalse(tile("tile-tv").exists)
     }
 
     func testCreateSceneFromSceneTileLinksIt() {

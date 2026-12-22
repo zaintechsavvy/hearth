@@ -1,6 +1,6 @@
 import Foundation
 
-/// The demo home's music: three speakers, one a Google speaker asleep until Spotify wakes it, a small library with abstract gradient covers, and playback that runs on the device.
+/// The demo home's music: three speakers, one a Google speaker asleep until Spotify wakes it, a small library with abstract gradient covers beside three real singles, and playback that runs on the device.
 enum DemoMusic {
     struct Track: Sendable {
         var id: String
@@ -37,22 +37,33 @@ enum DemoMusic {
 
     private static func cover(_ number: Int) -> String { "/demo/covers/\(number).svg" }
 
-    /// The song the living room is playing when the demo opens, at the top of Liked songs so Next and Previous have somewhere to go.
-    private static let featured = Collection(id: "demo:album:featured", title: "Me + You", subtitle: "The Kid LAROI", kind: "album", artwork: "/demo/covers/me-you.jpg", tracks: [
-        Track(id: "demo:track:featured", title: "Me + You", artist: "The Kid LAROI", album: "Me + You", duration: 170, artwork: "/demo/covers/me-you.jpg"),
-    ])
+    /// The songs the living room plays when the demo opens, each a single with its real artwork, so skipping shows the next.
+    private static let singles: [Collection] = [
+        ("me-you", "Me + You", "The Kid LAROI", "Me + You", 170.0),
+        ("stay", "STAY", "The Kid LAROI & Justin Bieber", "STAY", 141.8),
+        ("baby", "Baby", "Justin Bieber feat. Ludacris", "My World 2.0", 214.2),
+    ].map { id, title, artist, album, duration in
+        let art = "/demo/covers/\(id).jpg"
+        return Collection(id: "demo:album:\(id)", title: album, subtitle: artist, kind: "album", artwork: art, tracks: [
+            Track(id: "demo:track:\(id)", title: title, artist: artist, album: album, duration: duration, artwork: art),
+        ])
+    }
 
     private static let albums: [Collection] = records.enumerated().map { index, record in
         let art = cover(index < 10 ? index + 1 : index + 6)
         return Collection(id: "demo:album:\(index)", title: record.title, subtitle: record.artist, kind: "album", artwork: art, tracks: record.songs.enumerated().map { number, song in
             Track(id: "demo:track:\(index):\(number)", title: song.0, artist: record.artist, album: record.title, duration: song.1, artwork: art)
         })
-    } + [featured]
+    } + singles
+
+    /// What is playing when the demo opens: Next and Previous go round its three songs.
+    private static let tonight = Collection(id: "demo:playlist:tonight", title: "Tonight", subtitle: "Alex", kind: "playlist", artwork: singles[0].artwork, tracks: singles.flatMap(\.tracks))
 
     private static func pick(_ picks: [(Int, Int)]) -> [Track] { picks.map { albums[$0.0].tracks[$0.1] } }
 
     private static let playlists: [Collection] = [
-        Collection(id: "demo:playlist:liked", title: "Liked songs", kind: "playlist", tracks: featured.tracks + pick([(2, 0), (0, 1), (3, 2), (1, 0), (7, 1), (4, 2), (8, 1), (5, 3), (9, 0), (6, 4)])),
+        tonight,
+        Collection(id: "demo:playlist:liked", title: "Liked songs", kind: "playlist", tracks: tonight.tracks + pick([(2, 0), (0, 1), (3, 2), (1, 0), (7, 1), (4, 2), (8, 1), (5, 3), (9, 0), (6, 4)])),
         Collection(id: "demo:playlist:0", title: "Sunday morning", subtitle: "Alex", kind: "playlist", artwork: cover(13), tracks: pick([(1, 2), (3, 0), (0, 3), (5, 1), (1, 3), (3, 3), (9, 2), (6, 0)])),
         Collection(id: "demo:playlist:1", title: "Late drives", subtitle: "Sam", kind: "playlist", artwork: cover(14), tracks: pick([(2, 1), (0, 0), (8, 0), (2, 2), (7, 3), (4, 4), (0, 4), (8, 3)])),
         Collection(id: "demo:playlist:2", title: "Focus", subtitle: "Alex", kind: "playlist", artwork: cover(15), tracks: pick([(3, 1), (0, 2), (5, 2), (3, 2), (7, 0), (1, 1), (9, 3)])),
@@ -87,7 +98,7 @@ enum DemoMusic {
     }()
 
     static func devices(integration: String) -> [Device] {
-        let first = featured.tracks[0]
+        let first = tonight.tracks[0]
         var withOutputs = can
         withOutputs.output = true
         var cast = can
@@ -96,27 +107,13 @@ enum DemoMusic {
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):music", integrationId: integration, name: "Music", room: "Living room", available: true), state: MediaPlayer(
                 state: "playing", title: first.title, artist: first.artist, album: first.album, artwork: first.artwork, position: 52, positionAt: ISO8601.string(Date()), duration: first.duration,
                 volume: 35, outputs: ["Living room speaker", "AirPods Pro", "Bose SoundLink Flex"], output: "Living room speaker", shuffle: false, repeat: .off, group: [],
-                media: MediaRef(id: first.id, type: playlists[0].id), can: withOutputs))),
+                media: MediaRef(id: first.id, type: tonight.id), can: withOutputs))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):kitchen-speaker", integrationId: integration, name: "Kitchen speaker", room: "Kitchen", available: true), state: MediaPlayer(
                 state: "idle", volume: 50, outputs: [], shuffle: false, repeat: .off, group: [], can: can))),
             .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):bedroom-mini", integrationId: integration, name: "Bedroom mini", room: "Bedroom", available: true), state: MediaPlayer(
                 state: "off", volume: 30, outputs: [], group: [], platform: "cast", can: cast))),
         ]
     }
-
-    private static func tile(_ id: String, _ device: String, _ size: TileSize, _ cell: (Int, Int), _ variant: String? = nil) -> SavedTile {
-        SavedTile(id: "tile-\(id)", kind: "media_player", link: "demo:\(device)", size: size, options: variant.map { ["variant": .string($0)] }, at: ["8": Cell(column: cell.0, row: cell.1)])
-    }
-
-    static let page = DashboardPage(id: "music", name: "Music", layout: [
-        tile("player", "music", TileSize(4, 2), (0, 0)),
-        tile("upnext", "music", TileSize(4, 2), (4, 0), "upnext"),
-        tile("album", "music", TileSize(2, 2), (0, 2)),
-        tile("bar", "music", TileSize(4, 1), (2, 2)),
-        tile("recent", "music", TileSize(4, 1), (2, 3), "recent"),
-        tile("kitchen", "kitchen-speaker", TileSize(2, 2), (6, 2)),
-        tile("bedroom", "bedroom-mini", TileSize(2, 2), (0, 4)),
-    ])
 
     private static func load(_ player: inout Player, _ track: Track, context: String) {
         player.title = track.title
@@ -159,7 +156,7 @@ enum DemoMusic {
     // MARK: Library
 
     static var recent: RecentPlays {
-        RecentPlays(items: [albums[2], playlists[2], albums[0], playlists[1], albums[7], playlists[3], albums[4], albums[8]].map(item), tracks: [
+        RecentPlays(items: [albums[2], playlists[3], albums[0], playlists[2], albums[7], playlists[4], albums[4], albums[8]].map(item), tracks: [
             item(albums[2].tracks[0], in: albums[2].id), item(albums[0].tracks[1], in: albums[0].id), item(albums[3].tracks[2], in: albums[3].id), item(albums[7].tracks[1], in: albums[7].id),
         ])
     }
