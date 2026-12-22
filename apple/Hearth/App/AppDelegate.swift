@@ -26,8 +26,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let deviceId = info["deviceId"] as? String
         switch response.actionIdentifier {
-        case Push.openGarage: if let deviceId { IntentInbox.post(PendingCommand(deviceId: deviceId, command: .cover("open"))) }
-        case Push.viewCamera: IntentInbox.shared.camera = info["cameraId"] as? String ?? deviceId
+        case Push.openGarage: NotificationRoute.shared.device = deviceId
+        case Push.viewCamera: NotificationRoute.shared.camera = info["cameraId"] as? String ?? deviceId
         case Push.closeDoor: if let deviceId { try? await HomeService.send(deviceId, .cover("close")) }
         default: break
         }

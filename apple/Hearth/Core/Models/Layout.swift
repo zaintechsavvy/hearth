@@ -412,9 +412,11 @@ enum PhoneLayout {
         "leak": ["2x1"], "clock": ["2x2"], "countdown": ["2x2"], "vacuum": ["2x2"], "media_player": ["2x2"],
     ]
 
-    /// The cells a tile covers on a phone, which can be wider than the template it draws.
+    /// The cells a tile covers on a phone, which can be wider than the template it draws. A 4x3 thermostat is two rows,
+    /// since a phone's rows are taller than a tablet's: the dial takes the tile's height with the name and modes beside it.
     static func span(_ tile: Tile) -> TileSize {
         if tile.kind == "media_player", tile.size == TileSize(4, 2), tile.options.text("variant") == "upnext" { return TileSize(4, 4) }
+        if tile.kind == "thermostat", tile.size == TileSize(4, 3) { return TileSize(4, 2) }
         return lists.contains(tile.kind) || cramped[tile.kind]?.contains(tile.size.description) == true ? TileSize(4, tile.size.rows) : tile.size
     }
 

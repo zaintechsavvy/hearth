@@ -99,8 +99,8 @@ enum AppTab: Hashable {
 }
 
 /// Home, Activity and Settings: a bar at the bottom on iPhone and at the top on iPad. Ask Hearth opens over the current
-/// place rather than becoming one: from a tab set apart on iPhone, and from a glass button in the corner on iPad. Rooms stay
-/// on Home as its room filter, and Automations live in Settings.
+/// place rather than becoming one: from a tab set apart on iPhone, and from a glass button in the corner on iPad. Pages and
+/// rooms are places within Home, and Automations live in Settings.
 struct MainTabs: View {
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
