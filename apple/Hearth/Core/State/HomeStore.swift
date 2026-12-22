@@ -63,6 +63,9 @@ final class HomeStore {
     @ObservationIgnored private var messageAt = Date.distantPast
     @ObservationIgnored private var refreshedAt = Date.distantPast
     @ObservationIgnored private var activityLoad: (version: String, task: Task<ActivityPage, any Error>)?
+    /// Paces what the stream and Apple Home report, which arrives in bursts at launch, to one redraw per 100ms.
+    @ObservationIgnored private var throttle = UpdateThrottle(interval: 0.1)
+    @ObservationIgnored private var queued: (snapshot: HomeSnapshot, live: Bool)?
 
     init(backend: Backend) {
         self.backend = backend
@@ -73,7 +76,27 @@ final class HomeStore {
         }
         reported = snapshot
         loaded = snapshot != nil
+        #if DEBUG
+        if case .demo(let demo) = backend, case let count = UserDefaults.standard.integer(forKey: "burst"), count > 0 {
+            Task { await simulateBurst(count, demo: demo) }
+        }
+        #endif
     }
+
+    #if DEBUG
+    /// `-burst <count>` in the demo home: that many device reports over three seconds, a second after launch, the way a
+    /// real home's stream and Apple Home reads arrive, for measuring the dashboard under them.
+    private func simulateBurst(_ count: Int, demo: DemoHome) async {
+        try? await Task.sleep(for: .seconds(1))
+        let lights = demo.snapshot.devices.filter { $0.kind == "light" }.map(\.id)
+        guard !lights.isEmpty else { return }
+        for index in 0..<count {
+            demo.send(lights[index % lights.count], .brightness(Double(20 + index % 60)))
+            receiveSoon(demo.snapshot)
+            try? await Task.sleep(for: .seconds(3 / Double(count)))
+        }
+    }
+    #endif
 
     /// Whether the stream spoke lately, so the home shown is as it is now, not cached at launch or left from before a suspension.
     var isCurrent: Bool { isDemo || (stream != nil && Date().timeIntervalSince(messageAt) < Self.stale) }
@@ -136,7 +159,7 @@ final class HomeStore {
                     attempt = 0
                     live = true
                     switch message {
-                    case .snapshot(let snapshot): receive(snapshot)
+                    case .snapshot(let snapshot): receiveSoon(snapshot)
                     case .activity: activityChanges += 1
                     case .ping: break
                     }
@@ -161,7 +184,9 @@ final class HomeStore {
         case .server(let client):
             refreshedAt = Date()
             do {
-                receive(try await client.home(fresh: fresh))
+                let home = try await client.home(fresh: fresh)
+                queued = nil
+                receive(home)
                 loadError = nil
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
@@ -171,9 +196,33 @@ final class HomeStore {
         }
     }
 
-    /// Shows Apple Home's devices as they now are, beside the server's last report.
+    /// Shows Apple Home's devices as they now are, beside the server's last report, paced with the stream's reports.
     func homeKitChanged() {
-        if let reported { receive(reported, live: reportedLive) }
+        if let queued { receiveSoon(queued.snapshot, live: queued.live) } else if let reported { receiveSoon(reported, live: reportedLive) }
+    }
+
+    /// A report from the stream or Apple Home: the first after a quiet spell shows at once, and the rest of a burst show
+    /// as one. Commands sent from here never wait on this; they show through `show` and `receive`.
+    private func receiveSoon(_ next: HomeSnapshot, live: Bool = true) {
+        queued = (next, live)
+        switch throttle.request(at: Date()) {
+        case .now:
+            applyQueued()
+        case .after(let wait):
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                self?.throttle.fired(at: Date())
+                self?.applyQueued()
+            }
+        case .waiting:
+            break
+        }
+    }
+
+    private func applyQueued() {
+        guard let queued else { return }
+        self.queued = nil
+        receive(queued.snapshot, live: queued.live)
     }
 
     /// `live` is false while `reported` is still the home cached at launch, which Apple Home links never save over.
@@ -251,7 +300,8 @@ final class HomeStore {
         guard let homeKit else { throw APIError(status: 503, message: "Turn on Apple Home devices in Settings, Cameras.") }
         try await homeKit.send(device, command)
         recent[device.id] = nil
-        homeKitChanged()
+        if let reported { receive(queued?.snapshot ?? reported, live: queued?.live ?? reportedLive) }
+        queued = nil
     }
 
     /// The server sets everything but the Apple Home devices, which it cannot reach, so this device sets those itself.

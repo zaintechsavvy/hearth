@@ -38,7 +38,7 @@ struct ActivityView: View {
         let tiles = ActivityTiles(store.snapshot, homeKit: store.homeKit)
         return NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     HStack(alignment: .center) {
                         PageHeader(title: "Activity", subtitle: "")
                         if !muted.isEmpty { mutedMenu.onBackground().padding(.top, 4) }
