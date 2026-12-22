@@ -50,7 +50,8 @@ The app has no third-party packages. You can try all of it without a server: the
 
 ### Home dashboard and tiles
 
-- **A grid you build yourself.** Hold anywhere on Home to edit: drag tiles into any cell, resize them, change their icon, colour and label, and add new ones from **Add tile**. Start from a template (filled with your own devices) or an empty page, and split the home into pages and rooms.
+- **A grid you build yourself.** Hold anywhere on Home to edit: drag tiles into any cell, resize them, change their icon, colour and label, and add new ones from **Add tile**. Start from a template (filled with your own devices) or an empty page.
+- **Places.** One row of chips under the greeting holds every place: Home and your other pages (Night, Climate, Cameras), then your rooms. A page is a layout you arrange; a room gathers the tiles of its devices from every page, each device once, and opening Edit Home Screen from a room edits the page holding most of its tiles. **New Place** in the ••• menu adds a page or a room, and the same menu renames, moves or deletes the place shown. Rooms show when they have tiles, or no devices yet; a wall tablet picks its place from the corner menu.
 - **Sizes per device.** Tiles run from 1×1 to 4×3 on the iPad's grid. A phone keeps the order and picks a phone template for each tile (lists and wide tiles take the full width), and a tile can have its own phone template without changing its size on the iPad or the web.
 - **Every kind of tile**: lights that dim and glow in their own colour, switches, fans, thermostats (tap to open full screen and turn the dial), locks, garage doors, gates and blinds, sensors, doorbells, cameras, scenes, music, weather, clock, calendar, reminders, departures, energy, charts, people, vacuums, alarms, leak sensors, and household tiles (timers, bins, plants, packages, medications, notes, appliances, Wi-Fi, countdowns).
 - **Show When.** A tile can appear only while a device is in a state (the garage while it is open, a leak sensor while it is wet), only on one kind of screen, or both.
@@ -434,7 +435,7 @@ runs both UI test targets against the demo home and attaches a screenshot at eac
 | `Hearth/Core/State` | `AppModel` (account and background), `HomeStore` (the live home and optimistic commands), `DemoHome` |
 | `Hearth/Core/UI` | Shared styling, the tile surface and gestures, the wallpaper |
 | `Hearth/Core/Intents` | App Intents' devices, scenes and rooms, and the confirmation an intent hands to the app |
-| `Hearth/Features/<Feature>` | One folder per screen or area: Dashboard, Editing, Activity, Automations, Scenes, Assistant, Cameras, AppleHome, Music, Wall, Settings, Onboarding, Everyday, Household, Gadgets, Intents, Notifications |
+| `Hearth/Features/<Feature>` | One folder per screen or area: Dashboard, Places, Editing, Activity, Automations, Scenes, Assistant, Cameras, AppleHome, Music, Wall, Settings, Onboarding, Everyday, Household, Gadgets, Intents, Notifications |
 | `HearthNotificationService` | The notification service extension |
 | `Config` | Entitlements and the notification service's Info.plist |
 
