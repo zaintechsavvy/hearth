@@ -14,7 +14,7 @@ extension DemoHome {
             .person(Entity(base: base("sam", "Sam", nil), state: Person(home: false, place: "Work", picture: nil, since: ISO8601.string(now.addingTimeInterval(-4 * 3600)), battery: 14))),
             .vacuum(Entity(base: base("vacuum", "Robot vacuum", "Living room"), state: Vacuum(state: "docked", battery: 86, fanSpeed: "standard", fanSpeeds: ["quiet", "standard", "turbo", "max"],
                                                                                          can: .init(start: true, pause: true, stop: true, dock: true, locate: true, spot: true, areas: true)))),
-            .alarm(Entity(base: base("alarm", "House alarm", "Entry"), state: Alarm(state: "disarmed", modes: ["home", "away", "night"], codeFormat: "number", codeToArm: false))),
+            .alarm(Entity(base: base("alarm", "House alarm", "Living room"), state: Alarm(state: "disarmed", modes: ["home", "away", "night"], codeFormat: "number", codeToArm: false))),
             .todo(Entity(base: base("shopping", "Shopping list", "Kitchen"), state: Todo(open: 4, can: .init(add: true, remove: true, check: true)))),
             .binarySensor(Entity(base: base("sink-leak", "Under the sink", "Kitchen", changed: 3 * 24 * 60), state: BinarySensor(sensorClass: "leak", active: false))),
             .binarySensor(Entity(base: base("basement-leak", "Water heater", "Basement", changed: 4), state: BinarySensor(sensorClass: "leak", active: true))),

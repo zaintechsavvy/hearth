@@ -104,7 +104,7 @@ enum DemoMusic {
         var cast = can
         cast.group = false; cast.queue = false; cast.shuffle = false; cast.repeat = false
         return [
-            .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):music", integrationId: integration, name: "Music", room: nil, available: true), state: MediaPlayer(
+            .mediaPlayer(Entity(base: DeviceBase(id: "\(integration):music", integrationId: integration, name: "Music", room: "Living room", available: true), state: MediaPlayer(
                 state: "playing", title: first.title, artist: first.artist, album: first.album, artwork: first.artwork, position: 52, positionAt: ISO8601.string(Date()), duration: first.duration,
                 volume: 35, outputs: ["Living room speaker", "AirPods Pro", "Bose SoundLink Flex"], output: "Living room speaker", shuffle: false, repeat: .off, group: [],
                 media: MediaRef(id: first.id, type: tonight.id), can: withOutputs))),
