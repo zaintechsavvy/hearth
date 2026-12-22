@@ -127,7 +127,7 @@ struct AssistantSheet: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in withAnimation(reduceMotion ? nil : Tiles.spring) { contentHeight = height } }
                 .animation(Tiles.spring, value: turns.count)
                 .animation(Motion.fade, value: thinking)
             }

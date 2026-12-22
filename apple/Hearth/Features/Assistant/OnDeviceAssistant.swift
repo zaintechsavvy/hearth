@@ -62,10 +62,17 @@ final class OnDeviceAssistant {
     @ObservationIgnored private var choice: Choice?
     @ObservationIgnored private var asking: Request?
     @ObservationIgnored private var unseen: [String] = []
+    @ObservationIgnored private var built: (revision: Int, catalog: AssistantCatalog)?
 
     init(store: HomeStore) { self.store = store }
 
-    var catalog: AssistantCatalog { AssistantCatalog(store.snapshot) }
+    /// Built once per home snapshot, since a question reads it many times.
+    var catalog: AssistantCatalog {
+        if let built, built.revision == store.revision { return built.catalog }
+        let catalog = AssistantCatalog(store.snapshot)
+        built = (store.revision, catalog)
+        return catalog
+    }
 
     /// Loads the model and the instructions ahead of the first question, as Ask Hearth opens. Never at launch: loading the
     /// model then competes with the first seconds of scrolling.
@@ -151,11 +158,11 @@ final class OnDeviceAssistant {
     /// A reply that says something changed, or what a device is doing, though no tool did so or said so this turn. A
     /// question back, such as which lamp, is not one, though what comes before it may be.
     static func suspect(_ text: String, looked: Bool, question: String) -> Bool {
-        let line = text.lowercased().replacing(/[^.!?]*\?\s*$/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = text.lowercased().replacing(Pattern.trailingQuestion, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !line.isEmpty, !declines(text) else { return false }
-        if line.firstMatch(of: /\b(?:i(?:['’]ve| have)? (?:just )?(?:turned|switched|locked|unlocked|opened|closed|dimmed|set|paused|resumed|started|stopped|skipped|ran)\b|done\b|(?:is|are) now\b)/) != nil { return true }
+        if line.firstMatch(of: Pattern.claimsChange) != nil { return true }
         guard !looked else { return false }
-        return commanding(question) && claims(text) || line.firstMatch(of: /\b(?:is|are|[’']s|[’']re) (?:still )?(?:on|off|open|closed|locked|unlocked|playing|paused)\b/) != nil
+        return commanding(question) && claims(text) || line.firstMatch(of: Pattern.claimsState) != nil
     }
 
     /// A reply that says what a device is doing, such as "The fan is off." or "Done.", rather than turning the question down.
@@ -172,8 +179,8 @@ final class OnDeviceAssistant {
     func correct(_ question: String) async -> Answer {
         reset()
         let line = Self.line(Self.words(Self.clause(question)))
-        let parsed = line.firstMatch(of: /(?:turn|switch|put) (on|off) (.+)/).map { (String($0.2), String($0.1)) }
-            ?? line.firstMatch(of: /(?:turn|switch|put) (.+?) (on|off)(?= |$)/).map { (String($0.1), String($0.2)) }
+        let parsed = line.firstMatch(of: Pattern.putPowerFirst).map { (String($0.2), String($0.1)) }
+            ?? line.firstMatch(of: Pattern.putPowerLast).map { (String($0.1), String($0.2)) }
         if let (target, action) = parsed, let lines = await run(target, action, value: nil) {
             remember()
             return Answer(text: outcome(lines), actions: actions, confirmations: confirmations)
@@ -199,7 +206,7 @@ final class OnDeviceAssistant {
     /// A reply that turns the question down or has nothing in it, which the server's assistant may answer instead.
     static func declines(_ text: String) -> Bool {
         let line = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return line.isEmpty || line.firstMatch(of: /\b(?:i can[’']?t|i cannot|i[’']?m (?:not able|unable)|i am (?:not able|unable)|i don[’']?t (?:know|have)|i[’']?m sorry|sorry)\b/) != nil
+        return line.isEmpty || line.firstMatch(of: Pattern.declines) != nil
     }
 
     /// The devices the server's assistant acted on, so a follow-up such as "turn it off" means them.
@@ -291,7 +298,7 @@ final class OnDeviceAssistant {
     /// round trip to the model.
     private func command(_ question: String) async -> String? {
         let words = Self.words(Self.clause(question))
-        var line = Self.line(words).replacing(#/^(turn|switch) of /#) { "\($0.1) off " }
+        var line = Self.line(words).replacing(Pattern.turnOfTypo) { "\($0.1) off " }
         if let reply = Self.smallTalk(line) { return reply }
         if let answer = answer(line.split(separator: " ").map(String.init)) { return answer }
         if let offered = comfort(line) { return offered }
@@ -300,18 +307,18 @@ final class OnDeviceAssistant {
         if let reply = await adjust(line) { return reply }
         let seconds = Self.duration(in: &line)
         var lines: [String]?
-        if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) {
+        if let match = line.wholeMatch(of: Pattern.turnPowerFirst) {
             lines = await run(String(match.2), String(match.1), value: nil, for: seconds)
-        } else if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) {
+        } else if let match = line.wholeMatch(of: Pattern.turnPowerLast) {
             lines = await run(String(match.1), String(match.2), value: nil, for: seconds)
-        } else if seconds != nil, let match = line.wholeMatch(of: /(?:run|start|keep) (.+?)(?: on| running)?/) {
+        } else if seconds != nil, let match = line.wholeMatch(of: Pattern.runFor) {
             lines = await run(String(match.1), "on", value: nil, for: seconds)
-        } else if let match = line.wholeMatch(of: /(lock|unlock|open|close) (.+)/) {
+        } else if let match = line.wholeMatch(of: Pattern.lockAction) {
             lines = await run(String(match.2), String(match.1), value: nil)
-        } else if let match = line.wholeMatch(of: /(set|dim|brighten) (.+) to (\d+(?:\.\d+)?)( ?%| percent| degrees)?/), let value = Double(match.3) {
+        } else if let match = line.wholeMatch(of: Pattern.setTo), let value = Double(match.3) {
             if match.1 == "set", match.4.map({ $0.contains("degrees") }) ?? true { lines = await run(String(match.2), "temperature", value: value) }
             if lines == nil, match.4.map({ !$0.contains("degrees") }) ?? true { lines = await run(String(match.2), "brightness", value: value) }
-        } else if let match = line.wholeMatch(of: /(?:run|start|activate) (.+?)(?: scene)?/), scene(named: String(match.1)) != nil {
+        } else if let match = line.wholeMatch(of: Pattern.runScene), scene(named: String(match.1)) != nil {
             lines = [await scene(String(match.1))]
         } else if let scene = scene(named: line), Search.terms(scene.name) == words {
             lines = [await self.scene(line)]
@@ -322,7 +329,7 @@ final class OnDeviceAssistant {
 
     /// "Lower the bedroom thermostat by two degrees", "turn up the heat": the target moved from where it is.
     private func adjust(_ line: String) async -> String? {
-        guard let match = line.wholeMatch(of: /(raise|lower|increase|decrease|turn up|turn down|bump up|bring down|drop) (.+?)(?: by (\d+(?:\.\d+)?|a|one|two|three|four|five)(?: degrees?)?)?/) else { return nil }
+        guard let match = line.wholeMatch(of: Pattern.nudge) else { return nil }
         let name = Self.bare(String(match.2))
         var devices = resolve(name, kinds: ["thermostat"])
         if devices.isEmpty, Set(Self.words(name)).isSubset(of: ["temperature", "temp", "heat", "heating", "ac", "thermostat", "air", "conditioning"]) {
@@ -372,7 +379,7 @@ final class OnDeviceAssistant {
 
     /// The last sentence that asks for a change, so "It's not. It's turned on. Now turn it off." is "Now turn it off.", or all of it when none does.
     static func clause(_ question: String) -> String {
-        let sentences = question.split(separator: /[.!?;]+(?=\s|$)|\n/).map(String.init)
+        let sentences = question.split(separator: Pattern.sentence).map(String.init)
         return sentences.last { words($0).contains(where: verbs.contains) } ?? question
     }
 
@@ -380,7 +387,7 @@ final class OnDeviceAssistant {
     /// else keeps them, so "okay" and "never mind" still get their small talk.
     private static func line(_ words: [String]) -> String {
         var words = Array(words.drop { filler.contains($0) })
-        let phrased = words.joined(separator: " ").replacing(/(?:^| )(?:never ?mind|go ahead and|can you|could you|would you)(?= |$)/, with: "")
+        let phrased = words.joined(separator: " ").replacing(Pattern.aside, with: "")
         var kept: [String] = []
         for word in phrased.split(separator: " ").map(String.init) {
             if word == "now", kept.last != "from" {
@@ -405,28 +412,28 @@ final class OnDeviceAssistant {
         if Self.delay(in: &line) != nil { return "Setting a timer…" }
         if let request = MediaRequest.parse(line) { return Self.doing(request.action) }
         let seconds = Self.duration(in: &line)
-        if let match = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/) { return Self.doing(String(match.1), spoken(String(match.2)), value: nil, for: seconds) }
-        if let match = line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/) { return Self.doing(String(match.2), spoken(String(match.1)), value: nil, for: seconds) }
-        if seconds != nil, let match = line.wholeMatch(of: /(?:run|start|keep) (.+?)(?: on| running)?/) { return Self.doing("on", spoken(String(match.1)), value: nil, for: seconds) }
-        if let match = line.wholeMatch(of: /(lock|unlock|open|close) (.+)/) { return Self.doing(String(match.1), spoken(String(match.2)), value: nil) }
-        if let match = line.wholeMatch(of: /(set|dim|brighten) (.+) to (\d+(?:\.\d+)?)( ?%| percent| degrees)?/), let value = Double(match.3) {
+        if let match = line.wholeMatch(of: Pattern.turnPowerFirst) { return Self.doing(String(match.1), spoken(String(match.2)), value: nil, for: seconds) }
+        if let match = line.wholeMatch(of: Pattern.turnPowerLast) { return Self.doing(String(match.2), spoken(String(match.1)), value: nil, for: seconds) }
+        if seconds != nil, let match = line.wholeMatch(of: Pattern.runFor) { return Self.doing("on", spoken(String(match.1)), value: nil, for: seconds) }
+        if let match = line.wholeMatch(of: Pattern.lockAction) { return Self.doing(String(match.1), spoken(String(match.2)), value: nil) }
+        if let match = line.wholeMatch(of: Pattern.setTo), let value = Double(match.3) {
             let unit = match.4.map { $0.contains("degrees") ? "°" : "%" } ?? ""
             return "\(match.1 == "dim" ? "Dimming" : match.1 == "brighten" ? "Brightening" : "Setting") the \(Self.bare(String(match.2))) to \(Temperature.format(value))\(unit)…"
         }
-        if let match = line.wholeMatch(of: /(dim|brighten) (.+)/) { return "\(match.1 == "dim" ? "Dimming" : "Brightening") the \(Self.bare(String(match.2)))…" }
-        if let match = line.wholeMatch(of: /(?:run|start|activate) (.+?)(?: scene)?/), let scene = scene(named: String(match.1)) { return "Running \(scene.name)…" }
+        if let match = line.wholeMatch(of: Pattern.dimOrBrighten) { return "\(match.1 == "dim" ? "Dimming" : "Brightening") the \(Self.bare(String(match.2)))…" }
+        if let match = line.wholeMatch(of: Pattern.runScene), let scene = scene(named: String(match.1)) { return "Running \(scene.name)…" }
         if let scene = scene(named: line), Search.terms(scene.name) == words { return "Running \(scene.name)…" }
         if words.contains(where: Set(["warmer", "cooler", "colder", "hotter", "heat", "ac", "thermostat", "temperature", "temp", "degrees"]).contains) {
-            return line.firstMatch(of: /^(?:what|whats|how|hows|is|are)\b/) == nil ? "Changing the temperature…" : "Checking the temperature…"
+            return line.firstMatch(of: Pattern.asking) == nil ? "Changing the temperature…" : "Checking the temperature…"
         }
-        if let match = line.wholeMatch(of: /(?:are )?(?:any|which) (.+?) (?:are )?(?:on|open|unlocked)/) { return "Checking the \(Self.bare(String(match.1)))…" }
-        if let match = line.wholeMatch(of: /(?:is|are) (.+?) (?:locked|unlocked|open|closed|on|off)/) { return "Checking the \(Self.bare(String(match.1)))…" }
+        if let match = line.wholeMatch(of: Pattern.whichAreOn) { return "Checking the \(Self.bare(String(match.1)))…" }
+        if let match = line.wholeMatch(of: Pattern.isItInState) { return "Checking the \(Self.bare(String(match.1)))…" }
         return nil
     }
 
     /// Takes "for 10 minutes", "for an hour" or "for half an hour" off the end of `line`, as seconds.
     private static func duration(in line: inout String) -> Int? {
-        guard let match = line.wholeMatch(of: /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/),
+        guard let match = line.wholeMatch(of: Pattern.forDuration),
               let seconds = seconds(match.2, match.3) else { return nil }
         line = String(match.1)
         return seconds
@@ -434,7 +441,7 @@ final class OnDeviceAssistant {
 
     /// Takes "in 5 minutes", "after an hour" or "10 minutes from now" out of `line`, before or after the command, as seconds.
     private static func delay(in line: inout String) -> Int? {
-        guard let match = line.firstMatch(of: /(?:^| )(?:(?:in|after) (?:exactly |about |around |roughly |just )?(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)(?: from now)?|(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?) from now)(?: and| then)?(?= |$)/),
+        guard let match = line.firstMatch(of: Pattern.afterDelay),
               let count = match.1 ?? match.3, let unit = match.2 ?? match.4, let seconds = seconds(count, unit) else { return nil }
         line.removeSubrange(match.range)
         line = line.trimmingCharacters(in: .whitespaces)
@@ -455,9 +462,9 @@ final class OnDeviceAssistant {
     }
 
     private static func smallTalk(_ line: String) -> String? {
-        if line.isEmpty || line.wholeMatch(of: /(?:hi|hello|hey|yo|good (?:morning|afternoon|evening))(?: there)?/) != nil { return "Hi. What can I do?" }
-        if line.wholeMatch(of: /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*(?: that s (?:all|it|everything)(?: for now)?)?/) != nil { return "You're welcome." }
-        if line.wholeMatch(of: /(?:ok|okay|k|great|perfect|nice|cool|awesome|good|got it|sounds good|never ?mind|that s all|that s it)(?: thanks| thank you)?/) != nil { return "Okay." }
+        if line.isEmpty || line.wholeMatch(of: Pattern.greeting) != nil { return "Hi. What can I do?" }
+        if line.wholeMatch(of: Pattern.thanks) != nil { return "You're welcome." }
+        if line.wholeMatch(of: Pattern.acknowledged) != nil { return "Okay." }
         return nil
     }
 
@@ -488,13 +495,13 @@ final class OnDeviceAssistant {
     /// The reply to an offer: a yes carries it out and a no lets it go; anything else is a new question.
     private func settle(_ pending: Offer, _ question: String) async -> String? {
         let line = Self.words(question).joined(separator: " ")
-        if line.wholeMatch(of: /(?:yes|yeah|yep|yup|sure|ok|okay|please|do it|go ahead|sounds good|definitely|absolutely|alright|all right)(?: (?:yes|please|sure|thanks|thank you|do it|go ahead|that would be great))*/) != nil {
+        if line.wholeMatch(of: Pattern.agrees) != nil {
             let device = catalog.device(pending.device.id) ?? pending.device
             mentioned = [device]
             doing = Self.doing(pending.action, device.name, value: pending.value, from: [device])
             return outcome(await apply([device], pending.action, value: pending.value))
         }
-        if line.wholeMatch(of: /(?:no|nope|nah|no thanks|no thank you|don t|leave it|it s fine|that s fine|never ?mind)/) != nil { return "Okay." }
+        if line.wholeMatch(of: Pattern.refuses) != nil { return "Okay." }
         return nil
     }
 
@@ -535,7 +542,7 @@ final class OnDeviceAssistant {
     }
 
     private static func bare(_ target: String) -> String {
-        target.replacing(/^(?:(?:everything|every ?thing|all|anything)(?: that s on)? in )?(?:all |every )?(?:the |my |our )/, with: "")
+        target.replacing(Pattern.everythingIn, with: "")
     }
 
     private static func doing(_ action: String, _ target: String, value: Double?, for seconds: Int? = nil, from devices: [Device] = []) -> String {
@@ -715,8 +722,8 @@ final class OnDeviceAssistant {
 
     /// "In 5 minutes, turn off the fan": nothing changes now; the switch is left to a timer.
     private func later(_ line: String, after seconds: Int) async -> String {
-        let parsed = line.wholeMatch(of: /(?:turn|switch) (on|off) (.+)/).map { (String($0.1), String($0.2)) }
-            ?? line.wholeMatch(of: /(?:turn|switch) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
+        let parsed = line.wholeMatch(of: Pattern.turnPowerFirst).map { (String($0.1), String($0.2)) }
+            ?? line.wholeMatch(of: Pattern.turnPowerLast).map { (String($0.2), String($0.1)) }
         guard let (action, target) = parsed else { return "I can only switch things on or off later." }
         asking = Request(action: action, delay: seconds)
         let devices = resolve(Self.bare(target), kinds: Self.kinds(action))
@@ -995,4 +1002,36 @@ private struct StateTool: Tool {
     @concurrent func call(arguments: Arguments) async throws -> String {
         await assistant.state(arguments.filter)
     }
+}
+
+/// Built once: a regex literal is parsed again every time it is evaluated. A `Regex` is not `Sendable`, so these stay on the main actor.
+@MainActor private enum Pattern {
+    static let trailingQuestion = /[^.!?]*\?\s*$/
+    static let claimsChange = /\b(?:i(?:['’]ve| have)? (?:just )?(?:turned|switched|locked|unlocked|opened|closed|dimmed|set|paused|resumed|started|stopped|skipped|ran)\b|done\b|(?:is|are) now\b)/
+    static let claimsState = /\b(?:is|are|[’']s|[’']re) (?:still )?(?:on|off|open|closed|locked|unlocked|playing|paused)\b/
+    static let putPowerFirst = /(?:turn|switch|put) (on|off) (.+)/
+    static let putPowerLast = /(?:turn|switch|put) (.+?) (on|off)(?= |$)/
+    static let declines = /\b(?:i can[’']?t|i cannot|i[’']?m (?:not able|unable)|i am (?:not able|unable)|i don[’']?t (?:know|have)|i[’']?m sorry|sorry)\b/
+    static let turnOfTypo = #/^(turn|switch) of /#
+    static let turnPowerFirst = /(?:turn|switch) (on|off) (.+)/
+    static let turnPowerLast = /(?:turn|switch) (.+) (on|off)/
+    static let runFor = /(?:run|start|keep) (.+?)(?: on| running)?/
+    static let lockAction = /(lock|unlock|open|close) (.+)/
+    static let setTo = /(set|dim|brighten) (.+) to (\d+(?:\.\d+)?)( ?%| percent| degrees)?/
+    static let runScene = /(?:run|start|activate) (.+?)(?: scene)?/
+    static let nudge = /(raise|lower|increase|decrease|turn up|turn down|bump up|bring down|drop) (.+?)(?: by (\d+(?:\.\d+)?|a|one|two|three|four|five)(?: degrees?)?)?/
+    static let sentence = /[.!?;]+(?=\s|$)|\n/
+    static let aside = /(?:^| )(?:never ?mind|go ahead and|can you|could you|would you)(?= |$)/
+    static let dimOrBrighten = /(dim|brighten) (.+)/
+    static let asking = /^(?:what|whats|how|hows|is|are)\b/
+    static let whichAreOn = /(?:are )?(?:any|which) (.+?) (?:are )?(?:on|open|unlocked)/
+    static let isItInState = /(?:is|are) (.+?) (?:locked|unlocked|open|closed|on|off)/
+    static let forDuration = /(.+?) for (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)/
+    static let afterDelay = /(?:^| )(?:(?:in|after) (?:exactly |about |around |roughly |just )?(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)(?: from now)?|(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty five|forty|sixty|ninety|half an?) (seconds?|secs?|minutes?|mins?|hours?|hrs?) from now)(?: and| then)?(?= |$)/
+    static let greeting = /(?:hi|hello|hey|yo|good (?:morning|afternoon|evening))(?: there)?/
+    static let thanks = /(?:thank you|thank u|thanks|thx|ty|cheers|ta)(?: (?:so much|very much|a lot|again|hearth))*(?: that s (?:all|it|everything)(?: for now)?)?/
+    static let acknowledged = /(?:ok|okay|k|great|perfect|nice|cool|awesome|good|got it|sounds good|never ?mind|that s all|that s it)(?: thanks| thank you)?/
+    static let agrees = /(?:yes|yeah|yep|yup|sure|ok|okay|please|do it|go ahead|sounds good|definitely|absolutely|alright|all right)(?: (?:yes|please|sure|thanks|thank you|do it|go ahead|that would be great))*/
+    static let refuses = /(?:no|nope|nah|no thanks|no thank you|don t|leave it|it s fine|that s fine|never ?mind)/
+    static let everythingIn = /^(?:(?:everything|every ?thing|all|anything)(?: that s on)? in )?(?:all |every )?(?:the |my |our )/
 }
