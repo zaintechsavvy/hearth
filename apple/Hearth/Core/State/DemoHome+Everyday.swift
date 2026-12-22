@@ -1,7 +1,7 @@
 import Foundation
 
 extension DemoHome {
-    private static let toronto = WeatherPlace(name: "Toronto", latitude: 43.65, longitude: -79.38)
+    static let toronto = WeatherPlace(name: "Toronto", latitude: 43.65, longitude: -79.38)
     private static let lisbon = WeatherPlace(name: "Lisbon", latitude: 38.72, longitude: -9.14)
     private static let sampleStops = [TransitStop(key: "sample:king-spadina", name: "King St at Spadina"), TransitStop(key: "sample:union", name: "Union Station")]
 

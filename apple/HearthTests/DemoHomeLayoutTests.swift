@@ -1,8 +1,9 @@
 import XCTest
 @testable import Hearth
 
-/// The demo home is what the screenshots and the launch video show, so every page and room packs its grid without a
-/// hole and shows each device once, on an iPhone's four columns and an iPad's eight. The cells follow `DashboardGrid`.
+/// The demo home is what the screenshots and the launch video show, so every page and room fills at least a screen
+/// without a hole and shows each device once, on an iPhone's four columns and an iPad's eight. The cells follow
+/// `DashboardGrid`; a screen is six rows on an iPhone and nine on a 13-inch iPad held upright.
 @MainActor
 final class DemoHomeLayoutTests: XCTestCase {
     private let snapshot = DemoHome().snapshot
@@ -48,12 +49,13 @@ final class DemoHomeLayoutTests: XCTestCase {
         return (grid.map { $0.joined() }.joined(separator: "\n"), grid.joined().filter { $0 == "." }.count)
     }
 
-    func testEveryPageAndRoomPacksItsGrid() {
-        for screen in ["phone", "tablet"] {
+    func testEveryPageAndRoomFillsAScreenWithoutHoles() {
+        for (screen, screenful) in [("phone", 6), ("tablet", 9)] {
             for view in views(screen) {
                 let (cells, spans, columns) = cells(view, screen: screen)
                 let (text, holes) = picture(cells, spans, columns: columns)
                 XCTAssertEqual(holes, 0, "\(view.name) on \(screen) has holes:\n\(text)")
+                XCTAssertGreaterThanOrEqual(text.split(separator: "\n").count, screenful, "\(view.name) on \(screen) is short:\n\(text)")
             }
         }
     }
