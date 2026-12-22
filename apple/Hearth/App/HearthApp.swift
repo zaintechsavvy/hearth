@@ -126,7 +126,7 @@ struct MainTabs: View {
             if !pad { Tab("Ask Hearth", systemImage: "apple.intelligence", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
         }
         .tabViewStyle(.tabBarOnly)
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabBarMinimizeBehavior(.never)
         .music(store, shown: tab == .home && !welcoming && !editing && !wall.settings.enabled)
         .overlay(alignment: .topTrailing) {
             if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop, ask: openAsk) }
