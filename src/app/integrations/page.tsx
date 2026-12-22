@@ -39,7 +39,7 @@ export default function IntegrationsPage() {
       <section className={styles.group} aria-labelledby="platform">
         <h2 id="platform" className={styles.heading}>Platform</h2>
         <p className={styles.summary}>
-          Siri and Shortcuts, Focus filters and Picture in Picture on iPhone and iPad, with alerts by web push or Apple notifications. Hearth runs on Docker, the Home Assistant add-on, or Vercel; see <Link href="/install">Install</Link>.
+          Picture in Picture on iPhone and iPad, with alerts by web push or Apple notifications. Hearth runs on Docker, the Home Assistant add-on, or Vercel; see <Link href="/install">Install</Link>.
         </p>
       </section>
       <p className={docs.fine}>Product names and logos are trademarks of their respective owners; Hearth is not affiliated with them.</p>
