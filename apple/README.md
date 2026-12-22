@@ -464,7 +464,7 @@ What cannot be tried in the simulator: Face ID or a passcode before an Open or U
 | --- | --- |
 | `-demo YES` / `-demo NO` | Start in the demo home, or signed out of it |
 | `-tab activity\|automations\|settings` | Start on a tab |
-| `-page <page id>` | Pick a dashboard page (the demo home also has `climate`, `everyday`, `household`, `gadgets` and `cameras`) |
+| `-page <page id>` | Pick a dashboard page (the demo home has `home`, `night`, `climate` and `cameras`; its Everyday, Household and Devices layouts are templates, under Edit, Templates) |
 | `-tile <tile id>` | Open a tile's sheet, or a thermostat full screen (such as `tile-thermostat`) |
 | `-automation <id\|new\|scene>` | Open the automation or scene editor |
 | `-player <tile id>`, `-playerPanel library\|queue\|speakers`, `-playerCover NO` | Open a music tile's full player, one of its panels, or start it without the cover |

@@ -9,11 +9,10 @@ extension DemoHome {
         func tile(_ id: String, _ kind: String, _ size: TileSize, _ cell: (Int, Int), _ options: TileOptions = TileOptions()) -> SavedTile {
             SavedTile(id: "tile-\(id)", kind: kind, size: size, options: options, at: ["8": Cell(column: cell.0, row: cell.1)])
         }
-        var here = TileOptions(), away = TileOptions(), one = TileOptions(), both = TileOptions()
+        var here = TileOptions(), away = TileOptions(), both = TileOptions()
         here.place = toronto
         away.place = lisbon
         away.units = "F"
-        one.stops = [sampleStops[0]]
         both.stops = sampleStops
         let now = Date()
         let reminders = [
@@ -25,21 +24,14 @@ extension DemoHome {
             Reminder(id: "r6", title: "Call about the gutters", doneAt: ISO8601.string(now.addingTimeInterval(-86_400))),
         ]
         return DemoArea(
-            page: DashboardPage(id: "everyday", name: "Everyday", layout: [
+            template: LayoutTemplate(id: "everyday", name: "Everyday", description: "Weather here and away, the clock, the calendar, reminders, and departures", tiles: [
                 tile("weather-week", "weather", TileSize(4, 2), (0, 0), here),
                 tile("clock-large", "clock", TileSize(2, 2), (4, 0)),
                 tile("weather-today", "weather", TileSize(2, 2), (6, 0), away),
-                tile("calendar-agenda", "calendar", TileSize(2, 3), (0, 2)),
-                tile("reminders-list", "reminders", TileSize(2, 3), (2, 2)),
+                tile("calendar-next", "calendar", TileSize(2, 2), (0, 2)),
+                tile("reminders-short", "reminders", TileSize(2, 2), (2, 2)),
                 tile("departures-board", "departures", TileSize(4, 2), (4, 2), both),
-                tile("weather-now", "weather", TileSize(2, 1), (4, 4), here),
-                tile("clock-card", "clock", TileSize(2, 1), (6, 4)),
-                tile("calendar-wide", "calendar", TileSize(4, 2), (0, 5)),
-                tile("departures-few", "departures", TileSize(2, 2), (4, 5), one),
-                tile("reminders-short", "reminders", TileSize(2, 2), (6, 5)),
-                tile("calendar-next", "calendar", TileSize(2, 2), (0, 7)),
-                tile("weather-setup", "weather", TileSize(2, 1), (2, 7)),
-            ]),
+            ], usable: true),
             data: ["reminders": JSONValue(reminders)],
             perform: { home, name, args in
                 var items: [Reminder] = home.value("reminders") ?? []
