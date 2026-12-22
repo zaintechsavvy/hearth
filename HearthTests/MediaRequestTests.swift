@@ -1,6 +1,7 @@
 import XCTest
 @testable import Hearth
 
+@MainActor
 final class MediaRequestTests: XCTestCase {
     private func parse(_ line: String) -> MediaRequest? { MediaRequest.parse(line) }
 

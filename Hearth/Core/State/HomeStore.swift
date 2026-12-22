@@ -27,8 +27,13 @@ final class HomeStore {
 
     let backend: Backend
     private(set) var snapshot: HomeSnapshot? {
-        didSet { if !loaded, snapshot != nil { loaded = true } }
+        didSet {
+            revision += 1
+            if !loaded, snapshot != nil { loaded = true }
+        }
     }
+    /// Bumped with every new snapshot, for work derived from it that is cached between them.
+    @ObservationIgnored private(set) var revision = 0
     /// Whether a home has been shown yet, for views that wait for it without redrawing at every change.
     private(set) var loaded = false
     private(set) var live = false

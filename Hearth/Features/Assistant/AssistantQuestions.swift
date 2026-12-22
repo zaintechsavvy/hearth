@@ -27,11 +27,11 @@ extension OnDeviceAssistant {
     func answer(_ words: [String]) -> String? {
         guard let first = words.first, Self.questionWords.contains(first) else { return nil }
         let line = words.joined(separator: " ")
-        if line.wholeMatch(of: /what(?: s| is)?(?: (?:music|song))? (?:playing|on the speakers?)(?: .+)?|what (?:song|music) is (?:this|that|on|playing)(?: .+)?/) != nil { return nowPlaying() }
+        if line.wholeMatch(of: Pattern.nowPlaying) != nil { return nowPlaying() }
         if let sun = sun(words) { return sun }
-        if let match = line.wholeMatch(of: /what(?: s| is)? (on|open|unlocked)(?: right now| now)?/) { return whether("anything", String(match.1)) }
-        if let match = line.wholeMatch(of: /(?:are )?(?:any|which|what) (.+?) (?:are |is )?(on|open|unlocked)(?: right now| now)?/) { return whether(String(match.1), String(match.2)) }
-        if let match = line.wholeMatch(of: /(?:is|are) (.+?) (locked|unlocked|open|closed|on|off)/) { return whether(String(match.1), String(match.2)) }
+        if let match = line.wholeMatch(of: Pattern.whatIsOn) { return whether("anything", String(match.1)) }
+        if let match = line.wholeMatch(of: Pattern.whichAreOn) { return whether(String(match.1), String(match.2)) }
+        if let match = line.wholeMatch(of: Pattern.isItInState) { return whether(String(match.1), String(match.2)) }
         guard words.contains(where: Self.topics[0].words.contains) else { return nil }
         return temperature(words)
     }
@@ -39,7 +39,7 @@ extension OnDeviceAssistant {
     /// The devices a question or a `getHomeState` filter is about: a kind such as temperature or locks, narrowed by a
     /// room or name, or any device the words name.
     func relevant(_ filter: String?) -> [Device] {
-        if let parts = filter?.split(separator: #/,| and /#).map(String.init), parts.count > 1 {
+        if let parts = filter?.split(separator: Pattern.listSeparator).map(String.init), parts.count > 1 {
             var seen = Set<String>()
             return parts.flatMap { relevant($0) }.filter { seen.insert($0.id).inserted }
         }
@@ -187,7 +187,7 @@ extension OnDeviceAssistant {
         case "open", "closed": ["lock", "cover", "binary_sensor"]
         default: ["light", "switch", "fan"]
         }
-        let bare = target.replacing(/^(?:all |every )?(?:the |my |our )/, with: "")
+        let bare = target.replacing(Pattern.leadingArticle, with: "")
         let terms = Search.terms(bare)
         let topical = terms.contains { term in Self.topics.contains { $0.words.contains(term) } }
         let named = terms.allSatisfy(Self.anything.contains) ? catalog.devices.filter { kinds.contains($0.kind) } : resolve(bare, kinds: kinds)
@@ -212,6 +212,17 @@ extension OnDeviceAssistant {
 
     /// "the garage door", but "Zain's standing fan" as it is named.
     static func the(_ device: Device) -> String {
-        device.name.contains(/['’]s\b/) ? device.name : "the \(device.name.lowercased())"
+        device.name.contains(Pattern.possessive) ? device.name : "the \(device.name.lowercased())"
     }
+}
+
+/// Built once: a regex literal is parsed again every time it is evaluated. A `Regex` is not `Sendable`, so these stay on the main actor.
+@MainActor private enum Pattern {
+    static let nowPlaying = /what(?: s| is)?(?: (?:music|song))? (?:playing|on the speakers?)(?: .+)?|what (?:song|music) is (?:this|that|on|playing)(?: .+)?/
+    static let whatIsOn = /what(?: s| is)? (on|open|unlocked)(?: right now| now)?/
+    static let whichAreOn = /(?:are )?(?:any|which|what) (.+?) (?:are |is )?(on|open|unlocked)(?: right now| now)?/
+    static let isItInState = /(?:is|are) (.+?) (locked|unlocked|open|closed|on|off)/
+    static let listSeparator = #/,| and /#
+    static let leadingArticle = /^(?:all |every )?(?:the |my |our )/
+    static let possessive = /['’]s\b/
 }

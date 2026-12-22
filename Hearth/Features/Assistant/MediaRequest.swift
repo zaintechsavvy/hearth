@@ -28,41 +28,41 @@ struct MediaRequest: Equatable {
     }
 
     /// `line` is the question's words, lowercased and joined by single spaces.
-    static func parse(_ line: String) -> MediaRequest? {
-        if let match = line.wholeMatch(of: /(?:set|turn|put|change) (?:the )?volume(?: (?:of|on|in|for) (.+?))? to (\d+)(?: ?%| percent)?/), let value = Double(match.2) {
+    @MainActor static func parse(_ line: String) -> MediaRequest? {
+        if let match = line.wholeMatch(of: Pattern.setVolumeOf), let value = Double(match.2) {
             return MediaRequest(action: .volume, target: match.1.map(String.init) ?? "", value: value)
         }
-        if let match = line.wholeMatch(of: /(?:set|turn|put|change) (?:the )?(.+?) volume to (\d+)(?: ?%| percent)?/), let value = Double(match.2) {
+        if let match = line.wholeMatch(of: Pattern.setNamedVolume), let value = Double(match.2) {
             return MediaRequest(action: .volume, target: String(match.1), value: value)
         }
-        if let match = line.wholeMatch(of: /volume (?:to |at )?(\d+)(?: ?%| percent)?/), let value = Double(match.1) {
+        if let match = line.wholeMatch(of: Pattern.volumeTo), let value = Double(match.1) {
             return MediaRequest(action: .volume, value: value)
         }
-        if let match = line.wholeMatch(of: /(?:turn|crank|bring) (?:up|down) (.+)/) ?? line.wholeMatch(of: /(?:turn|crank|bring) (.+?) (?:up|down)/),
+        if let match = line.wholeMatch(of: Pattern.turnUpTarget) ?? line.wholeMatch(of: Pattern.turnTargetUp),
            mentionsSound(String(match.1)) {
             return MediaRequest(action: line.contains(" down") ? .quieter : .louder, target: String(match.1))
         }
-        if let match = line.wholeMatch(of: /(?:make )?(?:(.+?) )?(louder|quieter|softer)/) {
+        if let match = line.wholeMatch(of: Pattern.louder) {
             return MediaRequest(action: match.2 == "louder" ? .louder : .quieter, target: match.1.map(String.init) ?? "")
         }
-        if let match = line.wholeMatch(of: /(?:the )?(?:volume|music|sound) (up|down)/) {
+        if let match = line.wholeMatch(of: Pattern.volumeUp) {
             return MediaRequest(action: match.1 == "up" ? .louder : .quieter)
         }
-        let power = line.wholeMatch(of: /(?:turn|switch|put) (on|off) (.+)/).map { (String($0.1), String($0.2)) }
-            ?? line.wholeMatch(of: /(?:turn|switch|put) (.+) (on|off)/).map { (String($0.2), String($0.1)) }
+        let power = line.wholeMatch(of: Pattern.powerFirst).map { (String($0.1), String($0.2)) }
+            ?? line.wholeMatch(of: Pattern.powerLast).map { (String($0.2), String($0.1)) }
         if let (state, target) = power, mentionsMusic(target) {
             return MediaRequest(action: state == "on" ? .play : .pause, target: target)
         }
-        if let match = line.wholeMatch(of: /(?:play|skip to|go to|go) (?:the )?(next|previous|last) (?:song|track|one)(?: (?:on|in) (.+))?/) {
+        if let match = line.wholeMatch(of: Pattern.nextTrack) {
             return MediaRequest(action: match.1 == "next" ? .next : .previous, target: match.2.map(String.init) ?? "")
         }
-        if let match = line.wholeMatch(of: /(?:skip|next)(?: (?:this|the|that))?(?: (?:song|track|one))?(?: (?:on|in) (.+))?(?: please)?/) {
+        if let match = line.wholeMatch(of: Pattern.skip) {
             return MediaRequest(action: .next, target: match.1.map(String.init) ?? "")
         }
-        if let match = line.wholeMatch(of: /(?:previous|go back|back)(?: (?:a |one )?(?:song|track))?(?: (?:on|in) (.+))?(?: please)?/) {
+        if let match = line.wholeMatch(of: Pattern.previousTrack) {
             return MediaRequest(action: .previous, target: match.1.map(String.init) ?? "")
         }
-        if let match = line.wholeMatch(of: /(pause|stop|resume|unpause|continue|play|mute|unmute|silence)(?: (.+))?/) {
+        if let match = line.wholeMatch(of: Pattern.transport) {
             let target = match.2.map(String.init) ?? ""
             if match.1 == "continue", !target.isEmpty, !mentionsMusic(target) { return nil }
             let action: Action = switch match.1 {
@@ -83,4 +83,21 @@ struct MediaRequest: Equatable {
     private static func mentionsSound(_ words: String) -> Bool {
         mentionsMusic(words) || !Set(words.split(separator: " ").map(String.init)).isDisjoint(with: ["volume", "sound", "it"])
     }
+}
+
+/// Built once: a regex literal is parsed again every time it is evaluated. A `Regex` is not `Sendable`, so these stay on the main actor.
+@MainActor private enum Pattern {
+    static let setVolumeOf = /(?:set|turn|put|change) (?:the )?volume(?: (?:of|on|in|for) (.+?))? to (\d+)(?: ?%| percent)?/
+    static let setNamedVolume = /(?:set|turn|put|change) (?:the )?(.+?) volume to (\d+)(?: ?%| percent)?/
+    static let volumeTo = /volume (?:to |at )?(\d+)(?: ?%| percent)?/
+    static let turnUpTarget = /(?:turn|crank|bring) (?:up|down) (.+)/
+    static let turnTargetUp = /(?:turn|crank|bring) (.+?) (?:up|down)/
+    static let louder = /(?:make )?(?:(.+?) )?(louder|quieter|softer)/
+    static let volumeUp = /(?:the )?(?:volume|music|sound) (up|down)/
+    static let powerFirst = /(?:turn|switch|put) (on|off) (.+)/
+    static let powerLast = /(?:turn|switch|put) (.+) (on|off)/
+    static let nextTrack = /(?:play|skip to|go to|go) (?:the )?(next|previous|last) (?:song|track|one)(?: (?:on|in) (.+))?/
+    static let skip = /(?:skip|next)(?: (?:this|the|that))?(?: (?:song|track|one))?(?: (?:on|in) (.+))?(?: please)?/
+    static let previousTrack = /(?:previous|go back|back)(?: (?:a |one )?(?:song|track))?(?: (?:on|in) (.+))?(?: please)?/
+    static let transport = /(pause|stop|resume|unpause|continue|play|mute|unmute|silence)(?: (.+))?/
 }
