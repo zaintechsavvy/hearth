@@ -43,6 +43,8 @@ struct HomeView: View {
     @State private var changes = PlaceChanges()
     /// The room editing started from, which Done returns to unless another page was picked meanwhile.
     @State private var editedRoom: String?
+    /// A page drawn unseen behind the one shown, once, so its first switch only swaps views.
+    @State private var warming: String?
 
     /// An account that just signed in starts on its first run before its home loads, so the dashboard never shows first.
     private var welcoming: Bool { editor == nil && (setup || app.needsSetup && app.arrival != nil) }
@@ -103,6 +105,7 @@ struct HomeView: View {
                         }
                         .transition(Motion.arrive)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("dashboard")).minY } action: { old, new in hold(by: new - old) }
+                        .background(alignment: .top) { warmer(snapshot) }
                     } else if let error = store.loadError {
                         ContentUnavailableView {
                             Label("Could not load your home", systemImage: "wifi.exclamationmark")
@@ -167,6 +170,7 @@ struct HomeView: View {
                 open(id)
             }
             .task(id: store.snapshot?.pages.map(\.id)) { await followSchedule() }
+            .task(id: store.loaded) { await warmPages() }
             .onChange(of: pageId) { chosenRoom.wrappedValue = nil }
             .placeChanges(changes)
             .sheet(item: $sheet) { sheet in
@@ -348,6 +352,35 @@ struct HomeView: View {
     }
 
     private func tiles(_ snapshot: HomeSnapshot) -> [Tile] { shown(snapshot).map(\.tile) }
+
+    /// The page being warmed, without its cameras, which would start their video.
+    @ViewBuilder private func warmer(_ snapshot: HomeSnapshot) -> some View {
+        if let warming, editor == nil, gridWidth > 0, let page = snapshot.pages.first(where: { $0.id == warming }) {
+            DashboardGrid(tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices).filter { $0.kind != "camera" }, snapshot: snapshot,
+                          metrics: metrics, phone: phone)
+                .dynamicTypeSize(typeSize)
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Builds every other page once while the home sits idle after launch, one at a time and never during a scroll, so
+    /// the first switch to a page of dials and charts does not build them in the tap's frame.
+    private func warmPages() async {
+        guard store.loaded else { return }
+        try? await Task.sleep(for: .seconds(3))
+        for id in store.snapshot?.pages.map(\.id) ?? [] where id != page?.id {
+            while lock.scrolling || lock.locked || editor != nil {
+                try? await Task.sleep(for: .milliseconds(300))
+                if Task.isCancelled { return }
+            }
+            guard !Task.isCancelled else { return }
+            warming = id
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        warming = nil
+    }
 
     private var title: String {
         let words = Greeting.words()

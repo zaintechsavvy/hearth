@@ -90,8 +90,8 @@ private struct DemoDrift: ViewModifier {
     }
 }
 
-/// The camera's name and a short status: a breathing green dot while live and a red one offline. Full screen it also says
-/// Live, Offline, or how old the picture is, ticking each second in a fixed width so the capsule never jumps; a tile keeps
+/// The camera's name and a short status: a breathing green dot while live and a red one offline. Full screen, on darker glass, it also says
+/// LIVE, Offline, or how old the picture is, ticking each second in a fixed width so the capsule never jumps; a tile keeps
 /// to the name and the dot, adding only Offline, so the cameras stay quiet beside the controls.
 struct CameraChip: View {
     let feed: CameraFeed
@@ -108,13 +108,14 @@ struct CameraChip: View {
                     .transition(.scale.combined(with: .opacity))
             }
             Text(feed.source.name).fontWeight(.medium).lineLimit(1)
-            if full || feed.status == .offline { status.foregroundStyle(.secondary).lineLimit(1).fixedSize() }
+            if full || feed.status == .offline { status.foregroundStyle(full ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary)).lineLimit(1).fixedSize() }
         }
         .animation(.smooth, value: feed.status)
         .font(full ? .subheadline : .caption)
+        .foregroundStyle(full ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .padding(.horizontal, full ? 12 : 9)
         .frame(height: full ? 32 : 24)
-        .modifier(CaptionGlass())
+        .modifier(CaptionGlass(dark: full))
         .accessibilityElement(children: .combine)
     }
 
@@ -128,7 +129,7 @@ struct CameraChip: View {
 
     @ViewBuilder private var status: some View {
         switch feed.status {
-        case .live: Text("Live")
+        case .live: Text("LIVE").font(.caption.weight(.semibold)).tracking(0.6).foregroundStyle(.white)
         case .offline: Text("Offline")
         case .picture, .connecting:
             if let date = feed.pictureDate {
@@ -151,15 +152,17 @@ struct CameraChip: View {
 }
 
 /// A capsule of glass behind a caption on the picture. Liquid Glass reshapes itself under the editing wobble's rotation,
-/// so while tiles are being arranged the capsule is frosted instead and holds its shape.
+/// so while tiles are being arranged the capsule is frosted instead and holds its shape. `dark` tints it so white text
+/// reads over a bright picture full screen.
 struct CaptionGlass: ViewModifier {
+    var dark = false
     @Environment(\.tilesEditing) private var editing
 
     func body(content: Content) -> some View {
         if editing {
             content.background(.thinMaterial, in: .capsule)
         } else {
-            content.glassEffect(.regular, in: .capsule)
+            content.glassEffect(dark ? .regular.tint(.black.opacity(0.5)) : .regular, in: .capsule)
         }
     }
 }
