@@ -12,8 +12,7 @@ final class ThermostatUITests: XCTestCase {
         app.launchArguments = ["-demo", "YES", "-hearth-wall", #""{\"enabled\":false}""#, "-page", "climate", "-tile", ""]
         app.launch()
         if !dial.waitForExistence(timeout: 8) {
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Page'")).firstMatch.tap()
-            app.buttons["Climate"].tap()
+            app.buttons["place-page-climate"].tap()
         }
         XCTAssertTrue(dial.waitForExistence(timeout: 5))
     }
