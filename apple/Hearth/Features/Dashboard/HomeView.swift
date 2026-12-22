@@ -1,16 +1,18 @@
 import SwiftUI
 
+/// A tile opened from the dashboard, with the page it came from: a room gathers tiles from every page.
 enum HomeSheet: Identifiable {
-    case tile(String)
+    case tile(String, page: String?)
 
     var id: String {
         switch self {
-        case .tile(let id): "tile:\(id)"
+        case .tile(let id, _): "tile:\(id)"
         }
     }
 }
 
-/// The dashboard: the person's saved layout on the web's grid, over their background, filtered to one room from its room bar.
+/// The dashboard: one place at a time on the web's grid, over the person's background. A place is a saved page or a room,
+/// picked from the row of chips under the greeting.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
@@ -38,6 +40,9 @@ struct HomeView: View {
     @Namespace private var zoom
     @State private var openAction = StableAction<String>()
     @State private var editAction = StableAction<String>()
+    @State private var changes = PlaceChanges()
+    /// The room editing started from, which Done returns to unless another page was picked meanwhile.
+    @State private var editedRoom: String?
 
     /// An account that just signed in starts on its first run before its home loads, so the dashboard never shows first.
     private var welcoming: Bool { editor == nil && (setup || app.needsSetup && app.arrival != nil) }
@@ -72,9 +77,17 @@ struct HomeView: View {
                         Group {
                             if let editor {
                                 EditActions(editor: editor, done: wall.settings.enabled ? { finishEditing() } : nil)
-                                PageBar(pages: snapshot.pages, current: editor.pageId) { id in switchPage(id) }.onBackground()
-                            } else if !wall.settings.enabled, case let shown = rooms(snapshot), shown.count > 1 {
-                                RoomBar(rooms: shown, selection: chosenRoom).onBackground()
+                                if let editedRoom, let name = snapshot.pages.first(where: { $0.id == editor.pageId })?.name {
+                                    Text("Editing \(name), which holds most \(editedRoom) tiles.")
+                                        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                        .onBackground()
+                                }
+                                if snapshot.pages.count > 1 {
+                                    PlaceBar(places: snapshot.pages.map(Place.page), selection: snapshot.pages.first { $0.id == editor.pageId }.map(Place.page)) { switchPage($0.id) }.equatable()
+                                        .onBackground()
+                                }
+                            } else if !wall.settings.enabled, case let places = places(snapshot), places.count > 1 {
+                                PlaceBar(places: places, selection: place) { go($0) }.equatable().onBackground()
                             }
                         }
                         .transition(.opacity.animation(Motion.fade))
@@ -155,14 +168,15 @@ struct HomeView: View {
             }
             .task(id: store.snapshot?.pages.map(\.id)) { await followSchedule() }
             .onChange(of: pageId) { chosenRoom.wrappedValue = nil }
+            .placeChanges(changes)
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .tile(let id): TileSheet(tileId: id, pageId: page?.id).environment(store)
+                case .tile(let id, let page): TileSheet(tileId: id, pageId: page).environment(store)
                 }
             }
             .fullScreenCover(item: $expanded) { expanded in
-                if case .tile(let id) = expanded {
-                    ThermostatScreen(tileId: id, pageId: page?.id)
+                if case .tile(let id, let page) = expanded {
+                    ThermostatScreen(tileId: id, pageId: page)
                         .environment(store)
                         .environment(app)
                         .navigationTransition(.zoom(sourceID: id, in: zoom))
@@ -215,19 +229,36 @@ struct HomeView: View {
 
     /// Activity has nothing to control, so opening it goes to the Activity tab; a thermostat zooms full screen from its tile.
     private func open(_ tileId: String) {
-        guard let snapshot = store.snapshot, let tile = tiles(snapshot).first(where: { $0.id == tileId }) else { return sheet = .tile(tileId) }
-        if tile.kind == "activity" { showActivity(()) } else if snapshot.device(tile.link)?.kind == "thermostat" { expanded = .tile(tileId) } else { sheet = .tile(tileId) }
+        guard let snapshot = store.snapshot, let found = shown(snapshot).first(where: { $0.tile.id == tileId }) else { return sheet = .tile(tileId, page: page?.id) }
+        let opened = HomeSheet.tile(tileId, page: found.page)
+        if found.tile.kind == "activity" { showActivity(()) } else if snapshot.device(found.tile.link)?.kind == "thermostat" { expanded = opened } else { sheet = opened }
     }
 
+    /// A room is gathered from every page rather than laid out, so editing it edits the page holding most of its tiles.
     private func startEditing() {
-        guard editor == nil, let snapshot = store.snapshot, let page else { return }
+        guard editor == nil, let snapshot = store.snapshot else { return }
+        let source = shownRoom.flatMap { Place.source(of: $0, snapshot, screen: screen) }
+        guard let page = source.flatMap({ id in snapshot.pages.first { $0.id == id } }) ?? page else { return }
         withAnimation(Tiles.spring) {
+            editedRoom = source == nil ? nil : shownRoom
+            pageId = page.id
             chosenRoom.wrappedValue = nil
             editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices))
         }
     }
 
-    /// Keeps the grid where it is on screen while the rows above it change, as editing swaps the room bar for its
+    private func go(_ place: Place) {
+        withAnimation(Tiles.spring) {
+            switch place.kind {
+            case .page:
+                pageId = place.id
+                chosenRoom.wrappedValue = nil
+            case .room: chosenRoom.wrappedValue = place.id
+            }
+        }
+    }
+
+    /// Keeps the grid where it is on screen while the rows above it change, as editing swaps the places for its
     /// actions, unless the page is at its top. A geometry change runs outside any animation, so the scroll waits for
     /// the next turn of the run loop to ride the same spring as the rows.
     private func hold(by change: CGFloat) {
@@ -265,6 +296,7 @@ struct HomeView: View {
         guard let editor, id != editor.pageId else { return }
         Task {
             await editor.finish()
+            editedRoom = nil
             pageId = id
             guard let snapshot = store.snapshot, let page = snapshot.pages.first(where: { $0.id == id }) else { return }
             withAnimation(Tiles.spring) { self.editor = DashboardEditor(store: store, pageId: page.id, tiles: DashboardLayout.resolve(page.layout, devices: snapshot.devices)) }
@@ -291,7 +323,11 @@ struct HomeView: View {
         guard let editor else { return }
         Task {
             await editor.finish()
-            withAnimation(Tiles.spring) { self.editor = nil }
+            withAnimation(Tiles.spring) {
+                self.editor = nil
+                chosenRoom.wrappedValue = editedRoom
+                editedRoom = nil
+            }
         }
     }
 
@@ -300,18 +336,18 @@ struct HomeView: View {
         return pages.first { $0.id == pageId } ?? pages.first
     }
 
-    /// The rooms of the devices with a tile on this page for this kind of screen, in the home's order.
-    private func rooms(_ snapshot: HomeSnapshot) -> [String] {
-        let tiles = DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices).filter { $0.when?.screen.map { $0 == screen } ?? true }
-        let present = Set(tiles.compactMap { snapshot.device($0.link)?.room })
-        return snapshot.rooms.filter(present.contains)
+    private var place: Place? { shownRoom.map(Place.room) ?? page.map(Place.page) }
+
+    private func places(_ snapshot: HomeSnapshot) -> [Place] { Place.all(snapshot, screen: screen, open: shownRoom) }
+
+    /// The tiles of the place shown, each with the page it is saved on.
+    private func shown(_ snapshot: HomeSnapshot) -> [(tile: Tile, page: String)] {
+        if let shownRoom { return Place.tiles(in: shownRoom, snapshot, screen: screen) }
+        guard let page else { return [] }
+        return DashboardLayout.resolve(page.layout, devices: snapshot.devices).map { ($0, page.id) }
     }
 
-    private func tiles(_ snapshot: HomeSnapshot) -> [Tile] {
-        let tiles = DashboardLayout.resolve(page?.layout ?? [], devices: snapshot.devices)
-        guard let shownRoom else { return tiles }
-        return tiles.filter { snapshot.device($0.link)?.room == shownRoom }
-    }
+    private func tiles(_ snapshot: HomeSnapshot) -> [Tile] { shown(snapshot).map(\.tile) }
 
     private var title: String {
         let words = Greeting.words()
@@ -330,14 +366,10 @@ struct HomeView: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Above the greeting: the page menu on the left and the options on the right, which Done replaces while editing.
+    /// Above the greeting: the options, with the place shown's own actions and New Place, which Done replaces while editing.
     @ViewBuilder private var bar: some View {
-        if let pages = store.snapshot?.pages {
+        if let snapshot = store.snapshot {
             HStack {
-                if editor == nil, let page {
-                    PageMenu(pages: pages, current: page.id) { id in withAnimation(Tiles.spring) { pageId = id } }
-                        .transition(.opacity)
-                }
                 Spacer(minLength: 0)
                 if editor != nil {
                     Button { finishEditing() } label: {
@@ -350,8 +382,16 @@ struct HomeView: View {
                     .transition(.opacity)
                 } else {
                     Menu {
-                        Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
-                        Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
+                        Section {
+                            Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
+                            Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
+                        }
+                        if let place {
+                            Section(place.name) { PlaceActions(place: place, places: places(snapshot), changes: changes) }
+                        }
+                        Section {
+                            Button("New Place…", systemImage: "plus") { changes.creating = true }
+                        }
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.subheadline.weight(.semibold))
@@ -386,9 +426,9 @@ struct HomeView: View {
             .padding(.top, Space.xl)
         } else {
             ContentUnavailableView {
-                Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "")", systemImage: "square.grid.2x2")
+                Label(shownRoom == nil ? "Nothing on this page yet" : "Nothing in \(shownRoom ?? "") yet", systemImage: "square.grid.2x2")
             } description: {
-                Text(shownRoom != nil ? "Add a tile for one of its devices, or give a device this room under Settings, Rooms." : "Tap ••• at the top and choose Edit Home Screen to add tiles, or start from a template.")
+                Text(shownRoom != nil ? "Give a device this room in its tile's settings, or under Settings, Rooms." : "Tap ••• at the top and choose Edit Home Screen to add tiles, or start from a template.")
             }
             .padding(.top, 60)
         }
@@ -408,78 +448,6 @@ private struct ScrollPositioned: ViewModifier {
     @Bindable var scroll: DashboardScroll
 
     func body(content: Content) -> some View { content.scrollPosition($scroll.position) }
-}
-
-/// The page's rooms as a row of glass chips, one tap away, as on the web dashboard. When they will not all fit, All stays and
-/// the rest fold into one chip that opens a menu of them and names the room chosen.
-struct RoomBar: View {
-    let rooms: [String]
-    @Binding var selection: String?
-    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 30
-    @ScaledMetric(relativeTo: .footnote) private var padding: CGFloat = Space.s
-
-    var body: some View {
-        GlassEffectContainer(spacing: Space.xs) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.xs) {
-                    chip("All", nil)
-                    ForEach(rooms, id: \.self) { chip($0, $0) }
-                }
-                HStack(spacing: Space.xs) {
-                    chip("All", nil)
-                    menu
-                }
-            }
-            .padding(.vertical, Space.xxs)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var menu: some View {
-        Menu {
-            Picker("Room", selection: Binding(get: { selection }, set: { room in Haptics.tick(); withAnimation(Tiles.spring) { selection = room } })) {
-                ForEach(rooms, id: \.self) { Text($0).tag(Optional($0)) }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Text(selection ?? "Rooms")
-                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-            }
-            .modifier(Chip(selected: selection != nil, height: height, padding: padding))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(selection.map { "Room, \($0)" } ?? "Rooms")
-    }
-
-    private func chip(_ title: String, _ value: String?) -> some View {
-        let selected = selection == value
-        return Button {
-            Haptics.tick()
-            withAnimation(Tiles.spring) { selection = value }
-        } label: {
-            Text(title).modifier(Chip(selected: selected, height: height, padding: padding))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private struct Chip: ViewModifier {
-        let selected: Bool
-        let height: CGFloat
-        let padding: CGFloat
-
-        func body(content: Content) -> some View {
-            content
-                .font(.footnote.weight(.medium))
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
-                .padding(.horizontal, padding)
-                .frame(height: height)
-                .glassEffect(selected ? .regular.tint(Color.primary.opacity(0.88)).interactive() : .regular.tint(Color.primary.opacity(0.04)).interactive(), in: .capsule)
-                .contentShape(.capsule)
-        }
-    }
 }
 
 /// What editing offers beside the page, as the web's header does: picking several tiles, a template, and adding a tile.

@@ -15,6 +15,7 @@ struct WallCorner: View {
     let ask: () -> Void
     @Environment(HomeStore.self) private var store
     @Environment(WallController.self) private var wall
+    @AppStorage("page") private var pageId = "home"
 
     private static let places: [(String, AppTab)] = [("Home", .home), ("Activity", .activity), ("Settings", .settings)]
 
@@ -34,10 +35,11 @@ struct WallCorner: View {
             Picker("Go to", selection: $tab) {
                 ForEach(Self.places, id: \.0) { Text($0.0).tag($0.1) }
             }
-            if let rooms = store.snapshot?.rooms, rooms.count > 1 {
-                Picker("Room", selection: Binding(get: { room }, set: { next in tab = .home; withAnimation(Tiles.spring) { room = next } })) {
-                    Text("Every room").tag(String?.none)
-                    ForEach(rooms, id: \.self) { Text($0).tag(Optional($0)) }
+            if let snapshot = store.snapshot, case let places = Place.all(snapshot, screen: "wall", open: room), places.count > 1,
+               let current = room.map(Place.room) ?? (snapshot.pages.first { $0.id == pageId } ?? snapshot.pages.first).map(Place.page) {
+                Picker("Place", selection: Binding(get: { current }, set: { go($0) })) {
+                    Section { ForEach(places.filter { $0.kind == .page }) { Text($0.name).tag($0) } }
+                    Section { ForEach(places.filter { $0.kind == .room }) { Text($0.name).tag($0) } }
                 }
                 .pickerStyle(.menu)
             }
@@ -50,5 +52,13 @@ struct WallCorner: View {
         }
         .glassEffect(.regular.interactive(), in: .circle)
         .accessibilityLabel("Wall tablet options")
+    }
+
+    private func go(_ place: Place) {
+        tab = .home
+        withAnimation(Tiles.spring) {
+            if place.kind == .page { pageId = place.id }
+            room = place.kind == .room ? place.id : nil
+        }
     }
 }
