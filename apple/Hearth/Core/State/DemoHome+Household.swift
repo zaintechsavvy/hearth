@@ -44,7 +44,8 @@ extension DemoHome {
             tile("wifi", TileSize(2, 2), 6, 2, item: "wifi"), tile("notes", TileSize(4, 2), 2, 3),
             tile("plants", TileSize(2, 3), 0, 4), tile("packages", TileSize(2, 3), 6, 4),
         ]
-        return DemoArea(devices: devices, page: DashboardPage(id: "household", name: "Household", layout: layout), widgets: widgets, perform: performHousehold)
+        return DemoArea(devices: devices, template: LayoutTemplate(id: "household", name: "Household", description: "Bins, appliances, medications, timers, notes, Wi-Fi, plants, and packages", tiles: layout, usable: true),
+                        widgets: widgets, perform: performHousehold)
     }
 
     /// The washer has run for forty minutes and is still going; the dryer finished half an hour ago.

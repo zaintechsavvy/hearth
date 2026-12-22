@@ -143,7 +143,7 @@ final class CameraFeed {
         }
         if isDemo {
             if still == nil { still = await Self.sample(source.demoSample) }
-            status = still == nil ? .offline : .picture
+            status = demoStatus
             while still != nil {
                 try? await Task.sleep(for: Self.fallbackEvery)
                 if Task.isCancelled { return }
@@ -256,8 +256,12 @@ final class CameraFeed {
     /// Keeps a camera on stills live while the full screen view shows it.
     func hold(_ held: Bool) {
         self.held = held
+        if isDemo, still != nil { status = demoStatus }
         if held || watching { watch() }
     }
+
+    /// The demo home's cameras have only a still, which plays as live full screen, where `CameraPicture` drifts it.
+    private var demoStatus: Status { still == nil ? .offline : held ? .live : .picture }
 
     /// A camera on stills playing live goes back to its stills, holding the last live frame, unless it is full screen or in Picture in Picture.
     func settle() {
@@ -303,7 +307,7 @@ final class CameraFeed {
     private func runHomeKit(_ camera: HomeKitCamera) async {
         if let sample = camera.sample {
             if still == nil { still = await Self.sample(sample) }
-            status = still == nil ? .offline : .picture
+            status = demoStatus
             return
         }
         if let stills, !watching {

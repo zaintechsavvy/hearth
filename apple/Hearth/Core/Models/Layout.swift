@@ -343,6 +343,31 @@ enum Placement {
         return next
     }
 
+    /// Where tiles go when `id` is let go with the finger over `finger` and its own corner nearest `landing`. A tile of
+    /// the same size under the finger trades places with it and nothing else moves; otherwise `id` moves to `landing`.
+    /// A `packed` grid, a phone's, then lays the new reading order out first fit, the way it is drawn once saved.
+    static func plan(_ cells: [String: Cell], id: String, over finger: Cell, landing: Cell, spans: [String: TileSize], columns: Int, packed: Bool) -> [String: Cell] {
+        let span = { (tile: String) in within(spans[tile] ?? TileSize(1, 1), columns) }
+        let under = cells.first { other, cell in
+            other != id && (cell.column..<(cell.column + span(other).columns)).contains(finger.column) && (cell.row..<(cell.row + span(other).rows)).contains(finger.row)
+        }
+        var next: [String: Cell]
+        if let under, let from = cells[id], span(under.key) == span(id) {
+            next = cells
+            next[id] = under.value
+            next[under.key] = from
+        } else {
+            next = move(cells, id: id, to: landing, spans: spans, columns: columns)
+        }
+        guard packed, next != cells else { return next }
+        var board = Board(columns: columns)
+        return next.sorted { order($0.value, $1.value) }.reduce(into: [:]) { packed, entry in
+            let cell = board.first(span(entry.key))
+            board.take(cell, span(entry.key))
+            packed[entry.key] = cell
+        }
+    }
+
     /// Ports `collapse`: the cells without the `hidden` tiles. In reading order, each tile left moves up its column, then
     /// left along its row, into cells a hidden or moved tile gave up, and a row left empty closes. A gap left on purpose stays.
     static func collapse(_ cells: [String: Cell], spans: [String: TileSize], columns: Int, hidden: Set<String>) -> [String: Cell] {

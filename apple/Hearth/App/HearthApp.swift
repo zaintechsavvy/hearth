@@ -126,7 +126,7 @@ struct MainTabs: View {
             if !pad { Tab("Ask Hearth", systemImage: "apple.intelligence", value: AppTab.ask, role: AppTab.askRole) { Color.clear } }
         }
         .tabViewStyle(.tabBarOnly)
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabBarMinimizeBehavior(.never)
         .music(store, shown: tab == .home && !welcoming && !editing && !wall.settings.enabled)
         .overlay(alignment: .topTrailing) {
             if wall.settings.enabled { WallCorner(tab: $tab, room: $room, safeTop: safeTop, ask: openAsk) }
@@ -153,12 +153,9 @@ struct MainTabs: View {
         .task(id: store.loaded) {
             guard store.loaded, !launched else { return }
             launched = true
-            let assistant = self.assistant ?? OnDeviceAssistant(store: store)
-            assistant.prewarm()
-            self.assistant = assistant
             try? await Task.sleep(for: .milliseconds(300))
             tab = AppTab(launch: .standard)
-            asking = UserDefaults.standard.bool(forKey: "ask")
+            if UserDefaults.standard.bool(forKey: "ask") { openAsk() }
         }
     }
 

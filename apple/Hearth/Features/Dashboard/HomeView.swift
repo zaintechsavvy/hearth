@@ -370,7 +370,6 @@ struct HomeView: View {
     @ViewBuilder private var bar: some View {
         if let snapshot = store.snapshot {
             HStack {
-                Spacer(minLength: 0)
                 if editor != nil {
                     Button { finishEditing() } label: {
                         Text("Done").font(.subheadline.weight(.semibold))

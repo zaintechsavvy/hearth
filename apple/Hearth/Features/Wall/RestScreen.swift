@@ -121,7 +121,7 @@ struct RestFace: View {
             DigitalGlance(settings: settings, night: night, size: size, frame: photos ? settings.frameClock : nil, weather: weather)
         } else {
             switch settings.clockFace {
-            case .analog: AnalogFace(settings: settings, night: night)
+            case .analog: AnalogFace(settings: settings, night: night, note: weather)
             case .luxury: LuxuryFace(settings: settings, night: night)
             case .words: WordFace(settings: settings, night: night)
             case .daylight, .digital: DaylightFace(settings: settings, night: night, sun: sun)

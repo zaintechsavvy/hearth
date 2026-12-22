@@ -78,50 +78,86 @@ enum Backdrop {
     static let settingsBlur: CGFloat = 57
 }
 
-/// A photo filling its space, blurred once into a bitmap the size of that space rather than by a live filter, which the
-/// glass over it would make the GPU redo every frame the page scrolls.
+/// A photo filling its space, drawn from a bitmap made once off the main thread for that size: blurred at one pixel a point
+/// rather than by a live filter, which the glass over it would make the GPU redo every frame the page scrolls, or else
+/// downsampled to the screen. Every screen of that size draws the same bitmap from its first frame; until it exists, or
+/// while a new size is made, the last one stands in.
 private struct BlurredImage: View {
     let image: UIImage?
     let radius: Double
-    @State private var size = CGSize.zero
-    @State private var blurred: UIImage?
+    @Environment(\.displayScale) private var scale
+    @State private var last: UIImage?
 
     var body: some View {
-        Color.clear
-            .overlay {
-                if radius > 0, let blurred {
-                    Image(uiImage: blurred).resizable().scaledToFill()
-                } else if let image {
-                    Image(uiImage: image).resizable().scaledToFill().blur(radius: radius, opaque: true)
+        GeometryReader { proxy in
+            let key = image.map { WallpaperBitmap.Key(image: $0, radius: radius, size: proxy.size, scale: scale) }
+            ZStack {
+                if let shown = key.flatMap(WallpaperBitmap.cached) ?? last {
+                    Image(uiImage: shown).resizable().scaledToFill()
                 }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .task(id: [size.width, size.height, radius, Double(image.map { ObjectIdentifier($0).hashValue } ?? 0)]) {
-                guard radius > 0, let image, size.width > 0, size.height > 0 else { return }
-                blurred = Self.blur(image, radius: radius, filling: size)
+            .task(id: key) {
+                guard let key, key.size.width > 0, key.size.height > 0 else { return }
+                last = await WallpaperBitmap.make(key)
             }
+        }
+    }
+}
+
+@MainActor
+private enum WallpaperBitmap {
+    struct Key: Hashable, Sendable {
+        let image: UIImage
+        let radius: Double
+        let size: CGSize
+        let scale: CGFloat
+
+        static func == (a: Key, b: Key) -> Bool { a.image === b.image && a.radius == b.radius && a.size == b.size && a.scale == b.scale }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(ObjectIdentifier(image))
+            hasher.combine(radius)
+            hasher.combine(size.width)
+            hasher.combine(size.height)
+        }
     }
 
-    private static let context = CIContext()
-    private static var cache: [String: UIImage] = [:]
+    private static var made: [Key: UIImage] = [:]
+    private static var making: [Key: Task<UIImage?, Never>] = [:]
+    nonisolated private static let context = CIContext()
 
-    /// Drawn at one pixel a point, which is plenty once blurred, so the radius in pixels is the radius in points.
-    private static func blur(_ image: UIImage, radius: Double, filling size: CGSize) -> UIImage? {
-        let key = "\(ObjectIdentifier(image).hashValue) \(radius) \(Int(size.width))x\(Int(size.height))"
-        if let cached = cache[key] { return cached }
-        let scale = max(size.width / image.size.width, size.height / image.size.height)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let drawn = UIGraphicsImageRenderer(size: CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded()), format: format)
-            .image { _ in image.draw(in: CGRect(origin: .zero, size: CGSize(width: image.size.width * scale, height: image.size.height * scale))) }
-        guard let input = CIImage(image: drawn) else { return nil }
-        let output = input.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: input.extent)
-        guard let cgImage = context.createCGImage(output, from: input.extent) else { return nil }
-        let result = UIImage(cgImage: cgImage)
-        if cache.count > 8 { cache.removeAll() }
-        cache[key] = result
+    static func cached(_ key: Key) -> UIImage? { made[key] }
+
+    static func make(_ key: Key) async -> UIImage? {
+        if let hit = made[key] { return hit }
+        let task = making[key] ?? Task.detached(priority: .userInitiated) { render(key) }
+        making[key] = task
+        let result = await task.value
+        making[key] = nil
+        if let result {
+            if made.count > 3 { made.removeAll() }
+            made[key] = result
+        }
         return result
+    }
+
+    /// Blurred at one pixel a point, which is plenty once blurred, so the radius in pixels is the radius in points.
+    nonisolated private static func render(_ key: Key) -> UIImage? {
+        let image = key.image
+        let fill = max(key.size.width / image.size.width, key.size.height / image.size.height)
+        let drawn = CGSize(width: (image.size.width * fill).rounded(), height: (image.size.height * fill).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = key.radius > 0 ? 1 : key.scale
+        let source = UIGraphicsImageRenderer(size: key.radius > 0 ? drawn : key.size, format: format).image { _ in
+            let origin = key.radius > 0 ? .zero : CGPoint(x: (key.size.width - drawn.width) / 2, y: (key.size.height - drawn.height) / 2)
+            image.draw(in: CGRect(origin: origin, size: drawn))
+        }
+        guard key.radius > 0 else { return source }
+        guard let input = CIImage(image: source) else { return nil }
+        let output = input.clampedToExtent().applyingGaussianBlur(sigma: key.radius).cropped(to: input.extent)
+        return context.createCGImage(output, from: input.extent).map { UIImage(cgImage: $0) }
     }
 }
 

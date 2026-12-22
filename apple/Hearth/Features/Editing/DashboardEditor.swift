@@ -211,30 +211,37 @@ final class DashboardEditor {
     // MARK: Dragging
 
     @ObservationIgnored private var origin: [String: Cell]?
-
-    @ObservationIgnored private var target: Cell?
+    /// Where the finger holds the tile, in the tile's own points.
+    @ObservationIgnored private var grip = CGPoint.zero
+    @ObservationIgnored private var target: (over: Cell, landing: Cell)?
+    @ObservationIgnored private var planned: [String: Cell]?
+    /// The offset the finger last came to rest at.
+    @ObservationIgnored private var rest: CGSize?
     @ObservationIgnored private var replan: Task<Void, Never>?
-    @ObservationIgnored private var plan: (() -> [String: Cell])?
     @ObservationIgnored private var settled: Task<Void, Never>?
 
-    /// Follows the finger, and moves the other tiles only once the cell under it has held for a moment, so passing over
-    /// tiles on the way does not shuffle them.
-    func drag(_ id: String, offset: CGSize, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int) {
+    /// Follows the finger, and moves other tiles only once the finger has rested for a moment, so passing over tiles on
+    /// the way leaves them alone. Every plan starts from where the tiles were when the drag began.
+    func drag(_ id: String, offset: CGSize, at point: CGPoint, step: CGSize, cells: [String: Cell], spans: [String: TileSize], columns: Int, phone: Bool) {
         let start = origin ?? cells
         guard let from = start[id] else { return }
+        if origin == nil { grip = point }
         origin = start
         dragging = id
         dragOffset = offset
-        let cell = Cell(column: from.column + Int((offset.width / step.width).rounded()), row: max(0, from.row + Int((offset.height / step.height).rounded())))
-        guard cell != target else { return }
-        target = cell
-        plan = { Placement.move(start, id: id, to: cell, spans: spans, columns: columns) }
+        let landing = Cell(column: from.column + Int((offset.width / step.width).rounded()), row: max(0, from.row + Int((offset.height / step.height).rounded())))
+        let over = Cell(column: Int(((CGFloat(from.column) * step.width + grip.x + offset.width) / step.width).rounded(.down)),
+                        row: Int(((CGFloat(from.row) * step.height + grip.y + offset.height) / step.height).rounded(.down)))
+        if target?.over != over || target?.landing != landing {
+            target = (over, landing)
+            planned = Placement.plan(start, id: id, over: over, landing: landing, spans: spans, columns: columns, packed: phone)
+        }
+        if let rest, hypot(offset.width - rest.width, offset.height - rest.height) < 12 { return }
+        rest = offset
         replan?.cancel()
         replan = Task {
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, dragging == id, let next = plan?() else { return }
-            plan = nil
-            guard next != preview else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, dragging == id, let next = planned, next != (preview ?? start) else { return }
             settle(from: preview ?? start, to: next)
             preview = next
         }
@@ -245,9 +252,9 @@ final class DashboardEditor {
     func drop(columns: Int, phone: Bool) {
         replan?.cancel()
         let shown = preview ?? origin ?? [:]
-        if let plan { preview = plan() }
+        if let planned { preview = planned }
         settle(from: shown, to: preview == origin ? origin ?? [:] : preview ?? [:])
-        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil; target = nil; plan = nil }
+        defer { preview = nil; dragging = nil; dragOffset = .zero; origin = nil; target = nil; planned = nil; rest = nil }
         guard let preview, preview != origin else { return }
         let sorted = tiles.sorted { Placement.order(preview[$0.id] ?? Cell(column: 0, row: 0), preview[$1.id] ?? Cell(column: 0, row: 0)) }
         let cells = phone ? Placement.flow(sorted, columns: 4) : preview

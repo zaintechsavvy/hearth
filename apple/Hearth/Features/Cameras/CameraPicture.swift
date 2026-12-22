@@ -20,6 +20,7 @@ struct CameraPicture: View {
                 Image(uiImage: still)
                     .resizable()
                     .aspectRatio(contentMode: fill ? .fill : .fit)
+                    .modifier(DemoDrift(active: feed.isDemo && feed.status == .live))
                     .accessibilityLabel("Latest picture from \(feed.source.name)")
             }
         }
@@ -69,6 +70,23 @@ struct CameraPicture: View {
         }
         .clipped()
         .animation(.smooth, value: feed.status)
+    }
+}
+
+/// A demo camera's still, live full screen, creeps slowly in and across as a fixed camera's view stirs, so it reads as video.
+private struct DemoDrift: ViewModifier {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if active, !reduceMotion {
+            content.phaseAnimator([false, true]) { view, far in
+                view.scaleEffect(far ? 1.09 : 1.04).offset(x: far ? -10 : 6, y: far ? -4 : 2)
+            } animation: { _ in .easeInOut(duration: 16) }
+            .clipped()
+        } else {
+            content
+        }
     }
 }
 
