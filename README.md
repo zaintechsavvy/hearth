@@ -286,7 +286,7 @@ The best way to learn this codebase is to follow one request end to end. Here is
 | Camera signalling (go2rtc) | `src/app/api/cameras/[id]/webrtc/route.ts` and `src/components/dashboard/camera-tile.tsx` |
 | Camera signalling (Home Assistant) | `src/app/api/devices/[id]/camera/webrtc/route.ts` and `src/components/dashboard/integration-camera-tile.tsx` |
 | Liquid glass surfaces and backgrounds | `src/components/glass`, picker in `src/components/shell/background-picker.tsx`, studio in `background-studio.tsx` |
-| Pages and the search palette | `src/components/dashboard/page-tabs.tsx`, `src/components/shell/command-menu.tsx` |
+| Places (pages and rooms) and the search palette | `src/lib/dashboard/places.ts`, `src/components/dashboard/place-bar.tsx`, `src/components/shell/command-menu.tsx` |
 | Household widgets and their items | `src/lib/widgets/items.ts`, `schedules.ts`, `src/lib/widget-actions.ts`, tiles in `src/components/dashboard/household` |
 | The home monitor (history, activity, alerts, automations) | `src/lib/monitor`, started by `src/instrumentation.ts` |
 | Automations | `src/lib/automations` (types, logic, sun times), UI in `src/components/automations` |

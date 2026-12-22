@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SWRConfig, type Middleware } from "swr";
-import type { ActionResult } from "@/lib/action-helpers";
-import { deleteScene, dismissTile, saveLayout, updateDevice } from "@/lib/actions";
+import type { ActionResult, CreatedResult } from "@/lib/action-helpers";
+import { addPage, addRoom, deletePage, deleteScene, dismissTile, movePage, removeRoom, renamePage, renameRoom, reorderRooms, saveLayout, updateDevice } from "@/lib/actions";
 import { DemoHome } from "@/lib/demo/demo-home";
 import { demoResponse } from "@/lib/demo/demo-responses";
 import type { TileConfig } from "@/lib/dashboard/layout";
@@ -47,17 +47,29 @@ export function DemoHomeProvider({ children }: { children: ReactNode }) {
   return <DemoContext value={home}><SWRConfig value={swr}>{children}</SWRConfig></DemoContext>;
 }
 
-const REAL_ACTIONS = { saveLayout, updateDevice, deleteScene, dismissTile };
+const REAL_ACTIONS = { saveLayout, updateDevice, deleteScene, dismissTile, addPage, renamePage, deletePage, movePage, addRoom, renameRoom, removeRoom, reorderRooms };
 type HomeActions = typeof REAL_ACTIONS;
+
+const NAMELESS = { ok: false as const, error: "Give it a name." };
+/** A trimmed name, or nothing when there is none to keep. */
+const named = (name: unknown) => typeof name === "string" && name.trim() ? name.trim() : null;
 
 /** The actions the dashboard saves through: the server's, or ones that change the demo home in memory. */
 export function useHomeActions(): HomeActions {
   const demo = useDemoHome();
   return useMemo(() => demo ? {
-    saveLayout: async (tiles: unknown) => { demo.saveLayout(tiles as TileConfig[]); return OK_RESULT; },
+    saveLayout: async (tiles: unknown, pageId?: string) => { demo.saveLayout(tiles as TileConfig[], pageId); return OK_RESULT; },
     updateDevice: async (deviceId: string, change: unknown) => { demo.rename(deviceId, change as { name?: string | null; room?: string | null }); return OK_RESULT; },
     deleteScene: async () => OK_RESULT,
     dismissTile: async () => OK_RESULT,
+    addPage: async (name: unknown): Promise<CreatedResult> => { const value = named(name); return value ? { ok: true, id: demo.addPage(value) } : NAMELESS; },
+    renamePage: async (id: string, name: unknown) => { const value = named(name); if (!value) return NAMELESS; demo.renamePage(id, value); return OK_RESULT; },
+    deletePage: async (id: string) => { demo.deletePage(id); return OK_RESULT; },
+    movePage: async (id: string, by: number) => { demo.movePage(id, by); return OK_RESULT; },
+    addRoom: async (name: unknown) => { const value = named(name); if (!value) return NAMELESS; demo.addRoom(value); return OK_RESULT; },
+    renameRoom: async (from: string, to: unknown) => { const value = named(to); if (!value) return NAMELESS; demo.renameRoom(from, value); return OK_RESULT; },
+    removeRoom: async (name: string) => { demo.removeRoom(name); return OK_RESULT; },
+    reorderRooms: async (order: unknown) => { demo.reorderRooms(order as string[]); return OK_RESULT; },
   } : REAL_ACTIONS, [demo]);
 }
 

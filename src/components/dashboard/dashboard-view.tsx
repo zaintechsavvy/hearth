@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, ClipboardPaste, Compass, Copy, House, LayoutGrid, LayoutTemplate, ListChecks, Plus, QrCode, Sparkles, Sun, Trash2, Video } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clapperboard, ClipboardPaste, Compass, Copy, House, LayoutGrid, LayoutTemplate, ListChecks, MapPinPlus, Pencil, Plus, QrCode, Sparkles, Sun, Trash2, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert } from "@/components/arc/alert/alert";
@@ -8,10 +8,10 @@ import { Button } from "@/components/arc/button/button";
 import { DropdownMenu } from "@/components/arc/dropdown-menu/dropdown-menu";
 import { ConfirmMorph } from "@/components/arc/confirm-morph/confirm-morph";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
-import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { Glass, glassClass } from "@/components/glass/glass";
 import { addDemoHome } from "@/lib/actions";
+import type { ActionResult, CreatedResult } from "@/lib/action-helpers";
 import { usePhone } from "@/components/shell/use-phone";
 import { useStoredJson } from "@/components/shell/use-stored-json";
 import { useTick } from "./household/use-tick";
@@ -88,7 +88,10 @@ import { StopsDialog } from "./transit/stops-dialog";
 import { WifiTile } from "./household/wifi-tile";
 import { itemsOf } from "@/lib/widgets/items";
 import { DEFAULT_WALL, WALL_KEY, type WallSettings } from "@/lib/wall";
-import { publishWallRooms, subscribeWallRooms, takeWantedRoom, wallRooms } from "@/lib/wall-rooms";
+import { publishWallPlaces, subscribeWallPlaces, takeWantedPlace, wallPlaces } from "@/lib/wall-places";
+import { movedRoomOrder, pagePlace, placeKey, placesOf, roomPlace, roomSource, roomTiles, type Place, type PlaceKind } from "@/lib/dashboard/places";
+import { PlaceBar } from "./place-bar";
+import { PlaceDialogs, type PlaceDialog } from "./place-dialogs";
 import styles from "./dashboard.module.css";
 
 /** Controls a finger drags sideways, such as a volume or position slider and the thermostat dial, which never turn the page. Arc's slider marks only its thumb, so its control is found as the element holding the thumbs. */
@@ -106,7 +109,6 @@ const NO_TILES: TileConfig[] = [];
 const NO_DISMISSED: string[] = [];
 /** What a camera's advanced view can put under the picture: things you work while looking. */
 const CONTROL_KINDS = new Set<Device["kind"]>(["lock", "cover", "light", "switch", "fan", "alarm"]);
-const ALL_ROOMS = "all";
 const LEVEL_SIZES = new Set(["1x2", "2x2"]);
 const subscribeNever = () => () => {};
 
@@ -151,15 +153,16 @@ function EndOnEmptyTap({ onEnd }: { onEnd: () => void }) {
   return null;
 }
 
-/** Tells the wall tablet's menu which rooms there are, and switches to the one it asks for. */
-function WallRoomsBridge({ rooms, current, onWant }: { rooms: string[]; current: string; onWant: (room: string) => void }) {
-  useEffect(() => publishWallRooms(rooms, current), [rooms, current]);
-  const wanted = useSyncExternalStore(subscribeWallRooms, () => wallRooms().wanted, () => null);
+/** Tells the wall tablet's menu which places there are, and goes to the one it asks for. */
+function WallPlacesBridge({ places, current, onWant }: { places: Place[]; current: string; onWant: (place: Place) => void }) {
+  useEffect(() => publishWallPlaces(places, current), [places, current]);
+  const wanted = useSyncExternalStore(subscribeWallPlaces, () => wallPlaces().wanted, () => null);
   useEffect(() => {
     if (wanted === null) return;
-    const room = takeWantedRoom();
-    if (room !== null) onWant(room || ALL_ROOMS);
-  }, [wanted, onWant]);
+    const key = takeWantedPlace();
+    const place = places.find(item => placeKey(item) === key);
+    if (place) onWant(place);
+  }, [wanted, places, onWant]);
   return null;
 }
 
@@ -173,7 +176,8 @@ function summarize(devices: Device[]) {
 
 export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISSED }: { userName: string; canEdit?: boolean; dismissed?: string[] }) {
   const { home, error, isLoading, live, refresh, send, runScene } = useHome();
-  const { saveLayout, updateDevice, deleteScene, dismissTile } = useHomeActions();
+  const actions = useHomeActions();
+  const { saveLayout, updateDevice, deleteScene, dismissTile } = actions;
   const [dismissedHere, setDismissedHere] = useState<ReadonlySet<string>>(() => new Set(dismissed));
   const demo = useDemoHome() !== null;
   const [sceneEditing, setSceneEditing] = useState<HearthScene | "new" | null>(null);
@@ -189,7 +193,11 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
   const [charting, setCharting] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null | undefined>(undefined);
   const [stopsFor, setStopsFor] = useState<string | null>(null);
-  const [room, setRoom] = useState(ALL_ROOMS);
+  /** The room shown, opened from a page; another page coming up, by hand or on a schedule, puts the room away. */
+  const [room, setRoom] = useState<{ name: string; page: string } | null>(null);
+  /** The room editing started from, which Done returns to unless another page was picked meanwhile. */
+  const [editedRoom, setEditedRoom] = useState<string | null>(null);
+  const [placeDialog, setPlaceDialog] = useState<PlaceDialog | null>(null);
   const [templating, setTemplating] = useState(false);
   const [undo, setUndo] = useState<{ label: string; tiles: TileConfig[] } | null>(null);
   const phone = usePhone();
@@ -228,11 +236,15 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     if (rulePage) setStoredPage(rulePage);
     else if (leaving) setStoredPage(HOME_PAGE_ID);
   }, [ruleId, rulePage, setStoredPage]);
-  // One home screen: rooms filter it, and any other pages saved earlier are kept but no longer shown.
-  const page = home?.pages.find(item => item.id === HOME_PAGE_ID) ?? home?.pages[0];
+  const page = home?.pages.find(item => item.id === storedPage) ?? home?.pages[0];
   const pageId = page?.id ?? HOME_PAGE_ID;
   const tiles = useMemo(() => resolveLayout(draft ?? page?.layout ?? [], sources), [draft, page?.layout, sources]);
-  const hidden = useMemo(() => new Set([...hiddenNow(tiles, id => devices.get(id), screen), ...dismissedHere]), [tiles, devices, screen, dismissedHere]);
+  const openRoom = !editing && room?.page === pageId && home?.rooms.includes(room.name) ? room.name : null;
+  // A room is gathered from every page rather than laid out, so its tiles flow in page order instead of keeping their spots.
+  const shownTiles = useMemo(() => openRoom && home ? roomTiles(openRoom, home, sources, screen).map(({ tile }) => ({ ...tile, at: undefined })) : tiles,
+    [openRoom, home, sources, screen, tiles]);
+  const places = useMemo(() => home ? placesOf(home, sources, screen, openRoom) : [], [home, sources, screen, openRoom]);
+  const hidden = useMemo(() => new Set([...hiddenNow(shownTiles, id => devices.get(id), screen), ...dismissedHere]), [shownTiles, devices, screen, dismissedHere]);
   const dismiss = (tileId: string) => {
     setDismissedHere(current => new Set(current).add(tileId));
     void dismissTile(tileId).then(result => {
@@ -302,12 +314,12 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
   };
 
   const selectPage = (id: string) => {
+    setRoom(null);
     if (id === pageId) return;
     clearTimeout(saveTimer.current);
     if (draft) void saveLayout(draft, pageId);
     setDraft(null);
     latest.current = null;
-    setRoom(ALL_ROOMS);
     setStoredPage(id);
   };
   /** Copied tiles land after the page's own, filling the first gaps, each as a new tile with the same settings. */
@@ -324,23 +336,35 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
   const openCamera = (cameraId: string, opens: string | undefined) => {
     const target = opens?.startsWith("page:") ? home.pages.find(item => item.id === opens.slice(5)) : undefined;
     if (!target) return setViewing(cameraId);
-    setRoom(ALL_ROOMS);
     selectPage(target.id);
     setFocus(cameraId);
   };
 
+  /** A room is gathered rather than laid out, so editing it edits the page holding most of its tiles, and Done comes back to it. */
+  const startEditing = () => {
+    const source = openRoom ? roomSource(openRoom, home, sources, screen) : null;
+    selectPage(source ?? pageId);
+    setEditedRoom(source ? openRoom : null);
+    setEditing(true);
+  };
   const finishEditing = async () => {
     clearTimeout(saveTimer.current);
     setEditing(false);
     setSelected(null);
+    if (editedRoom) setRoom({ name: editedRoom, page: pageId });
+    setEditedRoom(null);
     if (draft) await saveLayout(draft, pageId);
     await refresh();
     setDraft(null);
   };
+  /** What the menu adds goes on a page, so from a room it starts editing the room's page first. */
+  const onPage = (then: () => void) => {
+    if (openRoom) startEditing();
+    then();
+  };
 
   const applyTemplate = (template: DashboardTemplate, next: TileConfig[]) => {
     setUndo(tiles.length ? { label: `${template.name} applied`, tiles } : null);
-    setRoom(ALL_ROOMS);
     change(next);
   };
   const startDemo = async (template?: DashboardTemplate) => {
@@ -416,16 +440,8 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     return list.sort((a, b) => rank(a) - rank(b));
   };
 
-  // Every room the home has, including one with no tiles yet, which shows as empty rather than going missing.
-  const rooms = home.rooms;
-  const roomOf = (tile: TileConfig) => {
-    const linked = resolve(tile);
-    return linked?.type === "device" ? linked.device.room : null;
-  };
-  const filtering = room !== ALL_ROOMS && rooms.includes(room);
-  // Like Apple Home, a swipe moves through All and each room, then on to the next page, and the new screen slides in from that side.
-  const screens = rooms.length > 1 ? [ALL_ROOMS, ...rooms] : [ALL_ROOMS];
-  const current = filtering ? room : ALL_ROOMS;
+  const currentPlace = openRoom ? roomPlace(openRoom) : pagePlace(page ?? { id: pageId, name: "Home" });
+  const current = placeKey(currentPlace);
   const slide = (direction: number) => {
     if (!direction || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     requestAnimationFrame(() => gridWrap.current?.animate(
@@ -433,14 +449,17 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
       { duration: 320, easing: "cubic-bezier(.2, .8, .2, 1)" },
     ));
   };
-  const showRoom = (next: string) => {
-    slide(Math.sign(screens.indexOf(next) - screens.indexOf(current)));
-    setRoom(next);
+  const indexOf = (place: Place) => places.findIndex(item => placeKey(item) === placeKey(place));
+  /** The new place slides in from the side it sits on in the row. */
+  const go = (place: Place) => {
+    slide(Math.sign(indexOf(place) - indexOf(currentPlace)));
+    if (place.kind === "page") selectPage(place.id);
+    else setRoom({ name: place.id, page: pageId });
   };
-  /** A swipe moves through the rooms. */
-  const step = (direction: 1 | -1, pagesOnly: boolean) => {
-    const next = pagesOnly ? undefined : screens[screens.indexOf(current) + direction];
-    if (next !== undefined) showRoom(next);
+  /** A swipe moves along the row of places. */
+  const step = (direction: 1 | -1) => {
+    const next = places[indexOf(currentPlace) + direction];
+    if (next) go(next);
   };
   // Followed from first touch to last, in the capture phase, so a swipe that starts on a tile still counts even when
   // the tile takes the touch over before the finger lifts.
@@ -451,9 +470,9 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     const dx = x - start.x, dy = y - start.y;
     if (Math.abs(dx) < SWIPE_PX || Math.abs(dy) > Math.abs(dx) * 0.6) return;
     swiped.current = event.timeStamp;
-    step(dx < 0 ? 1 : -1, false);
+    step(dx < 0 ? 1 : -1);
   };
-  const swipeHandlers = !editing && screens.length > 1 ? {
+  const swipeHandlers = !editing && places.length > 1 ? {
     onPointerDownCapture: (event: React.PointerEvent) => {
       if (event.pointerType !== "touch" || (event.target as Element).closest(SIDEWAYS_CONTROL)) return;
       swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY };
@@ -470,7 +489,55 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
       event.stopPropagation();
     },
   } : {};
-  const shownTiles = filtering ? tiles.filter(tile => roomOf(tile) === room) : tiles;
+
+  /** A place change made, then the home read again so the row shows it. */
+  const changed = async <T extends ActionResult | CreatedResult>(action: Promise<T>) => {
+    const result = await action;
+    if (result.ok) await refresh();
+    return result;
+  };
+  const addPlace = async (kind: PlaceKind, name: string): Promise<ActionResult> => {
+    if (kind === "room") {
+      const result = await changed(actions.addRoom(name));
+      if (result.ok) setRoom({ name, page: pageId });
+      return result;
+    }
+    const result = await changed(actions.addPage(name));
+    if (result.ok) selectPage(result.id);
+    return result;
+  };
+  const renamePlace = async (place: Place, name: string) => {
+    if (place.kind === "page") return changed(actions.renamePage(place.id, name));
+    const result = await changed(actions.renameRoom(place.id, name));
+    if (result.ok && openRoom === place.id) setRoom({ name, page: pageId });
+    return result;
+  };
+  const removePlace = async (place: Place) => {
+    if (place.kind === "room") {
+      if (openRoom === place.id) setRoom(null);
+      return changed(actions.removeRoom(place.id));
+    }
+    const next = home.pages.find(item => item.id !== place.id);
+    if (next && place.id === pageId) selectPage(next.id);
+    return changed(actions.deletePage(place.id));
+  };
+  // A page moves among the pages; a room past the next room shown, which may skip rooms with no tiles here.
+  const siblings = places.filter(place => place.kind === currentPlace.kind);
+  const siblingIndex = siblings.findIndex(place => placeKey(place) === current);
+  const movePlace = (by: 1 | -1) => {
+    if (currentPlace.kind === "page") return void changed(actions.movePage(currentPlace.id, by));
+    const order = movedRoomOrder(home.rooms, siblings.map(place => place.id), currentPlace.id, by);
+    if (order) void changed(actions.reorderRooms(order));
+  };
+  const placeItems = [
+    { label: `Rename ${currentPlace.name}`, icon: <Pencil size={16} strokeWidth={1.75} />, onSelect: () => setPlaceDialog({ type: "rename", place: currentPlace }), separatorBefore: true },
+    { label: "Move left", icon: <ArrowLeft size={16} strokeWidth={1.75} />, disabled: siblingIndex <= 0, onSelect: () => movePlace(-1) },
+    { label: "Move right", icon: <ArrowRight size={16} strokeWidth={1.75} />, disabled: siblingIndex < 0 || siblingIndex >= siblings.length - 1, onSelect: () => movePlace(1) },
+    ...(currentPlace.kind === "room" || home.pages.length > 1 ? [{
+      label: currentPlace.kind === "page" ? "Delete page" : "Remove room", icon: <Trash2 size={16} strokeWidth={1.75} />, destructive: true,
+      onSelect: () => setPlaceDialog({ type: "remove", place: currentPlace }),
+    }] : []),
+  ];
   const failing = home.integrations.filter(integration => !integration.ok);
   const connected = home.integrations.length > 0 || home.cameras.length > 0;
   const customizingTile = customizing ? tiles.find(tile => tile.id === customizing) : undefined;
@@ -687,7 +754,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     </>
   );
 
-  if (tiles.length === 0 && !canEdit) {
+  if (!canEdit && home.pages.every(item => resolveLayout(item.layout, sources).length === 0)) {
     return (
       <Glass className={styles.placeholder}>
         <EmptyState icon={<LayoutGrid size={24} strokeWidth={1.75} />} title="Nothing shared yet" description="The page you were given has no tiles yet. Ask whoever invited you to add some." />
@@ -695,7 +762,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
     );
   }
 
-  if (tiles.length === 0 && !connected) {
+  if (tiles.length === 0 && !openRoom && !connected) {
     return (
       <>
         <Welcome name={userName} onDemo={startDemo} onWidgets={() => setDialog({ mode: "add" })} />
@@ -736,36 +803,39 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
               {itemsOf(home.widgets, "wifi").length > 0 && <Button variant="secondary" className={styles.toolButton} aria-label="Show the Wi-Fi QR code" title="Guest Wi-Fi" onClick={() => setSharing(null)}><QrCode size={16} strokeWidth={1.75} aria-hidden="true" /></Button>}
               {canEdit && (
                 <DropdownMenu label="Add" icon={<Plus size={16} strokeWidth={1.75} aria-hidden="true" />} items={[
-                  { label: "A tile", icon: <LayoutGrid size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ mode: "add" }) },
-                  ...(demo ? [] : [{ label: "A scene", icon: <Clapperboard size={16} strokeWidth={1.75} />, onSelect: () => setSceneEditing("new") }]),
-                  { label: "A template", icon: <LayoutTemplate size={16} strokeWidth={1.75} />, onSelect: () => setTemplating(true) },
+                  { label: "A tile", icon: <LayoutGrid size={16} strokeWidth={1.75} />, onSelect: () => onPage(() => setDialog({ mode: "add" })) },
+                  ...(demo ? [] : [{ label: "A scene", icon: <Clapperboard size={16} strokeWidth={1.75} />, onSelect: () => onPage(() => setSceneEditing("new")) }]),
+                  { label: "A template", icon: <LayoutTemplate size={16} strokeWidth={1.75} />, onSelect: () => onPage(() => setTemplating(true)) },
+                  { label: "A place", icon: <MapPinPlus size={16} strokeWidth={1.75} />, onSelect: () => setPlaceDialog({ type: "new" }) },
+                  ...placeItems,
                 ]} />
               )}
-              {canEdit && tiles.length > 0 && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
+              {canEdit && (tiles.length > 0 || shownTiles.length > 0) && <Button variant="secondary" onClick={startEditing}>Edit</Button>}
             </>
           )}
         </div>
       </header>
 
-      <WallRoomsBridge rooms={rooms} current={current} onWant={showRoom} />
-      {rooms.length > 1 && (
-        <div className={styles.screens} data-wall-hide data-keep-editing>
-          <span className={`${glassClass("pill")} ${styles.screenGlass}`}><SegmentedControl label="Room" className={styles.rooms} value={current} onValueChange={showRoom} options={[{ value: ALL_ROOMS, label: "All" }, ...rooms.map(value => ({ value, label: value }))]} /></span>
-        </div>
-      )}
+      <WallPlacesBridge places={places} current={current} onWant={go} />
+      {editing ? (
+        <>
+          {editedRoom && page && <p className={styles.editNote}>Editing {page.name}, which holds most {editedRoom} tiles.</p>}
+          {home.pages.length > 1 && <PlaceBar places={home.pages.map(pagePlace)} current={current} onSelect={place => { setEditedRoom(null); selectPage(place.id); }} />}
+        </>
+      ) : places.length > 1 && <PlaceBar places={places} current={current} onSelect={go} />}
 
       {failing.map(integration => (
         <Alert key={integration.id} tone="warning" title={`${integration.name} is not responding`}>{integration.error ?? ""}</Alert>
       ))}
 
       <div ref={gridWrap} className={styles.swipe} {...swipeHandlers}>
-      {filtering && shownTiles.length === 0 && !editing ? (
+      {openRoom && shownTiles.length === 0 ? (
         <Glass className={styles.placeholder}>
-          <EmptyState icon={<LayoutGrid size={24} strokeWidth={1.75} />} title={`Nothing in ${room} yet`}
+          <EmptyState icon={<LayoutGrid size={24} strokeWidth={1.75} />} title={`Nothing in ${openRoom} yet`}
             description={`Add a tile for one of its devices, or give a device this room under Settings, Rooms.`} />
         </Glass>
-      ) : tiles.length > 0 ? (
-        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!filtering && !phone} movable={!phone} spanFor={phone ? phoneSpan : undefined} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={next => change(filtering ? mergeFiltered(tiles, next) : next)} onCustomize={customize}
+      ) : shownTiles.length > 0 ? (
+        <HomeGrid tiles={phone ? phoneTiles(shownTiles) : shownTiles} editing={editing} placed={!openRoom && !phone} movable={!phone} spanFor={phone ? phoneSpan : undefined} renderTile={tile => renderTile(tile)} nameOf={nameOf} onTilesChange={change} onCustomize={customize}
           hidden={hidden} selected={selected} onToggle={id => setSelected(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} />
       ) : (
         <Glass className={styles.placeholder}>
@@ -787,6 +857,7 @@ export function DashboardView({ userName, canEdit = true, dismissed = NO_DISMISS
       </div>
 
       {dialogs}
+      <PlaceDialogs dialog={placeDialog} onClose={() => setPlaceDialog(null)} onAdd={addPlace} onRename={renamePlace} onRemove={removePlace} />
       {editing && <EndOnEmptyTap onEnd={finishEditing} />}
       {undo && !selected && <UndoBar label={undo.label} onUndo={() => { change(undo.tiles); setUndo(null); }} onDismiss={() => setUndo(null)} />}
       {selected && (
@@ -814,15 +885,6 @@ function CameraPreview({ name }: { name: string }) {
       <span>{name}</span>
     </div>
   );
-}
-
-/** A reorder made while one room is shown, put back into the slots those tiles hold in the whole layout. */
-/** Folds a change made in one room back into the whole page: the room's tiles trade the spots they already held, so tiles from other rooms never move. */
-function mergeFiltered(all: TileConfig[], changed: TileConfig[]) {
-  const ids = new Set(changed.map(tile => tile.id));
-  const spots = all.filter(tile => ids.has(tile.id)).map(tile => tile.at);
-  const queue = changed.map((tile, index) => ({ ...tile, at: spots[index] ?? tile.at }));
-  return all.map(tile => ids.has(tile.id) ? queue.shift() ?? tile : tile);
 }
 
 function editableTile(tile: TileConfig, linked: Linked | null, name: string, sourceLabel: (device: Device) => string, scenes: { value: string; name: string }[], cameras: { value: string; name: string }[],

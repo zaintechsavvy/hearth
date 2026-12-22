@@ -473,3 +473,41 @@
 
 .root[data-dial] .dialArea .fanNote { font-size: clamp(10px, 5cqi, var(--text-xs)); }
 
+
+/* A wide large tile drawn short, as a phone draws it over two rows: the dial fills the height, with the name, the modes
+   and the header's buttons stacked beside it. The modes pair up, by icon, when a column of them would not fit. */
+@container cell (min-aspect-ratio: 3 / 2) {
+  .root[data-layout="wide-large"][data-dial] {
+    --pad: clamp(12px, 6cqi, 24px);
+    grid-template-columns: min(calc(100cqh - 2 * var(--pad)), calc((100cqi - 2 * var(--pad)) * .56)) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "dial name" "dial modes" "dial tools" "dial error";
+    column-gap: var(--space-3);
+    row-gap: 0;
+  }
+
+  .root[data-layout="wide-large"][data-dial] :is(.header, .dialPanel) { display: contents; }
+  .root[data-layout="wide-large"][data-dial] .name { grid-area: name; align-self: center; }
+  .root[data-layout="wide-large"][data-dial] .headerEnd { grid-area: tools; margin: 0 0 0 -4px; }
+  .root[data-layout="wide-large"][data-dial] .dialArea { grid-area: dial; }
+  .root[data-layout="wide-large"][data-dial] .dialPanel > p { grid-area: error; margin-top: var(--space-1); text-align: start; }
+
+  .root[data-layout="wide-large"][data-dial] .modes {
+    grid-area: modes;
+    align-items: stretch;
+    margin-block: var(--space-2);
+  }
+
+  .root[data-layout="wide-large"][data-dial] .modes:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+  }
+
+  .root[data-layout="wide-large"][data-dial] .modes:has(> :nth-child(4)) .mode {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .root[data-layout="wide-large"][data-dial] .modes:has(> :nth-child(4)) .mode > span:last-child { display: none; }
+}

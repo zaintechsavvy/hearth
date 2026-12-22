@@ -32,9 +32,14 @@ const CRAMPED: Partial<Record<TileKind, TileSize[]>> = {
   media_player: ["2x2"],
 };
 
+/**
+ * The cells a tile covers on a phone, which can differ from the template it draws. A phone's rows are taller than a
+ * tablet's, so a wide large thermostat takes two: the dial fills the height with the name and modes beside it.
+ */
 export function phoneSpan({ kind, size, options }: Pick<TileConfig, "kind" | "size" | "options">): Span {
   const span = spanOf(size);
   if (kind === "media_player" && size === "4x2") return { columns: 4, rows: options?.variant === "upnext" ? 4 : 3 };
+  if (kind === "thermostat" && size === "4x3") return { columns: 4, rows: 2 };
   return LISTS.has(kind) || CRAMPED[kind]?.includes(size) ? { columns: 4, rows: span.rows } : span;
 }
 

@@ -3,7 +3,7 @@ import type { ActivityEntry } from "@/lib/activity-types";
 import { sunTimes } from "@/lib/automations/sun";
 import { DEFAULT_BEDTIME } from "@/lib/bedtime";
 import { DEMO_PLACE, demoTiles } from "@/lib/dashboard/demo-layout";
-import { HOME_PAGE_ID, type SavedTile, type TileConfig } from "@/lib/dashboard/layout";
+import { HOME_PAGE_ID, type DashboardPage, type SavedTile, type TileConfig, type TileSize } from "@/lib/dashboard/layout";
 import { tileSources } from "@/lib/dashboard/sources";
 import { parseDeviceId, type Device, type DeviceCommand } from "@/lib/devices/types";
 import type { HomeSnapshot } from "@/lib/home";
@@ -25,13 +25,29 @@ const EARLIER: [native: string, what: string, category: ActivityEntry["category"
 
 type Rename = { name?: string | null; room?: string | null };
 
+const demoTile = (native: string, kind: TileConfig["kind"], size: TileSize): TileConfig => ({ id: `tile-${native}`, kind, link: `${DEMO_INTEGRATION_ID}:${native}`, size });
+
+/** Pages beside Home, as the app's demo has, so the row of places shows pages as well as rooms. */
+const DEMO_PAGES: DashboardPage[] = [
+  { id: "night", name: "Night", layout: [
+    demoTile("front-lock", "lock", "2x2"), demoTile("garage", "cover", "2x2"), demoTile("bedside", "light", "1x2"), demoTile("porch", "light", "1x1"),
+    demoTile("bedroom-fan", "fan", "2x1"), demoTile("bedroom-window", "binary_sensor", "2x1"),
+  ] },
+  { id: "climate", name: "Climate", layout: [
+    demoTile("thermostat", "thermostat", "4x3"), demoTile("hall-temp", "sensor", "2x2"), demoTile("bedroom-temp", "sensor", "2x2"),
+    demoTile("living-humidity", "sensor", "2x1"), demoTile("bedroom-fan", "fan", "2x1"),
+  ] },
+];
+
 /**
  * The signed-out demo's whole home, held in the browser: the simulated devices, the layout, widget items, and any
  * renames. Readers subscribe to it like any external store; every change makes a new snapshot.
  */
 export class DemoHome {
   private state: DemoState;
-  private layout: SavedTile[];
+  private pages: DashboardPage[];
+  /** The rooms in the order they were put in; rooms only the devices name follow, sorted. */
+  private rooms: string[] = [];
   private widgets: WidgetItem[] = [];
   private renames = new Map<string, Rename>();
   private activity: ActivityEntry[];
@@ -42,7 +58,8 @@ export class DemoHome {
 
   constructor(now = Date.now()) {
     this.state = seedDemoState(DEMO_INTEGRATION_ID, now);
-    this.layout = demoTiles(tileSources({ devices: [...this.state.devices.values()], cameras: [], scenes: [] }), DEMO_INTEGRATION_ID, []);
+    const layout: SavedTile[] = demoTiles(tileSources({ devices: [...this.state.devices.values()], cameras: [], scenes: [] }), DEMO_INTEGRATION_ID, []);
+    this.pages = [{ id: HOME_PAGE_ID, name: "Home", layout }, ...DEMO_PAGES];
     this.activity = EARLIER.map(([native, what, category, minutesAgo, by]) => {
       const device = this.state.devices.get(`${DEMO_INTEGRATION_ID}:${native}`);
       return { id: `earlier-${native}`, at: new Date(now - minutesAgo * MINUTE).toISOString(), deviceId: device?.id ?? null, name: device?.name ?? native, room: device?.room ?? null, what, category, tone: "info", by };
@@ -77,8 +94,58 @@ export class DemoHome {
     return this.activity;
   }
 
-  saveLayout(tiles: TileConfig[]) {
-    this.layout = tiles;
+  saveLayout(tiles: TileConfig[], pageId = HOME_PAGE_ID) {
+    this.pages = this.pages.map(page => page.id === pageId ? { ...page, layout: tiles } : page);
+    this.changed();
+  }
+
+  addPage(name: string) {
+    const id = `page-${++this.made}`;
+    this.pages = [...this.pages, { id, name, layout: [] }];
+    this.changed();
+    return id;
+  }
+
+  renamePage(id: string, name: string) {
+    this.pages = this.pages.map(page => page.id === id ? { ...page, name } : page);
+    this.changed();
+  }
+
+  deletePage(id: string) {
+    if (this.pages.length > 1) this.pages = this.pages.filter(page => page.id !== id);
+    this.changed();
+  }
+
+  movePage(id: string, by: number) {
+    const from = this.pages.findIndex(page => page.id === id);
+    const to = from + Math.sign(by);
+    if (from < 0 || to < 0 || to >= this.pages.length) return;
+    const next = [...this.pages];
+    [next[from], next[to]] = [next[to], next[from]];
+    this.pages = next;
+    this.changed();
+  }
+
+  addRoom(name: string) {
+    this.rooms = [...new Set([...this.snapshot.rooms, name])];
+    this.changed();
+  }
+
+  /** Renames a room by moving each of its devices, as the server does. */
+  renameRoom(from: string, to: string) {
+    for (const device of this.snapshot.devices) if (device.room === from) this.renames.set(device.id, { ...this.renames.get(device.id), room: to });
+    this.rooms = [...new Set(this.snapshot.rooms.map(room => room === from ? to : room))];
+    this.changed();
+  }
+
+  removeRoom(name: string) {
+    for (const device of this.snapshot.devices) if (device.room === name) this.renames.set(device.id, { ...this.renames.get(device.id), room: "" });
+    this.rooms = this.snapshot.rooms.filter(room => room !== name);
+    this.changed();
+  }
+
+  reorderRooms(order: string[]) {
+    this.rooms = [...new Set(order)];
     this.changed();
   }
 
@@ -139,9 +206,9 @@ export class DemoHome {
       integrations: [{ id: DEMO_INTEGRATION_ID, name: "Demo home", kind: "demo", ok: true, error: null, deviceCount: devices.length, unsupported: {} }],
       cameras: [],
       scenes: [],
-      layout: this.layout,
-      pages: [{ id: HOME_PAGE_ID, name: "Home", layout: this.layout }],
-      rooms: [...new Set(devices.flatMap(device => device.room ? [device.room] : []))].sort((a, b) => a.localeCompare(b)),
+      layout: this.pages[0].layout,
+      pages: this.pages,
+      rooms: [...this.rooms, ...[...new Set(devices.flatMap(device => device.room && !this.rooms.includes(device.room) ? [device.room] : []))].sort((a, b) => a.localeCompare(b))],
       widgets: this.widgets,
       openMethod: "hold",
       pinLength: null,

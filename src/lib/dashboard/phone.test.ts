@@ -27,6 +27,9 @@ describe("phone layout", () => {
     expect(phoneSpan(tile("a", "lock", "2x2"))).toEqual({ columns: 2, rows: 2 });
     expect(phoneSpan(tile("a", "light", "2x1"))).toEqual({ columns: 4, rows: 1 });
     expect(phoneSpan({ ...tile("a", "media_player", "4x2"), options: { variant: "upnext" } })).toEqual({ columns: 4, rows: 4 });
+    expect(phoneSpan(tile("a", "thermostat", "4x3"))).toEqual({ columns: 4, rows: 2 });
+    expect(phoneSpan(tile("a", "thermostat", phoneSize(tile("a", "thermostat", "3x3"))))).toEqual({ columns: 4, rows: 2 });
+    expect(phoneSpan(tile("a", "thermostat", "4x2"))).toEqual({ columns: 4, rows: 2 });
     expect(phoneSize(tile("a", "activity", "4x2"))).toBe("2x2");
     expect(phoneSize(tile("a", "sensor", "2x2"))).toBe("4x2");
   });

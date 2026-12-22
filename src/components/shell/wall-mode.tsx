@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarDays, Check, DoorOpen, History, House, LayoutGrid, Leaf, LogOut, MonitorPause, Moon, Package, Paintbrush, Pill, Recycle, Settings, Thermometer } from "lucide-react";
+import { CalendarDays, Check, DoorOpen, History, House, Layers, LayoutGrid, Leaf, LogOut, MonitorPause, Moon, Package, Paintbrush, Pill, Recycle, Settings, Thermometer } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import useSWR from "swr";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
 import { useHome } from "@/components/dashboard/use-home";
@@ -25,7 +25,8 @@ import { DeviceMoments } from "./device-moment";
 import type { Device } from "@/lib/devices/types";
 import { clockColorOf, DEFAULT_WALL, isNight, keepAwakeOf, overlayBrightness, restBrightness, WALL_KEY, type WallSettings } from "@/lib/wall";
 import { momentAllowed } from "@/lib/wall-moments";
-import { subscribeWallRooms, wallRooms, wantWallRoom } from "@/lib/wall-rooms";
+import { placeKey } from "@/lib/dashboard/places";
+import { subscribeWallPlaces, wallPlaces, wantWallPlace } from "@/lib/wall-places";
 import type { Agenda } from "@/lib/widgets/calendar";
 import { itemsOf } from "@/lib/widgets/items";
 import { doseSlots, groupPickups, pickupWords, timerColors, timerRemaining, formatDuration } from "@/lib/widgets/schedules";
@@ -75,12 +76,12 @@ function Wall({ settings, onLeave }: { settings: WallSettings; onLeave: () => vo
   /** When the screen last went to rest, so its activity notes show only what happened since. */
   const [restedAt, setRestedAt] = useState(0);
   const [menu, setMenuOpen] = useState(false);
-  const [choosingRoom, setChoosingRoom] = useState(false);
-  const setMenu = (open: boolean) => { setMenuOpen(open); if (!open) setChoosingRoom(false); };
-  const rooms = useSyncExternalStore(subscribeWallRooms, wallRooms, wallRooms);
-  const chooseRoom = (room: string | null) => {
+  const [choosingPlace, setChoosingPlace] = useState(false);
+  const setMenu = (open: boolean) => { setMenuOpen(open); if (!open) setChoosingPlace(false); };
+  const { places, current: currentPlace } = useSyncExternalStore(subscribeWallPlaces, wallPlaces, wallPlaces);
+  const choosePlace = (key: string) => {
     setMenu(false);
-    wantWallRoom(room);
+    wantWallPlace(key);
     if (!path.startsWith("/dashboard")) router.push("/dashboard");
   };
   const [overview, setOverview] = useState(false);
@@ -275,27 +276,31 @@ function Wall({ settings, onLeave }: { settings: WallSettings; onLeave: () => vo
           <button type="button" className={`${glassClass("pill")} ${styles.menu}`} aria-label="Wall tablet options"><LayoutGrid size={18} strokeWidth={1.75} aria-hidden="true" /></button>
         </PopoverTrigger>
         <PopoverContent align="end" className={`${glassSheetClass} ${styles.menuContent}`}>
-          <nav aria-label="Pages" className={styles.pages} data-rooms={rooms.rooms.length > 1 || undefined}>
+          <nav aria-label="Pages" className={styles.pages} data-places={places.length > 1 || undefined}>
             {PAGES.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} className={styles.page} aria-current={!choosingRoom && path.startsWith(href) ? "page" : undefined} onClick={() => setMenu(false)}>
+              <Link key={href} href={href} className={styles.page} aria-current={!choosingPlace && path.startsWith(href) ? "page" : undefined} onClick={() => setMenu(false)}>
                 <Icon size={18} strokeWidth={1.75} aria-hidden="true" />{label}
               </Link>
             ))}
-            {rooms.rooms.length > 1 && (
-              <button type="button" className={styles.page} aria-pressed={choosingRoom} onClick={() => setChoosingRoom(!choosingRoom)}>
-                <DoorOpen size={18} strokeWidth={1.75} aria-hidden="true" />Rooms
+            {places.length > 1 && (
+              <button type="button" className={styles.page} aria-pressed={choosingPlace} onClick={() => setChoosingPlace(!choosingPlace)}>
+                <Layers size={18} strokeWidth={1.75} aria-hidden="true" />Places
               </button>
             )}
           </nav>
           <span className={styles.menuDivider} aria-hidden="true" />
-          {choosingRoom ? (
-            <div className={styles.menuGroup} role="radiogroup" aria-label="Room">
-              {[{ value: null, label: "All rooms" }, ...rooms.rooms.map(value => ({ value, label: value }))].map(({ value, label }) => {
-                const chosen = (value ?? "all") === rooms.current;
+          {choosingPlace ? (
+            <div className={styles.menuGroup} role="radiogroup" aria-label="Place">
+              {places.map((place, index) => {
+                const key = placeKey(place);
+                const chosen = key === currentPlace;
                 return (
-                  <button key={label} type="button" role="radio" aria-checked={chosen} className={`${styles.menuItem} ${styles.roomItem}`} onClick={() => chooseRoom(value)}>
-                    {label}{chosen && <Check size={16} strokeWidth={1.75} aria-hidden="true" />}
-                  </button>
+                  <Fragment key={key}>
+                    {index > 0 && place.kind !== places[index - 1].kind && <span className={styles.menuDivider} aria-hidden="true" />}
+                    <button type="button" role="radio" aria-checked={chosen} className={`${styles.menuItem} ${styles.placeItem}`} onClick={() => choosePlace(key)}>
+                      {place.name}{chosen && <Check size={16} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                  </Fragment>
                 );
               })}
             </div>

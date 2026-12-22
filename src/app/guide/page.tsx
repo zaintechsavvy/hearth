@@ -27,7 +27,7 @@ const STEPS = [
   {
     id: "wall", title: "Turn on wall tablet mode", settings: "/settings#wall", visual: <WallVisual />,
     body: "On the tablet itself, add Hearth to the home screen so it opens full screen, then open Settings, then Wall tablet, and switch it on. The menus step back, the screen stays awake and it dims at night.",
-    points: ["On an iPad: Share, then Add to Home Screen.", "The clock and the menu sit in the corner; the menu has Good night, Rest the screen, and the way out.", "Hold anywhere on the background for quick actions, including Customize."],
+    points: ["On an iPad: Share, then Add to Home Screen.", "The clock and the menu sit in the corner; the menu has your places, Good night, Rest the screen, and the way out.", "Hold anywhere on the background for quick actions, including Customize."],
   },
   {
     id: "rest", title: "Pick a resting screen", settings: "/settings#wall", visual: <FacesVisual />,

@@ -15,7 +15,7 @@ A tour of the app, screen by screen, then how the pieces behind it fit together.
 
 ### Home
 
-The dashboard is a grid you build yourself. It starts empty; **Add tile** picks what a tile is, **Edit** drags, resizes, and restyles, and the room tabs filter it. A tile's colour is the device's own colour while it is on: a light's glow, a fan's teal.
+The dashboard is a grid you build yourself. It starts empty; **Add tile** picks what a tile is, **Edit** drags, resizes, and restyles. The row of places under the greeting holds your pages, then your rooms: a page is laid out by hand, and a room gathers its devices' tiles from every page. Editing from a room edits the page holding most of its tiles. Add a page or a room with **Add**, then **A place**; the same menu renames, moves, and deletes the one shown. A tile's colour is the device's own colour while it is on: a light's glow, a fan's teal.
 
 ![The dashboard](screenshots/dashboard.png)
 

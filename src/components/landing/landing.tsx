@@ -24,7 +24,7 @@ const FEATURES: { title: string; body: string; points: string[]; device: "tablet
   {
     title: "A grid you arrange yourself",
     body: "Start empty and add what you reach for. Drag tiles into any cell, gaps and all, and pick a size from 1×1 to 4×3. No YAML.",
-    points: ["Lights, locks, garage doors, cameras, climate, scenes", "Each screen width keeps its own layout", "Swipe between rooms on a tablet"],
+    points: ["Lights, locks, garage doors, cameras, climate, scenes", "Each screen width keeps its own layout", "Swipe between pages and rooms on a tablet"],
     device: "tablet",
     shots: [{ src: "/landing/ipad-home.webp", ...IPAD, alt: "Hearth on an iPad: rooms to pick from, the front door lock, the living room thermostat and the garage door, lights and fans, scenes and recent activity" }],
   },

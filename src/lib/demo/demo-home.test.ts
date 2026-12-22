@@ -53,4 +53,26 @@ describe("the browser's demo home", () => {
     home.removeItem(id);
     expect(home.read().widgets).toEqual([]);
   });
+
+  it("keeps pages and rooms in memory", () => {
+    const home = new DemoHome(0);
+    expect(home.read().pages.map(page => page.name)).toEqual(["Home", "Night", "Climate"]);
+    const id = home.addPage("Kids");
+    home.renamePage(id, "Playroom");
+    home.movePage(id, -1);
+    home.saveLayout([{ id: "t", kind: "weather", link: null, size: "2x2" }], id);
+    expect(home.read().pages.map(page => page.name)).toEqual(["Home", "Night", "Playroom", "Climate"]);
+    expect(home.read().pages[2].layout).toHaveLength(1);
+    home.deletePage(id);
+    expect(home.read().pages.map(page => page.id)).toEqual(["home", "night", "climate"]);
+
+    home.addRoom("Nursery");
+    home.renameRoom("Kitchen", "Galley");
+    expect(find(home, "demo:coffee").room).toBe("Galley");
+    home.reorderRooms(["Nursery", ...home.read().rooms.filter(room => room !== "Nursery")]);
+    expect(home.read().rooms[0]).toBe("Nursery");
+    home.removeRoom("Galley");
+    expect(find(home, "demo:coffee").room).toBeNull();
+    expect(home.read().rooms).not.toContain("Galley");
+  });
 });
