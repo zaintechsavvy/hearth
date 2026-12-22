@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The dashboard's places as one row of glass chips under the greeting: the pages first, then the rooms, a little apart.
+/// The dashboard's places as one row of glass chips under the greeting: the pages, a thin divider, then the rooms.
 /// The row scrolls sideways when they do not fit, keeping the chosen one in view. Chips carry no context menu: one in the
 /// dashboard's scroll view makes it hold back every touch on a tile, which loses a quick tap's hint. It is equatable so
 /// the dashboard's frequent redraws skip its glass.
@@ -21,7 +21,10 @@ struct PlaceBar: View, Equatable {
             GlassEffectContainer(spacing: Space.xs) {
                 HStack(spacing: Space.xs) {
                     ForEach(Array(places.enumerated()), id: \.element) { index, place in
-                        chip(place).padding(.leading, index > 0 && place.kind == .room && places[index - 1].kind == .page ? Space.xxs : 0)
+                        if index > 0, place.kind == .room, places[index - 1].kind == .page {
+                            Capsule().fill(Color.primary.opacity(0.28)).frame(width: 1, height: height * 0.6).padding(.horizontal, Space.xxs).accessibilityHidden(true)
+                        }
+                        chip(place)
                     }
                 }
                 .scrollTargetLayout()
