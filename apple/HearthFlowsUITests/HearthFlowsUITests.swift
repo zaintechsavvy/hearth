@@ -389,7 +389,7 @@ final class HearthFlowsUITests: XCTestCase {
     }
 
     func testWakingASleepingGoogleSpeaker() {
-        let app = launch("-demo", "YES", "-page", "music", "-tile", "", "-player", "tile-player", "-playerPanel", "speakers")
+        let app = launch("-demo", "YES", "-page", "home", "-tile", "", "-player", "tile-music", "-playerPanel", "speakers")
         let mini = app.buttons["speaker:Bedroom mini"]
         XCTAssertTrue(mini.waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, "Waking Google speakers with Spotcast.").exists)

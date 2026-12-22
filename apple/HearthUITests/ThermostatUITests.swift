@@ -85,12 +85,13 @@ final class ThermostatUITests: XCTestCase {
     }
 
     func testSwipeAcrossTheTileScrolls() {
-        let before = dial.value as? String, top = tile.frame.minY
+        let own = tile.descendants(matching: .any).matching(identifier: "thermostat-dial").firstMatch
+        let before = own.value as? String, top = tile.frame.minY
         tile.swipeUp(velocity: .fast)
         XCTExpectFailure("XCUITest's synthesized swipes do not scroll Hearth's SwiftUI scroll views on the iOS 27 simulator, at a3330f0 too", strict: false) {
             XCTAssertLessThan(tile.frame.minY, top - 40)
         }
-        XCTAssertEqual(dial.value as? String, before)
+        XCTAssertEqual(own.value as? String, before)
         XCTAssertFalse(close.exists)
     }
 }
