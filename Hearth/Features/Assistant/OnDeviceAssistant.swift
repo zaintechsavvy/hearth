@@ -67,7 +67,8 @@ final class OnDeviceAssistant {
 
     var catalog: AssistantCatalog { AssistantCatalog(store.snapshot) }
 
-    /// Loads the model and the instructions ahead of the first question: when Home first loads, and when Ask Hearth opens.
+    /// Loads the model and the instructions ahead of the first question, as Ask Hearth opens. Never at launch: loading the
+    /// model then competes with the first seconds of scrolling.
     func prewarm() {
         guard Self.available else { return }
         let next = session ?? makeSession()

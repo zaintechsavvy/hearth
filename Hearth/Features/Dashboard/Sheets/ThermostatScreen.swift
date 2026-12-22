@@ -14,7 +14,7 @@ struct ThermostatScreen: View {
     @State private var range = "24h"
     @State private var history: DeviceHistory?
 
-    private static let calm = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.28)
+    fileprivate static let calm = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.28)
 
     private var tile: Tile? {
         guard let snapshot = store.snapshot else { return nil }
@@ -51,7 +51,7 @@ struct ThermostatScreen: View {
             if let device {
                 if inner.width > inner.height {
                     HStack(spacing: 32) {
-                        dial(device, side: min(inner.height - 120, inner.width * 0.5, 600))
+                        ScreenDial(device: device, setter: setter, side: min(inner.height - 120, inner.width * 0.5, 600))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         ScrollView { panels(device).padding(.vertical, 8) }
                             .scrollIndicators(.hidden)
@@ -62,7 +62,7 @@ struct ThermostatScreen: View {
                 } else {
                     ScrollView {
                         VStack(spacing: 32) {
-                            dial(device, side: min(inner.width - 40, inner.height * 0.56, 600))
+                            ScreenDial(device: device, setter: setter, side: min(inner.width - 40, inner.height * 0.56, 600))
                             panels(device).frame(maxWidth: 640)
                         }
                         .padding(.horizontal, 20)
@@ -120,26 +120,6 @@ struct ThermostatScreen: View {
             Rectangle().fill(.regularMaterial)
             if let device { ThermostatGlow(heating: device.heating, cooling: device.cooling, pulse: setter.pulse) }
         }
-    }
-
-    private func dial(_ device: Entity<Thermostat>, side: CGFloat) -> some View {
-        let set = setter.target(device), target = set ?? device.min, showsTarget = !device.off && set != nil
-        return VStack(spacing: 24) {
-            ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, tone: device.tone,
-                           active: device.heating || device.cooling, disabled: device.off || device.target == nil) { value in
-                setter.preview(value)
-            } onCommit: { value in
-                setter.set(value, device, store, reduce: reduce)
-            } label: {
-                ThermostatReading(value: showsTarget ? target : device.current, setting: setter.setting, action: device.actionText,
-                                  detail: device.detail(showingTarget: showsTarget), fan: device.fanNote(Date()), dimmed: device.off)
-            }
-            .frame(width: max(200, side), height: max(200, side))
-            .accessibilityIdentifier("thermostat-screen-dial")
-            ThermostatModeRow(device: device, chip: ThermostatModeRow.Chip(height: 52, text: 16), includeOff: true, spacing: 8) { mode in setter.send(.thermostatMode(mode), device, store) }
-            if let error = setter.error { Text(error).font(.footnote).foregroundStyle(.red).transition(.opacity) }
-        }
-        .animation(Self.calm, value: setter.error)
     }
 
     @ViewBuilder private func panels(_ device: Entity<Thermostat>) -> some View {
@@ -208,6 +188,36 @@ struct ThermostatScreen: View {
     private func settingName(_ value: String) -> String {
         let words = value.replacingOccurrences(of: "_", with: " ")
         return words.prefix(1).uppercased() + words.dropFirst()
+    }
+}
+
+/// The dial, its reading and the modes. The target under a finger is read only here, so turning the dial leaves the
+/// screen's panels, and the history chart among them, alone.
+private struct ScreenDial: View {
+    let device: Entity<Thermostat>
+    let setter: ThermostatSetter
+    let side: CGFloat
+    @Environment(HomeStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        let set = setter.target(device), target = set ?? device.min, showsTarget = !device.off && set != nil
+        VStack(spacing: 24) {
+            ThermostatDial(value: target, current: device.current, min: device.min, max: device.max, step: device.step, tone: device.tone,
+                           active: device.heating || device.cooling, disabled: device.off || device.target == nil) { value in
+                setter.preview(value)
+            } onCommit: { value in
+                setter.set(value, device, store, reduce: reduce)
+            } label: {
+                ThermostatReading(value: showsTarget ? target : device.current, setting: setter.setting, action: device.actionText,
+                                  detail: device.detail(showingTarget: showsTarget), fan: device.fanNote(Date()), dimmed: device.off)
+            }
+            .frame(width: max(200, side), height: max(200, side))
+            .accessibilityIdentifier("thermostat-screen-dial")
+            ThermostatModeRow(device: device, chip: ThermostatModeRow.Chip(height: 52, text: 16), includeOff: true, spacing: 8) { mode in setter.send(.thermostatMode(mode), device, store) }
+            if let error = setter.error { Text(error).font(.footnote).foregroundStyle(.red).transition(.opacity) }
+        }
+        .animation(ThermostatScreen.calm, value: setter.error)
     }
 }
 
