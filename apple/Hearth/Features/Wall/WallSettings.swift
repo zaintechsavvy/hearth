@@ -1,7 +1,7 @@
 import Foundation
 
 /// How this screen behaves as a wall tablet, kept on the device under the web's `hearth-wall` key and shape, since each
-/// tablet hangs somewhere different. `wakeOnApproach` and `dimAtNight` are the app's own.
+/// tablet hangs somewhere different. `wakeOnApproach`, `wakeOn` and `dimAtNight` are the app's own.
 struct WallSettings: Codable, Hashable, Sendable {
     enum KeepAwake: String, Codable, CaseIterable, Sendable { case always, inUse = "in-use", never }
     enum Face: String, Codable, CaseIterable, Sendable { case digital, analog, luxury, words, daylight }
@@ -18,6 +18,8 @@ struct WallSettings: Codable, Hashable, Sendable {
     var dimTo = "07:00"
     var dimLevel = 0.2
     var wakeSensors: [String] = []
+    /// The devices that wake the screen, nil until someone edits the list; see `waking(_:)`.
+    var wakeOn: [String]?
     var keepAwake = KeepAwake.always
     var awakeMinutes: Double = 5
     var darkRest = false
@@ -108,6 +110,7 @@ extension WallSettings {
         dimTo = value(.dimTo, d.dimTo)
         dimLevel = value(.dimLevel, d.dimLevel)
         wakeSensors = value(.wakeSensors, d.wakeSensors)
+        wakeOn = value(.wakeOn, d.wakeOn)
         keepAwake = value(.keepAwake, value(.keepAwake, true) ? d.keepAwake : .never)
         awakeMinutes = value(.awakeMinutes, d.awakeMinutes)
         darkRest = value(.darkRest, d.darkRest)
