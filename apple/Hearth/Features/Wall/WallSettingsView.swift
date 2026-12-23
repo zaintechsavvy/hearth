@@ -14,8 +14,6 @@ struct WallSettingsView: View {
     @State private var open: Part?
     @State private var guidedAccess = UIAccessibility.isGuidedAccessEnabled
 
-    private static let wakeClasses = ["motion": "Motion sensor", "occupancy": "Presence sensor", "door": "Door sensor", "opening": "Opening sensor", "garage": "Garage door sensor"]
-
     var body: some View {
         @Bindable var wall = wall
         main($wall.settings)
@@ -166,27 +164,33 @@ struct WallSettingsView: View {
 
     @ViewBuilder private func waking(_ settings: Binding<WallSettings>) -> some View {
         let value = settings.wrappedValue
-        let sensors = (store.snapshot?.devices ?? []).compactMap { device -> (Device, String)? in
-            guard case .binarySensor(let sensor) = device, let words = Self.wakeClasses[sensor.sensorClass] else { return nil }
-            return (device, words)
-        }
+        let devices = store.snapshot?.devices ?? []
+        let wakers = devices.filter { WakeGroup($0) != nil }
         StackedRow(title: "Keep the screen awake",
-                   meta: (value.keepAwake == .always ? "The screen stays on while Hearth is open. A touch, a door, lock, or garage changing, or a ring wakes it from rest."
-                   : value.keepAwake == .inUse ? "Stays on while in use and after the doorbell or a door, lock, or garage change, then the tablet's Auto-Lock takes over."
-                   : "The tablet's own Auto-Lock decides.")
-                   + (guidedAccess ? " Guided Access uses its own Display Auto-Lock in iOS Settings → Accessibility → Guided Access." : "")) {
+                   meta: value.keepAwake == .always ? "The screen stays on while Hearth is open. A touch, or a change on a device under Wake on, wakes it from rest."
+                   : value.keepAwake == .inUse ? "Stays on while in use and after a device under Wake on wakes it, then the tablet's Auto-Lock takes over."
+                   : "The tablet's own Auto-Lock decides.") {
             SegmentedChoice(options: [(WallSettings.KeepAwake.always, "Always"), (.inUse, "While in use"), (.never, "Never")], selection: settings.keepAwake)
             if value.keepAwake == .inUse {
                 SettingsSlider(title: "Stay awake for", value: "\(Int(value.awakeMinutes)) min", amount: settings.awakeMinutes, range: 1...30)
             }
         }
-        if !sensors.isEmpty {
-            StackedRow(title: "Wake when someone walks by", meta: "Tick the sensors near this screen.") {
-                Checklist(items: sensors.map { ($0.0, $0.1) }, chosen: settings.wakeSensors)
+        if !wakers.isEmpty {
+            StackedRow(title: "Wake on", meta: "A ticked device opening or closing, locking or unlocking, seeing someone, or ringing wakes the screen and plays its moment. A water leak always does. "
+                       + "Hearth can only wake a screen it is keeping on: Keep the screen awake set to Always, or While in use within its time. If iPadOS has auto-locked the screen, nothing can turn it back on."
+                       + (guidedAccess ? " Guided Access has its own Display Auto-Lock: set it to Never in Settings → Accessibility → Guided Access so these can wake the screen." : "")) {
+                if value.keepAwake == .never {
+                    Label("Keep the screen awake is Never, so these won't wake the screen.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.orange)
+                }
+                Checklist(sections: WakeGroup.allCases.compactMap { group in
+                    let list = wakers.filter { WakeGroup($0) == group }
+                    return list.isEmpty ? nil : (group.title, list.map { ($0, $0.room ?? "No room") })
+                }, chosen: Binding {
+                    Array(value.waking(devices))
+                } set: { settings.wrappedValue.wakeOn = $0 })
             }
-        }
-        PanelRow(title: "A doorbell ring wakes the screen", meta: "And shows the camera.") {
-            Toggle("A doorbell ring wakes the screen", isOn: settings.doorbellCall).labelsHidden()
         }
         PanelRow(title: "Wake on approach", meta: "While the screen rests, the front camera looks twice a second for someone in front of it. Nothing is recorded or sent, and the camera light stays on while it watches."
                  + (value.wakeOnApproach ? " While it is on, the iPad never auto-locks: iOS keeps the screen on while the camera runs." : "")) {
@@ -220,7 +224,7 @@ struct WallSettingsView: View {
             SegmentedChoice(options: [(WallSettings.Moments.all, "Every device"), (.chosen, "Chosen devices"), (.off, "Off")], selection: settings.moments)
             if value.moments != .off { SettingsToggle(title: "Also while the screen rests", isOn: settings.momentsResting) }
             if value.moments == .chosen {
-                Checklist(items: devices.map { ($0, kinds[$0.kind] ?? "") }, chosen: settings.momentDevices)
+                Checklist(sections: Checklist.byRoom(devices.map { ($0, kinds[$0.kind] ?? "") }), chosen: settings.momentDevices)
             }
         }
     }
@@ -300,17 +304,21 @@ private extension Array where Element == String {
     }
 }
 
-/// Devices to tick, grouped by room as the web's device checklist, each with what it is under its name.
+/// Devices to tick in titled groups, as the web's device checklist, each with a detail under its name.
 private struct Checklist: View {
-    let items: [(Device, String)]
+    let sections: [(String, [(Device, String)])]
     @Binding var chosen: [String]
 
+    /// Grouped by room, with what each device is under its name.
+    static func byRoom(_ items: [(Device, String)]) -> [(String, [(Device, String)])] {
+        Dictionary(grouping: items) { $0.0.room ?? "No room" }.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+    }
+
     var body: some View {
-        let rooms = Dictionary(grouping: items) { $0.0.room ?? "No room" }.sorted { $0.key < $1.key }
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(rooms, id: \.key) { room, list in
+            ForEach(sections, id: \.0) { title, list in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(room).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     ForEach(list, id: \.0.id) { device, detail in
                         Toggle(isOn: Binding(get: { chosen.contains(device.id) }, set: { _ in chosen.toggle(device.id) })) {
                             VStack(alignment: .leading, spacing: 1) {
