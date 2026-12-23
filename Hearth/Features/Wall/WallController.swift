@@ -29,8 +29,7 @@ enum WallClock {
 }
 
 /// Wall tablet mode on this device: keeps the display on, rests after the idle delay with the backlight dimmed, wakes on
-/// a touch, a chosen motion sensor, the doorbell, an entry change, or someone walking up, and plays moments for changes
-/// made elsewhere.
+/// a touch, a change on a device ticked under Wake on, or someone walking up, and plays moments for changes made elsewhere.
 @MainActor
 @Observable
 final class WallController {
@@ -194,34 +193,33 @@ final class WallController {
 
     // MARK: Changes at home
 
-    /// Compares each device with how it was last seen: a chosen sensor tripping, the doorbell, or an entry change wakes the
+    /// Compares each device with how it was last seen: a change on a device ticked under Wake on, or a leak, wakes the
     /// screen, and a change made elsewhere plays its moment.
     func observe(_ devices: [Device]) {
         guard settings.enabled else { seen = nil; return }
         let known = seen
         var next: [String: String] = [:]
         let elsewhere = Date().timeIntervalSince(lastTouch) > Self.touchedHere
+        let chosen = settings.waking(devices)
         for device in devices where device.available {
             guard let state = Self.state(device) else { continue }
             next[device.id] = state
             guard let before = known?[device.id], before != state else { continue }
-            react(device, state: state, elsewhere: elsewhere)
+            react(device, wakes: settings.wakes(device, from: before, to: state, chosen: chosen), elsewhere: elsewhere)
         }
         seen = next
     }
 
-    private func react(_ device: Device, state: String, elsewhere: Bool) {
+    private func react(_ device: Device, wakes: Bool, elsewhere: Bool) {
         switch device {
-        case .binarySensor(let sensor) where settings.wakeSensors.contains(sensor.id) && sensor.active && !Self.opening(sensor.sensorClass):
-            wake()
         case .event(let event):
-            guard event.eventClass == "doorbell", let last = event.last.flatMap(ISO8601.parse), Date().timeIntervalSince(last) < Self.fresh, settings.doorbellCall else { return }
+            guard wakes, let last = event.last.flatMap(ISO8601.parse), Date().timeIntervalSince(last) < Self.fresh else { return }
             wake()
             show(WallMoment(kind: .doorbell, on: true, title: "Someone is at the door", detail: device.name, hold: 8))
         default:
-            guard let moment = Self.moment(device) else { return }
-            let entry = moment.kind != .light && moment.kind != .fan
-            if entry { wake() }
+            let moment = Self.moment(device)
+            if wakes || moment?.kind == .leak { wake() }
+            guard let moment else { return }
             if moment.kind == .leak || (elsewhere && allowed(device.id)) { show(moment) }
         }
     }
@@ -255,19 +253,20 @@ final class WallController {
 
     // MARK: Demo
 
-    /// Rests the screen, then a few seconds later plays what a motion sensor, a ring, or a change elsewhere would.
+    /// Rests the screen, then a few seconds later plays what a motion sensor, a ring, or a change elsewhere would, waking
+    /// it only if that device is ticked under Wake on.
     func simulate(_ what: Simulation) {
         rest()
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
-            guard let self else { return }
+            guard let self, let store, let devices = store.snapshot?.devices else { return }
             switch what {
-            case .motion: wake()
-            case .doorbell:
+            case .motion, .doorbell:
+                let group: WakeGroup = what == .motion ? .presence : .doorbells
+                guard let device = devices.first(where: { WakeGroup($0) == group }), settings.waking(devices).contains(device.id) else { return }
                 wake()
-                show(WallMoment(kind: .doorbell, on: true, title: "Someone is at the door", detail: "Front door", hold: 8))
+                if what == .doorbell { show(WallMoment(kind: .doorbell, on: true, title: "Someone is at the door", detail: device.name, hold: 8)) }
             case .garage, .light:
-                guard let store, let devices = store.snapshot?.devices else { return }
                 let device = devices.first { what == .garage ? Self.moment($0)?.kind == .garage : $0.kind == "light" && !$0.isOn }
                 guard let device else { return }
                 lastTouch = .distantPast
