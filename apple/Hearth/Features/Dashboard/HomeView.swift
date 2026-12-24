@@ -86,10 +86,11 @@ struct HomeView: View {
                                 }
                                 if snapshot.pages.count > 1 {
                                     PlaceBar(places: snapshot.pages.map(Place.page), selection: snapshot.pages.first { $0.id == editor.pageId }.map(Place.page)) { switchPage($0.id) }.equatable()
+                                        .padding(.bottom, Space.xxs)
                                         .onBackground()
                                 }
                             } else if !wall.settings.enabled, case let places = places(snapshot), places.count > 1 {
-                                PlaceBar(places: places, selection: place) { go($0) }.equatable().onBackground()
+                                PlaceBar(places: places, selection: place) { go($0) }.equatable().padding(.bottom, Space.xxs).onBackground()
                             }
                         }
                         .transition(.opacity.animation(Motion.fade))
@@ -418,9 +419,7 @@ struct HomeView: View {
                             Button("Edit Home Screen", systemImage: "pencil") { startEditing() }
                             Button("Wall Tablet Mode", systemImage: "ipad.landscape") { withAnimation(WallMotion.wake) { wall.settings.enabled = true } }
                         }
-                        if let place {
-                            Section(place.name) { PlaceActions(place: place, places: places(snapshot), changes: changes) }
-                        }
+                        if let place { PlaceActions(place: place, pages: snapshot.pages.count, changes: changes) }
                         Section {
                             Button("New Place…", systemImage: "plus") { changes.creating = true }
                         }

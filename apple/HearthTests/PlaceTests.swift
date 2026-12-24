@@ -22,6 +22,15 @@ final class PlaceTests: XCTestCase {
         XCTAssertEqual(Place.all(home(), screen: "tablet", open: "Garage").map(\.name), ["Home", "Night", "Fans", "Bedroom", "Garage", "Nursery"])
     }
 
+    func testATiledRoomMissingFromTheHomesListFollowsTheListedRooms() {
+        var snapshot = home()
+        snapshot.devices += [F.fan("hk:lock", "Lock", room: "Entrance"), F.fan("hk:porch", "Porch fan", room: "Porch"), F.fan("hk:hall", "Hall fan", room: "Entrance")]
+        snapshot.pages[1].layout += [F.tile("hk:lock"), F.tile("hk:porch")]
+        snapshot.pages[2].layout.append(F.tile("hk:hall"))
+        XCTAssertEqual(Place.all(snapshot, screen: "tablet", open: nil).map(\.name), ["Home", "Night", "Fans", "Bedroom", "Nursery", "Entrance", "Porch"])
+        XCTAssertEqual(Place.tiles(in: "Entrance", snapshot, screen: "tablet").map(\.tile.id), ["tile-hk:lock", "tile-hk:hall"])
+    }
+
     func testARoomGathersEachDeviceOnceFromEveryPage() {
         let tiles = Place.tiles(in: "Bedroom", home(), screen: "tablet")
         XCTAssertEqual(tiles.map(\.tile.id), ["tile-ha:lamp", "tile-ha:fan"])
