@@ -25,9 +25,13 @@ struct Place: Hashable, Identifiable {
         let rooms = rooms(snapshot)
         let tiledInOrder = snapshot.pages.flatMap { tiles(on: $0, snapshot, screen: screen) }.compactMap { $0.link.flatMap { rooms[$0] } }
         let tiled = Set(tiledInOrder), furnished = Set(rooms.values)
+        return snapshot.pages.map(Place.page) + (snapshot.rooms.filter { tiled.contains($0) || !furnished.contains($0) || $0 == room } + unlisted(tiledInOrder, snapshot)).map(Place.room)
+    }
+
+    /// The rooms named here that the home's list leaves out, each once in the order first named.
+    static func unlisted(_ rooms: [String], _ snapshot: HomeSnapshot) -> [String] {
         var listed = Set(snapshot.rooms)
-        let unlisted = tiledInOrder.filter { listed.insert($0).inserted }
-        return snapshot.pages.map(Place.page) + (snapshot.rooms.filter { tiled.contains($0) || !furnished.contains($0) || $0 == room } + unlisted).map(Place.room)
+        return rooms.filter { listed.insert($0).inserted }
     }
 
     /// A room's tiles from every page in order, each device once, with the page each came from.
