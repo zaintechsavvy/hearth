@@ -30,8 +30,8 @@ struct HomeHeader<Accessory: View, Bar: View>: View {
             .offset(x: -1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Space.xs)
-        .padding(.bottom, Space.xxs)
+        .padding(.top, Space.m)
+        .padding(.bottom, Space.xs)
         .onBackground()
         .accessibilityElement(children: .contain)
     }

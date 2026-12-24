@@ -20,11 +20,14 @@ struct Place: Hashable, Identifiable {
 
     /// Every page, then the rooms in the home's order: those with a tile on this kind of screen, those with no devices yet,
     /// which someone made to fill, and the one open. A room whose devices have no tiles has nothing to show, so it stays out.
+    /// A tiled device's room missing from the home's list, as an Apple Home room can be, follows in the order first tiled.
     static func all(_ snapshot: HomeSnapshot, screen: String, open room: String?) -> [Place] {
         let rooms = rooms(snapshot)
-        let tiled = Set(snapshot.pages.flatMap { tiles(on: $0, snapshot, screen: screen) }.compactMap { $0.link.flatMap { rooms[$0] } })
-        let furnished = Set(rooms.values)
-        return snapshot.pages.map(Place.page) + snapshot.rooms.filter { tiled.contains($0) || !furnished.contains($0) || $0 == room }.map(Place.room)
+        let tiledInOrder = snapshot.pages.flatMap { tiles(on: $0, snapshot, screen: screen) }.compactMap { $0.link.flatMap { rooms[$0] } }
+        let tiled = Set(tiledInOrder), furnished = Set(rooms.values)
+        var listed = Set(snapshot.rooms)
+        let unlisted = tiledInOrder.filter { listed.insert($0).inserted }
+        return snapshot.pages.map(Place.page) + (snapshot.rooms.filter { tiled.contains($0) || !furnished.contains($0) || $0 == room } + unlisted).map(Place.room)
     }
 
     /// A room's tiles from every page in order, each device once, with the page each came from.
