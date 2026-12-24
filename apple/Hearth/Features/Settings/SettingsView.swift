@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
-    case account, connections, appleHome, rooms, cameras, calendars, household, automations, security, bedtime, alerts, appearance, headerLights, wall, backup, spotify
+    case account, connections, appleHome, pages, rooms, cameras, calendars, household, automations, security, bedtime, alerts, appearance, headerLights, wall, backup, spotify
 
     var id: String { rawValue }
 
@@ -16,7 +16,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     static var launchPath: [SettingsSection] { launch.map { [$0.parent, $0].compactMap(\.self) } ?? [] }
 
     static let groups: [SettingsGroup] = [
-        SettingsGroup(title: "Home", items: [.connections, .appleHome, .rooms, .cameras, .calendars, .household]),
+        SettingsGroup(title: "Home", items: [.connections, .appleHome, .pages, .rooms, .cameras, .calendars, .household]),
         SettingsGroup(title: nil, items: [.automations]),
         SettingsGroup(title: "Security", items: [.security, .bedtime]),
         SettingsGroup(title: nil, items: [.alerts]),
@@ -32,6 +32,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .account: "Account"
         case .connections: "Connections"
         case .appleHome: "Apple Home"
+        case .pages: "Pages"
         case .rooms: "Rooms"
         case .cameras: "Cameras"
         case .household: "Household"
@@ -54,6 +55,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .account: "person.crop.circle"
         case .connections: "powerplug"
         case .appleHome: "homekit"
+        case .pages: "square.grid.2x2"
         case .rooms: "square.split.2x2"
         case .cameras: "video"
         case .household: "person.2"
@@ -212,7 +214,8 @@ struct SettingsFacts {
         let count = { (n: Int) in n == 0 ? "None" : "\(n)" }
         switch section {
         case .connections: return settings.map { $0.integrations.count == 1 ? $0.integrations[0].name : count($0.integrations.count) }
-        case .rooms: return snapshot.map { count($0.rooms.count) }
+        case .pages: return snapshot.map { count($0.pages.count) }
+        case .rooms: return snapshot.map { count($0.rooms.count + Place.unlisted($0.devices.compactMap(\.room), $0).count) }
         case .appleHome:
             let cameras = HomeKitCameras.shared, devices = HomeKitDevices.shared
             guard cameras.enabled || devices.enabled else { return "Off" }
@@ -250,6 +253,7 @@ struct SettingsDetail: View {
         case .account: AccountSettings()
         case .connections: ConnectionsSettings()
         case .appleHome: HomeKitSettings()
+        case .pages: PagesView()
         case .rooms: RoomsView()
         case .cameras: CamerasSettings()
         case .household: HouseholdSettings()

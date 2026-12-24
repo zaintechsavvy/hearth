@@ -1,9 +1,11 @@
 import SwiftUI
 import VisionKit
 
-/// The Hearth to connect to, starting from the last one that answered, checked by reaching it before signing in.
+/// The Hearth to connect to, starting from the last one that answered, checked by reaching it before signing in. When the
+/// saved one stopped answering as a Hearth, it says so, and a session the new address knows carries over without signing in.
 struct ServerStep: View {
-    let back: () -> Void
+    let back: (() -> Void)?
+    var lost = false
     let next: (URL) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -13,6 +15,7 @@ struct ServerStep: View {
     @State private var busy = false
     @State private var error: String?
     @State private var finder = ServerFinder()
+    @State private var lostHost: String?
     @FocusState private var focused: Bool
 
     private var url: URL? { APIClient.normalize(address) }
@@ -20,9 +23,9 @@ struct ServerStep: View {
 
     var body: some View {
         OnboardingPage(
-            symbol: .system("server.rack"),
-            title: "Your Hearth",
-            subtitle: "The server that runs your home.",
+            symbol: .system(lost ? "exclamationmark.triangle" : "server.rack"),
+            title: lost ? "Can't reach your Hearth" : "Your Hearth",
+            subtitle: lost ? "Nothing at \(lostHost ?? "") answers as a Hearth now. Choose where it runs." : "The server that runs your home.",
             back: back,
             primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check),
             secondary: OnboardingAction(title: "What's my Hearth address?", id: "serverHelp") { openURL(Self.help) }
@@ -82,8 +85,9 @@ struct ServerStep: View {
             address = offered.absoluteString
         }
         .onAppear {
-            if address.isEmpty { address = app.server }
-            if away.isEmpty { away = app.away }
+            if lost, lostHost == nil { lostHost = URL(string: app.server)?.host() ?? app.server }
+            if address.isEmpty, !lost { address = app.server }
+            if away.isEmpty, !lost { away = app.away }
             finder.start()
         }
         .onDisappear { finder.stop() }
@@ -118,6 +122,7 @@ struct ServerStep: View {
                 app.remember(server: url, away: awayURL)
                 focused = false
                 Haptics.tap()
+                if lost, await app.moveSession() { return }
                 next(url)
             } catch {
                 Haptics.error()

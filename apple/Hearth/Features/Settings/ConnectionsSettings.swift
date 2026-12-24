@@ -121,8 +121,9 @@ enum Connection {
     }
 }
 
-/// Adds a connection after the server checks it answers, as the web's Add a connection does. Given a Home Assistant
-/// connection, it signs that one in again, and the server replaces its sign in in place.
+/// Adds a connection after the server checks it answers, as the web's Add a connection does, offering each Home Assistant
+/// found on the Wi-Fi that isn't connected yet. Given a Home Assistant connection, it signs that one in again, and the
+/// server replaces its sign in in place.
 struct AddConnectionSheet: View {
     var again: HomeSettings.Integration?
     var onAdded: () -> Void = {}
@@ -139,6 +140,7 @@ struct AddConnectionSheet: View {
     @State private var password = ""
     @State private var busy = false
     @State private var error: String?
+    @State private var finder = ServerFinder()
 
     private static let kinds = ["home-assistant", "matter", "frigate", "jellyfin", "demo"]
 
@@ -168,6 +170,20 @@ struct AddConnectionSheet: View {
                         case "frigate": Text("Cameras and what they detected, from a Frigate NVR.")
                         case "jellyfin": Text("Your music library in the music player, played on your speakers.")
                         default: Text("Simulated devices, to look around without hardware.")
+                        }
+                    }
+                }
+                if kind == "home-assistant", again == nil, !found.isEmpty {
+                    Section("Found on your Wi-Fi") {
+                        ForEach(found) { home in
+                            Button {
+                                url = home.url.absoluteString
+                                signInWithHomeAssistant()
+                            } label: {
+                                Label { TwoLine(title: home.name, detail: home.url.absoluteString) } icon: { Image(systemName: "wifi") }
+                            }
+                            .tint(.primary)
+                            .disabled(busy)
                         }
                     }
                 }
@@ -217,6 +233,9 @@ struct AddConnectionSheet: View {
             }
             .calmChange(kind)
             .calmChange(error)
+            .calmChange(found)
+            .onAppear { if again == nil { finder.start() } }
+            .onDisappear { finder.stop() }
             .navigationTitle(again == nil ? "Add Connection" : "Sign In Again")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -227,6 +246,17 @@ struct AddConnectionSheet: View {
             }
         }
     }
+
+    /// Home Assistants on this network that no connection reaches yet, and none when Hearth runs inside one, which is
+    /// connected already.
+    private var found: [ServerFinder.Found] {
+        let integrations = model.settings?.integrations ?? []
+        guard !(model.store.snapshot?.integrations.contains { $0.hostsHearth } ?? false) else { return [] }
+        let connected = Set(integrations.compactMap { $0.address.flatMap(URL.init(string:)).map(Self.place) })
+        return finder.homeAssistants.filter { !connected.contains(Self.place($0.url)) }
+    }
+
+    private static func place(_ url: URL) -> String { "\(url.host() ?? ""):\(url.port ?? (url.scheme == "https" ? 443 : 80))" }
 
     private func signInWithHomeAssistant() {
         guard let client = app.client else { return }

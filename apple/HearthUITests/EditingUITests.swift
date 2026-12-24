@@ -41,7 +41,7 @@ final class EditingUITests: XCTestCase {
         launch()
         let lamp = light("tile-main-chandelier", named: "Main chandelier")
         let before = lamp.label
-        tile("tile-main-chandelier").press(forDuration: 1.0)
+        tile("tile-main-chandelier").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["remove-tile-main-chandelier"].exists)
         XCTAssertEqual(light("tile-main-chandelier", named: "Main chandelier").label, before)
@@ -122,7 +122,7 @@ final class EditingUITests: XCTestCase {
         snap("editing")
         done.tap()
         XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
-        tile("tile-main-chandelier").press(forDuration: 1.0)
+        tile("tile-main-chandelier").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 1.0)
         XCTAssertTrue(done.waitForExistence(timeout: 3))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 6, dy: tile("tile-main-chandelier").frame.midY)).tap()
         XCTAssertTrue(app.buttons["Home options"].waitForExistence(timeout: 3))
