@@ -26,7 +26,11 @@ describe("a site-only Hearth", () => {
   });
 
   it("refuses the API", () => {
-    for (const path of ["/api/home", "/api/home/stream", "/api/auth/sign-up/email"]) expect(visit(path).status, path).toBe(404);
+    for (const path of ["/api/home", "/api/home/stream", "/api/auth/sign-up/email", "/api/cron/sweep", "/api/v1/relay/apns/extra"]) expect(visit(path).status, path).toBe(404);
+  });
+
+  it("keeps the push relay for self-hosted servers", () => {
+    expect(passes(visit("/api/v1/relay/apns"))).toBe(true);
   });
 
   it("needs no database or sign in settings", () => {

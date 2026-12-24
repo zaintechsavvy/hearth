@@ -33,3 +33,7 @@ Settings only reach new deployments. Open **Deployments**, then the latest one's
 - **Background work runs every five minutes, not all the time.** With `CRON_SECRET` set, the **Sweep homes** GitHub Action looks at every home every five minutes: changes reach Activity and door, leak, and doorbell alerts go out even with every screen closed, a few minutes late at most. GitHub can delay scheduled runs at busy times. Automations, sensor history, timers, and doses still need the monitor of a Hearth on an always-on machine with Docker (see the README).
 - **Device timers run through Upstash QStash.** With the three `QSTASH_` settings, a timer is a delayed message QStash sends back when it ends; a new timer for the same device replaces the last. An automation's wait step still needs an always-on server.
 - **The phone certificate route does nothing.** Vercel serves real HTTPS, so phones can install Hearth and allow notifications directly.
+
+## Only the public site and push relay
+
+Set `HEARTH_SITE_ONLY` to `true` when the deployment is only Hearth's public site and your homes run elsewhere, such as the Home Assistant add-on. It serves the landing page, docs, guide, privacy page and the in-browser demo; app pages redirect to the install guide, and every API returns 404 except the push relay (`/api/v1/relay/apns`). It needs no database or sign-in settings. Keep `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` if self-hosted servers relay their alerts through it; without them the relay answers 404 and those servers' pushes stop.
