@@ -35,6 +35,8 @@ final class AppModel {
     private(set) var awayFound = ServerRoute.awayFound
     /// Whether the server offered an away address when its settings last loaded, unknown until they do.
     private(set) var awayOffered: Bool?
+    /// Whether the saved Hearth answers, but not as a Hearth: its API is gone, as when the address now serves something else.
+    private(set) var serverLost = false
 
     init() {
         let defaults = UserDefaults.standard
@@ -205,11 +207,32 @@ final class AppModel {
         restoreBackground()
         let store = HomeStore(backend: .server(client))
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
+        store.onRead = { [weak self] failure in Task { await self?.check(failure) } }
         self.store = store
         awayOffered = nil
+        serverLost = false
         Task { await refreshAccount(client) }
         Task { await checkAway() }
         if invite != nil { Task { await acceptInvite() } }
+    }
+
+    /// A 404 for the home, or a failure from an address whose manifest is not a Hearth's, means the saved address no longer
+    /// runs one. An address that can't be reached says nothing, since it is only away from home or offline.
+    private func check(_ failure: (any Error)?) async {
+        guard let failure else { serverLost = false; return }
+        if let failure = failure as? URLError, ServerRoute.connectionErrors.contains(failure.code) { return }
+        if (failure as? APIError)?.status == 404 { serverLost = true; return }
+        guard let url = URL(string: server) else { return }
+        do throws(ServerProblem) { try await APIClient.check(url) } catch { if case .notHearth = error { serverLost = true } }
+    }
+
+    /// Moves this sign in to the Hearth just remembered, which works when the session carried over, as when the same Hearth
+    /// moved address. Otherwise the new Hearth needs signing in to.
+    func moveSession() async -> Bool {
+        guard case .signedIn = phase, let client, let account = try? await client.account() else { return false }
+        leaveHome()
+        begin(account)
+        return true
     }
 
     private func refreshAccount(_ client: APIClient) async {

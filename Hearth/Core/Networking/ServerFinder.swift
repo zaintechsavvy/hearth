@@ -3,7 +3,8 @@ import Network
 import Observation
 
 /// Hearths on this network that answer the route's probe: the add-on on port 3000 of each Home Assistant advertising itself
-/// over Bonjour, any Hearth advertising itself, and homeassistant.local until something more specific answers.
+/// over Bonjour, any Hearth advertising itself, and homeassistant.local until something more specific answers. Each Home
+/// Assistant seen is kept too, at the address it advertises, for adding it as a connection.
 @MainActor
 @Observable
 final class ServerFinder {
@@ -17,6 +18,7 @@ final class ServerFinder {
     private static let homeAssistant = "_home-assistant._tcp", hearth = "_hearth._tcp"
 
     private(set) var found: [Found] = []
+    private(set) var homeAssistants: [Found] = []
     @ObservationIgnored private var browsers: [NWBrowser] = []
     @ObservationIgnored private var connections: [NWConnection] = []
     @ObservationIgnored private var probes: [Task<Void, Never>] = []
@@ -44,6 +46,7 @@ final class ServerFinder {
         probes = []
         tried = []
         found = []
+        homeAssistants = []
     }
 
     private func resolve(_ result: NWBrowser.Result, own: Bool) {
@@ -78,11 +81,19 @@ final class ServerFinder {
     }
 
     private func settle(_ remote: NWEndpoint?, service: String, txt: [String: String], own: Bool) {
+        if !own { keep(remote, txt: txt) }
         if case .hostPort(let host, let port)? = remote, let address = Self.address(host) {
             offer(address, port: own ? port.rawValue : 3000, name: own ? service : txt["location_name"] ?? address)
         } else if !own, let advertised = txt["internal_url"].flatMap(URL.init(string:))?.host() {
             offer(advertised, port: 3000, name: txt["location_name"] ?? advertised)
         }
+    }
+
+    private func keep(_ remote: NWEndpoint?, txt: [String: String]) {
+        let advertised = txt["internal_url"].flatMap(URL.init(string:)).flatMap { $0.host() == nil ? nil : $0 }
+        let resolved = if case .hostPort(let host, let port)? = remote, let address = Self.address(host) { URL(string: "http://\(address):\(port.rawValue)") } else { URL?.none }
+        guard let url = advertised ?? resolved, !homeAssistants.contains(where: { $0.url == url }) else { return }
+        homeAssistants.append(Found(name: txt["location_name"] ?? "Home Assistant", url: url))
     }
 
     private func offer(_ host: String, port: UInt16, name: String) {
