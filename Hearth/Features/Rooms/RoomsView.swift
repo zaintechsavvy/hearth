@@ -21,6 +21,9 @@ struct RoomsView: View {
             .mapValues { $0.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
     }
 
+    /// Rooms a device is in, as an Apple Home room can be, that the home's list leaves out.
+    private var unlisted: [String] { store.snapshot.map { Place.unlisted($0.devices.compactMap(\.room), $0) } ?? [] }
+
     private func count(_ room: String) -> Int { store.snapshot?.devices.count(where: { $0.room == room }) ?? 0 }
 
     var body: some View {
@@ -34,6 +37,8 @@ struct RoomsView: View {
                         Haptics.tick()
                         Task { await run(.order(order)) }
                     }
+                ForEach(unlisted, id: \.self) { appleHomeRow($0, devices: devices[$0] ?? []) }
+                    .moveDisabled(true)
                 AddRow(title: "Add Room") { name = ""; adding = true }
             } footer: {
                 GlassFooter(rooms.isEmpty ? "Rooms come from your Home Assistant areas, or add your own."
@@ -76,7 +81,39 @@ struct RoomsView: View {
 
     private func row(_ room: String, devices: [Device]) -> some View {
         let count = devices.count
-        return DisclosureGroup(isExpanded: Binding(get: { !editMode.isEditing && expanded.contains(room) }, set: { open in
+        return group(room, devices: devices) {
+            LabeledContent(room, value: count == 0 ? "Empty" : "\(count)")
+                .contextMenu {
+                    Button("Rename…", systemImage: "pencil") { rename(room) }
+                    Button("Remove Room…", systemImage: "trash", role: .destructive) { removing = room }
+                }
+                .accessibilityValue(count == 0 ? "Empty" : count == 1 ? "1 device" : "\(count) devices")
+                .accessibilityAction(named: "Rename") { rename(room) }
+                .accessibilityAction(named: "Move Up") { move(room, by: -1) }
+                .accessibilityAction(named: "Move Down") { move(room, by: 1) }
+                .accessibilityAction(named: "Remove") { removing = room }
+                .swipeActions {
+                    Button("Remove", systemImage: "trash") { removing = room }.tint(.red)
+                    Button("Rename", systemImage: "pencil") { rename(room) }.tint(.gray)
+                }
+        }
+    }
+
+    /// A room only Apple Home names, missing from the home's list: it follows Apple Home, so Hearth cannot rename, move, or remove it.
+    private func appleHomeRow(_ room: String, devices: [Device]) -> some View {
+        group(room, devices: devices) {
+            LabeledContent {
+                Text("\(devices.count)")
+            } label: {
+                Text(room)
+                Text("Apple Home")
+            }
+            .accessibilityValue(devices.count == 1 ? "1 device" : "\(devices.count) devices")
+        }
+    }
+
+    private func group(_ room: String, devices: [Device], @ViewBuilder label: () -> some View) -> some View {
+        DisclosureGroup(isExpanded: Binding(get: { !editMode.isEditing && expanded.contains(room) }, set: { open in
             withAnimation(Motion.gentle) { if open { expanded.insert(room) } else { expanded.remove(room) } }
         })) {
             if devices.isEmpty {
@@ -92,20 +129,7 @@ struct RoomsView: View {
                 }
             }
         } label: {
-            LabeledContent(room, value: count == 0 ? "Empty" : "\(count)")
-                .contextMenu {
-                    Button("Rename…", systemImage: "pencil") { rename(room) }
-                    Button("Remove Room…", systemImage: "trash", role: .destructive) { removing = room }
-                }
-                .accessibilityValue(count == 0 ? "Empty" : count == 1 ? "1 device" : "\(count) devices")
-                .accessibilityAction(named: "Rename") { rename(room) }
-                .accessibilityAction(named: "Move Up") { move(room, by: -1) }
-                .accessibilityAction(named: "Move Down") { move(room, by: 1) }
-                .accessibilityAction(named: "Remove") { removing = room }
-                .swipeActions {
-                    Button("Remove", systemImage: "trash") { removing = room }.tint(.red)
-                    Button("Rename", systemImage: "pencil") { rename(room) }.tint(.gray)
-                }
+            label()
         }
     }
 
