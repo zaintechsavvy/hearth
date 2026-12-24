@@ -2,14 +2,20 @@ import SwiftUI
 
 /// Signed out: the welcome with its two ways in, then the Hearth to connect to, then signing in or creating an account.
 /// The demo home needs neither and is the tour. `-welcome signin` opens on signing in to the saved Hearth, and
-/// `-welcome server` on choosing one.
+/// `-welcome server` on choosing one. Signed in to a Hearth that stopped answering as one, it opens on choosing another.
 struct OnboardingView: View {
     enum Step: Int { case welcome, server, account }
 
+    var lost = false
     @Environment(AppModel.self) private var app
-    @State private var step = Self.launchStep
+    @State private var step: Step
     @State private var forward = true
     @State private var server: URL?
+
+    init(lost: Bool = false) {
+        self.lost = lost
+        _step = State(initialValue: lost ? .server : Self.launchStep)
+    }
 
     var body: some View {
         ZStack {
@@ -18,7 +24,7 @@ struct OnboardingView: View {
                 case .welcome:
                     WelcomeStep { go(.server) }
                 case .server:
-                    ServerStep(back: { go(.welcome) }) { url in
+                    ServerStep(back: lost ? nil : { go(.welcome) }, lost: lost) { url in
                         server = url
                         go(.account)
                     }

@@ -6,10 +6,13 @@ import SwiftUI
 struct ActivityView: View {
     @Environment(AppModel.self) private var app
     @Environment(HomeStore.self) private var store
+    @Environment(WallController.self) private var wall
     @State private var entries: [ActivityEntry] = []
     @State private var more = false
     @State private var next: String?
     @State private var loading = false
+    @State private var reads = 0
+    @State private var safeTop: CGFloat = 0
     @State private var error: String?
     @State private var loaded = false
     @State private var category = UserDefaults.standard.string(forKey: "activityCategory")
@@ -41,8 +44,10 @@ struct ActivityView: View {
                 VStack(alignment: .leading, spacing: Space.l) {
                     HStack(alignment: .center) {
                         PageHeader(title: "Activity", subtitle: "")
-                        if !muted.isEmpty { mutedMenu.onBackground().padding(.top, 4) }
+                        if !muted.isEmpty, !wall.settings.enabled { mutedMenu(size: 32).onBackground().padding(.top, 4) }
                     }
+                    // Level with the wall tablet's corner buttons, less the header's own 4 points above its title.
+                    .padding(.top, wall.settings.enabled ? max(0, WallCorner.inset - 4 - safeTop) : 0)
                     filters.onBackground()
                     if let error, entries.isEmpty {
                         ContentUnavailableView {
@@ -94,6 +99,15 @@ struct ActivityView: View {
                 .padding(.bottom, UIDevice.current.userInterfaceIdiom == .pad ? AskHearthButton.clearance : Space.xl)
                 .frame(maxWidth: .infinity)
             }
+            .overlay(alignment: .topTrailing) {
+                // Beside the wall tablet's corner buttons, at their size and height, rather than at the column's edge.
+                if !muted.isEmpty, wall.settings.enabled {
+                    mutedMenu(size: WallCorner.size)
+                        .padding(.top, max(0, WallCorner.inset - safeTop))
+                        .padding(.trailing, WallCorner.inset + WallCorner.width + WallCorner.gap)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
             .background { Wallpaper(background: app.background, photo: app.photo, blur: 48) }
             .navigationTitle("Activity")
             .toolbar(.hidden, for: .navigationBar)
@@ -147,11 +161,11 @@ struct ActivityView: View {
         .scrollClipDisabled()
     }
 
-    private var mutedMenu: some View {
+    private func mutedMenu(size: CGFloat) -> some View {
         Button { showsMuted = true } label: {
             Image(systemName: "bell.slash")
-                .font(.subheadline.weight(.semibold))
-                .frame(width: 32, height: 32)
+                .font(size > 32 ? .body : .subheadline.weight(.semibold))
+                .frame(width: size, height: size)
                 .glassEffect(.regular.interactive(), in: .circle)
                 .contentShape(.circle)
         }
@@ -258,10 +272,21 @@ struct ActivityView: View {
         return day.formatted(.dateTime.weekday(.wide).month(.wide).day())
     }
 
+    /// A reload always runs, and only the newest one's page is shown, so a change made while an earlier read is still out
+    /// is never dropped behind it. Earlier pages load one at a time.
     private func load(more earlier: Bool) async {
-        guard !loading else { return }
-        loading = true
-        defer { loading = false; loaded = true }
+        if earlier {
+            guard !loading else { return }
+            loading = true
+        } else {
+            reads += 1
+        }
+        let read = reads
+        var current: Bool { earlier || read == reads }
+        defer {
+            if earlier { loading = false }
+            if current { loaded = true }
+        }
         muted = store.muted
         let deadline = ContinuousClock.now + .seconds(10)
         do {
@@ -269,11 +294,11 @@ struct ActivityView: View {
             while attempt == nil {
                 do {
                     attempt = try await fetch(before: earlier ? next ?? entries.last?.at : nil, within: deadline - .now)
-                } catch where !earlier && entries.isEmpty && !Task.isCancelled && ContinuousClock.now + .seconds(1) < deadline {
+                } catch where !earlier && current && entries.isEmpty && !Task.isCancelled && ContinuousClock.now + .seconds(1) < deadline {
                     try await Task.sleep(for: .seconds(1))
                 }
             }
-            guard let page = attempt else { return }
+            guard let page = attempt, current else { return }
             withAnimation(loaded ? Tiles.spring : nil) {
                 if earlier {
                     let known = Set(entries.map(\.id))
@@ -288,7 +313,7 @@ struct ActivityView: View {
             if earlier || next == nil || entries.count == page.entries.count { more = page.more; next = page.next ?? page.entries.last?.at }
             error = nil
         } catch {
-            if !Task.isCancelled { self.error = error.localizedDescription }
+            if !Task.isCancelled, current { self.error = error.localizedDescription }
         }
     }
 

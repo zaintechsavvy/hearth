@@ -39,7 +39,7 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if let store = app.store {
+            if let store = app.store, !app.serverLost {
                 MainTabs()
                     .doorbellCalls()
                     .wallMode()
@@ -48,10 +48,12 @@ struct RootView: View {
                     .extensionBridge(store)
                     .id(ObjectIdentifier(store))
             } else {
-                OnboardingView()
+                OnboardingView(lost: app.serverLost)
+                    .id(app.serverLost)
             }
         }
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
+        .animation(.smooth, value: app.serverLost)
         .onOpenURL { url in if url.scheme == "hearth", let link = HearthLink(url.absoluteString) { app.open(link) } }
         .alert(app.joinOutcome?.joined == true ? "Joined" : "Couldn't join", isPresented: Binding { app.joinOutcome != nil } set: { if !$0 { app.joinOutcome = nil } }) {
             Button("OK") {}

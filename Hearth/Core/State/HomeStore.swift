@@ -47,6 +47,8 @@ final class HomeStore {
     /// The latest page of everything in Activity, kept here and on disk so Activity and its tile open on it at once.
     private(set) var recentActivity: [ActivityEntry]?
     var onUnauthorized: (() -> Void)?
+    /// Told how each read of the home went, nil when it answered, so the app can tell a server that stopped being a Hearth.
+    var onRead: ((_ failure: (any Error)?) -> Void)?
     @ObservationIgnored var homeKit: (any HomeKitDeviceSource)? {
         didSet { homeKitChanged() }
     }
@@ -62,7 +64,8 @@ final class HomeStore {
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var messageAt = Date.distantPast
     @ObservationIgnored private var refreshedAt = Date.distantPast
-    @ObservationIgnored private var activityLoad: (version: String, task: Task<ActivityPage, any Error>)?
+    @ObservationIgnored private var activityLoad: (version: String, read: Int, task: Task<ActivityPage, any Error>)?
+    @ObservationIgnored private var activityReads = 0
     /// Paces what the stream and Apple Home report, which arrives in bursts at launch, to one redraw per 100ms.
     @ObservationIgnored private var throttle = UpdateThrottle(interval: 0.1)
     @ObservationIgnored private var queued: (snapshot: HomeSnapshot, live: Bool)?
@@ -188,10 +191,12 @@ final class HomeStore {
                 queued = nil
                 receive(home)
                 loadError = nil
+                onRead?(nil)
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
             } catch {
                 if snapshot == nil { loadError = error.localizedDescription }
+                onRead?(error)
             }
         }
     }
@@ -261,8 +266,10 @@ final class HomeStore {
                 try await sendToHomeKit(device, command)
             case .demo(let demo):
                 try? await Task.sleep(for: .milliseconds(180))
+                let logged = demo.activity.first?.id
                 demo.send(device.id, command)
                 held = reconcile(demo.snapshot)
+                if demo.activity.first?.id != logged { activityChanges += 1 }
             case .server(let client):
                 try await client.send(device.id, command, pin: pin)
             }
@@ -745,16 +752,18 @@ final class HomeStore {
     @discardableResult
     func loadRecentActivity() async throws -> ActivityPage {
         let version = activityVersion
-        let task: Task<ActivityPage, any Error>
+        let task: Task<ActivityPage, any Error>, read: Int
         if let load = activityLoad, load.version == version {
-            task = load.task
+            (task, read) = (load.task, load.read)
         } else {
-            task = Task { try await self.activity() }
-            activityLoad = (version, task)
+            activityReads += 1
+            (task, read) = (Task { try await self.activity() }, activityReads)
+            activityLoad = (version, read, task)
         }
         defer { if activityLoad?.task == task { activityLoad = nil } }
         let page = try await task.value
-        if page.entries != recentActivity {
+        // A read started before a newer one may answer after it, with a page that no longer has the latest changes.
+        if read == activityReads, page.entries != recentActivity {
             recentActivity = page.entries
             if case .server(let client) = backend { Self.cacheActivity(page.entries, for: client.server) }
         }
