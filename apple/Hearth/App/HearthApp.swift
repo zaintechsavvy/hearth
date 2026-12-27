@@ -36,6 +36,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
     @State private var splashVisible = true
+    @State private var splashContentScale: CGFloat = 1.06
 
     var body: some View {
         Group {
@@ -52,6 +53,7 @@ struct RootView: View {
                     .id(app.serverLost)
             }
         }
+        .scaleEffect(splashContentScale)
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
         .animation(.smooth, value: app.serverLost)
         .onOpenURL { url in if url.scheme == "hearth", let link = HearthLink(url.absoluteString) { app.open(link) } }
@@ -62,7 +64,7 @@ struct RootView: View {
         }
         .overlay {
             if splashVisible {
-                HearthSplashView { splashVisible = false }
+                HearthSplashView(contentScale: $splashContentScale) { splashVisible = false }
                     .transition(.opacity)
                     .zIndex(1)
             }
