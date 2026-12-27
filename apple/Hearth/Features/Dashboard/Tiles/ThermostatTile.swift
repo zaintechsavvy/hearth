@@ -20,6 +20,7 @@ extension Entity where State == Thermostat {
     var tone: Color? { off ? nil : accent ?? ThermostatModes.ink.opacity(0.62) }
 
     var actionText: String {
+        if base.unknown { return "Checking" }
         if !base.available { return "Unavailable" }
         if fields.mode == "off" { return "Off" }
         if heating { return "Heating" }
@@ -238,6 +239,7 @@ struct ThermostatTile: View {
                     .foregroundStyle(TileTone.rest.secondary)
                     .contentTransition(.opacity)
                     .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.28), value: text)
+                    .tileValue()
             }
         }
         .font(type.state)

@@ -83,6 +83,9 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     @ObservationIgnored private var sentAt: [String: Date] = [:]
     /// Accessories whose latest read or write went unanswered, with nothing getting through since.
     @ObservationIgnored private var silent: Set<UUID> = []
+    /// Accessories that answered a read or write, or failed to, since Apple Home devices were switched on. Until then
+    /// HomeKit's values are only what it cached, so the device shows as unknown.
+    @ObservationIgnored private var heard: Set<UUID> = []
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
@@ -121,6 +124,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         manager = nil
         reported = [:]
         silent = []
+        heard = []
         choices = []
         loaded = false
         access = .off
@@ -179,7 +183,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
                 let shared = accessory.services.count(where: { Self.kinds.contains($0.serviceType) }) > 1
                 let hardware = Self.hardware(accessory)
                 return accessory.services.compactMap { service in
-                    Self.device(service, of: accessory, room: room, available: !silent.contains(accessory.uniqueIdentifier)).map {
+                    Self.device(service, of: accessory, room: room, available: !silent.contains(accessory.uniqueIdentifier),
+                                unknown: !heard.contains(accessory.uniqueIdentifier)).map {
                         Choice(device: $0, home: home.name, accessory: accessory.name, service: service.name, type: Self.short(service.serviceType), shared: shared,
                                own: hardware.own, maker: hardware.maker, model: hardware.model)
                     }
@@ -193,6 +198,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     /// As in the Home app, an accessory is not responding only once a read or write to it goes unanswered, until anything
     /// gets through again. `isReachable` is ignored: accessories behind a hub often report false while fully controllable.
     private func answered(_ id: UUID, _ error: (any Error)? = nil) {
+        heard.insert(id)
         let name = manager?.homes.lazy.flatMap(\.accessories).first { $0.uniqueIdentifier == id }?.name ?? id.uuidString
         if let error = error as? HMError, Self.silences.contains(error.code) {
             if silent.insert(id).inserted { Self.log.notice("\(name, privacy: .private) did not answer (HMError \(error.code.rawValue)); shown as not responding") }
@@ -520,9 +526,9 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         "\(Device.homeKitIntegration):\(accessory.uniqueIdentifier.uuidString):\(service.uniqueIdentifier.uuidString)"
     }
 
-    private static func device(_ service: HMService, of accessory: HMAccessory, room: String?, available: Bool) -> Device? {
+    private static func device(_ service: HMService, of accessory: HMAccessory, room: String?, available: Bool, unknown: Bool) -> Device? {
         let base = DeviceBase(id: id(accessory, service), integrationId: Device.homeKitIntegration, name: service.name.isEmpty ? accessory.name : service.name,
-                              room: room, available: available)
+                              room: room, available: available, unknown: unknown)
         let value = { (type: String) in service.number(type) }
         switch service.serviceType {
         case HMServiceTypeLightbulb:
