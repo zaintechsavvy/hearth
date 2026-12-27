@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Picks up from the system launch screen, whose `LaunchBackground` and centred `LaunchMark` its first frame repeats exactly,
-/// then draws the mark in and bursts it open as a mark-shaped window onto the app, which settles from `contentScale` to 1.
+/// then draws the mark in and bursts it open, its white outline framing a window onto the app, which settles from
+/// `contentScale` to 1.
 struct HearthSplashView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var contentScale: CGFloat
@@ -24,9 +25,7 @@ struct HearthSplashView: View {
                         }
                         .compositingGroup()
                 }
-                .overlay {
-                    if !bursting { Image("LaunchMark").scaleEffect(markScale) }
-                }
+                .overlay { Image("LaunchMark").scaleEffect(markScale) }
                 .task { await run(cover: cover) }
         }
         .ignoresSafeArea()
