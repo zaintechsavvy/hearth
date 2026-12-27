@@ -111,6 +111,7 @@ struct ToggleTile: View {
                         .font(type.state)
                         .foregroundStyle(ink.secondary)
                         .contentTransition(.numericText(value: level))
+                        .tileValue()
                 }
                 .foregroundStyle(ink.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -134,7 +134,7 @@ struct TileView: View, Equatable {
 
     init(tile: Tile, snapshot: HomeSnapshot) {
         self.tile = tile
-        device = snapshot.device(tile.link)
+        device = snapshot.device(tile.link).map { $0.unknown ? $0.placeholder : $0 }
         scene = tile.link.flatMap { link in snapshot.scenes.first { "scene:\($0.id)" == link } }
         camera = tile.kind == "camera" ? CameraSource(tile: tile.link, label: tile.label, in: snapshot) : nil
         pinOpens = snapshot.openMethod == "pin"
@@ -144,7 +144,9 @@ struct TileView: View, Equatable {
         a.tile == b.tile && a.device == b.device && a.scene == b.scene && a.camera == b.camera && a.pinOpens == b.pinOpens
     }
 
+    /// A tile whose device is unknown shows `Device.placeholder` and does nothing when touched until the device reports.
     var body: some View {
+        let unknown = device?.unknown == true
         content.zoomSource(tile.id, device?.kind == "thermostat" ? nil : namespace)
             .task(id: device?.isHomeKit == true ? device?.id : nil) { if let id = device?.id, device?.isHomeKit == true { HomeKitDevices.shared.refresh(id) } }
             .overlay {
@@ -154,6 +156,9 @@ struct TileView: View, Equatable {
                         .allowsHitTesting(false)
                 }
             }
+            .environment(\.tileUnknown, unknown)
+            .allowsHitTesting(!unknown)
+            .disabled(unknown)
     }
 
     @ViewBuilder private var content: some View {

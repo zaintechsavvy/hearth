@@ -15,7 +15,7 @@ struct PersonTile: View {
                 VStack(spacing: 6) {
                     PersonAvatar(person: person, size: 40)
                     Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                    Text(person.whereabouts).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(person.whereabouts).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).tileValue()
                 }
                 .padding(8)
             } else {
@@ -23,7 +23,7 @@ struct PersonTile: View {
                     PersonAvatar(person: person, size: 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text([person.whereabouts, since].compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Text([person.whereabouts, since].compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8).tileValue()
                     }
                     Spacer(minLength: 0)
                 }
