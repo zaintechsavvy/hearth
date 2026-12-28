@@ -65,7 +65,7 @@ struct StateTile: View {
     /// A lock, garage, door or gate reads calm while shut and in the warning tone while open, from across a room.
     private var stateColor: Color? {
         if error != nil { return .red }
-        guard hintText == nil, device.available, guards else { return nil }
+        guard hintText == nil, device.available, !device.unknown, guards else { return nil }
         return device.state.active ? tone.warning : tone.calm
     }
 
@@ -87,6 +87,7 @@ struct StateTile: View {
                 .padding([.top, .horizontal], type.padding - inset)
                 let button = RoundedRectangle(cornerRadius: Tiles.radius - inset, style: .continuous)
                 HoldLabel(word: command.actionWord, state: hold)
+                    .tileValue()
                     .font(.system(size: type.stateSize + 1, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: type.shape == .large ? 44 : 36)

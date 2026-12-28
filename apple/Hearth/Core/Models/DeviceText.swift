@@ -25,6 +25,7 @@ extension Device {
 
     /// The state in a word or two, and whether it is the noteworthy one: on, unlocked, open, motion.
     var state: (text: String, active: Bool) {
+        if unknown { return ("Checking", false) }
         guard available else { return ("Not responding", false) }
         switch self {
         case .light, .fan:

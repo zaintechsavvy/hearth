@@ -144,6 +144,12 @@ final class AppModel {
         await refreshAccount(client)
     }
 
+    /// Whether the launch splash may open onto the app: at once onto sign in or a first run, otherwise once the home is ready.
+    var homeReady: Bool {
+        guard let store, !serverLost, !needsSetup else { return true }
+        return store.ready
+    }
+
     /// Whether this account on this Hearth has its first run ahead. It is kept per server and user, so each person on each
     /// Hearth sees it once on this device, and the demo never does.
     var needsSetup: Bool { setUpID.map { !setUps.contains($0) } ?? false }

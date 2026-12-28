@@ -69,24 +69,60 @@ final class HomeStore {
     /// Paces what the stream and Apple Home report, which arrives in bursts at launch, to one redraw per 100ms.
     @ObservationIgnored private var throttle = UpdateThrottle(interval: 0.1)
     @ObservationIgnored private var queued: (snapshot: HomeSnapshot, live: Bool)?
+    #if DEBUG
+    @ObservationIgnored private var reportsDelayed = false
+    #endif
 
     init(backend: Backend) {
         self.backend = backend
-        if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
-        else if case .server(let client) = backend {
-            snapshot = Self.cached(for: client.server)
+        if case .demo(let demo) = backend {
+            snapshot = demo.snapshot
+            reported = snapshot
+            reportedLive = true
+            live = true
+        } else if case .server(let client) = backend {
+            reported = Self.cached(for: client.server)
+            snapshot = reported.map { Self.unreported($0) }
             recentActivity = Self.cachedActivity()
         }
-        reported = snapshot
         loaded = snapshot != nil
         #if DEBUG
         if case .demo(let demo) = backend, case let count = UserDefaults.standard.integer(forKey: "burst"), count > 0 {
             Task { await simulateBurst(count, demo: demo) }
         }
+        if case .demo = backend, case let delay = UserDefaults.standard.double(forKey: "slowHome"), delay > 0 { delayReports(delay) }
         #endif
     }
 
+    /// Whether the home on screen is as it now is: the server has answered since launch, and every device shown has reported,
+    /// Apple Home's included, so nothing shown is left over from before.
+    var ready: Bool {
+        guard let snapshot, homeKit?.settling != true else { return false }
+        return !snapshot.devices.contains(where: \.unknown)
+    }
+
+    /// The home as it was last seen, its devices unknown until they report.
+    private static func unreported(_ snapshot: HomeSnapshot) -> HomeSnapshot {
+        var snapshot = snapshot
+        snapshot.devices = snapshot.devices.map { $0.unknown(true) }
+        return snapshot
+    }
+
     #if DEBUG
+    /// `-slowHome <seconds>` in the demo home: it opens as a home cached at launch would, every device unknown, and reports
+    /// that long after, for checking the splash's wait and how tiles show a device not heard from yet.
+    func delayReports(_ seconds: Double) {
+        guard case .demo(let demo) = backend else { return }
+        snapshot = Self.unreported(demo.snapshot)
+        reportedLive = false
+        reportsDelayed = true
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            reportsDelayed = false
+            receive(demo.snapshot)
+        }
+    }
+
     /// `-burst <count>` in the demo home: that many device reports over three seconds, a second after launch, the way a
     /// real home's stream and Apple Home reads arrive, for measuring the dashboard under them.
     private func simulateBurst(_ count: Int, demo: DemoHome) async {
@@ -183,6 +219,9 @@ final class HomeStore {
     func refresh(fresh: Bool = false) async {
         switch backend {
         case .demo(let demo):
+            #if DEBUG
+            if reportsDelayed { return }
+            #endif
             receive(demo.snapshot)
         case .server(let client):
             refreshedAt = Date()
@@ -232,11 +271,10 @@ final class HomeStore {
 
     /// `live` is false while `reported` is still the home cached at launch, which Apple Home links never save over.
     private func receive(_ next: HomeSnapshot, live: Bool = true) {
-        let settling = !reportedLive
         reported = next
         reportedLive = live
         var merged = next
-        merged.devices = next.devices.filter { !$0.isHomeKit } + (homeKit?.devices ?? [])
+        merged.devices = next.devices.filter { !$0.isHomeKit }.map { $0.unknown(!live) } + (homeKit?.devices ?? [])
         if let homeKit {
             merged = placed(homeKit.localized(merged))
             if live { homeKit.migrate(next) }
@@ -244,10 +282,7 @@ final class HomeStore {
         if inFlight > 0 { held = next; return }
         let reconciled = reconcile(merged)
         if reconciled != snapshot {
-            // The home cached at launch gives way to the live one without animating, so a tile settles rather than changes.
-            var transaction = Transaction()
-            transaction.disablesAnimations = settling
-            withTransaction(transaction) { snapshot = reconciled }
+            snapshot = reconciled
             changes += 1
         }
     }

@@ -4,6 +4,8 @@ import Foundation
 @MainActor
 protocol HomeKitDeviceSource: AnyObject {
     var devices: [Device] { get }
+    /// Still finding Apple Home's devices after launch.
+    var settling: Bool { get }
     func send(_ device: Device, _ command: DeviceCommand) async throws
     func localized(_ snapshot: HomeSnapshot) -> HomeSnapshot
     func portable(_ layout: [SavedTile], stored: [SavedTile]) -> [SavedTile]

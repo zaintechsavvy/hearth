@@ -392,6 +392,7 @@ struct HomeView: View {
     private var subtitle: String {
         let date = wall.settings.enabled ? WallClock.now.formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
         guard let devices = store.snapshot?.devices else { return date ?? "" }
+        guard !devices.contains(where: \.unknown) else { return [date, "Checking the home"].compactMap(\.self).joined(separator: " · ") }
         let lights = devices.filter { $0.kind == "light" && $0.isOn && HeaderLights.shared.counts($0) }.count
         var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
         if let current = devices.lazy.compactMap({ if case .thermostat(let e) = $0 { e.current } else { nil } }).first {
