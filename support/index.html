@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Get help with Hearth for iPhone and iPad, home and away connections and account settings.">
+<meta name="theme-color" content="#101a29">
+<meta name="referrer" content="no-referrer">
+<title>Hearth support</title>
+<link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css">
+</head><body>
+<a class="skip" href="#content">Skip to content</a>
+<header><nav class="wrap" aria-label="Main"><a href="../index.html" class="brand"><img src="../assets/mark.svg" width="24" height="24" alt="">Hearth</a>
+<div class="links">
+<a class="wide" href="../index.html#features">How it works</a>
+<a href="../install/index.html">Install</a>
+<a href="../support/index.html">Support</a>
+<a class="branch" href="https://github.com/zaintechsavvy/hearth">GitHub</a>
+</div></nav></header>
+<main class="wrap article" id="content">
+<h1>Hearth support</h1>
+<p>For help with the iPhone or iPad app, email Zain Pirani at <a href="mailto:zainpirani@gmail.com">zainpirani@gmail.com</a>. Include your Hearth version, your iOS or iPadOS version, what you tried and what happened. Leave out passwords, tokens, server addresses, camera pictures and anything that identifies your home.</p>
+<h2>How do I try it?</h2>
+<p>On iOS or iPadOS 26 or later, open the app and choose <strong>Try the demo</strong>. The sample home runs without an account or server. To switch to a real home, choose <strong>Settings → Account → Leave Demo Home</strong>.</p>
+<h2>What address do I enter?</h2>
+<p>Use the address that opens your household’s Hearth dashboard in Safari. It usually ends in <strong>:3000</strong>. Home Assistant often runs on port 8123, which is a different service. The public website you’re reading here cannot sign you in.</p>
+<p>If someone already runs Hearth at home, ask them for the address and an invitation. If you’re setting up a new home, follow the <a href="../install/index.html">installation guide</a>.</p>
+<h2>Why does it work on Wi-Fi but not on cellular?</h2>
+<p>Home is usually a local address. In <strong>Settings → Account</strong>, add an optional Away address for the same server and tap <strong>Save Away address</strong>. Try <strong>Test Home</strong> on your own Wi-Fi. Then switch to cellular, connect your private network if needed and try <strong>Test Away</strong>. Hearth can switch between saved addresses when it can reach the server.</p>
+<p>A Tailscale address needs an authorized Tailscale connection. You can use <a href="https://tailscale.com/docs/features/client/ios-vpn-on-demand">VPN On Demand</a> to connect automatically. Test the full Away address in Safari first. If it won’t open there either, check access with the person running Hearth. Keep unencrypted local addresses off the public internet.</p>
+<h2>Why is an Apple Home camera missing?</h2>
+<p>Check the live view in Apple’s Home app on this device. Review Hearth’s Apple Home permission in system settings. Each household member needs separate access to the Apple home. A Hearth invitation alone doesn’t grant that access.</p>
+<h2>Where can I see what changed?</h2>
+<p>Open <strong>Activity</strong>, choose a category like <strong>Doors and locks</strong>, then expand a grouped row to see individual times. A name appears only if Hearth knows which account was involved.</p>
+<h2>How do I remove my account?</h2>
+<p>While connected to your server, open <strong>Settings → Account → Delete Account</strong> and follow the confirmation steps. Signing out only ends your session. If you can’t reach the server, contact its operator. See the <a href="../privacy/index.html">privacy policy</a> for details about shared data, backups and permissions.</p>
+<h2>Reporting a problem</h2>
+<p>You can also <a href="https://github.com/zaintechsavvy/hearth/issues">open a public GitHub issue</a> for a reproducible bug. Use email for sensitive reports. Please don’t include secrets in either channel.</p>
+</main>
+<footer class="wrap"><a href="../index.html" class="brand"><img src="../assets/mark.svg" width="24" height="24" alt="">Hearth</a><div class="links">
+<a href="../install/index.html">Install</a>
+<a href="../support/index.html">Support</a>
+<a href="../privacy/index.html">Privacy</a>
+<a href="https://github.com/zaintechsavvy/hearth">GitHub</a>
+</div></footer>
+</body></html>

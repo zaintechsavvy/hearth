@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Install Hearth with the Home Assistant add-on or Docker, then connect your iPhone or iPad.">
+<meta name="theme-color" content="#101a29">
+<meta name="referrer" content="no-referrer">
+<title>Set up Hearth</title>
+<link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css">
+</head><body>
+<a class="skip" href="#content">Skip to content</a>
+<header><nav class="wrap" aria-label="Main"><a href="../index.html" class="brand"><img src="../assets/mark.svg" width="24" height="24" alt="">Hearth</a>
+<div class="links">
+<a class="wide" href="../index.html#features">How it works</a>
+<a href="../install/index.html">Install</a>
+<a href="../support/index.html">Support</a>
+<a class="branch" href="https://github.com/zaintechsavvy/hearth">GitHub</a>
+</div></nav></header>
+<main class="wrap article" id="content">
+<h1>Set up Hearth</h1>
+<p>Hearth has two parts. A server keeps your household’s dashboard, and the app or a browser opens it. One server can serve everyone in the house.</p>
+<h2>If someone already runs Hearth</h2>
+<p>Ask for their Hearth address and a household invite. Join their network, choose <strong>Connect to a server</strong> and enter the address. Use your own account. You don’t need their Home Assistant token or a second installation.</p>
+<h2>If you run Home Assistant OS</h2>
+<p>Open <strong>Settings → Apps</strong> (called <strong>Add-ons</strong> on older versions). In the store menu, choose <strong>Repositories</strong> and add the address below.</p>
+<p><a href="https://github.com/zaintechsavvy/hearth">https://github.com/zaintechsavvy/hearth</a></p>
+<p>Install <strong>Hearth</strong>, start it and choose <strong>Open web UI</strong>. Create your account and save the address of that page. See the <a href="https://github.com/zaintechsavvy/hearth/blob/main/homeassistant-addon/hearth/DOCS.md">add-on guide</a> for configuration and backups.</p>
+<h2>If you prefer Docker</h2>
+<p>Follow the <a href="https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md#docker">Docker Compose guide</a> on a supported, always-on machine. Keep its data and secrets backed up. Open Hearth on that machine’s address, usually on port 3000.</p>
+<h2>Connect your devices</h2>
+<p>On iPhone or iPad, choose <strong>Connect to a server</strong>. Use the full Hearth address that works in Safari, for example <strong>http://homeassistant.local:3000</strong> on a trusted home network. Allow local network access. You can also scan the setup code from your Hearth web dashboard.</p>
+<p>To bring in Home Assistant devices, the owner can open <strong>Settings → Connections</strong>, add Home Assistant and supply its address and a long-lived access token from their profile. Only enter a token in a server you trust. Your existing automations stay in Home Assistant.</p>
+<p>Apple Home access is optional. Grant permission on the Apple device that will show your accessories or camera. Other household members need their own permissions.</p>
+<h2>Take Hearth with you</h2>
+<p>Home Wi-Fi is enough for local use. For cellular or other networks, use a private VPN or a properly configured HTTPS connection. See <a href="../support/index.html">Hearth support</a> for the connection tests and Away settings.</p>
+</main>
+<footer class="wrap"><a href="../index.html" class="brand"><img src="../assets/mark.svg" width="24" height="24" alt="">Hearth</a><div class="links">
+<a href="../install/index.html">Install</a>
+<a href="../support/index.html">Support</a>
+<a href="../privacy/index.html">Privacy</a>
+<a href="https://github.com/zaintechsavvy/hearth">GitHub</a>
+</div></footer>
+</body></html>
