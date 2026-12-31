@@ -1,0 +1,951 @@
+/* Diagrams drawn with the app's own parts: glass for each diagram, cards for things, and lines with a slow flowing dash for what passes between them. */
+.diagrams_flow__9gEd1 {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  container-type: inline-size;
+}
+
+.diagrams_flow__9gEd1,
+.diagrams_panel__vikDO,
+.diagrams_cycle__Mk0he,
+.diagrams_decision__4kJ1r,
+.diagrams_steps__Qj4mW {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid oklch(100% 0 0 / .6);
+  border-radius: clamp(18px, 2vw, 28px);
+  background: linear-gradient(180deg, oklch(100% 0 0 / .62), oklch(100% 0 0 / .4));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .9), 0 24px 60px -32px oklch(25% .03 260 / .35);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+:root[data-theme="dark"] :is(.diagrams_flow__9gEd1, .diagrams_panel__vikDO, .diagrams_cycle__Mk0he, .diagrams_decision__4kJ1r, .diagrams_steps__Qj4mW) {
+  border-color: oklch(100% 0 0 / .1);
+  background: linear-gradient(180deg, oklch(28% .006 260 / .62), oklch(20% .006 260 / .5));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .1), 0 24px 60px -32px oklch(0% 0 0 / .6);
+}
+
+/* A flow inside a named panel, such as Hosted on Vercel, sits straight on that panel, in either theme. */
+:root .diagrams_panel__vikDO .diagrams_flow__9gEd1 {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.diagrams_node__WXQXV {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  border-radius: 16px;
+  background: oklch(100% 0 0 / .72);
+  box-shadow: 0 0 0 1px oklch(20% .02 260 / .06), 0 6px 18px -12px oklch(20% .03 260 / .3);
+  flex: none;
+}
+
+:root[data-theme="dark"] .diagrams_node__WXQXV {
+  background: oklch(32% .006 260 / .8);
+  box-shadow: 0 0 0 1px oklch(100% 0 0 / .06);
+}
+
+.diagrams_nodeIcon__C_BbI {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+  color: var(--text-secondary);
+}
+
+.diagrams_node__WXQXV[data-tone="accent"] .diagrams_nodeIcon__C_BbI { background: var(--foreground); color: var(--background); }
+.diagrams_node__WXQXV[data-tone="warning"] .diagrams_nodeIcon__C_BbI { background: color-mix(in oklab, var(--warning) 18%, transparent); color: var(--warning); }
+.diagrams_node__WXQXV[data-tone="success"] .diagrams_nodeIcon__C_BbI { background: color-mix(in oklab, var(--success) 18%, transparent); color: var(--success); }
+.diagrams_node__WXQXV[data-tone="danger"] .diagrams_nodeIcon__C_BbI { background: color-mix(in oklab, var(--danger) 16%, transparent); color: var(--danger); }
+
+.diagrams_nodeText__b6qUo {
+  display: grid;
+  min-width: 0;
+}
+
+.diagrams_nodeTitle__WN9rh {
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.diagrams_nodeNote__YiM4R {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.diagrams_group__fKBOq {
+  display: grid;
+  gap: var(--space-2);
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: 20px;
+  background: oklch(50% 0 0 / .05);
+  box-shadow: inset 0 0 0 1px oklch(50% 0 0 / .1);
+}
+
+.diagrams_group__fKBOq[data-emphasis] {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+
+.diagrams_groupTitle__y_drw {
+  padding: 0 var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.diagrams_groupBody__xSBMB {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.diagrams_group__fKBOq .diagrams_node__WXQXV {
+  flex: initial;
+}
+
+/* The line between two things, with the label above it and a dash that flows the way things travel. */
+.diagrams_link___Cyan {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 1 1 64px;
+  min-width: 56px;
+  max-width: 180px;
+  padding: 0 var(--space-2);
+}
+
+.diagrams_line__kmgD7 {
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(90deg, color-mix(in oklab, var(--foreground) 45%, transparent) 0 6px, transparent 6px 12px);
+  background-size: 24px 2px;
+  animation: diagrams_flow__9gEd1 1.2s linear infinite;
+}
+
+.diagrams_link___Cyan[data-back] .diagrams_line__kmgD7 {
+  animation-direction: reverse;
+}
+
+.diagrams_linkLabel__o_e_K {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-align: center;
+  line-height: 1.3;
+}
+
+@keyframes diagrams_flow__9gEd1 {
+  to { background-position: 24px 0; }
+}
+
+@keyframes diagrams_flow-down__3TmlZ {
+  to { background-position: 0 24px; }
+}
+
+.diagrams_pair__xtPW1 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.diagrams_panel__vikDO {
+  display: grid;
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+
+.diagrams_panelTitle__JtDz9 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.diagrams_facts__DLqGE {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* A timeline: numbered steps with how soon each happens. */
+.diagrams_steps__Qj4mW {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.diagrams_step__w0zsM {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: 18px;
+  background: oklch(100% 0 0 / .72);
+  box-shadow: 0 0 0 1px oklch(20% .02 260 / .06);
+}
+
+:root[data-theme="dark"] .diagrams_step__w0zsM {
+  background: oklch(32% .006 260 / .8);
+}
+
+.diagrams_step__w0zsM:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(-1 * var(--space-3));
+  width: var(--space-3);
+  height: 2px;
+  background-image: repeating-linear-gradient(90deg, color-mix(in oklab, var(--foreground) 45%, transparent) 0 4px, transparent 4px 8px);
+}
+
+.diagrams_stepTop__dKLp5 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.diagrams_stepNumber__ef_A0 {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.diagrams_stepWhen__g9_rH {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two states and the ways between them, with what can interrupt either. */
+.diagrams_cycle__Mk0he {
+  display: grid;
+  gap: var(--space-5);
+  container-type: inline-size;
+}
+
+.diagrams_cycleRow__YkT4_ {
+  display: flex;
+  align-items: center;
+}
+
+.diagrams_cycleLinks__U0qvB {
+  display: grid;
+  gap: var(--space-4);
+  flex: 1;
+}
+
+.diagrams_cycleLinks__U0qvB .diagrams_link___Cyan {
+  max-width: none;
+}
+
+.diagrams_cycleNotes__Ct6Xm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.diagrams_cycleNotes__Ct6Xm .diagrams_node__WXQXV {
+  flex: initial;
+}
+
+.diagrams_stack__BZ5I4 {
+  display: grid;
+  gap: var(--space-2);
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.diagrams_feed__5i8WK {
+  display: grid;
+  gap: var(--space-2);
+  flex: 1.2 1 0;
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: 20px;
+  background: oklch(100% 0 0 / .72);
+  box-shadow: 0 0 0 1px oklch(20% .02 260 / .06);
+}
+
+:root[data-theme="dark"] .diagrams_feed__5i8WK {
+  background: oklch(32% .006 260 / .8);
+}
+
+.diagrams_feedRow___rmGV {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.diagrams_feedRow___rmGV + .diagrams_feedRow___rmGV {
+  border-top: 1px solid oklch(50% 0 0 / .1);
+}
+
+.diagrams_feedRow___rmGV b {
+  display: block;
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+/* A question with two answers, read top to bottom. */
+.diagrams_decision__4kJ1r {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.diagrams_down__miW1S {
+  margin-left: var(--space-5);
+  color: var(--text-secondary);
+}
+
+.diagrams_branches__5tlGA {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.diagrams_branch__bcUNB {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 20px;
+  background: oklch(50% 0 0 / .05);
+  box-shadow: inset 0 0 0 1px oklch(50% 0 0 / .1);
+}
+
+.diagrams_branchTitle__sASjS {
+  padding: 0 var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.diagrams_branchTitle__sASjS[data-tone="success"] { color: var(--success); }
+.diagrams_branchTitle__sASjS[data-tone="danger"] { color: var(--danger); }
+
+/* Narrow: everything reads top to bottom, and the lines run down. */
+@container (max-width: 720px) {
+  .diagrams_flow__9gEd1, .diagrams_cycleRow__YkT4_ { flex-direction: column; align-items: stretch; }
+  .diagrams_link___Cyan { max-width: none; min-height: 48px; padding: var(--space-2) 0; }
+  .diagrams_line__kmgD7 {
+    width: 2px;
+    height: 28px;
+    background-image: repeating-linear-gradient(180deg, color-mix(in oklab, var(--foreground) 45%, transparent) 0 6px, transparent 6px 12px);
+    background-size: 2px 24px;
+    animation-name: diagrams_flow-down__3TmlZ;
+  }
+  .diagrams_cycleLinks__U0qvB { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 760px) {
+  .diagrams_pair__xtPW1, .diagrams_branches__5tlGA, .diagrams_cycleNotes__Ct6Xm { grid-template-columns: minmax(0, 1fr); }
+  .diagrams_steps__Qj4mW { grid-template-columns: minmax(0, 1fr); }
+  .diagrams_step__w0zsM:not(:last-child)::after { top: auto; bottom: calc(-1 * var(--space-3)); right: auto; left: 30px; width: 2px; height: var(--space-3); background-image: repeating-linear-gradient(180deg, color-mix(in oklab, var(--foreground) 45%, transparent) 0 4px, transparent 4px 8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diagrams_line__kmgD7 { animation: none; }
+}
+
+.landing_page__aBdkR {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+.landing_header__vmF5N {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) clamp(16px, 4vw, 40px);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.landing_headerNav__XsH3B {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.landing_textLink__RfW6G {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.landing_textLink__RfW6G:hover {
+  color: var(--foreground);
+}
+
+.landing_hero___ILNH,
+.landing_rest__kBb2u,
+.landing_how__TSEGY,
+.landing_features__2emC9,
+.landing_native__vDPZm,
+.landing_host__O_RbI,
+.landing_faq__G_b3c,
+.landing_final__9egB9 {
+  width: min(1180px, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+}
+
+.landing_hero___ILNH {
+  display: grid;
+  gap: var(--space-12);
+  padding-top: clamp(32px, 7vw, 88px);
+}
+
+.landing_copy__3mLAc {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-5);
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.landing_title__eTxvf {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: clamp(42px, 7vw, 80px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+}
+
+.landing_highlight__9Ro0F {
+  color: oklch(78% 0.1 240);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.landing_lede__BIc2x {
+  max-width: 600px;
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+  line-height: 1.55;
+}
+
+.landing_actions__dLs4D {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.landing_ghost__uUypu {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.landing_ghost__uUypu:hover {
+  background: var(--surface-muted);
+}
+
+.landing_meta__jXt9Z {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.landing_tablet__FXI9K {
+  position: relative;
+  isolation: isolate;
+  margin-inline: auto;
+  width: min(1100px, 100%);
+  padding: 0 9% 7% 0;
+}
+
+/* The iPhone leans on the iPad's lower right corner; its loop fills the framed screen, inset as the frame draws it. */
+.landing_phone__79wKr {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: 21%;
+}
+
+.landing_tabletShot__KyjLP,
+.landing_phoneShot__JyJ5R,
+.landing_deviceShot__cx_wP {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 30px 40px oklch(0% 0 0 / .35));
+}
+
+.landing_tabletShot__KyjLP {
+  filter: drop-shadow(0 0 60px oklch(62% 0.15 250 / .28)) drop-shadow(0 30px 50px oklch(0% 0 0 / .35));
+}
+
+.landing_phoneLoop__118dl {
+  position: absolute;
+  top: 1.987%;
+  left: 4.128%;
+  width: 91.743%;
+  height: 96.012%;
+  border-radius: 15.5% / 7.129%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing_phoneLoop__118dl { display: none; }
+}
+
+.landing_heading__zI_to {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.4vw, var(--text-4xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.1;
+}
+
+.landing_body__Rr3PW {
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+.landing_points__R8eZk {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.landing_points__R8eZk li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.landing_points__R8eZk li::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--accent, var(--foreground));
+}
+
+.landing_rest__kBb2u {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 80px);
+  padding-top: clamp(80px, 12vw, 160px);
+}
+
+.landing_restCopy__0P0JR {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.landing_restShots__qSwt8 {
+  position: relative;
+  padding-bottom: 18%;
+}
+
+.landing_restShot___WUMj {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 86%;
+  height: auto;
+  filter: drop-shadow(0 30px 40px oklch(0% 0 0 / .4));
+}
+
+.landing_restShotBack__3gMZz {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: 56%;
+}
+
+.landing_features__2emC9 {
+  display: grid;
+  gap: clamp(72px, 10vw, 128px);
+  padding-top: clamp(80px, 12vw, 160px);
+}
+
+.landing_feature__qJmTi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 64px);
+}
+
+.landing_flip__Wju0O .landing_featureCopy__p6Wrh { order: 2; }
+
+.landing_featureCopy__p6Wrh {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.landing_featureDevices___NhdI {
+  display: flex;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 32px);
+}
+
+.landing_featurePhones__E438X .landing_deviceShot__cx_wP {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 300px;
+}
+
+.landing_host__O_RbI {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 820px;
+  padding-top: clamp(80px, 12vw, 160px);
+  text-align: center;
+}
+
+.landing_code__cWJpD {
+  overflow-x: auto;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: oklch(17% .004 260);
+  color: oklch(94% 0 0);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  text-align: left;
+}
+
+.landing_faq__G_b3c {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-10);
+  padding-top: clamp(80px, 12vw, 160px);
+}
+
+.landing_faqList__ID2kn {
+  border-top: 1px solid var(--border);
+}
+
+.landing_faqItem__rEfoH {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.landing_faqQ__f4EXZ {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.landing_final__9egB9 {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  padding-block: clamp(96px, 14vw, 180px);
+  text-align: center;
+}
+
+.landing_finalTitle__Fi075 {
+  max-width: 720px;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, var(--text-4xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.12;
+}
+
+.landing_footer__I_4dW {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: min(1180px, 100%);
+  margin-inline: auto;
+  padding: var(--space-8) clamp(16px, 4vw, 40px);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.landing_how__TSEGY {
+  display: grid;
+  gap: var(--space-10);
+  padding-top: clamp(80px, 12vw, 160px);
+}
+
+.landing_howCopy__iB48m {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 680px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.landing_howShot__Oqbuk {
+  padding: clamp(16px, 2.4vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+@media (max-width: 860px) {
+  .landing_howShot__Oqbuk { display: none; }
+
+  .landing_how__TSEGY,
+  .landing_rest__kBb2u,
+  .landing_feature__qJmTi,
+  .landing_faq__G_b3c {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing_flip__Wju0O .landing_featureCopy__p6Wrh { order: 0; }
+
+  .landing_headerNav__XsH3B { gap: var(--space-4); }
+}
+
+@media (max-width: 560px) {
+  .landing_headerNav__XsH3B {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: var(--space-2);
+  }
+}
+
+.landing_native__vDPZm {
+  display: grid;
+  gap: clamp(32px, 5vw, 56px);
+  padding-top: clamp(80px, 12vw, 160px);
+}
+
+.landing_nativeCopy__EwQSE {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* Phones and the tablet share one height: a framed phone is 0.48 as wide as it is tall, the framed tablet 1.31. */
+.landing_nativeShots__pCpEs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.73fr);
+  align-items: end;
+  gap: clamp(12px, 2vw, 24px);
+}
+
+.landing_nativePhone__N_8wY,
+.landing_nativeTablet__mcWY_ {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+
+.landing_nativeShot__KoQiJ {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 24px 32px oklch(0% 0 0 / .3));
+}
+
+.landing_nativeCaption__7WiSL {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 860px) {
+  .landing_nativeShots__pCpEs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .landing_nativeTablet__mcWY_ { grid-column: 1 / -1; }
+}
+
+
+.page_page__6cAZ7 {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+}
+
+.page_backdrop__7o41Z {
+  --top: oklch(97.6% .002 260);
+  --bottom: oklch(93.2% .003 260);
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(80% 60% at 50% 0%, oklch(100% 0 0), transparent 70%), linear-gradient(180deg, var(--top), var(--bottom));
+}
+
+:root[data-theme="dark"] .page_backdrop__7o41Z {
+  --top: oklch(18.5% .003 260);
+  --bottom: oklch(11.5% .003 260);
+  background: radial-gradient(80% 60% at 50% 0%, oklch(30% .004 260 / .75), transparent 70%), linear-gradient(180deg, var(--top), var(--bottom));
+}
+
+/* Safari 26 colours its bars from fixed strips at the edges, so they match this backdrop rather than a saved photo. */
+.page_edgeTop__ZxHqu,
+.page_edgeBottom__DGXS3 {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 4px;
+  opacity: 0;
+}
+
+.page_edgeTop__ZxHqu {
+  top: 0;
+  background-color: var(--top);
+}
+
+.page_edgeBottom__DGXS3 {
+  bottom: 0;
+  background-color: var(--bottom);
+}
+
+/* Glass behind everything with words on it: the background can be any photo or gradient, light or dark. */
+.page_card__cnXeA {
+  border: 1px solid oklch(100% 0 0 / .65);
+  background: linear-gradient(180deg, oklch(100% 0 0 / .8), oklch(98% 0 0 / .7));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0), 0 24px 60px -32px oklch(25% .03 260 / .3);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+:root[data-theme="dark"] .page_card__cnXeA {
+  border-color: oklch(100% 0 0 / .1);
+  background: linear-gradient(180deg, oklch(26% .006 260 / .82), oklch(19% .006 260 / .76));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .1), 0 24px 60px -32px oklch(0% 0 0 / .6);
+}
+
+.page_header__aM5ZG {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100% - 32px, 1120px);
+  margin: var(--space-4) auto 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: 999px;
+}
+
+.page_signIn__aSqhO {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.page_signIn__aSqhO:hover {
+  background: oklch(50% 0 0 / .08);
+}
+
+/* One column, one left edge: the words and the pictures start at the same line. */
+.page_main__aU4yz {
+  display: grid;
+  gap: clamp(40px, 6vw, 72px);
+  width: min(100% - 32px, 1120px);
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 56px) 0 var(--space-24);
+}
+
+.page_intro__scPNB,
+.page_copy__UBQMs {
+  display: grid;
+  gap: var(--space-3);
+  text-align: start;
+}
+
+.page_copy__UBQMs {
+  max-width: 680px;
+}
+
+.page_title___jwGw {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.05;
+}
+
+.page_lede__qiV0k {
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+}
+
+.page_section__PcRGI {
+  display: grid;
+  gap: var(--space-6);
+  scroll-margin-top: var(--space-6);
+  container-type: inline-size;
+}
+
+.page_heading__3cheW {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+}
+
+.page_body__bGDOW {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+
+

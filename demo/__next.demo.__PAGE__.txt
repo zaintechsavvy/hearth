@@ -1,0 +1,45 @@
+1:"$Sreact.fragment"
+2:I[67281,["8423","static/chunks/8423-b4a2a4ff670faed6.js","9892","static/chunks/9892-4de267611d849fe5.js","4083","static/chunks/4083-a0b7a6f1cab30153.js","1404","static/chunks/1404-82b687a998f77b1f.js","6534","static/chunks/6534-a597e2019a70110c.js","7542","static/chunks/7542-5ab6d8a975110f6b.js","9436","static/chunks/app/demo/page-25192a2e98c13a67.js"],"DemoLook"]
+3:I[73361,["8423","static/chunks/8423-b4a2a4ff670faed6.js","9892","static/chunks/9892-4de267611d849fe5.js","4083","static/chunks/4083-a0b7a6f1cab30153.js","1404","static/chunks/1404-82b687a998f77b1f.js","6534","static/chunks/6534-a597e2019a70110c.js","7542","static/chunks/7542-5ab6d8a975110f6b.js","9436","static/chunks/app/demo/page-25192a2e98c13a67.js"],"Wallpaper"]
+4:I[97552,["8423","static/chunks/8423-b4a2a4ff670faed6.js","9892","static/chunks/9892-4de267611d849fe5.js","4083","static/chunks/4083-a0b7a6f1cab30153.js","1404","static/chunks/1404-82b687a998f77b1f.js","6534","static/chunks/6534-a597e2019a70110c.js","7542","static/chunks/7542-5ab6d8a975110f6b.js","9436","static/chunks/app/demo/page-25192a2e98c13a67.js"],"DemoHomeProvider"]
+5:I[88423,["8423","static/chunks/8423-b4a2a4ff670faed6.js","9892","static/chunks/9892-4de267611d849fe5.js","4083","static/chunks/4083-a0b7a6f1cab30153.js","1404","static/chunks/1404-82b687a998f77b1f.js","6534","static/chunks/6534-a597e2019a70110c.js","7542","static/chunks/7542-5ab6d8a975110f6b.js","9436","static/chunks/app/demo/page-25192a2e98c13a67.js"],""]
+6:I[89552,["8423","static/chunks/8423-b4a2a4ff670faed6.js","9892","static/chunks/9892-4de267611d849fe5.js","4083","static/chunks/4083-a0b7a6f1cab30153.js","1404","static/chunks/1404-82b687a998f77b1f.js","6534","static/chunks/6534-a597e2019a70110c.js","7542","static/chunks/7542-5ab6d8a975110f6b.js","9436","static/chunks/app/demo/page-25192a2e98c13a67.js"],"default"]
+7:I[84019,["8423","static/chunks/8423-b4a2a4ff670faed6.js","9892","static/chunks/9892-4de267611d849fe5.js","4083","static/chunks/4083-a0b7a6f1cab30153.js","1404","static/chunks/1404-82b687a998f77b1f.js","6534","static/chunks/6534-a597e2019a70110c.js","7542","static/chunks/7542-5ab6d8a975110f6b.js","9436","static/chunks/app/demo/page-25192a2e98c13a67.js"],"DashboardView"]
+8:I[187,[],"OutletBoundary"]
+9:"$Sreact.suspense"
+d:I[187,[],"ViewportBoundary"]
+e:I[187,[],"MetadataBoundary"]
+:HL["/hearth/_next/static/css/aa80f49e524d4c76.css","style"]
+:HL["/hearth/_next/static/css/5fe27b3c90f1ac78.css","style"]
+:HL["/hearth/_next/static/css/85c4990e4178c393.css","style"]
+:HL["/hearth/_next/static/css/f84ca0cd3a8a01f5.css","style"]
+:HL["/hearth/_next/static/css/86af7a2b7fdea8dc.css","style"]
+c:X
+1f:X
+1f:C
+0:{"buildId":"SQi6f4yPD-UFGhKR-60cJ","data":[{"rsc":["$","$1","c",{"children":[[["$","$L2",null,{}],["$","$L3",null,{"preset":"lake"}],["$","$L4",null,{"children":[["$","header",null,{"className":"demo_header__YnfA9","children":[["$","$L5",null,{"href":"/","className":"demo_brand__HITp7","aria-label":"Hearth","children":["$","span",null,{"className":"logo_logo__Y5hgP","children":[["$","svg",null,{"className":"logo_mark__E3KuC","width":24,"height":24,"viewBox":"116 118 792 792","aria-hidden":"true","children":[["$","defs",null,{"children":["$","linearGradient",null,{"id":"_S_1_","x1":"0","y1":"122","x2":"0","y2":"907","gradientUnits":"userSpaceOnUse","children":[["$","stop",null,{"offset":"0","className":"logo_top__8P5_I"}],["$","stop",null,{"offset":".5","className":"logo_mid__e5J1v"}],["$","stop",null,{"offset":"1","className":"logo_bottom__xaZjG"}]]}]}],["$","path",null,{"d":"M240 907H784Q904 907 904 787V460Q904 415 869 385L618 163C576 127 546 122 512 122C478 122 448 127 406 163L155 385Q120 415 120 460V787Q120 907 240 907ZM285 808H740Q808 808 808 740V505Q808 470 778 440L590 268Q512 200 435 268L245 440Q215 470 215 505V740Q215 808 285 808Z","fill":"url(#_S_1_)","fillRule":"evenodd"}]]}],["$","span",null,{"className":"logo_word__Vj5f2","children":"Hearth"}]]}]}],["$","p",null,{"className":"glass_glass__pIBO_ glass_pill__4OE5q demo-pill_pill__HCjKj","children":[["$","span",null,{"className":"demo-pill_note__WFv6O","children":"You're exploring a demo home."}],["$","span",null,{"className":"demo-pill_short__En3Kv","children":"Demo home"}],["$","$L5",null,{"href":"/sign-up","className":"demo-pill_link__bQYj9","children":["Make it yours",["$","$L6",null,{"icon":{"name":"arrow-right","size":24,"node":[["path",{"d":"M5 12h14","key":"1ays0h"}],["path",{"d":"m12 5 7 7-7 7","key":"xquz4c"}]]},"size":14,"strokeWidth":2,"aria-hidden":"true"}]]}]]}]]}],["$","main",null,{"className":"demo_page__y4tlf","children":["$","$L7",null,{"userName":""}]}]]}]],[["$","link","0",{"rel":"stylesheet","href":"/hearth/_next/static/css/aa80f49e524d4c76.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/hearth/_next/static/css/5fe27b3c90f1ac78.css","precedence":"next"}],["$","link","2",{"rel":"stylesheet","href":"/hearth/_next/static/css/85c4990e4178c393.css","precedence":"next"}],["$","link","3",{"rel":"stylesheet","href":"/hearth/_next/static/css/f84ca0cd3a8a01f5.css","precedence":"next"}],["$","link","4",{"rel":"stylesheet","href":"/hearth/_next/static/css/86af7a2b7fdea8dc.css","precedence":"next"}]],["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]]}],"isPartial":"$@b","staleTime":"$c","varyParams":null},{"rsc":["$","$1","h",{"children":[null,["$","$Ld",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#ffffff","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#1b1b1b","media":"(prefers-color-scheme: dark)"}],["$","meta","4",{"name":"color-scheme","content":"only light"}]]}],["$","div",null,{"hidden":true,"children":["$","$Le",null,{"children":["$","$9",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Demo home · Hearth"}],["$","meta","1",{"name":"description","content":"Try Hearth on a simulated home, right in your browser. No account needed."}],["$","meta","2",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","3",{"name":"apple-mobile-web-app-title","content":"Hearth"}],["$","meta","4",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","meta","5",{"property":"og:title","content":"Hearth"}],["$","meta","6",{"property":"og:description","content":"A calm dashboard for your home: lights, locks, climate, and cameras from Home Assistant and Matter, on any screen, with a native iPhone and iPad app."}],["$","meta","7",{"property":"og:site_name","content":"Hearth"}],["$","meta","8",{"property":"og:image","content":"https://zaintechsavvy.github.io/hearth/hearth/opengraph-image.jpg?8079ff9c806b4467"}],["$","meta","9",{"property":"og:image:type","content":"image/jpeg"}],["$","meta","10",{"property":"og:image:width","content":"1200"}],["$","meta","11",{"property":"og:image:height","content":"630"}],["$","meta","12",{"property":"og:image:alt","content":"Hearth: home controls, beautifully calm. The Hearth mark and wordmark beside the native app on an iPad and an iPhone, showing the front door lock, thermostat, garage door, lights and scenes.\n"}],"$Lf","$L10","$L11","$L12","$L13","$L14","$L15","$L16","$L17","$L18","$L19","$L1a"]}]}]}],"$L1b"]}],"isPartial":"$@1c","staleTime":"$c","varyParams":null},{"rsc":"$L1d","isPartial":"$@1e","staleTime":"$c","varyParams":"$1f"}],"isUpgradeableISRFallback":false,"a":"$@20","rootVaryParams":null,"needsRuntimeRequest":"$@21"}
+22:I[13634,[],"IconMark"]
+23:I[58866,[],""]
+24:I[24992,[],""]
+a:null
+f:["$","meta","13",{"property":"og:type","content":"website"}]
+10:["$","meta","14",{"name":"twitter:card","content":"summary_large_image"}]
+11:["$","meta","15",{"name":"twitter:title","content":"Hearth"}]
+12:["$","meta","16",{"name":"twitter:description","content":"A calm dashboard for your home: lights, locks, climate, and cameras from Home Assistant and Matter, on any screen, with a native iPhone and iPad app."}]
+13:["$","meta","17",{"name":"twitter:image","content":"https://zaintechsavvy.github.io/hearth/hearth/twitter-image.jpg?8079ff9c806b4467"}]
+14:["$","meta","18",{"name":"twitter:image:alt","content":"Hearth: home controls, beautifully calm. The Hearth mark and wordmark beside the native app on an iPad and an iPhone, showing the front door lock, thermostat, garage door, lights and scenes.\n"}]
+15:["$","meta","19",{"name":"twitter:image:type","content":"image/jpeg"}]
+16:["$","meta","20",{"name":"twitter:image:width","content":"1200"}]
+17:["$","meta","21",{"name":"twitter:image:height","content":"630"}]
+18:["$","link","22",{"rel":"icon","href":"/hearth/icon.svg"}]
+19:["$","link","23",{"rel":"apple-touch-icon","href":"/hearth/icons/icon-180.png"}]
+1a:["$","$L22","24",{}]
+1b:["$","meta",null,{"name":"next-size-adjust","content":""}]
+1d:["$","$1","c",{"children":[null,["$","$L23",null,{"parallelRouterKey":"children","template":["$","$L24",null,{}]}]]}]
+21:true
+c:300
+c:C
+20:0
+1c:"$undefined"
+1e:"$undefined"
+b:"$undefined"

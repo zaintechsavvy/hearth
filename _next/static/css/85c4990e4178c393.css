@@ -1,0 +1,3027 @@
+.checkbox_field__Alqdj { display: inline-flex; align-items: flex-start; gap: 0; min-width: 0; }
+.checkbox_box__6100y { position: relative; flex: 0 0 auto; display: grid; place-items: center; width: var(--control-height-md); height: var(--control-height-md); border: 0; border-radius: var(--radius-control); padding: 0; background: transparent; color: var(--control-glyph); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* The square is the only part that reacts to a press, so the hit area and label never move. */
+.checkbox_visual__V5D5B { position: relative; display: block; width: 18px; height: 18px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring); }
+.checkbox_fill__IjFDT { position: absolute; inset: -1px; border-radius: inherit; background: var(--control-on); }
+.checkbox_mark__SMCbj { position: absolute; inset: -1px; width: 18px; height: 18px; overflow: visible; }
+.checkbox_box__6100y[data-state="checked"] .checkbox_visual__V5D5B, .checkbox_box__6100y[data-state="indeterminate"] .checkbox_visual__V5D5B { border-color: var(--control-on); }
+@media (hover: hover) and (pointer: fine) { .checkbox_box__6100y[data-state="unchecked"]:hover:not(:disabled) .checkbox_visual__V5D5B { border-color: var(--text-muted); } }
+.checkbox_box__6100y:active:not(:disabled) .checkbox_visual__V5D5B { transform: scale(.95); transition: border-color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard); }
+.checkbox_box__6100y:disabled { opacity: .5; cursor: not-allowed; }
+/* The label's first line centers on the square: (44px box - 19.6px line) / 2. */
+.checkbox_copy__YjpgF { display: grid; gap: 2px; min-width: 0; margin-left: 1px; padding-top: calc((var(--control-height-md) - var(--text-sm) * 1.4) / 2); }
+.checkbox_copy__YjpgF label { color: var(--foreground); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); cursor: pointer; }
+.checkbox_copy__YjpgF span { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-body); }
+@media (prefers-reduced-motion: reduce) { .checkbox_visual__V5D5B, .checkbox_box__6100y:active:not(:disabled) .checkbox_visual__V5D5B { transition: none; transform: none; } }
+
+.radio-cards_root___OBd7 {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-body);
+  line-height: var(--leading-body);
+}
+.radio-cards_root___OBd7 *, .radio-cards_root___OBd7 *::before, .radio-cards_root___OBd7 *::after { box-sizing: border-box; }
+.radio-cards_root___OBd7[data-layout="grid"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min-column, 180px)), 1fr)); }
+.radio-cards_root___OBd7[data-layout="list"] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+/* The one moving part: a ring that springs from card to card. It sits over the card border so the card itself never changes size. */
+.radio-cards_ring__STY2h {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  border: 1.5px solid var(--control-on);
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+.radio-cards_card__u6gHJ {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+/* The body row takes any spare height, so prices sit on one baseline across a row even when a description wraps. */
+.radio-cards_root___OBd7[data-layout="grid"] .radio-cards_card__u6gHJ { grid-template-areas: "body indicator" "meta meta"; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; }
+.radio-cards_root___OBd7[data-layout="list"] .radio-cards_card__u6gHJ { grid-template-areas: "indicator body meta"; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 13px 16px 13px 14px; }
+.radio-cards_card__u6gHJ[data-checked] { background: color-mix(in oklab, var(--control-on) 4%, var(--surface)); }
+.radio-cards_card__u6gHJ[aria-disabled="true"] { background: var(--surface-muted); cursor: not-allowed; }
+.radio-cards_card__u6gHJ[aria-disabled="true"] :is(.radio-cards_label__stEz0, .radio-cards_meta__BKZ2h) { color: var(--text-muted); }
+
+.radio-cards_indicator__l1m9D {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  grid-area: indicator;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+.radio-cards_root___OBd7[data-layout="grid"] .radio-cards_indicator__l1m9D { margin-top: 1px; }
+.radio-cards_card__u6gHJ[data-checked] .radio-cards_indicator__l1m9D { border-color: var(--control-on); background: var(--control-on); }
+.radio-cards_indicatorDot__wiktc { width: 6px; height: 6px; border-radius: 50%; background: var(--control-glyph); }
+.radio-cards_card__u6gHJ[aria-disabled="true"] .radio-cards_indicator__l1m9D { border-color: var(--border); }
+
+.radio-cards_body__PxPiR { display: grid; min-width: 0; gap: 2px; grid-area: body; }
+.radio-cards_label__stEz0 { display: flex; min-width: 0; align-items: center; gap: 8px; font-weight: 500; }
+.radio-cards_labelText__yHBLV { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.radio-cards_icon__kRicY { display: grid; width: 18px; height: 18px; flex: none; place-items: center; color: var(--text-secondary); }
+.radio-cards_icon__kRicY > svg { width: 18px; height: 18px; }
+.radio-cards_card__u6gHJ[data-checked] .radio-cards_icon__kRicY { color: var(--foreground); }
+.radio-cards_description__GBOjG { color: var(--text-secondary); font-size: var(--text-xs); line-height: var(--leading-body); text-wrap: pretty; }
+
+.radio-cards_meta__BKZ2h { grid-area: meta; color: var(--foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.radio-cards_root___OBd7[data-layout="grid"] .radio-cards_meta__BKZ2h { margin-top: 10px; font-size: var(--text-lg); }
+.radio-cards_root___OBd7[data-layout="list"] .radio-cards_meta__BKZ2h { font-weight: 500; }
+
+@media (hover: hover) and (pointer: fine) {
+  .radio-cards_card__u6gHJ:not([data-checked]):not([aria-disabled="true"]):hover { border-color: var(--border-strong); }
+}
+.radio-cards_card__u6gHJ:not([data-checked]):not([aria-disabled="true"]):active { background: var(--surface-muted); }
+.radio-cards_card__u6gHJ:focus-visible:not([data-checked]) { border-color: var(--border-strong); background: var(--surface-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .radio-cards_card__u6gHJ, .radio-cards_indicator__l1m9D { transition: none; }
+}
+
+.select_field__qgHMk { display: grid; gap: var(--space-2); min-width: 0; }
+.select_field__qgHMk label { font-size: var(--text-sm); font-weight: 500; }
+/* The trigger anchors the floating menu. Radix opens on pointerdown and measures this box, so it never scales: press feedback is color only. */
+.select_trigger___JguO { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: var(--control-height-md); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 0 var(--space-3); background: var(--surface); color: var(--foreground); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
+@media (hover: hover) and (pointer: fine) { .select_trigger___JguO:hover:not([data-disabled]) { border-color: var(--border-strong); background: var(--surface-muted); } }
+.select_trigger___JguO:active:not([data-disabled]), .select_trigger___JguO[data-state="open"] { border-color: var(--border-strong); background: var(--surface-muted); }
+.select_trigger___JguO:focus-visible { border-color: var(--border-strong); }
+.select_trigger___JguO[data-disabled] { opacity: .5; cursor: not-allowed; }
+.select_valueText__Ch7UK { display: grid; flex: 1; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.select_valueText__Ch7UK > span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select_valueText__Ch7UK > [data-placeholder] { color: var(--text-muted); }
+.select_srOnly__uK8mp { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.select_chevron__tqryD { display: inline-flex; flex: 0 0 auto; color: var(--text-muted); transition: transform var(--duration-spring) var(--ease-spring), color var(--duration-fast) var(--ease-standard); }
+.select_trigger___JguO[data-state="open"] .select_chevron__tqryD { transform: rotate(180deg); }
+.select_hint__ZP2KU { color: var(--text-muted); font-size: var(--text-xs); }
+/* Radix holds the animation until the menu is positioned, so it always grows from the trigger edge. */
+.select_content__6ul3H { --menu-x: 0px; --menu-y: -6px; box-sizing: border-box; z-index: 1000; width: var(--radix-select-trigger-width); min-width: var(--radix-select-trigger-width); max-width: min(24rem, calc(100vw - 20px)); max-height: min(320px, var(--radix-select-content-available-height)); overflow: hidden; border: 1px solid var(--border); border-radius: calc(var(--radius-control) + 2px); padding: 6px; background: var(--surface-raised); color: var(--foreground); box-shadow: var(--shadow-floating); transform-origin: var(--radix-select-content-transform-origin); animation: select_select-in__u54WN var(--duration-standard) var(--ease-enter) both; }
+.select_content__6ul3H[data-side="top"] { --menu-y: 6px; }
+.select_content__6ul3H[data-side="left"] { --menu-x: 6px; --menu-y: 0px; }
+.select_content__6ul3H[data-side="right"] { --menu-x: -6px; --menu-y: 0px; }
+.select_content__6ul3H[data-state="closed"] { animation: select_select-out__JbKUG var(--duration-instant) var(--ease-standard) both; }
+.select_viewport__yIZH4 { padding: 2px 0; }
+.select_item__wabAt { position: relative; display: flex; align-items: center; min-height: 36px; border-radius: calc(var(--radius-control) - 4px); padding: 0 34px 0 11px; color: var(--foreground); font-size: var(--text-sm); cursor: default; outline: none; user-select: none; transition: background-color var(--duration-instant) var(--ease-standard), color var(--duration-instant) var(--ease-standard); }
+.select_item__wabAt[data-highlighted] { background: var(--surface-muted); }
+.select_item__wabAt[data-disabled] { opacity: .45; }
+.select_indicator__AC5A9 { position: absolute; right: 10px; display: inline-flex; align-items: center; color: var(--foreground); animation: select_indicator-in__U5mwX var(--duration-standard) var(--ease-enter) 40ms both; }
+.select_scrollButton__aIxl4 { display: grid; height: 28px; place-items: center; color: var(--text-muted); }
+@keyframes select_select-in__u54WN { from { opacity: 0; transform: translate(var(--menu-x), var(--menu-y)) scale(.97); } }
+@keyframes select_select-out__JbKUG { to { opacity: 0; transform: translate(calc(var(--menu-x) / 2), calc(var(--menu-y) / 2)) scale(.98); } }
+@keyframes select_indicator-in__U5mwX { from { opacity: 0; transform: scale(.6); filter: blur(2px); } }
+@media (prefers-reduced-transparency: reduce) { .select_content__6ul3H { background: var(--surface-raised); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .select_trigger___JguO, .select_chevron__tqryD, .select_item__wabAt { transition: none; } .select_content__6ul3H { animation: select_select-fade__31mjy var(--duration-instant) var(--ease-standard) both; } .select_content__6ul3H[data-state="closed"] { animation: select_select-fade-out__ZAC0C var(--duration-instant) var(--ease-standard) both; } .select_indicator__AC5A9 { animation: none; } }
+@keyframes select_select-fade__31mjy { from { opacity: 0; } }
+@keyframes select_select-fade-out__ZAC0C { to { opacity: 0; } }
+
+.room-picker_picker___mZug {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.room-picker_create__1q7li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.room-picker_source__3ZY17 {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.room-picker_restore__6g1O7 {
+  margin-left: var(--space-1);
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.tile-editor_dialog__4jQp4.tile-editor_dialog__4jQp4 {
+  width: min(calc(100vw - var(--space-8)), 880px);
+}
+
+/* Preview on the left, pinned while the options scroll; stacked with the preview on top on narrow screens. */
+.tile-editor_body__Q3lnF {
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.tile-editor_options__dIF98 {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* Stacked, the preview scrolls away with the options instead of floating over them. */
+@media (max-width: 760px) {
+  .tile-editor_body__Q3lnF {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tile-editor_stage__qA3hf.tile-editor_stage__qA3hf {
+    position: relative;
+    min-height: 0;
+    padding-block: var(--space-5) var(--space-3);
+  }
+}
+
+.tile-editor_section__1Dazz {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tile-editor_heading__ZcCHS {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.tile-editor_icons__RoNNr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: var(--space-1);
+}
+
+.tile-editor_iconOption__yV_So {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.tile-editor_iconOption__yV_So:hover {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.tile-editor_iconOption__yV_So[aria-checked="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.tile-editor_colors__kqEoE {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.tile-editor_colorOption__XxuYf {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px oklch(0% 0 0 / .1);
+  transition: box-shadow var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+.tile-editor_colorOption__XxuYf:active {
+  transform: scale(.94);
+}
+
+.tile-editor_colorOption__XxuYf[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px oklch(0% 0 0 / .1), 0 0 0 2px var(--background), 0 0 0 4px var(--foreground);
+}
+
+.tile-editor_colorOption__XxuYf[data-color="amber"] { --swatch: oklch(82% .15 82); }
+.tile-editor_colorOption__XxuYf[data-color="orange"] { --swatch: oklch(72% .17 52); }
+.tile-editor_colorOption__XxuYf[data-color="rose"] { --swatch: oklch(68% .19 12); }
+.tile-editor_colorOption__XxuYf[data-color="violet"] { --swatch: oklch(62% .19 295); }
+.tile-editor_colorOption__XxuYf[data-color="blue"] { --swatch: oklch(63% .16 252); }
+.tile-editor_colorOption__XxuYf[data-color="teal"] { --swatch: oklch(70% .11 192); }
+.tile-editor_colorOption__XxuYf[data-color="green"] { --swatch: oklch(70% .16 148); }
+.tile-editor_colorOption__XxuYf[data-color="graphite"] { --swatch: oklch(38% .01 260); }
+
+.tile-editor_actions__asi_2 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tile-editor_stage__qA3hf {
+  position: sticky;
+  top: 0;
+  min-height: var(--stage-height);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  border-radius: calc(var(--radius-surface) - var(--space-4));
+  background:
+    radial-gradient(80% 70% at 50% 0%, oklch(100% 0 0 / .55), oklch(100% 0 0 / 0) 70%),
+    oklch(50% 0 0 / .06);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.tile-editor_frame__QKyp8 {
+  position: relative;
+}
+
+.tile-editor_scaled__fD2YK {
+  position: absolute;
+  top: 0;
+  left: 0;
+  container: cell / size;
+  transform-origin: top left;
+}
+
+.tile-editor_stageLabel__PPt7h {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-editor_extra__oO6yk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Every button in the footer takes the confirm buttons' height and corners, so Edit scene, Remove tile, Delete scene and Done read as one set. */
+.tile-editor_extra__oO6yk > button,
+.tile-editor_actions__asi_2 > button {
+  min-height: var(--control-height-sm);
+  border-radius: var(--radius-control-sm);
+}
+
+.tile-editor_link___pFTo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: oklch(50% 0 0 / .06);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.tile-editor_linkName__yUIRu {
+  flex: 1;
+  min-width: 0;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-editor_note__V_iFl {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tile-editor_note__V_iFl a {
+  color: var(--foreground);
+}
+
+.tile-editor_calendars__mJ0GS {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tile-editor_identity__WC6_6 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.tile-editor_nameField__PC9_R {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tile-editor_restore__G5WvD {
+  margin-left: var(--space-1);
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.tile-editor_switches__hDzGA {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tile-editor_presetRow__d1B2a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.tile-editor_presetAdd__bv6Ye {
+  justify-self: start;
+}
+
+.tile-editor_hint__7Dy70 {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tile-editor_fieldLabel__N2zmf {
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.tile-editor_kindChoice__aYC69 {
+  justify-self: start;
+  width: fit-content;
+}
+
+.tile-editor_controlChips__ZLpYB {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile-editor_controlChip__j0WwM {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding-inline: var(--space-3) var(--space-1);
+  border-radius: var(--radius-control-sm);
+  background: oklch(50% 0 0 / .08);
+  font-size: var(--text-sm);
+}
+
+.tile-editor_controlChip__j0WwM button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+}
+
+.ring-bell_stage__Qs6QF {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  perspective: 600px;
+}
+
+.ring-bell_tilt__zEglq {
+  grid-area: 1 / 1;
+  width: 78%;
+  transform: rotateX(12deg);
+  filter: drop-shadow(0 10px 18px oklch(20% .05 60 / .35));
+}
+
+.ring-bell_bell__9Zeph {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The bell hangs from its crown: it swings about the top, leaning in depth as it goes. */
+.ring-bell_swing__SJJEu {
+  transform-box: view-box;
+  transform-origin: 100px 10px;
+}
+
+/* The clapper trails the swing, so it strikes the rim at each end. */
+.ring-bell_clapper__srod5 {
+  transform-box: view-box;
+  transform-origin: 100px 120px;
+}
+
+.ring-bell_stage__Qs6QF[data-ringing] .ring-bell_swing__SJJEu { animation: ring-bell_swing__SJJEu .9s cubic-bezier(.45, 0, .55, 1) infinite; }
+.ring-bell_stage__Qs6QF[data-ringing] .ring-bell_clapper__srod5 { animation: ring-bell_clapper__srod5 .9s cubic-bezier(.45, 0, .55, 1) infinite; }
+
+@keyframes ring-bell_swing__SJJEu {
+  0%, 100% { transform: rotate(-13deg) skewY(1.5deg); }
+  50% { transform: rotate(13deg) skewY(-1.5deg); }
+}
+
+@keyframes ring-bell_clapper__srod5 {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-18deg); }
+}
+
+.ring-bell_wave__JSlaM {
+  grid-area: 1 / 1;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid oklch(88% .1 85 / .6);
+  opacity: 0;
+  animation: ring-bell_wave__JSlaM 1.8s cubic-bezier(.2, .6, .3, 1) infinite;
+}
+
+.ring-bell_wave__JSlaM:nth-child(2) { animation-delay: .9s; }
+
+@keyframes ring-bell_wave__JSlaM {
+  0% { opacity: .7; transform: scale(.7); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-bell_stage__Qs6QF[data-ringing] .ring-bell_swing__SJJEu, .ring-bell_stage__Qs6QF[data-ringing] .ring-bell_clapper__srod5 { animation: none; }
+  .ring-bell_wave__JSlaM { display: none; }
+}
+
+/* The doorbell call: dark over everything so the camera reads, whatever the theme or wallpaper. */
+.doorbell-call_call__pJoq8 {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: clamp(var(--space-4), 3vh, var(--space-8));
+  padding: calc(max(var(--space-6), env(safe-area-inset-top)) + var(--space-2)) max(var(--space-6), env(safe-area-inset-right)) calc(max(var(--space-6), env(safe-area-inset-bottom)) + var(--space-2)) max(var(--space-6), env(safe-area-inset-left));
+  background: oklch(13% .01 260 / .88);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  color: oklch(98% 0 0);
+  overflow: hidden;
+}
+
+/* On a wall tablet at night the call dims to match the dashboard, flashes included. */
+.doorbell-call_call__pJoq8 > * {
+  filter: brightness(var(--wall-overlay, 1));
+}
+
+/* The screen flashes a few times when the bell rings, so it is noticed from across the room. */
+.doorbell-call_flash__kOZM0 {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 90% at 50% 0%, oklch(92% .09 85 / .9), oklch(80% .12 70 / .35) 55%, transparent 80%);
+  opacity: 0;
+  pointer-events: none;
+  animation: doorbell-call_flash__kOZM0 700ms var(--ease-standard) 4;
+}
+
+@keyframes doorbell-call_flash__kOZM0 {
+  0%, 100% { opacity: 0; }
+  40% { opacity: 1; }
+}
+
+.doorbell-call_head__t0Aw3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  justify-self: center;
+  width: min(100%, 1040px);
+}
+
+.doorbell-call_bell__zHgjm {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 6px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--warning) 22%, transparent);
+}
+
+.doorbell-call_words__qDGbd {
+  min-width: 0;
+}
+
+.doorbell-call_title__KNsx_ {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-xl), 3.4vw, var(--text-3xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
+}
+
+.doorbell-call_where__rUYOB {
+  margin-top: 2px;
+  color: oklch(98% 0 0 / .7);
+  font-size: clamp(var(--text-sm), 1.6vw, var(--text-base));
+}
+
+.doorbell-call_view__1LoQS {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.doorbell-call_frame__8Yfg4 {
+  width: min(100%, 1040px, calc((100dvh - 320px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px -30px oklch(0% 0 0 / .7);
+}
+
+.doorbell-call_noCamera__d2nmj {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 420px;
+  color: oklch(98% 0 0 / .72);
+  text-align: center;
+}
+
+.doorbell-call_problem__WsGhW {
+  justify-self: center;
+  color: oklch(88% .12 85);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.doorbell-call_controls__zFcNg {
+  display: flex;
+  justify-content: center;
+  gap: clamp(var(--space-5), 5vw, var(--space-12));
+}
+
+.doorbell-call_control__ihIvN {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  color: oklch(98% 0 0);
+}
+
+.doorbell-call_controlIcon__7XLK1 {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: oklch(100% 0 0 / .14);
+  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .14);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+.doorbell-call_control__ihIvN[aria-pressed="true"] .doorbell-call_controlIcon__7XLK1 {
+  background: oklch(98% 0 0);
+  color: oklch(18% 0 0);
+}
+
+.doorbell-call_control__ihIvN:active:not(:disabled) .doorbell-call_controlIcon__7XLK1 {
+  transform: scale(.94);
+}
+
+.doorbell-call_control__ihIvN:disabled {
+  opacity: .4;
+}
+
+.doorbell-call_controlLabel__IbaiL {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .doorbell-call_frame__8Yfg4 { aspect-ratio: 4 / 3; border-radius: 20px; }
+  .doorbell-call_controlIcon__7XLK1 { width: 64px; height: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doorbell-call_controlIcon__7XLK1 { transition: none; }
+}
+
+.doorbell-call_control__ihIvN:focus-visible {
+  outline: none;
+}
+
+.doorbell-call_control__ihIvN:focus-visible .doorbell-call_controlIcon__7XLK1 {
+  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .14), 0 0 0 3px oklch(98% 0 0 / .85);
+}
+
+/* With a camera, the ring is the camera: it fills the screen, and the words and controls sit over soft fades at either edge. */
+.doorbell-call_call__pJoq8[data-camera] {
+  background: oklch(8% .005 260);
+}
+
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_view__1LoQS {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_frame__8Yfg4 {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_frame__8Yfg4 figure {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.doorbell-call_call__pJoq8[data-camera]::before,
+.doorbell-call_call__pJoq8[data-camera]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  z-index: 0;
+  height: 34%;
+  pointer-events: none;
+}
+
+.doorbell-call_call__pJoq8[data-camera]::before {
+  top: 0;
+  background: linear-gradient(180deg, oklch(0% 0 0 / .62), transparent);
+}
+
+.doorbell-call_call__pJoq8[data-camera]::after {
+  bottom: 0;
+  background: linear-gradient(0deg, oklch(0% 0 0 / .7), transparent);
+}
+
+.doorbell-call_call__pJoq8[data-camera] > :not(.doorbell-call_view__1LoQS):not(.doorbell-call_flash__kOZM0) {
+  position: relative;
+  z-index: 1;
+}
+
+/* The camera's own name chip and tools would repeat what the call already says. */
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_frame__8Yfg4 figcaption {
+  display: none;
+}
+
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_flash__kOZM0 {
+  z-index: 2;
+}
+
+.doorbell-call_call__pJoq8[data-camera] {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_control__ihIvN {
+  align-content: start;
+}
+
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_frame__8Yfg4 [class*="__tools"],
+.doorbell-call_call__pJoq8[data-camera] .doorbell-call_frame__8Yfg4 [class*="__notice"] {
+  display: none;
+}
+
+.pin-pad_pad__K9fFV {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.pin-pad_dots__ZqKwi {
+  display: flex;
+  gap: 12px;
+  height: 18px;
+  align-items: center;
+}
+
+.pin-pad_dot__rpLOg {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.pin-pad_dot__rpLOg[data-on] {
+  background: var(--foreground);
+  box-shadow: none;
+}
+
+.pin-pad_pad__K9fFV[data-error] .pin-pad_dots__ZqKwi {
+  animation: pin-pad_shake__XdbZi .32s var(--ease-standard);
+}
+
+@keyframes pin-pad_shake__XdbZi {
+  25% { translate: -6px 0; }
+  75% { translate: 6px 0; }
+}
+
+.pin-pad_message__YdWOA {
+  min-height: 1.2em;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.pin-pad_message__YdWOA[data-checking] {
+  color: var(--text-secondary);
+}
+
+.pin-pad_pad__K9fFV:has(.pin-pad_message__YdWOA[data-checking]) .pin-pad_dot__rpLOg[data-on] {
+  animation: pin-pad_checking__KGi92 1s var(--ease-standard) infinite alternate;
+}
+
+@keyframes pin-pad_checking__KGi92 {
+  to { opacity: .35; }
+}
+
+.pin-pad_keys__XFvh_ {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 12px;
+}
+
+.pin-pad_key__uR6Y6 {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .09);
+  color: var(--foreground);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-standard);
+}
+
+.pin-pad_key__uR6Y6:active {
+  background: oklch(50% 0 0 / .2);
+  scale: .94;
+}
+
+.pin-pad_quiet__9ETNQ {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.pin-pad_text__l7_Sa {
+  width: min(100%, 260px);
+  height: var(--control-height-md);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  text-align: center;
+  letter-spacing: .3em;
+}
+
+.pin-pad_submit__wUWI_ {
+  width: min(100%, 216px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-pad_pad__K9fFV[data-error] .pin-pad_dots__ZqKwi { animation: none; }
+  .pin-pad_key__uR6Y6, .pin-pad_dot__rpLOg { transition: none; }
+}
+
+/* Laid into a tile: the keys take the width they are given, smaller than a dialog's but still a thumb wide. */
+.pin-pad_pad__K9fFV[data-fill] {
+  --key: clamp(32px, min(24cqi, 13.5cqh), 60px);
+  gap: var(--space-2);
+}
+
+.pin-pad_pad__K9fFV[data-fill] .pin-pad_keys__XFvh_ {
+  grid-template-columns: repeat(3, var(--key));
+  gap: clamp(4px, min(3cqi, 1.6cqh), 12px);
+}
+
+.pin-pad_pad__K9fFV[data-fill] .pin-pad_key__uR6Y6 {
+  width: var(--key);
+  height: var(--key);
+  font-size: var(--text-lg);
+}
+
+.level-pill_pill__QJxM4 {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: ns-resize;
+  user-select: none;
+  background: oklch(50% 0 0 / .08);
+}
+
+:root[data-theme="dark"] .level-pill_pill__QJxM4 {
+  background: oklch(100% 0 0 / .06);
+}
+
+.level-pill_pill__QJxM4[aria-disabled] {
+  cursor: default;
+}
+
+.level-pill_fill__ATi76 {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--tile-color) 30%, oklch(99% 0 0)), color-mix(in oklch, var(--tile-color) 52%, oklch(97% 0 0)));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .8);
+  transition: height var(--duration-spring) var(--ease-spring);
+}
+
+.level-pill_pill__QJxM4[data-armed] {
+  background: oklch(50% 0 0 / .14);
+}
+
+.level-pill_pill__QJxM4[data-dragging] .level-pill_fill__ATi76 {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-pill_fill__ATi76 { transition: none; }
+}
+
+/* A light's level fills in the same warm colour as a lit light tile; beside a lit large tile it is a paler yellow so it stands out. */
+[data-kind="light"] .level-pill_fill__ATi76 {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 58%, oklch(99% .03 95)), color-mix(in oklab, var(--tile-color) 80%, oklch(90% .06 88)));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .6);
+}
+
+
+
+.mini-trend_trend__aW2gU {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 38%;
+  pointer-events: none;
+  opacity: .55;
+}
+
+.mini-trend_line__XvlUB {
+  fill: none;
+  stroke: var(--tile-color, var(--foreground));
+  stroke-width: 1.5;
+}
+
+.mini-trend_area___RN1i {
+  fill: color-mix(in oklab, var(--tile-color, var(--foreground)) 14%, transparent);
+}
+
+/* Shared by every device tile. Colour presets set --tile-color; "on" tiles turn into a bright, nearly opaque surface like Apple Home. */
+.tile_tile__u86o2 {
+  --tile-color: oklch(82% .15 82);
+  position: relative;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--foreground);
+  text-align: start;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: background var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), box-shadow var(--duration-standard) var(--ease-standard), opacity var(--duration-standard) var(--ease-standard);
+}
+
+.tile_tile__u86o2[data-color="amber"] { --tile-color: oklch(82% .15 82); }
+.tile_tile__u86o2[data-color="orange"] { --tile-color: oklch(72% .17 52); }
+.tile_tile__u86o2[data-color="rose"] { --tile-color: oklch(68% .19 12); }
+.tile_tile__u86o2[data-color="violet"] { --tile-color: oklch(62% .19 295); }
+.tile_tile__u86o2[data-color="blue"] { --tile-color: oklch(63% .16 252); }
+.tile_tile__u86o2[data-color="teal"] { --tile-color: oklch(70% .11 192); }
+.tile_tile__u86o2[data-color="green"] { --tile-color: oklch(70% .16 148); }
+.tile_tile__u86o2[data-color="graphite"] { --tile-color: oklch(38% .01 260); }
+
+/* Off tiles take the shared resting surface; on tiles become a bright surface, like Apple Home.
+   Selectors repeat .tile to outrank the themed .glass rules they sit on. */
+.tile_tile__u86o2.tile_tile__u86o2[data-template]:not([data-on]) {
+  background: var(--tile-rest);
+  border-color: var(--tile-rest-border);
+  box-shadow: var(--tile-rest-shadow);
+}
+
+.tile_tile__u86o2.tile_tile__u86o2[data-on] {
+  background: linear-gradient(180deg, oklch(100% 0 0 / .97), oklch(97% 0 0 / .92));
+  color: oklch(20% 0 0);
+  border-color: oklch(100% 0 0 / .9);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0), 0 1px 2px oklch(20% .02 260 / .08), 0 16px 40px -14px oklch(20% .03 260 / .3);
+}
+
+:root[data-theme="dark"] .tile_tile__u86o2.tile_tile__u86o2[data-on] {
+  background: linear-gradient(180deg, oklch(96% 0 0 / .95), oklch(88% 0 0 / .9));
+  border-color: oklch(100% 0 0 / .5);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0), 0 16px 40px -14px oklch(0% 0 0 / .6);
+}
+
+/* A tile set to glow fills with its own colour while on, so it reads from across the room. */
+.tile_tile__u86o2.tile_tile__u86o2[data-glow][data-on] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 34%, oklch(99% 0 0)), color-mix(in oklab, var(--tile-color) 52%, oklch(96% 0 0)));
+  border-color: color-mix(in oklab, var(--tile-color) 40%, oklch(100% 0 0));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .8), 0 16px 40px -14px color-mix(in oklab, var(--tile-color) 60%, transparent);
+}
+
+:root[data-theme="dark"] .tile_tile__u86o2.tile_tile__u86o2[data-glow][data-on] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 60%, oklch(92% 0 0)), color-mix(in oklab, var(--tile-color) 74%, oklch(80% 0 0)));
+}
+
+.tile_tile__u86o2[data-glow][data-on] .tile_icon__VLsxw {
+  color: color-mix(in oklab, var(--tile-color) 55%, oklch(20% 0 0));
+}
+
+/* A light that is on glows in its colour, warm yellow unless it is set to another, with its icon and name in a deeper shade of it. */
+.tile_tile__u86o2.tile_tile__u86o2[data-kind="light"][data-on],
+:root[data-theme="dark"] .tile_tile__u86o2.tile_tile__u86o2[data-kind="light"][data-on] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 58%, oklch(99% .03 95)), color-mix(in oklab, var(--tile-color) 80%, oklch(90% .06 88)));
+  border-color: color-mix(in oklab, var(--tile-color) 45%, oklch(100% 0 0));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .6), 0 16px 40px -14px color-mix(in oklab, var(--tile-color) 60%, transparent);
+}
+
+.tile_tile__u86o2[data-kind="light"][data-on] .tile_icon__VLsxw,
+.tile_tile__u86o2[data-kind="light"][data-on] .tile_name__Jylw3 {
+  color: color-mix(in oklab, var(--tile-color) 40%, oklch(28% .06 70));
+}
+
+.tile_tile__u86o2[data-kind="light"][data-on] .tile_meta__MsaFX {
+  color: color-mix(in oklab, var(--tile-color) 30%, oklch(34% .05 70));
+}
+
+.tile_tile__u86o2[data-kind="light"][data-on] .tile_badge__7Alyf {
+  /* The same pale yellow as a large light's level, so the two read as one. */
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 22%, oklch(99% .02 95)), color-mix(in oklab, var(--tile-color) 38%, oklch(97% .03 92)));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .8), 0 1px 2px oklch(30% .05 70 / .12);
+}
+
+/* A small dimmable light fills with its glow from the bottom up to its brightness; the rest stays the resting surface. */
+:root:root .tile_tile__u86o2.tile_tile__u86o2[data-kind="light"][data-fill][data-on] {
+  background: var(--tile-rest);
+  border-color: var(--tile-rest-border);
+  box-shadow: var(--tile-rest-shadow);
+}
+
+.tile_fill__5JWTb {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-color) 58%, oklch(99% .03 95)), color-mix(in oklab, var(--tile-color) 80%, oklch(90% .06 88)));
+  pointer-events: none;
+  transition: height var(--duration-considered) var(--ease-standard);
+}
+
+.tile_tile__u86o2[data-on] .tile_fill__5JWTb { height: var(--fill); }
+.tile_tile__u86o2[data-fill] > :not(.tile_fill__5JWTb) { position: relative; }
+
+/* Over a dark resting surface the deep yellow name is lost until the glow reaches it, so it stays light until the glow reaches it, about two fifths up. */
+:root[data-theme="dark"] .tile_tile__u86o2[data-fill="low"][data-on] .tile_name__Jylw3 {
+  color: var(--foreground);
+  text-shadow: 0 1px 3px oklch(0% 0 0 / .45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile_fill__5JWTb { transition: none; }
+}
+
+/* Unavailable, not merely off or shut: faded, with a dashed edge, and its small status says so. */
+.tile_tile__u86o2[data-unavailable] {
+  opacity: .55;
+  outline: 1.5px dashed var(--border-strong);
+  outline-offset: -1.5px;
+}
+
+.tile_icon__VLsxw {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-secondary);
+  transition: color var(--duration-standard) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+.tile_tile__u86o2[data-on] .tile_icon__VLsxw {
+  color: var(--tile-color);
+}
+
+.tile_icon__VLsxw[data-spin] svg {
+  animation: tile_spin__A1fHB linear infinite;
+  animation-duration: var(--spin-duration, 2s);
+}
+
+@keyframes tile_spin__A1fHB {
+  to { transform: rotate(360deg); }
+}
+
+/* Two lines before the ellipsis, breaking between words, so "Living room floor lamp" reads in full on a card.
+   The size follows the tile, so a narrow phone tile shrinks a word rather than splitting it. */
+.tile_name__Jylw3 {
+  display: -webkit-box;
+  font-size: clamp(11px, 15cqi, var(--text-sm));
+  font-weight: 500;
+  line-height: 1.25;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.tile_meta__MsaFX {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile_tile__u86o2[data-on] .tile_meta__MsaFX {
+  color: oklch(45% 0 0);
+}
+
+.tile_error__8stQT {
+  color: var(--danger);
+}
+
+/* Toggle templates: the whole tile is the button. */
+.tile_press__M15mC {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  padding: 12%;
+  transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+.tile_press__M15mC:active {
+  transform: scale(.97);
+}
+
+.tile_press__M15mC[data-size="1x1"] {
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  padding: 10%;
+}
+
+.tile_press__M15mC[data-size="1x1"] .tile_name__Jylw3 {
+  max-width: 100%;
+  font-size: clamp(10px, 14cqi, var(--text-xs));
+  text-align: center;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.tile_press__M15mC[data-size="2x1"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+}
+
+.tile_badge__7Alyf {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+  transition: background var(--duration-standard) var(--ease-standard);
+}
+
+.tile_tile__u86o2[data-on] .tile_badge__7Alyf {
+  background: color-mix(in oklch, var(--tile-color) 18%, transparent);
+}
+
+.tile_text__SxPuk {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+/* A small tile's state in a word under its name, so a door that is shut reads "Closed", never as one that is gone. */
+.tile_status__dsfeW {
+  max-width: 100%;
+  margin-top: calc(var(--space-1) * -1);
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: clamp(9px, 12cqi, 11px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile_tile__u86o2[data-on] .tile_status__dsfeW {
+  color: oklch(45% 0 0);
+}
+
+.tile_press__M15mC[data-size="1x1"]:has(.tile_status__dsfeW) .tile_name__Jylw3 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+@container (max-height: 72px) {
+  .tile_press__M15mC[data-size="1x1"] .tile_name__Jylw3,
+  .tile_press__M15mC[data-size="1x1"] .tile_status__dsfeW { display: none; }
+}
+
+@container (max-width: 96px) {
+  .tile_press__M15mC[data-size="1x1"] { gap: var(--space-1); padding: 8%; }
+  .tile_press__M15mC[data-size="1x1"] .tile_icon__VLsxw svg { width: 22px; height: 22px; }
+}
+
+@container (max-width: 150px) {
+  .tile_press__M15mC[data-size="2x1"] .tile_badge__7Alyf { width: 32px; height: 32px; }
+  .tile_press__M15mC[data-size="2x1"] { gap: var(--space-2); padding: 0 var(--space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile_tile__u86o2, .tile_icon__VLsxw, .tile_press__M15mC { transition: none; }
+  .tile_icon__VLsxw[data-spin] svg { animation: none; }
+}
+
+.tile_value__wIAoh {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-base), 24cqi, var(--text-2xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
+}
+
+div.tile_reading__PVZFs {
+  cursor: default;
+}
+
+.tile_reading__PVZFs:active {
+  transform: none;
+}
+
+.tile_confirmActions__bmcXq {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* Phones: the hold button takes the full width on top, where the thumb is, with Cancel under it. */
+@media (max-width: 640px) {
+  .tile_confirmActions__bmcXq { flex-direction: column-reverse; align-items: stretch; }
+  .tile_confirmActions__bmcXq > * { width: 100%; }
+}
+
+/* A card that also has a colour button: the two are siblings, never a button inside a button. */
+.tile_frame__g5Nne {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.tile_swatch__9RH3w {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+.tile_swatch__9RH3w:active {
+  transform: scale(.92);
+}
+
+.tile_swatchDot__9QTTE {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--swatch, conic-gradient(from 0deg, #ff5f6d, #ffc371, #a8ff78, #3ad1ff, #8b5cf6, #ff5f6d));
+  box-shadow: inset 0 0 0 1px oklch(0% 0 0 / .12);
+}
+
+.tile_press__M15mC[data-size="2x1"] ~ .tile_swatch__9RH3w {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tile_press__M15mC[data-size="2x1"] ~ .tile_swatch__9RH3w:active {
+  transform: translateY(-50%) scale(.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile_swatch__9RH3w { transition: none; }
+}
+
+.tile_press__M15mC.tile_reading__PVZFs {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The tall card for locks and doors: the state on top, the name below it, and one clear button at the foot. */
+.tile_tall__qjqCV {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-2);
+  padding: 14%;
+}
+
+.tile_tallTop__aPlDh {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.tile_tallBadge__sQsRh {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+}
+
+.tile_tile__u86o2[data-on] .tile_tallBadge__sQsRh {
+  background: color-mix(in oklch, var(--tile-color) 18%, transparent);
+}
+
+.tile_tallText__MaFsg {
+  align-self: end;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tile_tallState__OyK56 {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-base), 20cqi, var(--text-xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+}
+
+/* A quiet button with a hairline edge, so it reads as one on frosted glass without standing out. */
+.tile_tallAction__nkE15 {
+  height: 36px;
+  border: 1px solid oklch(0% 0 0 / .06);
+  border-radius: var(--radius-tile-control);
+  background: oklch(100% 0 0 / .46);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .5);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+:root[data-theme="dark"] .tile_tallAction__nkE15 {
+  border-color: oklch(100% 0 0 / .09);
+  background: oklch(100% 0 0 / .1);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .08);
+}
+
+.tile_tile__u86o2[data-on] .tile_tallAction__nkE15,
+:root[data-theme="dark"] .tile_tile__u86o2[data-on] .tile_tallAction__nkE15 {
+  border-color: transparent;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.tile_tallAction__nkE15:active:not(:disabled) {
+  transform: scale(.96);
+}
+
+.tile_tallAction__nkE15:disabled {
+  opacity: .5;
+}
+
+/* The large card: the same parts with more room. */
+.tile_tall__qjqCV[data-size="2x2"] {
+  gap: var(--space-3);
+  padding: clamp(14px, 9cqi, 24px);
+}
+
+.tile_tall__qjqCV[data-size="2x2"] .tile_tallBadge__sQsRh {
+  width: 56px;
+  height: 56px;
+}
+
+.tile_tall__qjqCV[data-size="2x2"] .tile_tallState__OyK56 {
+  font-size: clamp(var(--text-xl), 12cqi, var(--text-3xl));
+  line-height: 1.1;
+}
+
+.tile_tall__qjqCV[data-size="2x2"] .tile_name__Jylw3 {
+  font-size: clamp(var(--text-sm), 7cqi, var(--text-base));
+}
+
+.tile_tall__qjqCV[data-size="2x2"] .tile_tallAction__nkE15 {
+  height: 44px;
+  font-size: var(--text-base);
+}
+
+
+/* Opening the home from the tile itself: a straight edge sweeps across while it is held, and the command runs once it reaches the far side. */
+.tile_holdFill__b1lxq {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+
+.tile_tile__u86o2[data-holding] .tile_holdFill__b1lxq {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1s linear;
+}
+
+.tile_tile__u86o2:has(.tile_holdFill__b1lxq) {
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile_tile__u86o2[data-holding] .tile_holdFill__b1lxq { transition-duration: 1s; transition-timing-function: steps(4); }
+}
+
+/* On the large template the colour button sits beside the icon, clear of the level beside it. */
+.tile_tile__u86o2[data-template="large"] .tile_swatch__9RH3w {
+  top: calc(var(--space-5) + 4px);
+  right: auto;
+  left: calc(var(--space-5) + 48px);
+}
+
+/* A tall lock or garage tile's action, with the linked camera's button beside it at the same height. */
+.tile_tallActions__YXDpU {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.tile_tallActions__YXDpU .tile_tallAction__nkE15 {
+  flex: 1;
+}
+
+.tile_tallCamera__oC441 {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-tile-control);
+}
+
+/* A card with the camera button in its corner keeps its words clear of it. */
+.tile_frame__g5Nne:has(> .tile_swatch__9RH3w) > .tile_press__M15mC[data-size="2x1"] {
+  padding-right: calc(var(--space-3) + 40px);
+}
+
+/* A doorbell that just rang: the lit tile breathes a warm halo and its bell shakes, for the ten seconds it stays lit. */
+.tile_tile__u86o2[data-ringing] {
+  animation: tile_ringing__yK1lq 1.4s var(--ease-standard) infinite;
+}
+
+.tile_tile__u86o2[data-ringing] .tile_icon__VLsxw {
+  animation: tile_ring-shake__VQaJA 1.2s var(--ease-standard) infinite;
+  transform-origin: 50% 15%;
+}
+
+@keyframes tile_ringing__yK1lq {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--warning) 0%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--warning) 32%, transparent), 0 0 32px color-mix(in oklab, var(--warning) 28%, transparent); }
+}
+
+@keyframes tile_ring-shake__VQaJA {
+  0%, 55%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(-16deg); }
+  20%, 40% { transform: rotate(16deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile_tile__u86o2[data-ringing], .tile_tile__u86o2[data-ringing] .tile_icon__VLsxw { animation: none; }
+}
+
+.level-tile_tall__R7iSb {
+  padding: 0;
+}
+
+.level-tile_fullPill__4daDE {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: transparent;
+}
+
+.level-tile_overlay__TOTsQ {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 14% 12% 12%;
+  pointer-events: none;
+}
+
+.level-tile_reading__QYdxl {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-base), 24cqi, var(--text-2xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.level-tile_foot__azUwj {
+  grid-row: 3;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.level-tile_overlay__TOTsQ[data-filled] {
+  color: oklch(22% 0 0);
+}
+
+.level-tile_overlay__TOTsQ[data-filled] .level-tile_foot__azUwj > :last-child:not(:first-child) {
+  color: inherit;
+  opacity: .72;
+}
+
+.level-tile_overlay__TOTsQ[data-filled] .level-tile_foot__azUwj svg {
+  color: color-mix(in oklch, var(--tile-color) 70%, oklch(25% 0 0));
+}
+
+.level-tile_large__U5vk5 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34%;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.level-tile_largeBody__pqiqb {
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  padding: var(--space-2);
+  border-radius: calc(var(--radius-panel) - var(--space-3));
+  text-align: start;
+}
+
+.level-tile_sidePill__2yx4O {
+  height: 100%;
+  border-radius: calc(var(--radius-panel) - var(--space-3));
+}
+
+[data-kind="light"] .level-tile_overlay__TOTsQ[data-filled],
+[data-kind="light"] .level-tile_overlay__TOTsQ[data-filled] .level-tile_foot__azUwj svg {
+  color: color-mix(in oklab, var(--tile-color) 40%, oklch(28% .06 70));
+}
+
+.desk-lamp_lamp__RG_Ho {
+  --lamp: var(--lit-warm);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.desk-lamp_shade__xqfK5 {
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-opacity: .6;
+  stroke-linejoin: round;
+}
+
+.desk-lamp_shadeDark__53YM8 { stop-color: color-mix(in oklab, currentColor 18%, transparent); }
+.desk-lamp_shadeLight__VnD7_ { stop-color: color-mix(in oklab, currentColor 34%, transparent); }
+
+.desk-lamp_lamp__RG_Ho[data-on] .desk-lamp_shadeDark__53YM8 { stop-color: color-mix(in oklab, var(--lamp) 55%, white); }
+.desk-lamp_lamp__RG_Ho[data-on] .desk-lamp_shadeLight__VnD7_ { stop-color: color-mix(in oklab, var(--lamp) 25%, white); }
+
+.desk-lamp_rim__37Egq,
+.desk-lamp_rimLow__aqNa0 {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-opacity: .45;
+}
+
+.desk-lamp_glow__ZScvp {
+  fill: color-mix(in oklab, var(--lamp) 70%, white);
+}
+
+.desk-lamp_poolIn__7Yvtl { stop-color: color-mix(in oklab, var(--lamp) 45%, transparent); }
+.desk-lamp_poolOut__fO7hr { stop-color: color-mix(in oklab, var(--lamp) 0%, transparent); }
+
+.desk-lamp_stem__X4gVe {
+  fill: color-mix(in oklab, currentColor 55%, transparent);
+}
+
+.desk-lamp_base__7y_R4 {
+  fill: color-mix(in oklab, currentColor 45%, transparent);
+}
+
+.desk-lamp_string__UR_yh {
+  stroke: currentColor;
+  stroke-width: .7;
+  stroke-opacity: .6;
+}
+
+.desk-lamp_bead__P7bYb {
+  fill: color-mix(in oklab, currentColor 70%, transparent);
+}
+
+.hanging-bulb_bulb__WAJNv {
+  --bulb: var(--lit-warm);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.hanging-bulb_cord__lR0hn {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  opacity: .55;
+}
+
+.hanging-bulb_base__TEH4e {
+  fill: color-mix(in oklab, currentColor 55%, transparent);
+}
+
+.hanging-bulb_thread__5OutI {
+  stroke: color-mix(in oklab, currentColor 30%, transparent);
+  stroke-width: 1;
+}
+
+.hanging-bulb_glass__yIBuz {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-opacity: .7;
+}
+
+.hanging-bulb_glassHi__LPFD9 { stop-color: oklch(100% 0 0 / .35); }
+.hanging-bulb_glassLo__mta5H { stop-color: oklch(100% 0 0 / .04); }
+
+.hanging-bulb_bulb__WAJNv[data-on] .hanging-bulb_glass__yIBuz {
+  stroke: var(--bulb);
+  stroke-opacity: 1;
+}
+
+.hanging-bulb_bulb__WAJNv[data-on] .hanging-bulb_glassHi__LPFD9 { stop-color: color-mix(in oklab, var(--bulb) 40%, white); }
+.hanging-bulb_bulb__WAJNv[data-on] .hanging-bulb_glassLo__mta5H { stop-color: color-mix(in oklab, var(--bulb) 80%, transparent); }
+
+.hanging-bulb_wire__xC__F {
+  fill: none;
+  stroke: color-mix(in oklab, currentColor 45%, transparent);
+  stroke-width: .6;
+}
+
+.hanging-bulb_filament__We3Jg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hanging-bulb_bulb__WAJNv[data-on] .hanging-bulb_filament__We3Jg {
+  stroke: oklch(99% .03 90);
+  filter: drop-shadow(0 0 2px var(--bulb));
+}
+
+.hanging-bulb_haloIn__rqr2T { stop-color: color-mix(in oklab, var(--bulb) 70%, transparent); }
+.hanging-bulb_haloOut__meYDp { stop-color: transparent; }
+
+.hanging-bulb_shine__QdryG {
+  fill: oklch(100% 0 0 / .45);
+}
+
+/* Shared by the vacuum, alarm, list, person, and chart tiles: a header row, then whatever the tile does. */
+.device-tiles_card__Y1SR7 {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: clamp(12px, 8cqh, 18px) clamp(12px, 6cqi, 18px);
+}
+
+.device-tiles_card__Y1SR7[data-size="2x1"] {
+  align-content: center;
+}
+
+.device-tiles_head__0H9lj {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.device-tiles_badge__JpVcl {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+  color: var(--text-secondary);
+}
+
+.device-tiles_card__Y1SR7[data-active] .device-tiles_badge__JpVcl {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* Something needs attention now: a triggered alarm or a stuck vacuum. */
+.device-tiles_card__Y1SR7[data-alert] {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+
+.device-tiles_card__Y1SR7[data-alert] .device-tiles_badge__JpVcl {
+  background: var(--danger);
+  color: oklch(99% 0 0);
+  animation: device-tiles_alert__66ukZ 1.2s ease-in-out infinite;
+}
+
+@keyframes device-tiles_alert__66ukZ {
+  50% { opacity: .55; }
+}
+
+.device-tiles_badge__JpVcl[data-spin] svg {
+  animation: device-tiles_spin__kX5BZ 3s linear infinite;
+}
+
+@keyframes device-tiles_spin__kX5BZ {
+  to { rotate: 360deg; }
+}
+
+.device-tiles_text__H6yHA {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.device-tiles_name__BHArx {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-tiles_meta__8RWal {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-tiles_round__tncvE {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+  color: var(--foreground);
+  transition: scale var(--duration-fast) var(--ease-standard);
+}
+
+.device-tiles_round__tncvE[data-lead] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.device-tiles_round__tncvE:active:not(:disabled) {
+  scale: .92;
+}
+
+.device-tiles_round__tncvE:disabled {
+  opacity: .45;
+}
+
+.device-tiles_actions__KKWyj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.device-tiles_card__Y1SR7[data-size="2x2"] {
+  grid-template-rows: auto 1fr auto;
+}
+
+.device-tiles_pill__Qv3kd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: oklch(50% 0 0 / .1);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-standard);
+}
+
+.device-tiles_pill__Qv3kd[data-lead] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.device-tiles_pill__Qv3kd:active:not(:disabled) {
+  scale: .96;
+}
+
+.device-tiles_pill__Qv3kd:disabled {
+  opacity: .45;
+}
+
+.device-tiles_meter__0lsxz {
+  align-self: end;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: oklch(50% 0 0 / .12);
+}
+
+.device-tiles_meter__0lsxz span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.device-tiles_meter__0lsxz span[data-low] {
+  background: var(--warning);
+}
+
+.device-tiles_person__zjNIm {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+}
+
+/* A small square fits the face and two lines, the face giving way first so its ring never touches the edge. */
+.device-tiles_card__Y1SR7.device-tiles_person__zjNIm[data-size="1x1"] {
+  --avatar-size: clamp(28px, calc(100cqh - 76px), 44px);
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  gap: clamp(4px, 6cqh, 8px);
+  padding: clamp(10px, 10cqh, 16px) var(--space-2);
+}
+
+.device-tiles_list__LeOvE {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.device-tiles_addRow__9Mg4J {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.device-tiles_addInput__Z7H4p {
+  min-width: 0;
+  height: 36px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: var(--radius-tile-control);
+  background: oklch(50% 0 0 / .08);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.device-tiles_addInput__Z7H4p:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+
+.device-tiles_items__aRZLu {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.device-tiles_item__inPS3 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 36px;
+  padding-inline: 4px;
+  border-radius: 10px;
+  text-align: start;
+  font-size: var(--text-sm);
+}
+
+.device-tiles_item__inPS3:hover:not(:disabled) {
+  background: oklch(50% 0 0 / .06);
+}
+
+.device-tiles_item__inPS3[data-done] {
+  color: var(--text-muted);
+}
+
+.device-tiles_item__inPS3[data-done] .device-tiles_itemText__3tydC {
+  text-decoration: line-through;
+}
+
+.device-tiles_itemText__3tydC {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-tiles_box___vaik {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+
+.device-tiles_box___vaik[data-on] {
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: none;
+}
+
+.device-tiles_clear__MSmAz {
+  justify-self: start;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.device-tiles_clear__MSmAz:hover {
+  color: var(--foreground);
+}
+
+.device-tiles_chart__7juZI {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.device-tiles_chartHead__qjlUW {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  text-align: start;
+}
+
+.device-tiles_big__BTN2C {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-lg), 14cqi, var(--text-2xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-tiles_plot__LI8mD {
+  min-height: 0;
+  align-self: end;
+}
+
+.device-tiles_modes__IRWUY {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--space-2);
+}
+
+.device-tiles_mode__HYYJr {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: var(--space-4) var(--space-2);
+  border-radius: var(--radius-control);
+  background: oklch(50% 0 0 / .08);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.device-tiles_mode__HYYJr:hover {
+  background: oklch(50% 0 0 / .14);
+}
+
+.device-tiles_holdRow__gZKn1 {
+  display: flex;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-tiles_badge__JpVcl[data-spin] svg, .device-tiles_card__Y1SR7[data-alert] .device-tiles_badge__JpVcl { animation: none; }
+}
+
+/* The alarm: light red while the home is open, green while it is guarded, and the next step on the right. */
+.device-tiles_alarmRow__7ZqLu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.device-tiles_alarm__BMZSW[data-open] .device-tiles_badge__JpVcl {
+  background: color-mix(in oklab, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+.device-tiles_alarm__BMZSW[data-open] .device-tiles_meta__8RWal {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.device-tiles_alarm__BMZSW[data-armed] .device-tiles_badge__JpVcl {
+  background: color-mix(in oklab, var(--success) 16%, transparent);
+  color: var(--success);
+}
+
+.device-tiles_alarmAction__2LP9V {
+  height: 36px;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-tile-control);
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-standard);
+}
+
+.device-tiles_alarmAction__2LP9V[data-lead] {
+  background: oklch(50% 0 0 / .1);
+  color: var(--foreground);
+}
+
+.device-tiles_alarmAction__2LP9V:active:not(:disabled) {
+  scale: .96;
+}
+
+@container (max-width: 230px) {
+  .device-tiles_alarmAction__2LP9V { padding-inline: var(--space-3); }
+  .device-tiles_card__Y1SR7[data-size="2x1"] .device-tiles_badge__JpVcl { display: none; }
+  .device-tiles_card__Y1SR7[data-size="2x1"] .device-tiles_head__0H9lj { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* The keypad tile: modes or the number pad fill the space under the state, sized to the tile. */
+.device-tiles_keypad__N1_UM {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.device-tiles_keypadLink__09T4X {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.device-tiles_alarm__BMZSW[data-size="2x3"] {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+}
+
+.device-tiles_headEnd__h_C3B {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The vacuum's sheet: rooms to clean, a spot clean, and suction. */
+/* A vacuum with many rooms outgrows a landscape tablet, so the sheet scrolls within the room it has. */
+.device-tiles_sheet__rcVaH {
+  display: grid;
+  gap: var(--space-4);
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(var(--radix-popover-content-available-height, 100dvh) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+
+.device-tiles_sheetGroup__VmMGw {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.device-tiles_sheetLabel__qDJ8Y {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.device-tiles_sheetNote__ehYHJ {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.device-tiles_roomList__iNn_B {
+  display: grid;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.device-tiles_roomChoice__uwfrY {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border-radius: 10px;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.device-tiles_roomChoice__uwfrY:hover {
+  background: oklch(50% 0 0 / .08);
+}
+
+.device-tiles_roomTick__euJmb {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.device-tiles_roomChoice__uwfrY[aria-checked="true"] .device-tiles_roomTick__euJmb {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* The large vacuum card: a start button ringed by the battery, and the other controls in a row beneath it. */
+.device-tiles_card__Y1SR7[data-template="vacuum"] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+}
+
+.device-tiles_vacuumCenter__5e41W {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.device-tiles_vacuumGo___neqS {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 38cqmin, 104px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+  transition: scale var(--duration-fast) var(--ease-standard);
+}
+
+.device-tiles_vacuumGo___neqS:active:not(:disabled) {
+  scale: .95;
+}
+
+.device-tiles_vacuumGo___neqS:disabled {
+  opacity: .45;
+}
+
+.device-tiles_vacuumRing__sqtUh {
+  position: absolute;
+  inset: -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 18px);
+  rotate: -90deg;
+}
+
+.device-tiles_ringTrack__tsml0,
+.device-tiles_ringFill__NQAjU {
+  fill: none;
+  stroke-width: 3;
+}
+
+.device-tiles_ringTrack__tsml0 {
+  stroke: oklch(50% 0 0 / .14);
+}
+
+.device-tiles_ringFill__NQAjU {
+  stroke: var(--success);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--duration-standard) var(--ease-standard);
+}
+
+.device-tiles_ringFill__NQAjU[data-low] {
+  stroke: var(--danger);
+}
+
+.device-tiles_playNudge__aqszU {
+  translate: 2px 0;
+}
+
+.device-tiles_vacuumRow__9y7DR,
+.device-tiles_sheetActions__Eg57r {
+  display: flex;
+  justify-content: space-around;
+  gap: var(--space-2);
+}
+
+.device-tiles_roundAction__5jO5u {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.device-tiles_roundAction__5jO5u:disabled {
+  opacity: .45;
+}
+
+.device-tiles_roundAction__5jO5u:active:not(:disabled) .device-tiles_round__tncvE {
+  scale: .92;
+}
+
+button.device-tiles_card__Y1SR7 {
+  text-align: start;
+}
+
+/* Shared by the energy, people, room, appliance, announce, and battery tiles. */
+.glance_tile__So_Ly {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: clamp(12px, 8cqh, 18px) clamp(12px, 6cqi, 18px);
+}
+
+.glance_center__nAc6Y {
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.glance_header__uMLQ0 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.glance_title__8V9iM {
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.glance_meta__wkijY {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance_center__nAc6Y .glance_meta__wkijY {
+  white-space: normal;
+}
+
+.glance_label__Uy8b1 {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.glance_big__iROUR {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-lg), 13cqi, var(--text-2xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.glance_text__1_Ts2 {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.glance_manage__tmj9h {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -6px -6px 0 0;
+  border-radius: 50%;
+  color: var(--text-secondary);
+}
+
+.glance_manage__tmj9h:hover {
+  background: oklch(50% 0 0 / .08);
+  color: var(--foreground);
+}
+
+.glance_rows__EiNEW {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.glance_rows__EiNEW[data-wide] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.glance_row__olMwl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.glance_rowName__yCVgQ {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance_warn__Q4odo,
+.glance_row__olMwl[data-warn] .glance_meta__wkijY {
+  color: var(--warning);
+}
+
+/* Energy */
+.glance_energy__l9WCR {
+  grid-template-rows: auto auto 1fr;
+}
+
+.glance_figures__rGWVQ {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.glance_plot__UCVtk {
+  min-height: 0;
+}
+
+.glance_bars__4W5Da {
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.glance_bar__Q13yv {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.glance_barName__XSJXd {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance_barTrack__WTPAv {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: oklch(50% 0 0 / .1);
+}
+
+.glance_barTrack__WTPAv span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--warning);
+}
+
+.glance_barValue___efre {
+  font-variant-numeric: tabular-nums;
+}
+
+/* People */
+.glance_peopleRow__eeSvL {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+}
+
+.glance_peopleRow__eeSvL[data-size="4x1"] {
+  grid-template-columns: 1fr;
+}
+
+.glance_faces__g1qmO {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.glance_peopleRow__eeSvL[data-size="2x1"] .glance_face__tuM6C + .glance_face__tuM6C {
+  margin-left: -14px;
+}
+
+.glance_face__tuM6C {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.glance_faceName__K4sRJ {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance_chips__Y3_0j {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.glance_chip__2OCRu {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 28px;
+  padding-inline: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: oklch(50% 0 0 / .08);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+button.glance_chip__2OCRu:hover:not(:disabled) {
+  background: oklch(50% 0 0 / .14);
+  color: var(--foreground);
+}
+
+.glance_chip__2OCRu[data-on] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.glance_chip__2OCRu[data-warn] {
+  background: color-mix(in oklab, var(--warning) 16%, transparent);
+  color: var(--warning);
+}
+
+/* Appliances */
+.glance_applianceIcon__rAyjo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .08);
+  color: var(--text-secondary);
+}
+
+.glance_row__olMwl[data-running] .glance_applianceIcon__rAyjo svg {
+  animation: glance_tumble__zPF_g 2.4s linear infinite;
+}
+
+@keyframes glance_tumble__zPF_g {
+  to { rotate: 360deg; }
+}
+
+.glance_row__olMwl[data-done] .glance_applianceIcon__rAyjo {
+  background: color-mix(in oklab, var(--success) 18%, transparent);
+  color: var(--success);
+}
+
+.glance_row__olMwl[data-done] .glance_meta__wkijY {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.glance_emptied__g8m03 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding-inline: 10px;
+  border-radius: calc(var(--radius-tile-control) - 2px);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+/* Announce */
+.glance_announce__hKLyW {
+  align-content: start;
+}
+
+.glance_say__XP5un {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.glance_input__VwI6x {
+  min-width: 0;
+  height: 36px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: var(--radius-tile-control);
+  background: oklch(50% 0 0 / .08);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.glance_input__VwI6x:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glance_row__olMwl[data-running] .glance_applianceIcon__rAyjo svg { animation: none; }
+}
+
+/* Narrow tiles, such as a phone's two-column grid: drop the extras before the words. */
+@container (max-width: 230px) {
+  .glance_peopleRow__eeSvL .glance_title__8V9iM { display: none; }
+  .glance_emptied__g8m03 { width: 30px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .glance_applianceIcon__rAyjo,
+  .glance_row__olMwl .glance_activityIcon__MMphA { display: none; }
+  .glance_row__olMwl { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+  .glance_row__olMwl:has(> :first-child[class*="avatar"]) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .glance_say__XP5un { grid-template-columns: 1fr; }
+}
+
+.glance_activityIcon__MMphA {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+  color: var(--text-secondary);
+}
+
+.glance_row__olMwl[data-tone="warning"] .glance_activityIcon__MMphA {
+  background: color-mix(in oklab, var(--warning) 18%, transparent);
+  color: var(--warning);
+}
+
+.glance_row__olMwl[data-lit]:not([data-tone="alert"]) .glance_activityIcon__MMphA {
+  background: color-mix(in oklab, var(--lit-warm) 20%, transparent);
+  color: var(--lit-warm);
+}
+
+.glance_row__olMwl[data-tone="alert"] .glance_activityIcon__MMphA {
+  background: color-mix(in oklab, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+.glance_activityWhat__5pkpO {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+/* However tall the tile, the list fades out at its foot instead of cutting a line in half. The list fills the tile,
+   so a short one ends clear of the fade. */
+.glance_activityTile__Yi9wn {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+}
+
+.glance_activityRows__mXWvO {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+.glance_rows__EiNEW[data-wide].glance_activityRows__mXWvO {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-5);
+}
+
+/* Several devices in one line read in full, over two lines if they need them. */
+.glance_activityLine__FUgZN.glance_activityLine__FUgZN {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Device health: each row is a button that opens its device. */
+.glance_healthRow__kmZ5L {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.glance_healthRow__kmZ5L:disabled {
+  cursor: default;
+}
+
+.glance_healthRow__kmZ5L .glance_activityIcon__MMphA {
+  color: var(--warning);
+}
+
+/* A tile that opens a page when tapped anywhere on it. */
+.glance_opens__YRkmF {
+  cursor: pointer;
+  transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+.glance_opens__YRkmF:active {
+  transform: scale(.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glance_opens__YRkmF { transition: none; }
+}
+
+.household_tile__aH0Ed {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  overflow: hidden;
+  container-type: size;
+}
+
+.household_header__edvw6 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.household_title___xcaO {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.household_meta__P0R5u {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.household_manage__BgwbH {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.household_manage__BgwbH:hover {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.household_list__K9Uta {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.household_setup__ngkPj {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.household_setup__ngkPj[data-wide] {
+  grid-auto-flow: column;
+  gap: var(--space-3);
+  text-align: start;
+}
+
+.household_setupText__DfpgA {
+  display: grid;
+  gap: 2px;
+}
+
+.household_setupIcon__iEU5D {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--tone, var(--foreground)) 16%, transparent);
+  color: var(--tone, var(--foreground));
+}
+
+.household_setupHint__nUFvh {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+/* Choosers shared by the editors. */
+.household_swatches__LBo3C {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.household_swatch__lBDjV {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px oklch(0% 0 0 / .12);
+  transition: transform var(--duration-spring) var(--ease-spring), box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.household_swatch__lBDjV:active {
+  transform: scale(.9);
+}
+
+.household_swatch__lBDjV[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px oklch(0% 0 0 / .12), 0 0 0 2px var(--background), 0 0 0 4px var(--foreground);
+}
+
+.household_days__k7YYr {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.household_day__xJ7uk {
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: oklch(50% 0 0 / .07);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.household_day__xJ7uk[aria-pressed="true"],
+.household_day__xJ7uk[aria-checked="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.household_emojis__EEgIg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.household_emoji__kEeuX {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  font-size: 20px;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.household_emoji__kEeuX:hover,
+.household_emoji__kEeuX[aria-checked="true"] {
+  background: var(--surface-muted);
+}
+
+.household_emoji__kEeuX[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+
+.household_field__u69DD {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.household_fieldLabel__Vxnps {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .household_swatch__lBDjV, .household_day__xJ7uk, .household_emoji__kEeuX, .household_manage__BgwbH { transition: none; }
+}
+
+.person-avatar_avatar__WyDWL {
+  position: relative;
+  flex: none;
+  width: var(--avatar-size, var(--avatar));
+  height: var(--avatar-size, var(--avatar));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: oklch(78% .08 var(--hue));
+  color: oklch(28% .06 var(--hue));
+  box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 3.5px oklch(70% 0 0 / .45);
+}
+
+/* Away dims the face; home keeps it bright with a green ring, so the room reads at a glance. */
+.person-avatar_avatar__WyDWL:not([data-home]) {
+  filter: grayscale(.7);
+  opacity: .62;
+}
+
+.person-avatar_avatar__WyDWL[data-home] {
+  box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 3.5px var(--success);
+}
+
+.person-avatar_picture__ML8b_ {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: center / cover no-repeat;
+}
+
+.person-avatar_initial__snm9d {
+  font-size: calc(var(--avatar-size, var(--avatar)) * .42);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Dry looks like any resting tile; wet turns the whole tile to the alert colour. */
+.leak-tile_tile__2ZhxM {
+  --leak: var(--text-secondary);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  container-type: size;
+  transition: background var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard);
+}
+
+.leak-tile_tile__2ZhxM[data-size="1x1"] {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  padding: 10%;
+  text-align: center;
+}
+
+.leak-tile_tile__2ZhxM.leak-tile_tile__2ZhxM[data-wet] {
+  --leak: oklch(98% 0 0);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--danger) 88%, white), var(--danger));
+  border-color: color-mix(in oklab, var(--danger) 70%, white);
+  box-shadow: 0 18px 50px -14px color-mix(in oklab, var(--danger) 65%, transparent);
+  color: oklch(99% 0 0);
+}
+
+.leak-tile_tile__2ZhxM[data-offline] {
+  opacity: .55;
+}
+
+.leak-tile_badge___lR6W {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .1);
+  color: var(--leak);
+}
+
+.leak-tile_tile__2ZhxM[data-wet] .leak-tile_badge___lR6W {
+  background: oklch(100% 0 0 / .2);
+  animation: leak-tile_pulse__Rvrst 1.4s var(--ease-standard) infinite;
+}
+
+.leak-tile_text__eE4Tb {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.leak-tile_name__pLsTP {
+  font-size: clamp(11px, 13cqi, var(--text-sm));
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leak-tile_meta__xT9Zy {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leak-tile_tile__2ZhxM[data-wet] .leak-tile_meta__xT9Zy {
+  color: oklch(99% 0 0 / .85);
+}
+
+.leak-tile_large__sCnNC {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+  padding: clamp(14px, 9cqi, 24px);
+}
+
+.leak-tile_large__sCnNC .leak-tile_name__pLsTP {
+  font-size: clamp(var(--text-sm), 7cqi, var(--text-base));
+}
+
+.leak-tile_state__C_TQC {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-xl), 12cqi, var(--text-3xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.1;
+}
+
+.leak-tile_art__8i9kR {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: start;
+  align-self: start;
+  width: clamp(48px, 30cqi, 84px);
+  aspect-ratio: 1;
+}
+
+.leak-tile_drop__nLspF {
+  position: relative;
+  width: 100%;
+}
+
+.leak-tile_dropShape__pjh4p {
+  fill: oklch(50% 0 0 / .08);
+  stroke: var(--leak);
+  stroke-width: 2.5;
+}
+
+.leak-tile_tile__2ZhxM[data-wet] .leak-tile_dropShape__pjh4p {
+  fill: oklch(100% 0 0 / .25);
+}
+
+.leak-tile_shine__EmUzr {
+  fill: none;
+  stroke: var(--leak);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.leak-tile_ripple__dBDkQ {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 2px solid oklch(100% 0 0 / .7);
+  animation: leak-tile_ripple__dBDkQ 1.8s var(--ease-standard) infinite;
+}
+
+.leak-tile_later__ubvgR {
+  animation-delay: .9s;
+}
+
+@keyframes leak-tile_ripple__dBDkQ {
+  from { transform: scale(.6); opacity: .9; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes leak-tile_pulse__Rvrst {
+  50% { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leak-tile_ripple__dBDkQ, .leak-tile_tile__2ZhxM[data-wet] .leak-tile_badge___lR6W { animation: none; }
+}
+

@@ -1,0 +1,1412 @@
+.password-field_field__49LQC { display: grid; min-width: 0; }
+.password-field_field__49LQC label { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 500; }
+/* Focus shows as a darker border only; the shell never changes size. The toggle sits with an even inset on top, bottom and right. */
+.password-field_shell__UC3Cm { display: flex; min-height: var(--control-height-md); align-items: center; border: 1px solid var(--border-strong); border-radius: var(--radius-control); padding: 0 calc((var(--control-height-md) - 2px - 30px) / 2) 0 var(--space-3); background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard); }
+@media (hover: hover) and (pointer: fine) { .password-field_shell__UC3Cm:hover:not(:focus-within) { border-color: var(--foreground); } }
+.password-field_shell__UC3Cm:focus-within { border-color: var(--foreground); }
+.password-field_shell__UC3Cm:has(.password-field_input__trlFP[aria-invalid="true"]) { border-color: var(--danger); }
+.password-field_input__trlFP { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); line-height: var(--leading-body); outline: 0; }
+.password-field_input__trlFP::placeholder { color: var(--text-muted); }
+/* Switching between dots and characters resolves in place instead of snapping. Swapping the keyframe name restarts it. */
+.password-field_input__trlFP[data-reveal="shown"] { animation: password-field_resolve-shown__7kShK var(--duration-standard) var(--ease-enter); }
+.password-field_input__trlFP[data-reveal="hidden"] { animation: password-field_resolve-hidden__70d0K var(--duration-standard) var(--ease-enter); }
+@keyframes password-field_resolve-shown__7kShK { from { opacity: .35; filter: blur(2px); } }
+@keyframes password-field_resolve-hidden__70d0K { from { opacity: .35; filter: blur(2px); } }
+.password-field_shell__UC3Cm button { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-muted); transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring); }
+@media (hover: hover) and (pointer: fine) { .password-field_shell__UC3Cm button:hover { background: var(--surface-muted); color: var(--foreground); } }
+.password-field_shell__UC3Cm button:active { transform: scale(.96); transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform 100ms var(--ease-standard); }
+.password-field_shell__UC3Cm button[aria-pressed="true"] { color: var(--foreground); }
+/* The row's space is padding inside the clipped slot, so the height animates from a true zero. */
+.password-field_messageSlot__Zcmok { display: block; overflow: hidden; }
+.password-field_hint__tOlQf { display: block; padding-top: var(--space-2); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-body); }
+/* Words are measured against this box when they pop out to leave, so it must be the positioned parent. */
+.password-field_words__KK5Y_ { position: relative; display: block; }
+.password-field_word__TEMg9 { display: inline-block; white-space: pre; }
+.password-field_srOnly__RAuQR { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .password-field_shell__UC3Cm, .password-field_shell__UC3Cm button { transition: none; } .password-field_shell__UC3Cm button:active { transform: none; } .password-field_input__trlFP[data-reveal] { animation: none; } }
+
+.widget-editor_dialog__hVbd0.widget-editor_dialog__hVbd0 {
+  width: min(calc(100vw - var(--space-8)), 560px);
+}
+
+.widget-editor_body__igt7b,
+.widget-editor_fields__oacut,
+.widget-editor_form__nYtQ5 {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.widget-editor_items__e5m4c {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.widget-editor_item__OyNS7 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: oklch(50% 0 0 / .05);
+}
+
+.widget-editor_item__OyNS7[data-editing] {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+
+.widget-editor_itemIcon__c1x1L {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--item, oklch(50% 0 0 / .1));
+  color: white;
+}
+
+.widget-editor_itemText__RyuXm {
+  display: grid;
+  min-width: 0;
+}
+
+.widget-editor_itemTitle__73sET {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-editor_itemDetail__b3dy6 {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.widget-editor_dot__pX_WU {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+}
+
+.widget-editor_emoji__CZih4 {
+  font-size: 18px;
+}
+
+.widget-editor_add__kRTEy {
+  justify-self: start;
+}
+
+.widget-editor_pair__XlF_w {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.widget-editor_chips__117hW {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.widget-editor_chip__0SAld {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: calc(var(--radius-control) - 4px);
+  background: oklch(50% 0 0 / .07);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.widget-editor_chip__0SAld svg {
+  color: var(--item, currentColor);
+}
+
+.widget-editor_chip__0SAld:hover {
+  background: oklch(50% 0 0 / .12);
+}
+
+.widget-editor_chip__0SAld[data-on] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.widget-editor_chip__0SAld[data-on] svg {
+  color: inherit;
+}
+
+.widget-editor_icons__LMY_R {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.widget-editor_iconOption__eZBfS {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: oklch(50% 0 0 / .07);
+  color: var(--text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.widget-editor_iconOption__eZBfS[aria-checked="true"] {
+  background: var(--item);
+  color: white;
+}
+
+.widget-editor_times__xPP1_ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.widget-editor_time__DeloG {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  border-radius: var(--radius-control);
+  background: oklch(50% 0 0 / .07);
+}
+
+.widget-editor_timeInput__TiasR,
+.widget-editor_number__UJIkN {
+  height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-editor_number__UJIkN {
+  width: 64px;
+  background: oklch(50% 0 0 / .07);
+}
+
+.widget-editor_timeRemove__TJyr_ {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+}
+
+.widget-editor_timeRemove__TJyr_:hover {
+  background: var(--surface-muted);
+}
+
+.widget-editor_actions__zaL6A {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget-editor_chip__0SAld, .widget-editor_iconOption__eZBfS { transition: none; }
+}
+
+.widget-editor_note__VowXq {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.wifi-share_sheet__9VfG4.wifi-share_sheet__9VfG4 {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The dialog's own body fills the rest of the screen, so the code and its words sit in the middle of it. */
+.wifi-share_sheet__9VfG4.wifi-share_sheet__9VfG4 > :last-child {
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The code on the left, what it says on the right; stacked on a narrow screen. */
+.wifi-share_body__xaQEy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: clamp(var(--space-6), 5vw, var(--space-16));
+  width: min(100%, 1040px);
+  height: 100%;
+  margin-inline: auto;
+  min-height: 0;
+}
+
+.wifi-share_code__oSf8r {
+  display: grid;
+  place-items: center;
+  width: min(46vw, 64vh, 520px);
+  aspect-ratio: 1;
+  padding: clamp(12px, 3vmin, 24px);
+  border-radius: clamp(16px, 3vmin, 28px);
+  background: #ffffff;
+  box-shadow: 0 1px 2px oklch(0% 0 0 / .08), 0 24px 60px -24px oklch(0% 0 0 / .35);
+}
+
+.wifi-share_code__oSf8r img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.wifi-share_wait__eI0G_ {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background: oklch(94% 0 0);
+}
+
+.wifi-share_side___mQoz {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.wifi-share_facts__7C8cg {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.wifi-share_facts__7C8cg dt {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.wifi-share_facts__7C8cg dd {
+  margin: var(--space-1) 0 0;
+  font-size: clamp(var(--text-xl), 3vw, var(--text-3xl));
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.wifi-share_ssid__lnSXG {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.wifi-share_secret__HgpZN {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wifi-share_password__hT9k6 {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  user-select: all;
+}
+
+.wifi-share_password__hT9k6[data-hidden] {
+  letter-spacing: .12em;
+  user-select: none;
+}
+
+.wifi-share_reveal__lARWO {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  transition: color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+.wifi-share_reveal__lARWO:hover {
+  color: var(--foreground);
+}
+
+.wifi-share_reveal__lARWO:active {
+  transform: scale(.94);
+}
+
+.wifi-share_done__YvO7a {
+  min-width: 200px;
+}
+
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  .wifi-share_body__xaQEy { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-block: var(--space-4); }
+  .wifi-share_code__oSf8r { justify-self: center; width: min(72vw, 40vh, 460px); }
+  .wifi-share_side___mQoz { width: min(100%, 460px); justify-self: center; gap: var(--space-5); }
+  .wifi-share_facts__7C8cg { gap: var(--space-4); }
+  .wifi-share_facts__7C8cg dd { font-size: var(--text-xl); }
+  .wifi-share_done__YvO7a { justify-self: stretch; min-width: 0; }
+}
+
+@media (max-height: 700px) and (max-width: 720px) {
+  .wifi-share_code__oSf8r { width: min(64vw, 34vh); }
+}
+
+.departures-tile_tile__AUkya {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  overflow: hidden;
+}
+
+.departures-tile_header__rSJOn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.departures-tile_badge__xjFYe {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in oklab, #16a34a 16%, transparent);
+  color: #15803d;
+}
+
+.departures-tile_title__hnv8M {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: start;
+}
+
+.departures-tile_quiet__bLVA4 {
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.departures-tile_list__fT9PU {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.departures-tile_row__tz3H3 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+}
+
+.departures-tile_row__tz3H3[data-canceled] {
+  opacity: .55;
+}
+
+.departures-tile_route__O4tvk {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: 8px;
+  background: var(--route, var(--foreground));
+  color: var(--route-ink, var(--background));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.departures-tile_where__nZnm5 {
+  display: grid;
+  min-width: 0;
+}
+
+.departures-tile_headsign__h4BC_,
+.departures-tile_stop__PImBC {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.departures-tile_headsign__h4BC_ {
+  font-size: var(--text-sm);
+}
+
+.departures-tile_stop__PImBC {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.departures-tile_when__Dgvxy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.departures-tile_live__HwE9k {
+  color: var(--success);
+}
+
+.departures-tile_tile__AUkya[data-size="4x2"] .departures-tile_list__fT9PU {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-6);
+}
+
+.departures-tile_sample__53Ac3 {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: oklch(50% 0 0 / .1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+/* A narrow tile, such as a 2x2 on a phone: where each one goes and when, the rest left out so neither is cut short. */
+@container cell (max-width: 230px) {
+  .departures-tile_badge__xjFYe,
+  .departures-tile_stop__PImBC,
+  .departures-tile_live__HwE9k,
+  .departures-tile_sample__53Ac3 { display: none; }
+  .departures-tile_row__tz3H3 { gap: var(--space-2); }
+  .departures-tile_headsign__h4BC_ {
+    display: -webkit-box;
+    font-size: var(--text-xs);
+    line-height: 1.25;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .departures-tile_route__O4tvk { min-width: 30px; height: 24px; padding: 0 6px; font-size: var(--text-xs); }
+}
+
+.stops-dialog_form__Wb1is {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.stops-dialog_help__zvCkx {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.stops-dialog_link__DnqJr {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.stops-dialog_heading__W0GGz {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.stops-dialog_chips___wjDS {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stops-dialog_chip__jOqZr {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding-inline: var(--space-3) var(--space-1);
+  border-radius: calc(var(--radius-control) - 4px);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--text-sm);
+}
+
+.stops-dialog_chip__jOqZr button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: inherit;
+  opacity: .75;
+}
+
+.stops-dialog_results__x8gij {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stops-dialog_list__PV_gy {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stops-dialog_stop__bF8dv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: oklch(50% 0 0 / .06);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.stops-dialog_stop__bF8dv:hover:not(:disabled) {
+  background: oklch(50% 0 0 / .11);
+}
+
+.stops-dialog_stop__bF8dv[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+.stops-dialog_stop__bF8dv:disabled {
+  opacity: .5;
+}
+
+.stops-dialog_stop__bF8dv svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.stops-dialog_stopText__OmmPn {
+  display: grid;
+  min-width: 0;
+}
+
+.stops-dialog_stopName__EL30I {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.stops-dialog_code__lpsn1 {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.stops-dialog_stopMeta__3SpZu {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stops-dialog_actions__myvyL {
+  position: sticky;
+  bottom: calc(-1 * var(--space-6));
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  background: linear-gradient(180deg, transparent, var(--surface-raised) 40%);
+}
+
+.wifi-tile_tile__y_IzV {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  overflow: hidden;
+  container-type: size;
+}
+
+.wifi-tile_text__5eOvk {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wifi-tile_label__eMTWe {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.wifi-tile_ssid__McB4V {
+  justify-self: start;
+  max-width: 100%;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wifi-tile_reveal__QxC4E {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.wifi-tile_password__6rWxo {
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.wifi-tile_password__6rWxo[data-hidden] {
+  letter-spacing: .2em;
+}
+
+.wifi-tile_hint__kpMSe {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.wifi-tile_qr__1F7F2 {
+  height: min(100cqh - var(--space-8), 168px);
+  aspect-ratio: 1;
+  padding: 8px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 1px 2px oklch(0% 0 0 / .1);
+}
+
+.wifi-tile_qrButton__GNVPO {
+  display: grid;
+  border-radius: 12px;
+  transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+.wifi-tile_qrButton__GNVPO:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+.wifi-tile_share__FhmKu {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  transition: transform var(--duration-spring) var(--ease-spring), color var(--duration-fast) var(--ease-standard);
+}
+
+.wifi-tile_share__FhmKu:hover:not(:disabled) {
+  color: var(--foreground);
+}
+
+.wifi-tile_share__FhmKu:active:not(:disabled) {
+  transform: scale(.94);
+}
+
+.wifi-tile_tile__y_IzV[data-size="2x2"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  justify-items: start;
+}
+
+.wifi-tile_tile__y_IzV[data-size="2x2"] .wifi-tile_qrButton__GNVPO {
+  justify-self: center;
+}
+
+.wifi-tile_tile__y_IzV[data-size="2x2"] .wifi-tile_qr__1F7F2 {
+  height: min(100cqh - 120px, 200px);
+}
+
+/* A small square, as on a phone: the hint goes, so the code keeps room to be scanned. Tapping it still enlarges it. */
+@container (max-height: 240px) {
+  .wifi-tile_tile__y_IzV[data-size="2x2"] {
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .wifi-tile_tile__y_IzV[data-size="2x2"] .wifi-tile_hint__kpMSe {
+    display: none;
+  }
+
+  .wifi-tile_tile__y_IzV[data-size="2x2"] .wifi-tile_qr__1F7F2 {
+    height: min(100cqh - 84px, 200px);
+    padding: 5px;
+  }
+}
+
+/* Rows sit at the top: on the wall <main> is the screen's full height, and a room with few tiles would otherwise push the greeting down. */
+.dashboard_dashboard__AzLIH {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+}
+
+.dashboard_intro__GW3kB {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.dashboard_title__duUjf {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-2xl), 4vw, var(--text-3xl));
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+}
+
+/* A wall tablet keeps the header tight so four rows of tiles fit under it, with the greeting a touch larger for reading across a room. */
+:root[data-wall] .dashboard_dashboard__AzLIH {
+  gap: var(--space-4);
+}
+
+/* On the wall the greeting and date get room above, clear of the status bar, and a little below. */
+:root[data-wall] .dashboard_intro__GW3kB {
+  padding-block: var(--space-10) var(--space-8);
+}
+
+/* On the wall the greeting matches the clock in the corner. */
+:root[data-wall] .dashboard_title__duUjf {
+  font-size: var(--text-xl);
+}
+
+.dashboard_summary__a3EWN {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.dashboard_today__mBFP_::after {
+  content: "·";
+  margin-inline: .5em;
+}
+
+.dashboard_actions__sLcmK {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Vertical scrolling stays with the page; sideways moves between rooms. */
+.dashboard_swipe__peAPt {
+  touch-action: pan-y;
+}
+
+/* Which page and which room, on one row from the left edge: the page as a small menu, the rooms beside it. */
+.dashboard_screens__EhXcl {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The page menu takes the rooms' height and corners, so the two read as one row of the same kind of control. */
+.dashboard_screenGlass__8BqG1 > button {
+  flex: none;
+  min-height: calc(var(--control-height-sm) + 8px);
+  border-radius: var(--radius-control);
+}
+
+/* Both sit on the wallpaper beside the tiles, so each is wrapped in the tiles' glass and drops its own flat fill. */
+/* A nearly solid surface, so the room names read clearly over any wallpaper. */
+.dashboard_screenGlass__8BqG1 {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  background: oklch(99% 0 0 / .9);
+  color: var(--foreground);
+}
+
+:root[data-theme="dark"] .dashboard_screenGlass__8BqG1 {
+  background: oklch(21% .006 260 / .92);
+}
+
+.dashboard_screenGlass__8BqG1 > button,
+.dashboard_screenGlass__8BqG1 > .dashboard_rooms__ze6Lf {
+  border-color: transparent;
+  background: transparent;
+}
+
+.dashboard_rooms__ze6Lf {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dashboard_placeholder__bygD6 {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  padding: var(--space-6);
+}
+
+.dashboard_welcome__tbLPw {
+  min-height: calc(100dvh - 220px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-10);
+  text-align: center;
+}
+
+.dashboard_welcomeHeading__ZqyId {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.dashboard_choices__Qt8sJ {
+  width: min(100%, 760px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.dashboard_choice__Q7Fce {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6) var(--space-6);
+}
+
+.dashboard_choiceIcon__tkGQh {
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.dashboard_choiceTitle__oKaH_ {
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.dashboard_choiceBody___C3nE {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  max-width: 280px;
+}
+
+.dashboard_choiceButton__QMz5_ {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+.dashboard_skeletonGrid__RrgcU {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4);
+}
+
+.dashboard_skeletonTile__5hjDE {
+  padding: var(--space-4);
+  min-height: 132px;
+}
+
+@media (max-width: 640px) {
+  .dashboard_choices__Qt8sJ {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dashboard_cameraPreview__zAp9N {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  background: oklch(18% .01 260);
+  color: oklch(88% 0 0);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.dashboard_live__Uy1ln {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.dashboard_live__Uy1ln::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.dashboard_live__Uy1ln[data-live]::before {
+  background: var(--success);
+  animation: dashboard_live__Uy1ln 2.4s var(--ease-standard) infinite;
+}
+
+@keyframes dashboard_live__Uy1ln {
+  50% { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard_live__Uy1ln[data-live]::before { animation: none; }
+}
+
+.dashboard_notice___WNcZ {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.dashboard_emptyActions__WJAmc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.dashboard_welcomeTemplates__p7QsO {
+  width: min(100%, 760px);
+  display: grid;
+  gap: var(--space-3);
+  text-align: start;
+}
+
+.dashboard_welcomeTemplatesTitle__tqOSS {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: center;
+}
+
+.dashboard_welcomeTemplateGrid__c_7tO.dashboard_welcomeTemplateGrid__c_7tO {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 700px) {
+  .dashboard_welcomeTemplateGrid__c_7tO.dashboard_welcomeTemplateGrid__c_7tO { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.dashboard_welcomeLinks__s8f6C {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* The three steps from a new account to a screen on the wall, in a quiet row under the choices. */
+.dashboard_firstSteps__hPJQa {
+  width: min(100%, 760px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  text-align: left;
+}
+
+.dashboard_firstStep__zQ5oa {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: baseline;
+  align-content: start;
+}
+
+.dashboard_firstStepNumber__Pt_iC {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.dashboard_firstStepTitle__z2Vo2 {
+  font-weight: 500;
+}
+
+.dashboard_firstStepBody__Gxc4K {
+  grid-column: 2;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .dashboard_firstSteps__hPJQa { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Phones: the greeting, toolbar, and rooms stack tightly so tiles start higher on the screen. */
+@media (max-width: 640px) {
+  .dashboard_dashboard__AzLIH { gap: var(--space-4); }
+  .dashboard_intro__GW3kB { gap: var(--space-2); }
+  .dashboard_summary__a3EWN { font-size: var(--text-sm); }
+  .dashboard_actions__sLcmK { flex-wrap: wrap; gap: var(--space-1); margin-inline-start: calc(-1 * var(--space-2)); }
+  .dashboard_rooms__ze6Lf {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+}
+
+/* A one-icon action, round, beside the labelled ones. */
+.dashboard_toolButton__0X4TM.dashboard_toolButton__0X4TM {
+  width: 40px;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+/* Advanced mode wraps a camera to catch its taps; it takes no box of its own, so the tile is laid out as before. */
+.dashboard_staged__64RtJ {
+  display: contents;
+  cursor: zoom-in;
+}
+
+/* Select mode's actions, floating at the foot of the screen over the tiles. */
+.dashboard_selectBar__wpzpt {
+  position: fixed;
+  left: 50%;
+  bottom: max(var(--space-6), calc(env(safe-area-inset-bottom) + var(--space-4)));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - var(--space-6));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-panel);
+  transform: translateX(-50%);
+  animation: dashboard_select-in__Q2Fbn var(--duration-standard) var(--ease-enter) both;
+}
+
+.dashboard_selectCount__yVnL9 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes dashboard_select-in__Q2Fbn { from { opacity: 0; transform: translate(-50%, 10px); } }
+
+@media (max-width: 560px) {
+  .dashboard_selectBar__wpzpt { left: var(--space-3); right: var(--space-3); transform: none; animation: none; }
+  .dashboard_selectBar__wpzpt > button:first-of-type { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard_selectBar__wpzpt { animation: none; }
+}
+
+/* The Add menu sits between plain buttons, so it takes their corners, and its plus reads in the label's colour. */
+.dashboard_actions__sLcmK [class*="dropdown-menu-module"]:is([class$="__trigger"], [class*="__trigger "]) {
+  border-radius: var(--radius-control);
+}
+
+.dashboard_actions__sLcmK [class*="dropdown-menu-module"][class*="triggerIcon"] {
+  color: currentColor;
+}
+
+.demo-pill_pill__HCjKj {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 6px 6px 6px var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.demo-pill_note__WFv6O,
+.demo-pill_short__En3Kv {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.demo-pill_short__En3Kv {
+  display: none;
+}
+
+.demo-pill_link__bQYj9 {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 500;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.demo-pill_link__bQYj9:hover {
+  opacity: .88;
+}
+
+.demo-pill_link__bQYj9 svg {
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.demo-pill_link__bQYj9:hover svg {
+  transform: translateX(2px);
+}
+
+@media (max-width: 560px) {
+  .demo-pill_note__WFv6O { display: none; }
+  .demo-pill_short__En3Kv { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-pill_link__bQYj9 svg { transition: none; }
+}
+
+.wallpaper_wallpaper__LOtiQ {
+  --base-top: oklch(99.6% .001 260);
+  --base-bottom: oklch(97.4% .002 260);
+  --light: oklch(100% 0 0 / .95);
+  --floor: oklch(92% .003 260 / .35);
+  position: fixed;
+  inset: 0 0 auto;
+  /* The largest viewport, so the backdrop still reaches the bottom while a phone's toolbars collapse. */
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/*
+ * The colours sit on a layer inside the fixed backdrop, never on the backdrop itself: Safari 26 tints its status bar
+ * and toolbar from a fixed full-width element's own background, which turned them a flat band over photos.
+ */
+.wallpaper_wallpaper__LOtiQ::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(140% 80% at 50% 118%, var(--floor), transparent 62%),
+    linear-gradient(180deg, var(--base-top), var(--base-bottom));
+}
+
+:root[data-wallpaper="linen"] .wallpaper_wallpaper__LOtiQ {
+  --base-top: oklch(97.4% .007 80);
+  --base-bottom: oklch(92.8% .011 75);
+  --floor: oklch(85% .016 70 / .5);
+}
+
+:root[data-wallpaper="slate"] .wallpaper_wallpaper__LOtiQ {
+  --base-top: oklch(96.8% .007 250);
+  --base-bottom: oklch(91.6% .012 252);
+  --floor: oklch(84% .018 252 / .5);
+}
+
+:root[data-theme="dark"] .wallpaper_wallpaper__LOtiQ {
+  --base-top: oklch(18.5% .003 260);
+  --base-bottom: oklch(11.5% .003 260);
+  --light: oklch(34% .004 260 / .75);
+  --floor: oklch(6% 0 0 / .6);
+}
+
+:root[data-theme="dark"][data-wallpaper="linen"] .wallpaper_wallpaper__LOtiQ {
+  --base-top: oklch(19.5% .009 70);
+  --base-bottom: oklch(12.5% .006 60);
+  --light: oklch(36% .014 70 / .7);
+}
+
+:root[data-theme="dark"][data-wallpaper="slate"] .wallpaper_wallpaper__LOtiQ {
+  --base-top: oklch(19% .014 255);
+  --base-bottom: oklch(11.5% .01 258);
+  --light: oklch(35% .022 252 / .7);
+}
+
+/* One overhead source, wider than the screen, so surfaces near the top catch more light than those below. */
+.wallpaper_light__ov1E2 {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 90%;
+  background: radial-gradient(60% 55% at 50% 0%, var(--light), oklch(100% 0 0 / 0) 72%);
+}
+
+.wallpaper_grain__9j8wu {
+  position: absolute;
+  inset: 0;
+  opacity: .045;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] .wallpaper_grain__9j8wu {
+  opacity: .07;
+}
+
+/* Mesh presets: a static blend of the palette first, then the shader canvas on top once it loads. */
+:root[data-wallpaper="graphite"] .wallpaper_wallpaper__LOtiQ { --m1: #060709; --m2: #2b2f37; --m3: #525863; --m4: #14161a; }
+:root[data-wallpaper="nightfall"] .wallpaper_wallpaper__LOtiQ { --m1: #06080e; --m2: #1b2740; --m3: #3d5682; --m4: #0f1420; }
+:root[data-wallpaper="orchid"] .wallpaper_wallpaper__LOtiQ { --m1: #09070f; --m2: #272038; --m3: #54457a; --m4: #15111f; }
+:root[data-wallpaper="blush"] .wallpaper_wallpaper__LOtiQ { --m1: #0c0809; --m2: #33202a; --m3: #6e4459; --m4: #171013; }
+
+:root:is([data-wallpaper="graphite"], [data-wallpaper="nightfall"], [data-wallpaper="orchid"], [data-wallpaper="blush"], [data-wallpaper="gradient"]) .wallpaper_wallpaper__LOtiQ::before {
+  background:
+    radial-gradient(60% 60% at 15% 20%, var(--m2), transparent 70%),
+    radial-gradient(55% 55% at 85% 25%, var(--m4), transparent 70%),
+    radial-gradient(60% 60% at 70% 85%, var(--m3), transparent 70%),
+    var(--m1);
+}
+
+/* A smooth gradient: one still blend from the top colour down, as set by `applyGradientVars`. */
+:root[data-wallpaper="gradient"][data-gradient-style="smooth"] .wallpaper_wallpaper__LOtiQ::before {
+  background: var(--gradient, linear-gradient(180deg, var(--m1), var(--m2)));
+}
+
+.wallpaper_mesh__fa_iT {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Keeps text on glass legible over the brightest and darkest parts of a mesh. Still presets need none; a dark
+   gradient keeps its depth, because the text on it turns light instead (see `[data-on-wall]` in globals.css). */
+.wallpaper_veil__4Aq10 {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+:root:is([data-wallpaper="graphite"], [data-wallpaper="nightfall"], [data-wallpaper="orchid"], [data-wallpaper="blush"], [data-wallpaper="gradient"]) .wallpaper_veil__4Aq10 {
+  display: block;
+  background: oklch(100% 0 0 / .18);
+}
+
+:root[data-theme="dark"]:is([data-wallpaper="graphite"], [data-wallpaper="nightfall"], [data-wallpaper="orchid"], [data-wallpaper="blush"], [data-wallpaper="gradient"]) .wallpaper_veil__4Aq10 {
+  background: oklch(0% 0 0 / .28);
+}
+
+:root[data-wallpaper="gradient"][data-gradient-style="smooth"] .wallpaper_veil__4Aq10 {
+  background: oklch(100% 0 0 / .06);
+}
+
+:root[data-backdrop="dark"][data-wallpaper="gradient"] .wallpaper_veil__4Aq10 {
+  background: transparent;
+}
+
+:root[data-backdrop="dark"][data-wallpaper="gradient"] .wallpaper_light__ov1E2 {
+  opacity: .12;
+}
+
+:root:is([data-wallpaper="graphite"], [data-wallpaper="nightfall"], [data-wallpaper="orchid"], [data-wallpaper="blush"], [data-wallpaper="gradient"], [data-photo]) .wallpaper_light__ov1E2 {
+  opacity: .5;
+}
+
+/* A photo, your own or a built-in one: cover the screen, blur and dim to taste. Slightly oversized so the blur has no soft edges. */
+/* A photo drifts slowly, a little zoom and pan over a couple of minutes, so the room behind the glass never looks frozen. */
+.wallpaper_photo__mdHRX {
+  position: absolute;
+  inset: calc(var(--photo-blur, 0px) * -2 - 3%);
+  background: var(--photo) center / cover no-repeat;
+  filter: blur(var(--photo-blur, 0px));
+  animation: wallpaper_drift__JqFWI 90s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Lake's ridge line sits 60% down, so wide screens crop sky and water evenly around it. */
+:root[data-wallpaper="lake"] .wallpaper_photo__mdHRX {
+  background-position: 50% 60%;
+}
+
+@keyframes wallpaper_drift__JqFWI {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper_photo__mdHRX { animation: none; }
+}
+
+:root[data-photo] .wallpaper_veil__4Aq10 {
+  display: block;
+  background: oklch(100% 0 0 / var(--photo-dim, 0));
+}
+
+:root[data-theme="dark"][data-photo] .wallpaper_veil__4Aq10 {
+  background: oklch(0% 0 0 / var(--photo-dim, 0));
+}
+
+/* Under the photo, and in its place until it loads, the photo's own top and bottom colours rather than a flat grey. */
+:root[data-photo] .wallpaper_wallpaper__LOtiQ::before {
+  background: linear-gradient(180deg, var(--edge-top, oklch(50% 0 0)), var(--edge-bottom, oklch(50% 0 0)));
+}
+
+/*
+ * Safari 26 paints the strip behind its status bar and toolbar from a fixed element touching that edge, at least 3px
+ * tall and most of the width, or else from the page colour. These carry the colours of the photo's top and bottom
+ * edges, so the bars continue the photo; they stay invisible, which Safari still reads. `display: none` would hide them from it.
+ */
+.wallpaper_edge__q0TXH {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wallpaper_edgeTop__PxgZ4 {
+  top: 0;
+  background-color: var(--edge-top, var(--page-top));
+}
+
+.wallpaper_edgeBottom__cg01r {
+  bottom: 0;
+  background-color: var(--edge-bottom, var(--page-floor));
+}
+
