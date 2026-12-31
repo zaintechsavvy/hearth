@@ -47,8 +47,6 @@ final class HomeStore {
     /// The latest page of everything in Activity, kept here and on disk so Activity and its tile open on it at once.
     private(set) var recentActivity: [ActivityEntry]?
     var onUnauthorized: (() -> Void)?
-    /// Told how each read of the home went, nil when it answered, so the app can tell a server that stopped being a Hearth.
-    var onRead: ((_ failure: (any Error)?) -> Void)?
     @ObservationIgnored var homeKit: (any HomeKitDeviceSource)? {
         didSet { homeKitChanged() }
     }
@@ -58,7 +56,7 @@ final class HomeStore {
     @ObservationIgnored private var inFlight = 0
     @ObservationIgnored private var held: HomeSnapshot?
     @ObservationIgnored private var reported: HomeSnapshot?
-    @ObservationIgnored private var reportedLive = false
+    private var reportedLive = false
     @ObservationIgnored private var stream: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var heardAt = Date.distantPast
@@ -69,13 +67,16 @@ final class HomeStore {
     /// Paces what the stream and Apple Home report, which arrives in bursts at launch, to one redraw per 100ms.
     @ObservationIgnored private var throttle = UpdateThrottle(interval: 0.1)
     @ObservationIgnored private var queued: (snapshot: HomeSnapshot, live: Bool)?
+    #if DEBUG
+    @ObservationIgnored private var reportsDelayed = false
+    #endif
 
     @ObservationIgnored private var localHome = LocalAppleHome()
     @ObservationIgnored private var localFile: URL?
 
     init(backend: Backend, accountScope: String? = nil) {
         self.backend = backend
-        if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
+        if case .demo(let demo) = backend { snapshot = demo.snapshot; reportedLive = true; live = true }
         else if case .server(let client) = backend {
             if let accountScope {
                 let file = LocalAppleHome.file(scope: accountScope)
@@ -88,16 +89,57 @@ final class HomeStore {
             recentActivity = Self.cachedActivity()
         }
         reported = snapshot
-        if let snapshot { self.snapshot = localHome.applying(to: snapshot) }
+        if let snapshot, !reportedLive { self.snapshot = Self.unreported(localHome.applying(to: snapshot)) }
         loaded = snapshot != nil
         #if DEBUG
         if case .demo(let demo) = backend, case let count = UserDefaults.standard.integer(forKey: "burst"), count > 0 {
             Task { await simulateBurst(count, demo: demo) }
         }
+        if case .demo = backend, case let delay = UserDefaults.standard.double(forKey: "slowHome"), delay > 0 { delayReports(delay) }
         #endif
     }
 
+    /// Whether the home on screen is as it now is: the server has answered since launch, and every device shown has reported,
+    /// Apple Home's included, so nothing shown is left over from before.
+    var ready: Bool {
+        guard hasCurrentLayout, let snapshot else { return false }
+        return !snapshot.devices.contains(where: \.unknown)
+    }
+
+    /// An incomplete cache can omit entire rooms. Keep it out of the visible
+    /// dashboard even if the splash times out while the first request is in flight.
+    var hasServerReport: Bool { reportedLive }
+
+    var hasCurrentLayout: Bool {
+        guard reportedLive, let snapshot, homeKit?.settling != true else { return false }
+        // Discovery can finish just before the throttled merge. Wait for
+        // the discovered tiles to be in the snapshot we will actually draw.
+        guard let homeKit else { return true }
+        return snapshot.devices.filter(\.isHomeKit).map(\.id) == homeKit.devices.map(\.id)
+    }
+
+    /// The home as it was last seen, its devices unknown until they report.
+    private static func unreported(_ snapshot: HomeSnapshot) -> HomeSnapshot {
+        var snapshot = snapshot
+        snapshot.devices = snapshot.devices.map { $0.unknown(true) }
+        return snapshot
+    }
+
     #if DEBUG
+    /// `-slowHome <seconds>` in the demo home: it opens as a home cached at launch would, every device unknown, and reports
+    /// that long after, for checking the splash's wait and how tiles show a device not heard from yet.
+    func delayReports(_ seconds: Double) {
+        guard case .demo(let demo) = backend else { return }
+        snapshot = Self.unreported(demo.snapshot)
+        reportedLive = false
+        reportsDelayed = true
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            reportsDelayed = false
+            receive(demo.snapshot)
+        }
+    }
+
     /// `-burst <count>` in the demo home: that many device reports over three seconds, a second after launch, the way a
     /// real home's stream and Apple Home reads arrive, for measuring the dashboard under them.
     private func simulateBurst(_ count: Int, demo: DemoHome) async {
@@ -124,6 +166,7 @@ final class HomeStore {
         if stream == nil { stream = Task { await run(client) } }
         if watchdog == nil {
             watchdog = Task { [weak self] in
+                if self?.hasServerReport == false { await self?.refresh() }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(5))
                     await self?.check()
@@ -137,7 +180,7 @@ final class HomeStore {
         watchdog?.cancel()
         stream = nil
         watchdog = nil
-        if case .server(let client) = backend, let snapshot { Self.cache(snapshot, for: client.server) }
+        if case .server(let client) = backend, reportedLive, let reported { Self.cache(reported, for: client.server) }
     }
 
     /// Waking loads the home at once beside reopening the stream, without waiting out a reconnect delay, unless the stream
@@ -201,6 +244,9 @@ final class HomeStore {
     func refresh(fresh: Bool = false) async {
         switch backend {
         case .demo(let demo):
+            #if DEBUG
+            if reportsDelayed { return }
+            #endif
             receive(demo.snapshot)
         case .server(let client):
             refreshedAt = Date()
@@ -209,12 +255,10 @@ final class HomeStore {
                 queued = nil
                 receive(home)
                 loadError = nil
-                onRead?(nil)
             } catch let error as APIError where error.unauthorized {
                 onUnauthorized?()
             } catch {
-                if snapshot == nil { loadError = error.localizedDescription }
-                onRead?(error)
+                if !reportedLive { loadError = error.localizedDescription }
             }
         }
     }
@@ -250,20 +294,20 @@ final class HomeStore {
 
     /// `live` is false while `reported` is still the home cached at launch, which Apple Home links never save over.
     private func receive(_ next: HomeSnapshot, live: Bool = true) {
-        let settling = !reportedLive
+        let firstReport = live && !reportedLive
         reported = next
+        if live { loadError = nil }
         reportedLive = live
         var merged = localHome.applying(to: next)
-        merged.devices = next.devices.filter { !$0.isHomeKit } + (homeKit?.devices ?? [])
+        merged.devices = next.devices.filter { !$0.isHomeKit }.map { $0.unknown(!live) } + (homeKit?.devices ?? [])
         if let homeKit {
             merged = placed(homeKit.localized(merged))
         }
         if inFlight > 0 { held = next; return }
         let reconciled = reconcile(merged)
         if reconciled != snapshot {
-            // The home cached at launch gives way to the live one without animating, so a tile settles rather than changes.
             var transaction = Transaction()
-            transaction.disablesAnimations = settling
+            transaction.disablesAnimations = firstReport
             withTransaction(transaction) { snapshot = reconciled }
             changes += 1
         }

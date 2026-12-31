@@ -19,6 +19,14 @@ final class HearthFlowsUITests: XCTestCase {
         app.tabBars.buttons[name].exists ? app.tabBars.buttons[name] : app.buttons[name].firstMatch
     }
 
+    func testLateHomeDoesNotExposeCachedTiles() {
+        let app = launch("-demo", "YES", "-slowHome", "5")
+        let door = app.buttons["Front door"]
+        XCTAssertTrue(tab(app, "Activity").waitForExistence(timeout: 4))
+        XCTAssertFalse(door.exists)
+        XCTAssertTrue(door.waitForExistence(timeout: 8))
+    }
+
     func testWelcomeServerSignInAndTheDemo() {
         let app = launch("-demo", "NO")
         let connect = app.buttons["welcomeSignIn"]

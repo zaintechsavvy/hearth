@@ -16,6 +16,8 @@ struct DeviceBase: Codable, Hashable, Sendable {
     var sourceKind: String?
     /// What the integration calls it, when it was renamed in Hearth.
     var sourceName: String?
+    /// Not heard from since launch, so what it shows is only how it was last seen. Never sent or kept.
+    var unknown = false
 
     private enum CodingKeys: String, CodingKey { case id, integrationId, name, room, available, changedAt, quiet, sourceKind, sourceName, isAuxiliary = "auxiliary", batteryLevel = "battery" }
 }
@@ -232,6 +234,7 @@ enum Device: Hashable, Sendable, Identifiable {
     var name: String { base.name }
     var room: String? { base.room }
     var available: Bool { base.available }
+    var unknown: Bool { base.unknown }
 
     func inRoom(_ room: String?) -> Device { updatingBase { $0.room = room } }
 
@@ -245,6 +248,8 @@ enum Device: Hashable, Sendable, Identifiable {
     }
 
     func changed(at date: Date) -> Device { updatingBase { $0.changedAt = ISO8601.string(date) } }
+
+    func unknown(_ unknown: Bool) -> Device { self.unknown == unknown ? self : updatingBase { $0.unknown = unknown } }
 
     private func updatingBase(_ change: (inout DeviceBase) -> Void) -> Device {
         func updated<S>(_ entity: Entity<S>) -> Entity<S> { var entity = entity; change(&entity.base); return entity }

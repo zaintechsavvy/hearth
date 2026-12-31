@@ -111,7 +111,7 @@ Settings, Appearance, Back Up & Restore exports your pages, their tiles and your
 
 ### Onboarding and the demo home
 
-Signed out, the app opens on a welcome with **Connect to your Hearth** or **Try the demo**. Connecting asks for the Hearth's address, checks it, then signs in. After sign-in, a short first run asks for a name if there is none, shows what brings the home in, asks an iPad whether it lives on a wall, and offers a template; an empty Home then shows a card that opens Connections. The demo home has lights, thermostats, locks, a garage, cameras, a doorbell, music and household tiles, runs with no network, and is how every screenshot here was taken.
+Signed out, the app opens on a welcome with **Connect to a server** or **Try the demo**. Connecting asks for the Hearth's address, checks it, then signs in. After sign-in, a short first run asks for a name if there is none, shows what brings the home in, asks an iPad whether it lives on a wall, and offers a template; an empty Home then shows a card that opens Connections. The demo home has lights, thermostats, locks, a garage, cameras, a doorbell, music and household tiles, runs with no network, and is how every screenshot here was taken.
 
 ## Requirements
 
@@ -307,7 +307,10 @@ Development builds use a provisioning profile that expires (after 7 days with a 
 
 ### 4. Sign in and get started
 
-1. Open Hearth and choose **Connect to your Hearth**.
+**New to Hearth?** Choose **Try the demo** to explore without an account. For a real home, one member of the household runs [the Hearth add-on](../homeassistant-addon/hearth/DOCS.md) or [Hearth in Docker](../docs/install.md#docker). Others can join that Hearth with their own account and an invitation. Use the Hearth URL (usually port 3000) in the app. The Home Assistant URL (usually port 8123) belongs in Hearth’s **Settings → Connections** when the owner sets up that integration.
+
+
+1. Open Hearth and choose **Connect to a server**.
 2. Enter your server's full address, such as `https://hearth.example.com` or `http://192.168.1.10:3000`. The app checks that a Hearth answers there, and for a local address says that iOS will ask for local network access; allow it.
 3. Sign in with the account you made on the server, or create one.
 4. The first run, shown once per account on each Hearth:
@@ -318,6 +321,12 @@ Development builds use a provisioning profile that expires (after 7 days with a 
 5. Hold anywhere on Home to edit. Settings, Notifications explains what notifications bring and asks for permission; Settings, Setup Guide opens the server's guide.
 
 Settings, Account has **Sign Out**. The session token stays in the Keychain; cookies are never stored.
+
+#### Away from home
+
+Leave **Away** blank for home Wi-Fi only. For remote access, open **Settings → Account** and test **Home** on Wi-Fi. Add an address for the same Hearth server that works from outside the house. Save it and test **Away** on cellular. The app tries Home first, switches if necessary and rechecks when the network changes. A failed connection keeps the saved routes. Changing homes clears the old remote route.
+
+For a private Tailscale address both ends must be connected and allowed to communicate. On iPhone enable [VPN On Demand](https://tailscale.com/docs/features/client/ios-vpn-on-demand), set Cellular to **Always** and Wi-Fi to **Except On**, then choose the home network. Use the full Hearth URL and port that work in Safari. An alternative is a trusted HTTPS reverse proxy to Hearth. Never expose an unencrypted app port to the internet.
 
 ### 5. Set up a wall tablet
 

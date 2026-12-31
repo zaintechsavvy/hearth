@@ -87,7 +87,8 @@ struct TileType {
     }
 }
 
-/// A device tile's name over its room and state, leading, in its `TileType`. The state alone takes `stateColor`.
+/// A device tile's name over its room and state, leading, in its `TileType`. The state alone takes `stateColor`, and stands
+/// alone as a placeholder while the device is unknown.
 struct TileCaption: View {
     let name: String
     var room: String?
@@ -95,18 +96,20 @@ struct TileCaption: View {
     let type: TileType
     let ink: TileTone
     var stateColor: Color?
+    @Environment(\.tileUnknown) private var unknown
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).font(type.name).foregroundStyle(ink.primary).wordLines(name, type.shape == .wide ? 1 : 2).contentTransition(.opacity)
             ViewThatFits(in: .horizontal) {
-                line(room: room)?.fixedSize()
+                line(room: unknown ? nil : room)?.fixedSize()
                 line(room: nil)?.minimumScaleFactor(0.8)
             }
             .font(type.state)
             .foregroundStyle(ink.secondary)
             .lineLimit(1)
             .contentTransition(.opacity)
+            .tileValue()
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -250,6 +253,8 @@ final class StableAction<Input> {
 }
 
 extension EnvironmentValues {
+    /// Set on a tile whose device has not reported since launch.
+    @Entry var tileUnknown = false
     @Entry var openTile = EnvironmentAction<String> { _ in }
     @Entry var tileNamespace: Namespace.ID?
     @Entry var scrollLock: ScrollLock?
@@ -330,7 +335,55 @@ struct TileGesture: ViewModifier {
     }
 }
 
+/// A tile's reading or state, drawn as a placeholder while its device is unknown and faded into the real one once it reports.
+private struct TileValue: ViewModifier {
+    @Environment(\.tileUnknown) private var unknown
+
+    func body(content: Content) -> some View {
+        content
+            .redacted(reason: unknown ? .placeholder : [])
+            .opacity(unknown ? 0.6 : 1)
+            .animation(Tiles.fade, value: unknown)
+    }
+}
+
+extension Device {
+    /// How a tile draws a device not heard from since launch: reachable and at rest, so nothing reads on, open, unlocked or
+    /// unavailable from a guess.
+    var placeholder: Device {
+        func resting<S>(_ entity: Entity<S>, _ change: (inout S) -> Void = { _ in }) -> Entity<S> {
+            var entity = entity
+            entity.base.available = true
+            change(&entity.fields)
+            return entity
+        }
+        switch self {
+        case .light(let e): return .light(resting(e) { $0.on = false })
+        case .switch(let e): return .switch(resting(e) { $0.on = false })
+        case .fan(let e): return .fan(resting(e) { $0.on = false })
+        case .thermostat(let e): return .thermostat(resting(e) { $0.mode = "off"; $0.action = nil; $0.current = nil; $0.target = nil; $0.humidity = nil })
+        case .lock(let e): return .lock(resting(e) { $0.state = "unknown" })
+        case .cover(let e): return .cover(resting(e) { $0.state = "unknown"; $0.position = nil })
+        case .binarySensor(let e): return .binarySensor(resting(e) { $0.active = false })
+        case .sensor(let e): return .sensor(resting(e) { $0.value = nil })
+        case .event(let e): return .event(resting(e))
+        case .scene(let e): return .scene(resting(e))
+        case .person(let e): return .person(resting(e))
+        case .vacuum(let e): return .vacuum(resting(e))
+        case .alarm(let e): return .alarm(resting(e))
+        case .todo(let e): return .todo(resting(e))
+        case .mediaPlayer(let e): return .mediaPlayer(resting(e))
+        case .other(let kind, var base):
+            base.available = true
+            return .other(kind: kind, base)
+        }
+    }
+}
+
 extension View {
+    /// A tile's reading or state, shown as a placeholder while its device is unknown.
+    func tileValue() -> some View { modifier(TileValue()) }
+
     /// Lets a tile's words wrap onto `lines` only between them: a single word shrinks to fit rather than breaking with a hyphen.
     func wordLines(_ text: String, _ lines: Int) -> some View {
         lineLimit(text.contains(" ") ? lines : 1).minimumScaleFactor(0.7)

@@ -196,3 +196,16 @@ final class ServerRoute: Sendable {
         await HearthProbe.run(url, timeout: 1.5) == .ready
     }
 }
+
+/// The optional address belongs to one home. Reconnecting and explicitly
+/// clearing Away in Account settings are separate actions.
+struct SavedRoute: Equatable {
+    let home: URL?
+    let away: URL?
+    let discovered: Bool
+
+    func connecting(to next: URL, optionalAway: URL?) -> Self {
+        if next == home && (optionalAway == nil || optionalAway == away) { return self }
+        return Self(home: next, away: optionalAway, discovered: false)
+    }
+}

@@ -37,6 +37,11 @@ struct HomeView: View {
     /// The first run, which `-welcome YES` or a step's name shows over any home, for screenshots and UI tests.
     @State private var setup = ["YES", "name", "home", "appleHome", "away", "wall", "template"].contains(UserDefaults.standard.string(forKey: "welcome"))
     @State private var connecting = false
+    @State private var accountSettings = false
+    @State private var allowPartialAppleHome = false
+    private var visibleHome: HomeSnapshot? {
+        store.hasCurrentLayout || (allowPartialAppleHome && store.hasServerReport) ? store.snapshot : nil
+    }
     @Namespace private var zoom
     @State private var openAction = StableAction<String>()
     @State private var editAction = StableAction<String>()
@@ -74,7 +79,7 @@ struct HomeView: View {
                     }
                     if setupShown {
                         EmptyView()
-                    } else if let snapshot = store.snapshot {
+                    } else if let snapshot = visibleHome {
                         let tiles = editor?.tiles ?? tiles(snapshot)
                         Group {
                             if let editor {
@@ -111,9 +116,14 @@ struct HomeView: View {
                         ContentUnavailableView {
                             Label("Could not load your home", systemImage: "wifi.exclamationmark")
                         } description: {
-                            Text(error)
+                            if HearthProbe.usesTailscale(APIClient.normalize(app.away)) {
+                                Text("Your addresses are saved. Reconnect to home Wi-Fi or turn on Tailscale. Hearth will retry automatically.")
+                            } else {
+                                Text(error)
+                            }
                         } actions: {
-                            Button("Try again") { Task { await store.refresh() } }.buttonStyle(.glass)
+                            Button("Try again") { Task { await store.wake() } }.buttonStyle(.glass)
+                            Button("Check saved addresses") { accountSettings = true }
                         }
                         .padding(.top, 80)
                     } else {
@@ -157,6 +167,13 @@ struct HomeView: View {
                 if unset { setup = true } else { app.finishSetup() }
             }
             .connectionsSheet($connecting)
+            .sheet(isPresented: $accountSettings) { NavigationStack { AccountSettings().navigationTitle("Account") } }
+            .task(id: store.hasServerReport) {
+                guard store.hasServerReport, !store.hasCurrentLayout else { return }
+                // A stuck HomeKit permission prompt must not lock out the server dashboard.
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                allowPartialAppleHome = true
+            }
             // The tab bar leaves once the touch that started editing lifts: hiding it under a finger cancels the drag.
             .onChange(of: editor != nil && !lock.locked) { _, value in
                 if value || editor == nil { withAnimation(Tiles.spring) { homeEditing.wrappedValue = value } }
@@ -391,7 +408,8 @@ struct HomeView: View {
 
     private var subtitle: String {
         let date = wall.settings.enabled ? WallClock.now.formatted(.dateTime.weekday(.wide).month(.wide).day()) : nil
-        guard let devices = store.snapshot?.devices else { return date ?? "" }
+        guard let devices = visibleHome?.devices else { return date ?? "" }
+        guard !devices.contains(where: \.unknown) else { return [date, "Checking the home"].compactMap(\.self).joined(separator: " · ") }
         let lights = devices.filter { $0.kind == "light" && $0.isOn && HeaderLights.shared.counts($0) }.count
         var parts = [date, lights == 0 ? "All lights off" : "\(lights) \(lights == 1 ? "light" : "lights") on"].compactMap(\.self)
         if let current = devices.lazy.compactMap({ if case .thermostat(let e) = $0 { e.current } else { nil } }).first {
@@ -402,7 +420,7 @@ struct HomeView: View {
 
     /// Above the greeting: the options, with the place shown's own actions and New Place, which Done replaces while editing.
     @ViewBuilder private var bar: some View {
-        if let snapshot = store.snapshot {
+        if let snapshot = visibleHome {
             HStack {
                 if editor != nil {
                     Button { finishEditing() } label: {

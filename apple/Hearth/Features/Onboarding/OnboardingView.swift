@@ -2,19 +2,17 @@ import SwiftUI
 
 /// Signed out: the welcome with its two ways in, then the Hearth to connect to, then signing in or creating an account.
 /// The demo home needs neither and is the tour. `-welcome signin` opens on signing in to the saved Hearth, and
-/// `-welcome server` on choosing one. Signed in to a Hearth that stopped answering as one, it opens on choosing another.
+/// `-welcome server` on choosing one.
 struct OnboardingView: View {
     enum Step: Int { case welcome, server, account }
 
-    var lost = false
     @Environment(AppModel.self) private var app
     @State private var step: Step
     @State private var forward = true
     @State private var server: URL?
 
-    init(lost: Bool = false) {
-        self.lost = lost
-        _step = State(initialValue: lost ? .server : Self.launchStep)
+    init() {
+        _step = State(initialValue: Self.launchStep)
     }
 
     var body: some View {
@@ -24,7 +22,7 @@ struct OnboardingView: View {
                 case .welcome:
                     WelcomeStep { go(.server) }
                 case .server:
-                    ServerStep(back: lost ? nil : { go(.welcome) }, lost: lost) { url in
+                    ServerStep(back: { go(.welcome) }) { url in
                         server = url
                         go(.account)
                     }
@@ -62,8 +60,8 @@ private struct WelcomeStep: View {
         OnboardingPage(
             symbol: .mark,
             title: "Hearth",
-            subtitle: "Your home, calm and at hand.",
-            primary: OnboardingAction(title: "Connect to your Hearth", id: "welcomeSignIn", hint: "Sign in, or create an account, on your Hearth server") {
+            subtitle: "Bring your home to iPhone and iPad. Connect to a Hearth server or try the demo without one.",
+            primary: OnboardingAction(title: "Connect to a server", id: "welcomeSignIn", hint: "Sign in, or create an account, on your Hearth server") {
                 Haptics.tap()
                 connect()
             },

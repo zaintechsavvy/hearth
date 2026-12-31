@@ -37,15 +37,9 @@ struct RootView: View {
     @State private var splashVisible = true
     @State private var launchComplete = false
 
-    /// Onboarding, a saved home and a recoverable error are all ready to display.
-    private var launchReady: Bool {
-        guard let store = app.store, !app.serverLost else { return true }
-        return store.loaded || store.loadError != nil
-    }
-
     var body: some View {
         Group {
-            if let store = app.store, !app.serverLost {
+            if let store = app.store {
                 MainTabs()
                     .doorbellCalls()
                     .wallMode()
@@ -54,8 +48,7 @@ struct RootView: View {
                     .extensionBridge(store)
                     .id(ObjectIdentifier(store))
             } else {
-                OnboardingView(lost: app.serverLost)
-                    .id(app.serverLost)
+                OnboardingView()
             }
         }
         // Render the dashboard in its usual theme behind the system-colored splash.
@@ -63,7 +56,6 @@ struct RootView: View {
         .allowsHitTesting(!splashVisible)
         .accessibilityHidden(splashVisible)
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
-        .animation(.smooth, value: app.serverLost)
         .onOpenURL { url in if url.scheme == "hearth", let link = HearthLink(url.absoluteString) { app.open(link) } }
         .alert(app.joinOutcome?.joined == true ? "Joined" : "Couldn't join", isPresented: Binding { app.joinOutcome != nil } set: { if !$0 { app.joinOutcome = nil } }) {
             Button("OK") {}
@@ -72,7 +64,7 @@ struct RootView: View {
         }
         .overlay {
             if splashVisible {
-                HearthSplashView(ready: launchReady) { fade in
+                HearthSplashView(ready: app.homeReady) { fade in
                     withAnimation(fade, completionCriteria: .removed) {
                         splashVisible = false
                     } completion: {

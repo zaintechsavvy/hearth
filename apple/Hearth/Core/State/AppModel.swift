@@ -35,9 +35,6 @@ final class AppModel {
     private(set) var awayFound = ServerRoute.awayFound
     /// Whether the server offered an away address when its settings last loaded, unknown until they do.
     private(set) var awayOffered: Bool?
-    /// Whether the saved Hearth answers, but not as a Hearth: its API is gone, as when the address now serves something else.
-    private(set) var serverLost = false
-
     init() {
         let defaults = UserDefaults.standard
         Keychain.share()
@@ -65,8 +62,12 @@ final class AppModel {
 
     /// Keeps the address of a Hearth that answered, so the next sign in starts from it.
     func remember(server url: URL, away: URL?) {
+        let route = SavedRoute(home: APIClient.normalize(server), away: APIClient.normalize(self.away), discovered: awayFound)
+            .connecting(to: url, optionalAway: away)
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
-        remember(away: away)
+        // An omitted optional field is not a request to erase a saved route.
+        // A different server must never inherit the old server’s away route.
+        remember(away: route.away, found: route.discovered)
     }
 
     func remember(away: URL?, found: Bool = false) {
@@ -75,6 +76,7 @@ final class AppModel {
         ServerRoute.shared.forget()
         self.away = away?.absoluteString ?? ""
         awayFound = found
+        if store != nil { NotificationCenter.default.post(name: ServerRoute.changed, object: nil) }
     }
 
     /// Asks the server for the away address it finds, as its settings carry it.
@@ -144,6 +146,12 @@ final class AppModel {
         await refreshAccount(client)
     }
 
+    /// Whether the launch splash may open onto the app: at once onto sign in or a first run, otherwise once the home is ready.
+    var homeReady: Bool {
+        guard let store, !(needsSetup && arrival != nil) else { return true }
+        return store.ready || store.loadError != nil
+    }
+
     /// Whether this account on this Hearth has its first run ahead. It is kept per server and user, so each person on each
     /// Hearth sees it once on this device, and the demo never does.
     var needsSetup: Bool { setUpID.map { !setUps.contains($0) } ?? false }
@@ -207,32 +215,11 @@ final class AppModel {
         restoreBackground()
         let store = HomeStore(backend: .server(client), accountScope: setUpID)
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
-        store.onRead = { [weak self] failure in Task { await self?.check(failure) } }
         self.store = store
         awayOffered = nil
-        serverLost = false
         Task { await refreshAccount(client) }
         Task { await checkAway() }
         if invite != nil { Task { await acceptInvite() } }
-    }
-
-    /// Temporary outages leave the dashboard and its retry loop alive.
-    private func check(_ failure: (any Error)?) async {
-        guard let failure else { serverLost = false; return }
-        guard away.isEmpty, let home = APIClient.normalize(server),
-              (failure as? ServerProblem) == .notHearth || (failure as? APIError)?.status == 404 else { return }
-        let result = await HearthProbe.run(home)
-        guard away.isEmpty, home.absoluteString == server, case .signedIn = phase else { return }
-        serverLost = result == .wrongService
-    }
-
-    /// Moves this sign in to the Hearth just remembered, which works when the session carried over, as when the same Hearth
-    /// moved address. Otherwise the new Hearth needs signing in to.
-    func moveSession() async -> Bool {
-        guard case .signedIn = phase, let client, let account = try? await client.account() else { return false }
-        leaveHome()
-        begin(account)
-        return true
     }
 
     private func refreshAccount(_ client: APIClient) async {

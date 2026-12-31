@@ -18,7 +18,7 @@ struct AwayStep: View {
             title: "Use Hearth away from home",
             subtitle: found
                 ? "Hearth uses this address when you're out. Change it if you reach home another way."
-                : "Install the Tailscale add-on in Home Assistant and the Tailscale app on this phone, and Hearth finds the way automatically.",
+                : "This is optional. Connect to your home with Tailscale or use an HTTPS address that opens Hearth.",
             back: back,
             primary: OnboardingAction(title: "Continue", id: "awayContinue", enabled: valid) {
                 Haptics.tap()
@@ -34,7 +34,7 @@ struct AwayStep: View {
                         .onSubmit { if valid { save(); done() } }
                         .accessibilityIdentifier("awayAddress")
                 }
-                OnboardingNote(valid ? "A Tailscale, Nabu Casa or your own domain address." : "Enter an address, like home.tail1234.ts.net.", error: !valid)
+                OnboardingNote(valid ? "Use your Hearth address, not the Home Assistant dashboard URL." : "Enter the full address, including the port if needed.", error: !valid)
                 if url != nil { ConnectionTest(label: "Away", address: address) }
                 if HearthProbe.usesTailscale(url) { TailscaleHelp() }
                 if !found {

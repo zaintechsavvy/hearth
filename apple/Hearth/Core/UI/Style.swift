@@ -255,7 +255,8 @@ enum TileIcons {
 
     /// The symbol for a device's current state, so an unlocked lock and an open garage read at a glance.
     static func stateSymbol(_ device: Device, icon: String) -> String {
-        switch device {
+        guard !device.unknown else { return symbol(icon) }
+        return switch device {
         case .lock(let e) where icon == "lock": e.state == "locked" || e.state == "locking" ? "lock" : "lock.open"
         case .cover(let e) where icon == "garage": e.state == "closed" ? "door.garage.closed" : "door.garage.open"
         case .binarySensor(let e) where icon == "door-closed": e.active ? "door.left.hand.open" : "door.left.hand.closed"

@@ -1,11 +1,8 @@
 import SwiftUI
 import VisionKit
 
-/// The Hearth to connect to, starting from the last one that answered, checked by reaching it before signing in. When the
-/// saved one stopped answering as a Hearth, it says so, and a session the new address knows carries over without signing in.
 struct ServerStep: View {
     let back: (() -> Void)?
-    var lost = false
     let next: (URL) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -22,9 +19,9 @@ struct ServerStep: View {
 
     var body: some View {
         OnboardingPage(
-            symbol: .system(lost ? "exclamationmark.triangle" : "server.rack"),
-            title: lost ? "Can't reach your Hearth" : "Your Hearth",
-            subtitle: lost ? "Check your saved addresses or reconnect to your network." : "The server that runs your home.",
+            symbol: .system("server.rack"),
+            title: "Your Hearth server",
+            subtitle: "Install Hearth as a Home Assistant add-on or run it with Docker. Enter the Hearth address, usually on port 3000.",
             back: back,
             primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check),
             secondary: OnboardingAction(title: "What's my Hearth address?", id: "serverHelp") { openURL(Self.help) }
@@ -50,7 +47,10 @@ struct ServerStep: View {
                         .focused($focused)
                         .submitLabel(.continue)
                         .onSubmit(check)
-                        .onChange(of: address) { error = nil }
+                        .onChange(of: address) { _, new in
+                            error = nil
+                            if APIClient.normalize(new) != APIClient.normalize(app.server), away == app.away { away = "" }
+                        }
                     OnboardingField(title: "Away address (optional)", text: $away, content: .URL, keyboard: .URL)
                         .submitLabel(.continue)
                         .onSubmit(check)
@@ -67,7 +67,7 @@ struct ServerStep: View {
                 } else if let url, Self.local(url) {
                     OnboardingNote("Hearth will ask to find devices on your local network to reach this address.")
                 } else {
-                    OnboardingNote("For when you're out: a Tailscale, Nabu Casa or your own domain address.")
+                    OnboardingNote("Skip Away for home Wi-Fi only. You can add it later in Settings.")
                 }
                 if DataScannerViewController.isSupported {
                     OnboardingGroup {
@@ -108,8 +108,8 @@ struct ServerStep: View {
         }
     }
 
-    /// The Install guide's section on which address to enter for each way of running Hearth.
-    private static let help = URL(string: "https://hearth-kappa-six.vercel.app/install#address")!
+    /// The public installation guide is available before a server is configured.
+    private static let help = URL(string: "https://github.com/zaintechsavvy/hearth/blob/main/docs/install.md#phones-tablets-and-the-ios-app")!
 
     private func check() {
         guard let url, !busy else { return }
@@ -129,7 +129,6 @@ struct ServerStep: View {
                 app.remember(server: url, away: awayURL)
                 focused = false
                 Haptics.tap()
-                if lost, await app.moveSession() { return }
                 next(url)
             } catch {
                 Haptics.error()

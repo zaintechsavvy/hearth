@@ -6,6 +6,14 @@ final class ServerRouteTests: XCTestCase, @unchecked Sendable {
     private let home = URL(string: "http://hearth.local:3000")!
     private let away = URL(string: "http://test.example.ts.net:3000")!
 
+    func testReconnectKeepsOptionalAwayOnlyForTheSameHouse() {
+        let saved = SavedRoute(home: home, away: away, discovered: false)
+        let other = URL(string: "https://another.example.invalid")!
+        XCTAssertEqual(saved.connecting(to: home, optionalAway: nil), saved)
+        XCTAssertNil(saved.connecting(to: other, optionalAway: nil).away)
+        XCTAssertEqual(saved.connecting(to: home, optionalAway: other).away, other)
+    }
+
     func testSwitchAndReturn() async throws {
         let home = home
         for problem in [HearthProbe.dns, .wrongService, .timeout, .refused, .offline, .unreachable] {

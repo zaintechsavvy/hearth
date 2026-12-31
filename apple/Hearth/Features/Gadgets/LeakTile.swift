@@ -29,10 +29,10 @@ struct LeakTile: View {
             VStack(alignment: .leading, spacing: 8) {
                 LeakDrop(wet: wet, size: 64)
                 Spacer(minLength: 0)
-                Text(state).font(.title.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(state).font(.title.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6).tileValue()
                 Text(name).font(.headline.weight(.medium)).lineLimit(1)
                 Text([room, !sensor.available ? "Not reporting" : wet ? "Water found. Check it now." : "No water found"].compactMap(\.self).joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(wet ? Color.white.opacity(0.85) : .secondary).lineLimit(2)
+                    .font(.footnote).foregroundStyle(wet ? Color.white.opacity(0.85) : .secondary).lineLimit(2).tileValue()
             }
             .padding(20)
         } else if tile.size == TileSize(1, 1) {
@@ -46,7 +46,7 @@ struct LeakTile: View {
                 dropIcon(20).frame(width: 40, height: 40).background(Circle().fill(wet ? Color.white.opacity(0.22) : Color.primary.opacity(0.08)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.subheadline.weight(.medium)).lineLimit(1)
-                    Text([state, room].compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(wet ? Color.white.opacity(0.85) : .secondary).lineLimit(1)
+                    Text([state, room].compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(wet ? Color.white.opacity(0.85) : .secondary).lineLimit(1).tileValue()
                 }
                 Spacer(minLength: 0)
             }

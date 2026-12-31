@@ -9,6 +9,8 @@ struct AccountSettings: View {
     @State private var leaving = false
     @State private var signingOut = false
     @State private var away = ""
+    @State private var editingAway = false
+    @Environment(\.scenePhase) private var phase
     @ScaledMetric(relativeTo: .largeTitle) private var side = 76.0
 
     private var server: String {
@@ -38,7 +40,7 @@ struct AccountSettings: View {
             Section {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Server")
-                    Text(server).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(store.isDemo ? server : app.server).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -52,7 +54,7 @@ struct AccountSettings: View {
                             Text("Away")
                             if app.awayFound && away == app.away { Text("Found automatically").font(.caption).foregroundStyle(.secondary) }
                         }
-                        TextField("Away", text: $away, prompt: Text("Optional"))
+                        TextField("Away", text: Binding(get: { away }, set: { away = $0; editingAway = true }), prompt: Text("Optional"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .keyboardType(.URL)
@@ -62,11 +64,15 @@ struct AccountSettings: View {
                             .submitLabel(.done)
                             .onSubmit(saveAway)
                     }
+                    if editingAway {
+                        Button(away.isEmpty ? "Remove Away address" : "Save Away address", action: saveAway)
+                            .disabled(!away.isEmpty && APIClient.normalize(away) == nil)
+                    }
                     ConnectionTest(label: "Away", address: away)
                     if HearthProbe.usesTailscale(APIClient.normalize(away)) { TailscaleHelp() }
                 }
             } footer: {
-                if !store.isDemo { GlassFooter(app.awayFound || app.awayOffered != true ? "Used when home is out of reach: a Tailscale, Nabu Casa or your own domain address." : "Used when home is out of reach. Clear it to use the address Hearth finds.") }
+                if !store.isDemo { GlassFooter("Away is optional. Hearth tries Home first, then Away. Use the full address that opens Hearth over your VPN or HTTPS.") }
             }
             Section {
                 if !store.isDemo { Button("Change Password") { changing = true } }
@@ -88,16 +94,19 @@ struct AccountSettings: View {
             .listRowInsets(.vertical, Space.xxs)
         }
         .calmChange(app.account)
-        .onAppear { away = app.away }
-        .onChange(of: app.away) { old, new in if away == old { away = new } }
-        .onDisappear(perform: saveAway)
+        .onAppear { if !editingAway { away = app.away } }
+        .onChange(of: app.away) { old, new in if !editingAway && away == old { away = new } }
+        .onDisappear { if !away.isEmpty { saveAway() } }
+        .onChange(of: phase) { _, phase in if phase == .background && !away.isEmpty { saveAway() } }
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
         .sheet(isPresented: $deleting) { PasswordSheet(mode: .delete) }
     }
 
     private func saveAway() {
+        guard editingAway, !store.isDemo else { return }
         let url = APIClient.normalize(away)
         guard away.isEmpty || url != nil else { return }
+        editingAway = false
         guard url?.absoluteString ?? "" != app.away else { return }
         app.remember(away: url)
         away = url?.absoluteString ?? ""
