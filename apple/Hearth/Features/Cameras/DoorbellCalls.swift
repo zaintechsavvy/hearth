@@ -59,7 +59,7 @@ final class DoorbellCalls {
         for doorbell in doorbells {
             let previous = seen.updateValue(doorbell.last, forKey: doorbell.id)
             guard let last = doorbell.last, previous != .some(last), let at = ISO8601.parse(last), Date().timeIntervalSince(at) < Self.fresh else { continue }
-            if case .server(let client) = store.backend { Task { try? await client.reportRing(doorbell.id, at: last) } }
+            if !Device.isHomeKit(doorbell.id), case .server(let client) = store.backend { Task { try? await client.reportRing(doorbell.id, at: last) } }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
             show(Call(doorbell: doorbell, looking: false), store)
         }

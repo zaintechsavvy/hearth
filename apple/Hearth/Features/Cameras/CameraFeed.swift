@@ -520,10 +520,8 @@ final class CameraFeed {
     /// Keeps a full-size picture from the camera in Photos, asking only to add to the library.
     func saveSnapshot() async throws {
         let data: Data
-        if homeKit != nil, !isDemo {
-            guard let view = homeKitView, view.cameraSource != nil, let jpeg = Self.image(view)?.jpegData(compressionQuality: 0.92) else { throw Failure(errorDescription: "There is no picture to save.") }
-            data = jpeg
-        } else if case .server(let client) = backend, !isDemo, let path = source.snapshotPath {
+        guard homeKit == nil else { throw Failure(errorDescription: "Apple Home pictures stay in the live view.") }
+        if case .server(let client) = backend, !isDemo, let path = source.snapshotPath {
             data = try await client.download(path)
         } else {
             guard let jpeg = still?.jpegData(compressionQuality: 0.92) else { throw Failure(errorDescription: "There is no picture to save.") }
@@ -534,12 +532,6 @@ final class CameraFeed {
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
         }
-    }
-
-    /// What the Apple Home camera's view shows now.
-    func homeKitStill() -> UIImage? {
-        guard let view = homeKitView, view.cameraSource != nil else { return nil }
-        return Self.image(view)
     }
 
     private static func image(_ view: UIView) -> UIImage? {

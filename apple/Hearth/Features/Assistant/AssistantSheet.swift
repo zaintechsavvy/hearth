@@ -53,6 +53,10 @@ struct AssistantSheet: View {
         .task {
             local.begin()
             if wall.settings.enabled { listen() }
+            if store.deviceOnlyAssistant {
+                status = AssistantStatus(configured: true, label: "On device")
+                return
+            }
             if OnDeviceAssistant.available { status = AssistantStatus(configured: true, label: "On device") }
             do {
                 let remote = try await store.assistantStatus()
@@ -272,14 +276,15 @@ struct AssistantSheet: View {
         local.recall(turns.last { $0.role == "assistant" && !$0.actions.isEmpty }?.actions ?? [])
         turns.append(Turn(role: "user", text: String(question.prefix(2000))))
         thinking = true
-        let history = turns.suffix(20).map { AssistantTurn(role: $0.role, text: $0.text) }
+        // Only user-entered messages can leave a server-only conversation.
+        let history = turns.filter { $0.role == "user" }.suffix(20).map { AssistantTurn(role: $0.role, text: $0.text) }
         Task {
             defer { thinking = false }
             if let answer = await local.quick(question) {
                 show(answer)
             } else if let answer = await think(question) {
                 show(answer)
-            } else if server {
+            } else if server && !store.deviceOnlyAssistant {
                 do {
                     let reply = try await store.ask(history)
                     if reply.actions.isEmpty, OnDeviceAssistant.claims(reply.reply) {

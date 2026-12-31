@@ -79,7 +79,7 @@ final class AppModel {
 
     /// Asks the server for the away address it finds, as its settings carry it.
     func checkAway() async {
-        guard let client, let settings = try? await client.settings() else { return }
+        guard let client, let settings = try? await client.settings(), client.server.absoluteString == server else { return }
         offer(away: settings.awayAddress)
     }
 
@@ -205,7 +205,7 @@ final class AppModel {
         guard let client else { return }
         AppGroup.publish(.server(client.server))
         restoreBackground()
-        let store = HomeStore(backend: .server(client))
+        let store = HomeStore(backend: .server(client), accountScope: setUpID)
         store.onUnauthorized = { [weak self] in Task { await self?.signOut() } }
         store.onRead = { [weak self] failure in Task { await self?.check(failure) } }
         self.store = store
@@ -216,14 +216,14 @@ final class AppModel {
         if invite != nil { Task { await acceptInvite() } }
     }
 
-    /// A 404 for the home, or a failure from an address whose manifest is not a Hearth's, means the saved address no longer
-    /// runs one. An address that can't be reached says nothing, since it is only away from home or offline.
+    /// Temporary outages leave the dashboard and its retry loop alive.
     private func check(_ failure: (any Error)?) async {
         guard let failure else { serverLost = false; return }
-        if let failure = failure as? URLError, ServerRoute.connectionErrors.contains(failure.code) { return }
-        if (failure as? APIError)?.status == 404 { serverLost = true; return }
-        guard let url = URL(string: server) else { return }
-        do throws(ServerProblem) { try await APIClient.check(url) } catch { if case .notHearth = error { serverLost = true } }
+        guard away.isEmpty, let home = APIClient.normalize(server),
+              (failure as? ServerProblem) == .notHearth || (failure as? APIError)?.status == 404 else { return }
+        let result = await HearthProbe.run(home)
+        guard away.isEmpty, home.absoluteString == server, case .signedIn = phase else { return }
+        serverLost = result == .wrongService
     }
 
     /// Moves this sign in to the Hearth just remembered, which works when the session carried over, as when the same Hearth

@@ -1,57 +1,29 @@
 import SwiftUI
 
-/// Picks up from the system launch screen, whose `LaunchBackground` and centred `LaunchMark` its first frame repeats exactly,
-/// then draws the mark in and bursts it open, its white outline framing a window onto the app, which settles from
-/// `contentScale` to 1.
+/// Match the system launch screen down to the asset's intrinsic size. Only the
+/// overlay fades. The dashboard always renders at its final size underneath.
 struct HearthSplashView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding var contentScale: CGFloat
-    @State private var markScale: CGFloat = 1
-    @State private var bursting = false
-    let onFinish: () -> Void
-
-    /// The radius, in points, of the largest circle about the mark's centre that fits inside `LaunchMarkSilhouette`.
-    private static let markInnerRadius: CGFloat = 30
-    private static let burst = Animation.timingCurve(0.6, 0, 0.9, 0.6, duration: 0.4)
+    let ready: Bool
+    let onFinish: (Animation) -> Void
 
     var body: some View {
-        GeometryReader { geometry in
-            let cover = 1.1 * hypot(geometry.size.width, geometry.size.height) / 2 / Self.markInnerRadius
-            Color("LaunchBackground")
-                .mask {
-                    Rectangle()
-                        .overlay {
-                            if bursting { Image("LaunchMarkSilhouette").scaleEffect(markScale).blendMode(.destinationOut) }
-                        }
-                        .compositingGroup()
+        Color("LaunchBackground")
+            .overlay { Image("LaunchStack") }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+            .task(id: ready) {
+                if !ready {
+                    // On a slow first connection, reveal Hearth’s existing
+                    // progress and retry UI instead of blocking it indefinitely.
+                    do { try await Task.sleep(for: .seconds(1.5)) }
+                    catch { return }
+                } else {
+                    // Give the first layout a chance to commit even on a warm cache.
+                    await Task.yield()
                 }
-                .overlay { Image("LaunchMark").scaleEffect(markScale) }
-                .task { await run(cover: cover) }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
-    }
-
-    private func run(cover: CGFloat) async {
-        guard !reduceMotion else {
-            contentScale = 1
-            withAnimation(.easeOut(duration: 0.25)) { onFinish() }
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(300))
-        await animate(.easeInOut(duration: 0.2)) { markScale = 0.88 }
-        bursting = true
-        await animate(Self.burst) {
-            markScale = cover
-            contentScale = 1
-        }
-        onFinish()
-    }
-
-    private func animate(_ animation: Animation, _ body: () -> Void) async {
-        await withCheckedContinuation { done in
-            withAnimation(animation, body) { done.resume() }
-        }
+                guard !Task.isCancelled else { return }
+                onFinish(.easeInOut(duration: reduceMotion ? 0.15 : 0.38))
+            }
     }
 }

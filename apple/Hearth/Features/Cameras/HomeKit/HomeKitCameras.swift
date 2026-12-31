@@ -15,7 +15,6 @@ final class HomeKitCameras: NSObject {
     static let linkPrefix = "homekit:"
     private static let enabledKey = "homeKitCameras"
     private static let matchesKey = "homeKitCameraMatches"
-    private static let longestLink = 300
 
     var enabled: Bool {
         didSet {
@@ -33,7 +32,7 @@ final class HomeKitCameras: NSObject {
     private var found: [HomeKitCamera] = []
 
     @ObservationIgnored private var manager: HMHomeManager?
-    @ObservationIgnored private var matches = UserDefaults.standard.dictionary(forKey: HomeKitCameras.matchesKey) as? [String: String] ?? [:]
+    @ObservationIgnored private var matches = LocalAppleHome.preference(HomeKitCameras.matchesKey, fallback: [String: String]())
     @ObservationIgnored private let sample = HomeKitCamera(sample: "demo-camera-garden", id: "sample-garden", name: "Garden", room: "Backyard")
 
     override private init() {
@@ -54,6 +53,14 @@ final class HomeKitCameras: NSObject {
         guard let id = Self.id(link) else { return nil }
         if let camera = camera(id) { return camera }
         if let local = matches[id], let camera = camera(local) { return camera }
+        if let shared = SharedAppleLink(link) {
+            guard shared.kind == .camera, let match = shared.unique(cameras.filter { $0.sample == nil }, fields: {
+                HomeKitDevices.fields(Self.link($0))
+            }) else { return nil }
+            matches[id] = match.id
+            LocalAppleHome.setPreference(matches, key: Self.matchesKey)
+            return match
+        }
         let wanted = Self.query(link)
         let candidates = [wanted.name, label].compactMap(\.self)
         for name in candidates {
@@ -62,7 +69,7 @@ final class HomeKitCameras: NSObject {
             let homed = placed.filter { wanted.home == nil || $0.home == wanted.home }
             guard let match = [homed, placed, named].first(where: { $0.count == 1 })?.first else { continue }
             matches[id] = match.id
-            UserDefaults.standard.set(matches, forKey: Self.matchesKey)
+            LocalAppleHome.setPreference(matches, key: Self.matchesKey)
             return match
         }
         return nil
@@ -94,13 +101,9 @@ final class HomeKitCameras: NSObject {
     /// A link to `camera` that other devices in the same home can match: its identifier here, then its name, room and home.
     static func link(_ camera: HomeKitCamera) -> String {
         let fields = [("name", camera.name), ("room", camera.room), ("home", camera.home)].compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
-        for count in stride(from: fields.count, to: 0, by: -1) {
-            var components = URLComponents()
-            components.queryItems = Array(fields.prefix(count))
-            let link = linkPrefix + camera.id + (components.string ?? "")
-            if link.count <= longestLink { return link }
-        }
-        return linkPrefix + camera.id
+        var components = URLComponents()
+        components.queryItems = fields
+        return linkPrefix + camera.id + (components.string ?? "")
     }
 
     private static func query(_ link: String?) -> (name: String?, room: String?, home: String?) {

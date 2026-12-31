@@ -8,7 +8,7 @@ enum HomeService {
 
     static func send(_ deviceId: String, _ command: DeviceCommand) async throws {
         if let store, let device = store.snapshot?.device(deviceId) { return try await store.send(device, command) }
-        guard case .server(let url) = AppGroup.connection else { return }
+        guard !Device.isHomeKit(deviceId), case .server(let url) = AppGroup.connection else { return }
         try await APIClient(server: url, token: Keychain.token()).send(deviceId, command, pin: nil)
     }
 }

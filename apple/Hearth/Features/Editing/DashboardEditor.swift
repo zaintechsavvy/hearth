@@ -117,16 +117,15 @@ final class DashboardEditor {
     /// Moves the tile's device to a room in Hearth, adding the room to the home's list when it is new. An Apple Home
     /// device's room is its tile's, as its name is, so the accessory stays where it is in Apple Home.
     func place(_ id: String, device: Device, in room: String) {
-        let own = device.isHomeKit && room == appleHomeRoom(device) ?? ""
-        if device.isHomeKit { update(id) { $0.options["room"] = own ? nil : .string(room) } }
+        if device.isHomeKit {
+            let own = room == (appleHomeRoom(device) ?? "")
+            update(id) { $0.options["room"] = own ? nil : .string(room) }
+            return
+        }
         let store = store
         Task {
             do {
-                if device.isHomeKit {
-                    if !own, store.snapshot?.rooms.contains(room) == false { try await store.change(HomeStore.RoomChange.add(room)) }
-                } else {
-                    try await store.move(device.id, to: room)
-                }
+                try await store.move(device.id, to: room)
                 error = nil
             } catch {
                 Haptics.error()
@@ -160,6 +159,9 @@ final class DashboardEditor {
     /// Links a tile, and a filled placeholder takes its device's kind, keeping its size when that kind allows it.
     func relink(_ id: String, to link: String, kind: String? = nil) {
         update(id) { tile in
+            if let old = tile.link, Device.isHomeKit(old), old != link {
+                for key in ["room", "quiet", "twin"] { tile.options[key] = nil }
+            }
             tile.link = link
             tile.label = nil
             if let kind { Self.become(kind, &tile) }

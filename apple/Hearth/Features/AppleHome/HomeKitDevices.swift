@@ -7,15 +7,8 @@ import UIKit
 /// Account can see, as Hearth devices with ids `homekit:<accessory>:<service>`. Like `HomeKitCameras` it is per device
 /// and makes its home manager, which asks for permission, only once switched on. The server never sees these devices.
 ///
-/// HomeKit gives each device its own identifiers for the same accessory, so the layout the server keeps links them as
-/// `homekit:<accessory>:<service>?name=…&room=…&own=…&home=…`, adding the service's name and type when the accessory has
-/// several, and the name the accessory gives itself, its maker and model, so the server can find the same accessory in
-/// Home Assistant however either was renamed: HomeKit has not given apps serial numbers since iOS 11. A link too long
-/// drops fields from the end, so the accessory's own name comes before the rest. `localized` swaps each link this device
-/// can match for its own id, and `portable` swaps them back on saving, keeping a link made on another device as it was
-/// so devices never take turns rewriting it.
-///
-/// The server's Activity cannot see these devices either, so each change seen while the app is open is reported to it.
+/// Match shared references against this Apple Home. The original names and
+/// hardware identifiers are used only on this device.
 @MainActor
 @Observable
 final class HomeKitDevices: NSObject, HomeKitDeviceSource {
@@ -23,11 +16,8 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private static let enabledKey = "homeKitDevices"
     private static let hiddenKey = "homeKitDevicesHidden"
     private static let matchesKey = "homeKitDeviceMatches"
-    private static let longestLink = 300
     private static let fanV2 = "000000B7-0000-1000-8000-0026BB765291"
     private static let timerPrefix = "Hearth timer "
-    /// A change this soon after a command sent from here was made by the person signed in.
-    private static let mineWindow: TimeInterval = 15
     /// Errors that mean the accessory itself did not answer, as opposed to a refused or malformed request.
     private static let silences: Set<HMError.Code> = [
         .accessoryNotReachable, .bridgedAccessoryNotReachable, .communicationFailure, .accessoryCommunicationFailure,
@@ -45,15 +35,10 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private(set) var access: HomeKitCameras.Access = .off
     private(set) var loaded = false
-    /// Still reading Apple Home after launch, so a tile whose device is not found yet should wait rather than ask for a device.
-    var settling: Bool { enabled && !loaded && access != .denied && access != .restricted }
     /// Every device found, of which Hearth shows those not in `hidden`.
     private(set) var choices: [Choice] = [] {
         didSet {
-            let before = devices
             publish()
-            // The accessory's own name, read after launch, changes no device but every link made from it, which the server needs to find the twin.
-            if devices == before, choices.map(\.own) != oldValue.map(\.own) { store?.homeKitChanged() }
         }
     }
 
@@ -61,7 +46,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     var hidden: Set<String> {
         didSet {
             guard hidden != oldValue else { return }
-            UserDefaults.standard.set(hidden.sorted(), forKey: Self.hiddenKey)
+            LocalAppleHome.setPreference(hidden.sorted(), key: Self.hiddenKey)
             publish()
         }
     }
@@ -74,19 +59,13 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     @ObservationIgnored private var manager: HMHomeManager?
     @ObservationIgnored private var rebuilding = false
     @ObservationIgnored private var shown: [String: Choice] = [:]
-    @ObservationIgnored private var matches = UserDefaults.standard.dictionary(forKey: HomeKitDevices.matchesKey) as? [String: String] ?? [:]
-    @ObservationIgnored private var migrated: Set<[SavedTile]> = []
-    /// Each device's last state worth reporting, so a change is reported once it settles, past opening or locking.
-    @ObservationIgnored private var reported: [String: String] = [:]
-    /// Values read on return from the background or a reload changed at times nobody saw, so they are not reported.
-    @ObservationIgnored private var unreportedUntil = Date.distantPast
-    @ObservationIgnored private var sentAt: [String: Date] = [:]
+    @ObservationIgnored private var matches = LocalAppleHome.preference(HomeKitDevices.matchesKey, fallback: [String: String]())
     /// Accessories whose latest read or write went unanswered, with nothing getting through since.
     @ObservationIgnored private var silent: Set<UUID> = []
 
     override private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
-        hidden = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? [])
+        hidden = Set(LocalAppleHome.preference(Self.hiddenKey, fallback: [String]()))
         super.init()
         if enabled { start() }
         NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -94,7 +73,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     /// HomeKit sends no changes while the app is in the background, so its cached values are stale on return.
     @objc private func becameActive() {
-        holdReports()
         for service in manager?.homes.flatMap(\.accessories).flatMap(\.services) ?? [] where Self.kinds.contains(service.serviceType) { read(service) }
     }
 
@@ -119,7 +97,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     private func stop() {
         manager?.delegate = nil
         manager = nil
-        reported = [:]
         silent = []
         choices = []
         loaded = false
@@ -132,7 +109,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
 
     private func reload() {
         guard let manager else { return }
-        holdReports()
         for home in manager.homes {
             home.delegate = self
             for accessory in home.accessories {
@@ -187,7 +163,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
             }
         }
         .sorted { ($0.home, $0.device.room ?? "~", $0.device.name) < ($1.home, $1.device.room ?? "~", $1.device.name) }
-        reportChanges()
     }
 
     /// As in the Home app, an accessory is not responding only once a read or write to it goes unanswered, until anything
@@ -212,42 +187,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let maker = accessory.manufacturer?.trimmingCharacters(in: .whitespacesAndNewlines), model = accessory.model?.trimmingCharacters(in: .whitespacesAndNewlines)
         return (text(HMCharacteristicTypeName), maker?.isEmpty == false ? maker : text(HMCharacteristicTypeManufacturer),
                 model?.isEmpty == false ? model : text(HMCharacteristicTypeModel))
-    }
-
-    // MARK: Activity
-
-    private func holdReports() {
-        unreportedUntil = Date().addingTimeInterval(5)
-    }
-
-    /// Reports each shown device whose state settled on another since the last look, unless the values were only read
-    /// afresh or its tile is kept out of Activity.
-    private func reportChanges() {
-        let reporting = loaded && Date() >= unreportedUntil && UIApplication.shared.applicationState == .active
-        let quiet = Set((store?.snapshot?.pages.flatMap(\.layout) ?? []).filter { $0.options?.flag("quiet") == true }.compactMap { $0.link.flatMap { ActivityTiles.appleKey($0, homeKit: self) } })
-        for choice in choices {
-            guard let now = Self.reportable(choice.device) else { continue }
-            let was = reported.updateValue(now.state, forKey: choice.id)
-            guard reporting, let was, was != now.state, !hidden.contains(choice.key) else { continue }
-            let link = Self.link(choice)
-            if let key = ActivityTiles.appleKey(link, homeKit: self), quiet.contains(key) { continue }
-            let mine = sentAt[choice.id].map { -$0.timeIntervalSinceNow < Self.mineWindow } ?? false
-            store?.report(AppleHomeChange(link: link, name: choice.device.name, room: choice.device.room, kind: now.kind, state: now.state, mine: mine))
-        }
-    }
-
-    /// What Activity tells of a device, as the server's report names it, or nil while it is between states or unreachable.
-    static func reportable(_ device: Device) -> (kind: String, state: String)? {
-        guard device.base.available else { return nil }
-        switch device {
-        case .light(let light): return ("light", light.on ? "on" : "off")
-        case .switch(let entity): return ("switch", entity.on ? "on" : "off")
-        case .fan(let fan): return ("fan", fan.on ? "on" : "off")
-        case .lock(let lock): return ["locked", "unlocked", "jammed"].contains(lock.state) ? ("lock", lock.state) : nil
-        case .cover(let cover): return ["open", "closed"].contains(cover.state) ? (cover.coverClass == "garage" ? "garage" : "blind", cover.state) : nil
-        case .binarySensor(let sensor) where sensor.sensorClass == "door": return ("door", sensor.active ? "open" : "closed")
-        default: return nil
-        }
     }
 
     private func publish() {
@@ -289,6 +228,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
     /// The device id within a link to an Apple Home device, made on this device or another.
     static func id(_ link: String?) -> String? {
         guard let link, link.hasPrefix(Device.homeKitIntegration + ":") else { return nil }
+        if let shared = SharedAppleLink(link) { return shared.kind == .device ? link : nil }
         let id = String(link.prefix { $0 != "?" })
         let parts = id.split(separator: ":", omittingEmptySubsequences: false)
         return parts.count == 3 && parts.dropFirst().allSatisfy { UUID(uuidString: String($0)) != nil } ? id : nil
@@ -301,17 +241,13 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         return fields["service"] ?? fields["name"]
     }
 
+    /// A local lookup key. SharedAppleLink turns this into a salted reference for saving.
     static func link(_ choice: Choice) -> String {
-        let fields = [("name", choice.accessory), ("service", choice.shared ? choice.service : nil), ("type", choice.shared ? choice.type : nil),
-                      ("room", choice.device.room), ("own", choice.own), ("home", choice.home), ("maker", choice.maker), ("model", choice.model)]
+        var components = URLComponents()
+        components.queryItems = [("name", choice.accessory), ("service", choice.shared ? choice.service : nil),
+                                 ("type", choice.shared ? choice.type : nil), ("room", choice.device.room), ("home", choice.home)]
             .compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
-        for count in stride(from: fields.count, to: 0, by: -1) {
-            var components = URLComponents()
-            components.queryItems = Array(fields.prefix(count))
-            let link = choice.id + (components.string ?? "")
-            if link.count <= longestLink { return link }
-        }
-        return choice.id
+        return choice.id + (components.string ?? "")
     }
 
     func link(_ id: String) -> String { shown[id].map(Self.link) ?? id }
@@ -324,6 +260,12 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         guard let link, let id = Self.id(link) else { return nil }
         if shown[id] != nil { return id }
         if let local = matches[id], shown[local] != nil { return local }
+        if let shared = SharedAppleLink(link) {
+            guard let match = shared.unique(choices, fields: { Self.fields(Self.link($0)) }), shown[match.id] != nil else { return nil }
+            matches[id] = match.id
+            LocalAppleHome.setPreference(matches, key: Self.matchesKey)
+            return match.id
+        }
         let wanted = Self.fields(link), all = Array(shown.values)
         var levels: [[Choice]] = []
         if let name = wanted["name"] {
@@ -336,7 +278,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         if let label { levels.append(all.filter { Self.same($0.device.name, label) }) }
         guard let match = levels.first(where: { $0.count == 1 })?.first else { return nil }
         matches[id] = match.id
-        UserDefaults.standard.set(matches, forKey: Self.matchesKey)
+        LocalAppleHome.setPreference(matches, key: Self.matchesKey)
         return match.id
     }
 
@@ -353,55 +295,7 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         return snapshot
     }
 
-    /// Tiles to save, with links other devices can match. A tile still on the device its saved link stood for keeps that
-    /// link when it was made on another device; otherwise its link is made afresh from this device's names.
-    func portable(_ layout: [SavedTile], stored: [SavedTile]) -> [SavedTile] {
-        let before = Dictionary(stored.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return layout.map { tile in
-            var tile = tile
-            let was = before[tile.id]
-            tile.link = portable(tile.link, was: was?.link, label: tile.label)
-            if let id = tile.when?.device?.id { tile.when?.device?.id = portable(id, was: was?.when?.device?.id) ?? id }
-            return tile
-        }
-    }
-
-    private func portable(_ link: String?, was: String?, label: String? = nil) -> String? {
-        if Self.id(link) == nil, let id = HomeKitCameras.id(link), let camera = HomeKitCameras.shared.camera(id), camera.sample == nil { return HomeKitCameras.link(camera) }
-        guard let local = resolve(link, label: label), let choice = shown[local] else { return link }
-        if let was, Self.id(was) != local, resolve(was, label: label) == local { return Self.withHardware(was, of: choice) }
-        return Self.link(choice)
-    }
-
-    /// A link made on another device, with the accessory's own name, maker and model it lacks, which are the same on every device.
-    private static func withHardware(_ link: String, of choice: Choice) -> String {
-        guard fields(link)["own"] == nil, choice.own != nil, var components = URLComponents(string: link) else { return link }
-        var items = components.queryItems ?? []
-        for (key, value) in [("own", choice.own), ("maker", choice.maker), ("model", choice.model)] {
-            guard let value, !items.contains(where: { $0.name == key }) else { continue }
-            components.queryItems = items + [URLQueryItem(name: key, value: value)]
-            guard let longer = components.string, longer.count <= longestLink else { break }
-            items = components.queryItems ?? items
-        }
-        components.queryItems = items
-        return components.string ?? link
-    }
-
-    /// Saves again each page the server keeps with a link to one of this device's own devices or cameras that lacks its
-    /// names or carries old ones, so other devices can match it. Each layout is tried once.
-    func migrate(_ reported: HomeSnapshot) {
-        guard let store, !shown.isEmpty || HomeKitCameras.shared.loaded else { return }
-        for page in reported.pages {
-            let layout = portable(page.layout, stored: page.layout)
-            guard layout != page.layout, migrated.insert(layout).inserted else { continue }
-            Task { try? await store.perform("saveLayout", JSONValue(layout), .string(page.id)) }
-        }
-    }
-
-    static func fields(_ link: String) -> [String: String] {
-        guard let start = link.firstIndex(of: "?"), let items = URLComponents(string: String(link[start...]))?.queryItems else { return [:] }
-        return Dictionary(items.compactMap { item in item.value.flatMap { $0.isEmpty ? nil : (item.name, $0) } }, uniquingKeysWith: { first, _ in first })
-    }
+    static func fields(_ link: String) -> [String: String] { SharedAppleLink.fields(link) }
 
     private static func same(_ value: String, _ wanted: String?) -> Bool {
         wanted.map { value.localizedCaseInsensitiveCompare($0) == .orderedSame } ?? true
@@ -418,7 +312,6 @@ final class HomeKitDevices: NSObject, HomeKitDeviceSource {
         let planned = Self.writes(command, to: service) ?? []
         let writes = planned.compactMap { type, value in service.characteristic(type).map { ($0, value) } }
         guard !planned.isEmpty, writes.count == planned.count else { throw APIError(status: 400, message: "\(device.name) cannot do that through Apple Home.") }
-        sentAt[device.id] = Date()
         let id = service.accessory?.uniqueIdentifier
         do {
             for (characteristic, value) in writes { try await characteristic.writeValue(characteristic.formatted(value)) }

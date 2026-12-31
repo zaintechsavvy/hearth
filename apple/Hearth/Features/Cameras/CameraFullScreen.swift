@@ -52,7 +52,7 @@ struct CameraFullScreen: View {
                     if feed.pictureInPicturePossible {
                         CameraButton(label: "Picture in Picture", symbol: "pip.enter", size: 50) { feed.togglePictureInPicture() }
                     }
-                    if feed.status != .offline {
+                    if feed.status != .offline, feed.homeKit == nil {
                         CameraButton(label: "Save a snapshot", symbol: "square.and.arrow.down", size: 50) {
                             Task { notice = await CameraNotice.saving(feed) }
                         }
@@ -127,7 +127,7 @@ private struct CameraPanelContent: View {
                     if feed.pictureInPicturePossible {
                         Button("Picture in Picture", systemImage: "pip.enter") { feed.togglePictureInPicture() }
                     }
-                    if feed.status != .offline {
+                    if feed.status != .offline, feed.homeKit == nil {
                         Button("Save snapshot", systemImage: "square.and.arrow.down") { Task { notice = await CameraNotice.saving(feed) } }
                     }
                 }

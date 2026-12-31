@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Makes or changes a Hearth scene as the Home app does: its icon, colour and name, the devices in it as tiles showing how
 /// each is set when it runs, and a way to try it before saving. Locks only lock and doors only close. Apple Home devices are
-/// kept as links other devices can match and are set by the app that runs the scene, since the server cannot reach them.
+/// set locally when someone runs a shared scene from the app.
 /// Present it in a sheet with `scene: nil` to create one; `onCreated` gets the new scene's id once the server has saved it.
 struct SceneEditor: View {
     let scene: HearthScene?
@@ -146,7 +146,9 @@ struct SceneEditor: View {
         let local = placed.contains { $0.device.isHomeKit }
         let notes = VStack(alignment: .leading, spacing: Space.xxs) {
             if guarded { Text("A scene can lock and close, but never unlock or open.") }
-            if local { Text("Apple Home devices are set by this \(Self.here) when the scene runs in the Hearth app, not from the web or an automation.") }
+            if local || unreachable > 0 || scene.map({ Device.isHomeKit($0.id) }) == true {
+                Text("This scene syncs with your household. Apple Home steps run on an iPhone or iPad with access to that home.")
+            }
             if unreachable > 0 { Text(unreachable == 1 ? "One Apple Home device in this scene isn’t on this \(Self.here). It stays in the scene." : "\(unreachable) Apple Home devices in this scene aren’t on this \(Self.here). They stay in the scene.") }
         }
         let add = AddRow(title: chosen.isEmpty ? "Add Devices" : "Add or Remove Devices") { picking = true }
@@ -212,12 +214,12 @@ struct SceneEditor: View {
         saving = true
         defer { saving = false }
         let actions = chosen.flatMap { item in
-            let id = Device.isHomeKit(item.deviceId) && !item.deviceId.contains("?") ? store.homeKit?.link(item.deviceId) ?? item.deviceId : item.deviceId
-            return item.commands.map { SceneAction(deviceId: id, command: $0) }
+            item.commands.map { SceneAction(deviceId: item.deviceId, command: $0) }
         }
         let input = SceneInput(name: name.trimmingCharacters(in: .whitespaces), icon: icon, color: color, actions: actions)
         do {
-            if let scene { try await store.perform("updateScene", .string(scene.id), JSONValue(input)) } else if let id = try await store.perform("createScene", JSONValue(input)) { onCreated?(id) }
+            let saved = try await store.saveScene(input, existing: scene?.id)
+            if scene == nil, let saved { onCreated?(saved) }
             Haptics.success()
             dismiss()
         } catch {
@@ -228,7 +230,8 @@ struct SceneEditor: View {
 
     private func remove(_ scene: HearthScene) async {
         do {
-            try await store.perform("deleteScene", .string(scene.id))
+            if Device.isHomeKit(scene.id) { try store.removeDeviceScene(scene.id) }
+            else { try await store.perform("deleteScene", .string(scene.id)) }
             dismiss()
         } catch {
             self.error = error.localizedDescription

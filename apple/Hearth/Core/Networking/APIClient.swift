@@ -17,9 +17,9 @@ enum ServerProblem: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreachable: "Can't reach this address. Check it, and that this device is on the same network as your Hearth."
+        case .unreachable: "Can't reach this address. Check the network or connect Tailscale for remote access."
         case .notHearth: "Something answered at this address, but it isn't a Hearth."
-        case .certificate: "This device doesn't trust this Hearth's certificate. Open hearth-ca.crt from it in Safari and trust it, then try again."
+        case .certificate: "This device doesn't trust this Hearth's certificate. Check the HTTPS address and certificate."
         }
     }
 }
@@ -60,7 +60,6 @@ struct APIClient: Sendable {
         return URLSession(configuration: config)
     }()
 
-    private static let homeKitCameras = "/api/v1/homekit/cameras"
     private static let decoder = JSONDecoder()
     private static let encoder = JSONEncoder()
     private static let pathAllowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
@@ -69,7 +68,7 @@ struct APIClient: Sendable {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = (text.range(of: #"^[^/]+:\d+(/|$)"#, options: .regularExpression) == nil ? "https://" : "http://") + text }
         while text.hasSuffix("/") { text.removeLast() }
-        guard let url = URL(string: text), url.host != nil else { return nil }
+        guard let url = URL(string: text), let host = url.host(), !host.isEmpty, ["http","https"].contains(url.scheme?.lowercased() ?? ""), url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { return nil }
         return url
     }
 
@@ -83,9 +82,25 @@ struct APIClient: Sendable {
         return request
     }
 
+    /// Defense in depth for nested tile options, scene actions and stale callers.
+    static func checkDeviceBoundary(_ request: URLRequest) throws {
+        let url = request.url?.absoluteString.removingPercentEncoding?.lowercased() ?? ""
+        let blocked = APIError(status: 0, message: "Hearth can’t send this Apple Home information.")
+        if url.contains("homekit:") || url.contains("/api/v1/homekit/") || url.contains("/api/v1/activity/apple-home") {
+            throw blocked
+        }
+        guard let body = request.httpBody, !body.isEmpty,
+              request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("image/") != true else { return }
+        if let json = try? JSONDecoder().decode(JSONValue.self, from: body), LocalAppleHome.containsReference(json),
+           !SharedAppleLink.permits(request, json: json) {
+            throw blocked
+        }
+    }
+
     /// The request sent to whichever of the home and away addresses answers from here.
-    func routed(_ request: URLRequest) async -> URLRequest {
-        let base = await ServerRoute.shared.resolve(server)
+    func routed(_ request: URLRequest, excluding: URL? = nil) async throws -> URLRequest {
+        try Self.checkDeviceBoundary(request)
+        let base = try await ServerRoute.shared.resolve(server, excluding: excluding)
         guard base != server, let url = request.url?.absoluteString, url.hasPrefix(server.absoluteString) else { return request }
         var request = request
         request.url = URL(string: base.absoluteString + url.dropFirst(server.absoluteString.count))
@@ -93,15 +108,22 @@ struct APIClient: Sendable {
     }
 
     private func send(_ request: URLRequest, on session: URLSession) async throws -> (Data, URLResponse) {
-        let sent = await routed(request)
+        let sent = try await routed(request)
+        let failedBase = sent.url == request.url ? server : ServerRoute.away
         do {
-            return try await session.data(for: sent)
-        } catch let error as URLError where ServerRoute.connectionErrors.contains(error.code) && ServerRoute.away != nil {
+            let reply = try await session.data(for: sent)
+            guard (reply.1 as? HTTPURLResponse)?.statusCode == 404,
+                  let failedBase, request.httpMethod == "GET",
+                  !(await ServerRoute.answers(failedBase)) else { return reply }
             ServerRoute.shared.forget()
-            let retry = await routed(request)
-            guard retry.url != sent.url else { throw error }
-            return try await session.data(for: retry)
+        } catch let error as URLError where ServerRoute.connectionErrors.contains(error.code) {
+            ServerRoute.shared.forget()
+            // Don't replay a command that could already have reached the home.
+            guard request.httpMethod == "GET", ServerRoute.away != nil else { throw error }
         }
+        let retry = try await routed(request, excluding: failedBase)
+        guard retry.url != sent.url else { throw ServerProblem.unreachable }
+        return try await session.data(for: retry)
     }
 
     private func data(_ request: URLRequest, on session: URLSession = Self.session) async throws -> (Data, HTTPURLResponse) {
@@ -167,13 +189,6 @@ struct APIClient: Sendable {
 
     func still(_ path: String) async throws -> Data { try await data(request(path), on: Self.stillSession).0 }
 
-    /// Keeps a still from an Apple Home camera on the server, which can't reach HomeKit, for the web to show.
-    func uploadHomeKitSnapshot(_ cameraId: String, jpeg: Data) async throws {
-        var request = request("\(Self.homeKitCameras)/\(Self.escape(cameraId))/snapshot", method: "PUT", body: jpeg)
-        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
-        _ = try await data(request)
-    }
-
     /// The address and headers for a player that fetches on its own, such as AVPlayer reading an HLS playlist.
     func playable(_ path: String) -> (url: URL, headers: [String: String]) {
         (URL(string: ServerRoute.shared.base(for: server).absoluteString + path)!, token.map { ["Authorization": "Bearer \($0)"] } ?? [:])
@@ -213,16 +228,12 @@ struct APIClient: Sendable {
 
     /// Whether `server` answers as a Hearth, which its web manifest says without an account.
     static func check(_ server: URL) async throws(ServerProblem) {
-        struct Manifest: Decodable { var name: String }
-        let reply: (Data, URLResponse)
-        do {
-            reply = try await session.data(from: server.appending(path: "manifest.webmanifest"))
-        } catch let error as URLError where ServerProblem.certificateCodes.contains(error.code) {
-            throw .certificate
-        } catch {
-            throw .unreachable
+        switch await HearthProbe.run(server) {
+        case .ready: return
+        case .wrongService: throw .notHearth
+        case .certificate: throw .certificate
+        default: throw .unreachable
         }
-        guard (reply.1 as? HTTPURLResponse)?.statusCode == 200, (try? decoder.decode(Manifest.self, from: reply.0))?.name == "Hearth" else { throw .notHearth }
     }
 
     func saveLayout(pageId: String, tiles: [SavedTile]) async throws {

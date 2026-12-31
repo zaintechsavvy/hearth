@@ -70,14 +70,25 @@ final class HomeStore {
     @ObservationIgnored private var throttle = UpdateThrottle(interval: 0.1)
     @ObservationIgnored private var queued: (snapshot: HomeSnapshot, live: Bool)?
 
-    init(backend: Backend) {
+    @ObservationIgnored private var localHome = LocalAppleHome()
+    @ObservationIgnored private var localFile: URL?
+
+    init(backend: Backend, accountScope: String? = nil) {
         self.backend = backend
         if case .demo(let demo) = backend { snapshot = demo.snapshot; live = true }
         else if case .server(let client) = backend {
+            if let accountScope {
+                let file = LocalAppleHome.file(scope: accountScope)
+                localFile = file
+                if let data = try? Data(contentsOf: file), let local = try? JSONDecoder().decode(LocalAppleHome.self, from: data) {
+                    localHome = local
+                }
+            }
             snapshot = Self.cached(for: client.server)
             recentActivity = Self.cachedActivity()
         }
         reported = snapshot
+        if let snapshot { self.snapshot = localHome.applying(to: snapshot) }
         loaded = snapshot != nil
         #if DEBUG
         if case .demo(let demo) = backend, case let count = UserDefaults.standard.integer(forKey: "burst"), count > 0 {
@@ -143,6 +154,13 @@ final class HomeStore {
     private func check() async {
         if Date().timeIntervalSince(heardAt) > Self.stale, live || stream == nil { restartStream() }
         if !live, Date().timeIntervalSince(refreshedAt) > Self.fallbackPoll { await refresh() }
+    }
+
+    func networkChanged() async {
+        guard case .server = backend, watchdog != nil else { return }
+        live = false
+        restartStream()
+        await refresh()
     }
 
     private func restartStream() {
@@ -235,11 +253,10 @@ final class HomeStore {
         let settling = !reportedLive
         reported = next
         reportedLive = live
-        var merged = next
+        var merged = localHome.applying(to: next)
         merged.devices = next.devices.filter { !$0.isHomeKit } + (homeKit?.devices ?? [])
         if let homeKit {
             merged = placed(homeKit.localized(merged))
-            if live { homeKit.migrate(next) }
         }
         if inFlight > 0 { held = next; return }
         let reconciled = reconcile(merged)
@@ -287,6 +304,7 @@ final class HomeStore {
     /// A line for switching a light, switch or fan on or off from here, which happens at once, so Activity need not wait
     /// for the server to notice it.
     private func noteSent(_ device: Device, _ command: DeviceCommand) -> ActivityEntry? {
+        if device.isHomeKit, muted.contains(where: { $0.id == device.id }) { return nil }
         guard case .power(let on) = command, ["light", "switch", "fan"].contains(device.kind), device.base.quiet != true else { return nil }
         let now = Date()
         let line = ActivityEntry(id: "sent:\(UUID().uuidString)", at: ISO8601.string(now), deviceId: device.id, name: device.name, room: device.room,
@@ -313,6 +331,21 @@ final class HomeStore {
 
     /// The server sets everything but the Apple Home devices, which it cannot reach, so this device sets those itself.
     func run(_ scene: HearthScene) async throws -> SceneRun {
+        if Device.isHomeKit(scene.id) {
+            var result = SceneRun(ran: 0, failed: [])
+            for action in scene.actions {
+                let local = Device.isHomeKit(action.deviceId)
+                let id = local ? homeKit?.resolve(action.deviceId, label: nil) : action.deviceId
+                guard let id, let device = snapshot?.device(id), device.isHomeKit == local,
+                      let command = action.command, !device.isSensitive(command) else {
+                    result.failed.append(.init(name: "Device", error: "Unavailable or requires confirmation."))
+                    continue
+                }
+                do { try await send(device, command); result.ran += 1 }
+                catch { result.failed.append(.init(name: device.name, error: error.localizedDescription)) }
+            }
+            return result
+        }
         inFlight += 1
         defer { settled() }
         let local = homeKitSteps(scene)
@@ -479,20 +512,99 @@ final class HomeStore {
         try await saveLayout(pageId: pageId, saved: tiles.map(\.saved))
     }
 
-    private func saveLayout(pageId: String, saved: [SavedTile]) async throws {
+    func saveLayout(pageId: String, saved: [SavedTile]) async throws {
         if var current = snapshot, let index = current.pages.firstIndex(where: { $0.id == pageId }) {
             current.pages[index].layout = saved
             snapshot = placed(current)
         }
         switch backend {
         case .demo(let demo):
-            demo.saveLayout(pageId: pageId, tiles: portable(saved, page: pageId))
+            demo.saveLayout(pageId: pageId, tiles: saved)
         case .server(let client):
-            do { try await client.saveLayout(pageId: pageId, tiles: portable(saved, page: pageId)) } catch {
+            do {
+                var pending = localHome
+                let share = pending.pendingLayout(saved, page: pageId)
+                let previous = reported?.pages.first { $0.id == pageId }?.layout ?? []
+                let tiles = try SharedAppleLink.layout(share, stored: previous, source: homeKit)
+                try await client.saveLayout(pageId: pageId, tiles: tiles)
+                // Preserve unrelated drafts edited while the server was responding.
+                var next = localHome
+                next.pages[pageId] = pending.pages[pageId]
+                if next != localHome { try persist(next) }
+            } catch {
                 await refresh()
                 throw error
             }
         }
+    }
+
+    private func persist(_ local: LocalAppleHome) throws {
+        guard let localFile else { throw APIError(status: 0, message: "Sign in to save changes on this device.") }
+        try local.write(to: localFile)
+        localHome = local
+    }
+
+    func deleteLocalAppleHome() {
+        if let localFile { try? FileManager.default.removeItem(at: localFile) }
+        localHome = LocalAppleHome()
+    }
+
+    /// Shared scenes keep the same ID on edit. Saving a legacy local draft
+    /// once creates its shared counterpart and retargets existing tiles.
+    func saveScene(_ input: SceneInput, existing: String?) async throws -> String? {
+        var input = input
+        for action in input.actions where Device.isHomeKit(action.deviceId) {
+            let local = homeKit?.resolve(action.deviceId, label: nil) ?? action.deviceId
+            guard let command = action.command, command != .lock(false),
+                  snapshot?.device(local)?.isSensitive(command) != true else {
+                throw APIError(status: 400, message: "Scenes can’t unlock or open an entry.")
+            }
+        }
+        if !isDemo {
+            for i in input.actions.indices {
+                let id = input.actions[i].deviceId
+                guard Device.isHomeKit(id) else { continue }
+                let link = homeKit?.link(id) ?? id
+                input.actions[i].deviceId = try SharedAppleLink.portable(link)
+            }
+        }
+        if let existing, !Device.isHomeKit(existing) {
+            try await perform("updateScene", .string(existing), JSONValue(input))
+            return existing
+        }
+        let created = try await perform("createScene", JSONValue(input))
+        if let existing, let created {
+            var next = localHome
+            next.scenes.removeAll { $0.id == existing }
+            var changed: [String] = []
+            for page in Array(next.pages.keys) {
+                guard var slots = next.pages[page] else { continue }
+                for index in slots.indices where slots[index].tile.link == "scene:" + existing {
+                    slots[index].tile.link = "scene:" + created
+                    changed.append(page)
+                }
+                next.pages[page] = slots
+            }
+            try persist(next)
+            if let reported { receive(reported, live: reportedLive) }
+            for id in Set(changed) {
+                if let page = snapshot?.pages.first(where: { $0.id == id }) {
+                    // If the page save fails, the new link stays in the local
+                    // overlay and the next page edit can publish it safely.
+                    do { try await saveLayout(pageId: id, saved: page.layout) }
+                    catch { loadError = "Scene saved. Edit the dashboard to retry sharing its tile." }
+                }
+            }
+        }
+        return created
+    }
+
+    func removeDeviceScene(_ id: String) throws {
+        var updated = localHome
+        updated.scenes.removeAll { $0.id == id }
+        for page in updated.pages.keys { updated.pages[page]?.removeAll { $0.tile.link == "scene:" + id } }
+        try persist(updated)
+        if let reported { receive(reported, live: reportedLive) }
     }
 
     /// Apple Home devices in the Hearth room a tile gives them, else in their Apple Home room, which Hearth never changes.
@@ -510,11 +622,6 @@ final class HomeStore {
             return device.room == room ? device : device.inRoom(room)
         }
         return snapshot
-    }
-
-    /// A page's tiles as the server keeps them, with Apple Home links that other devices can match.
-    func portable(_ layout: [SavedTile], page: String) -> [SavedTile] {
-        homeKit?.portable(layout, stored: reported?.pages.first { $0.id == page }?.layout ?? []) ?? layout
     }
 
     func templates() async throws -> [LayoutTemplate] {
@@ -615,26 +722,12 @@ final class HomeStore {
         }
     }
 
-    /// Tells the server of a change seen on an Apple Home device, so Activity shows it. Several phones may tell the same
-    /// change, and the server keeps it once, so one that fails to send is left to them.
-    func report(_ change: AppleHomeChange) {
-        guard case .server(let client) = backend else { return }
-        Task { try? await client.post("/api/v1/activity/apple-home", change) }
-    }
-
-    /// Hides devices from Activity, or shows them again.
-    /// An Apple Home device is kept out by its tiles, which the server applies to its Home Assistant twin too, and showing
-    /// it again unmutes the twin as well; one on no tile is muted by the key the server writes its changes under.
+    /// A shared Apple Home tile can suppress its local activity on each device.
     func setQuiet(_ deviceIds: [String], _ quiet: Bool) async throws {
         let tiled = Set((snapshot?.pages.flatMap(\.layout) ?? []).compactMap(\.link))
-        let apple = Set(deviceIds.filter { snapshot?.device($0)?.isHomeKit == true })
-        let onTiles = apple.intersection(tiled)
-        var others = deviceIds.filter { !apple.contains($0) } + apple.subtracting(tiled).compactMap { homeKit?.activityKey($0) }
-        if !onTiles.isEmpty {
-            if !quiet { others += twins(of: onTiles).filter { snapshot?.device($0)?.base.quiet == true } }
-            try await quietTiles(onTiles, quiet)
-        }
-        if !quiet { others += apple.intersection(tiled).compactMap { homeKit?.activityKey($0) }.filter { snapshot?.appleQuiet?.contains($0) == true } }
+        let apple = Set(deviceIds.filter(Device.isHomeKit))
+        let others = deviceIds.filter { !Device.isHomeKit($0) }
+        if !apple.isEmpty { try await quietTiles(apple.intersection(tiled), quiet) }
         switch backend {
         case .demo(let demo): demo.setQuiet(others, quiet)
         case .server(let client):
@@ -644,13 +737,6 @@ final class HomeStore {
         }
         changes += 1
         activityChanges += 1
-    }
-
-    private func twins(of links: Set<String>) -> [String] {
-        (snapshot?.pages.flatMap(\.layout) ?? []).compactMap { tile in
-            guard let link = tile.link, links.contains(link) else { return nil }
-            return tile.options?.text("twin").flatMap { $0.isEmpty ? nil : $0 } ?? snapshot?.twins?[tile.id]
-        }
     }
 
     private func quietTiles(_ links: Set<String>, _ quiet: Bool) async throws {
@@ -714,6 +800,15 @@ final class HomeStore {
 
     // MARK: Assistant
 
+    /// Never forward a locally generated answer or accessory context to a remote assistant.
+    var deviceOnlyAssistant: Bool {
+        if case .demo = backend { return false }
+        return UserDefaults.standard.bool(forKey: "homeKitDevices") || UserDefaults.standard.bool(forKey: "homeKitCameras") ||
+            snapshot?.devices.contains(where: \.isHomeKit) == true ||
+            snapshot?.pages.contains { $0.layout.contains(where: LocalAppleHome.isPrivate) } == true ||
+            snapshot?.scenes.contains { $0.actions.contains { Device.isHomeKit($0.deviceId) } } == true
+    }
+
     func assistantStatus() async throws -> AssistantStatus {
         switch backend {
         case .demo: AssistantStatus(configured: true, label: "Demo")
@@ -725,6 +820,7 @@ final class HomeStore {
         switch backend {
         case .demo: return await DemoAssistant.reply(to: messages.last?.text ?? "", in: self)
         case .server(let client):
+            guard !deviceOnlyAssistant else { throw APIError(status: 0, message: "Apple Home questions stay on this device.") }
             let reply = try await client.ask(messages)
             await refresh()
             return reply

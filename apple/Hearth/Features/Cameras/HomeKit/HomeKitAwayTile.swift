@@ -11,8 +11,14 @@ struct HomeKitAwayTile: View {
 
     var body: some View {
         let missing = cameras.missing
+        HomeKitTileFallback(wait: .camera(missing)) {
+            away(missing)
+        }.id(tile.link)
+    }
+
+    private func away(_ missing: HomeKitCameras.Missing) -> some View {
         let name = tile.label ?? HomeKitCameras.name(tile.link) ?? "Apple Home camera"
-        VStack(spacing: 6) {
+        return VStack(spacing: 6) {
             Image(systemName: "homekit").font(.system(size: tile.size.rows > 1 && tile.size.columns > 1 ? 30 : 22)).foregroundStyle(.secondary)
             Text(name).font(.system(size: 13, weight: .medium)).wordLines(name, 2).multilineTextAlignment(.center)
             if tile.size.columns > 1 {

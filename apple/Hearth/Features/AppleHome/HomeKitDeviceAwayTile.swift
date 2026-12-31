@@ -12,11 +12,9 @@ struct HomeKitDeviceAwayTile: View {
     private var devices: HomeKitDevices { .shared }
 
     var body: some View {
-        if devices.settling {
-            Color.clear.tileSurface(.rest).opacity(0.8).accessibilityHidden(true)
-        } else {
+        HomeKitTileFallback(wait: .device(enabled: devices.enabled, access: devices.access, loaded: devices.loaded)) {
             away
-        }
+        }.id(tile.link)
     }
 
     @ViewBuilder private var away: some View {

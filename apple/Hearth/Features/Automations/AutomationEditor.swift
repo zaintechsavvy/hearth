@@ -73,7 +73,7 @@ struct AutomationEditor: View {
     private var devices: [Device] { (store.snapshot?.devices ?? []).filter { !$0.isHomeKit }.sorted { ($0.room ?? "~", $0.name) < ($1.room ?? "~", $1.name) } }
     private var watchable: [Device] { devices.filter { !["camera", "scene"].contains($0.kind) && !AutomationOptions.matches($0).isEmpty } }
     private var controllable: [Device] { devices.filter { !AutomationOptions.commands($0).isEmpty } }
-    private var scenes: [HearthScene] { store.snapshot?.scenes ?? [] }
+    private var scenes: [HearthScene] { (store.snapshot?.scenes ?? []).filter { !Device.isHomeKit($0.id) } }
 
     private func watchable(_ start: Start?) -> [Device] {
         guard let start, start == .controlled || start == .sensed else { return watchable }

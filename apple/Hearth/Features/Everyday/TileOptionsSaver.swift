@@ -12,6 +12,6 @@ extension HomeStore {
             next.options = options
             return next
         }
-        try await perform("saveLayout", JSONValue(portable(layout, page: page.id)), .string(page.id))
+        try await saveLayout(pageId: page.id, saved: layout)
     }
 }

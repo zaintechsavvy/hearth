@@ -15,7 +15,6 @@ struct ServerStep: View {
     @State private var busy = false
     @State private var error: String?
     @State private var finder = ServerFinder()
-    @State private var lostHost: String?
     @FocusState private var focused: Bool
 
     private var url: URL? { APIClient.normalize(address) }
@@ -25,7 +24,7 @@ struct ServerStep: View {
         OnboardingPage(
             symbol: .system(lost ? "exclamationmark.triangle" : "server.rack"),
             title: lost ? "Can't reach your Hearth" : "Your Hearth",
-            subtitle: lost ? "Nothing at \(lostHost ?? "") answers as a Hearth now. Choose where it runs." : "The server that runs your home.",
+            subtitle: lost ? "Check your saved addresses or reconnect to your network." : "The server that runs your home.",
             back: back,
             primary: OnboardingAction(title: busy ? "Connecting" : "Continue", id: "serverContinue", enabled: url != nil && !busy, action: check),
             secondary: OnboardingAction(title: "What's my Hearth address?", id: "serverHelp") { openURL(Self.help) }
@@ -57,6 +56,12 @@ struct ServerStep: View {
                         .onSubmit(check)
                         .onChange(of: away) { error = nil }
                 }
+                HStack(alignment: .top, spacing: Space.s) {
+                    ConnectionTest(label: "Home", address: address)
+                    Spacer()
+                    ConnectionTest(label: "Away", address: away)
+                }
+                if HearthProbe.usesTailscale(awayURL) { TailscaleHelp() }
                 if let error {
                     OnboardingNote(error, error: true)
                 } else if let url, Self.local(url) {
@@ -85,9 +90,8 @@ struct ServerStep: View {
             address = offered.absoluteString
         }
         .onAppear {
-            if lost, lostHost == nil { lostHost = URL(string: app.server)?.host() ?? app.server }
-            if address.isEmpty, !lost { address = app.server }
-            if away.isEmpty, !lost { away = app.away }
+            if address.isEmpty { address = app.server }
+            if away.isEmpty, address == app.server { away = app.away }
             finder.start()
         }
         .onDisappear { finder.stop() }
@@ -109,6 +113,8 @@ struct ServerStep: View {
 
     private func check() {
         guard let url, !busy else { return }
+        let awayURL = self.awayURL
+        guard away.isEmpty || awayURL != nil else { error = "Check the Away address."; return }
         busy = true
         error = nil
         Task {
@@ -119,6 +125,7 @@ struct ServerStep: View {
                     guard let awayURL else { throw error }
                     try await APIClient.check(awayURL)
                 }
+                guard url == self.url, awayURL == self.awayURL else { busy = false; return }
                 app.remember(server: url, away: awayURL)
                 focused = false
                 Haptics.tap()
@@ -138,5 +145,66 @@ struct ServerStep: View {
         let parts = host.split(separator: ".").compactMap { Int($0) }
         let privateIP = parts.count == 4 && (parts[0] == 10 || parts[0] == 192 && parts[1] == 168 || parts[0] == 172 && (16...31).contains(parts[1]))
         return host.hasSuffix(".local") || host == "localhost" || privateIP
+    }
+}
+
+/// Each test runs against the text on screen, even when the other route is working.
+struct ConnectionTest: View {
+    let label: String
+    let address: String
+    @State private var result: HearthProbe?
+    @State private var running = false
+    @State private var task: Task<Void, Never>?
+    private var url: URL? { APIClient.normalize(address) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button {
+                guard let url else { return }
+                result = nil
+                running = true
+                task = Task {
+                    let outcome = await HearthProbe.run(url)
+                    guard !Task.isCancelled else { return }
+                    result = outcome
+                    running = false
+                }
+            } label: {
+                HStack {
+                    if running { ProgressView().controlSize(.small) }
+                    Text(running ? "Testing " + label + "…" : "Test " + label)
+                }
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("test" + label)
+            .disabled(running || url == nil)
+            if let result, let url {
+                Label(result.message(for: url), systemImage: result == .ready ? "checkmark.circle" : "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(result == .ready ? Color.green : Color.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if url == nil && !address.isEmpty {
+                Text("Enter a valid HTTP or HTTPS server address.").font(.footnote)
+            }
+        }
+        .onChange(of: address) { reset() }
+        .onDisappear { reset() }
+    }
+
+    private func reset() {
+        task?.cancel()
+        running = false
+        result = nil
+    }
+}
+
+struct TailscaleHelp: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("This address needs Tailscale. To connect automatically, open VPN On Demand in Tailscale. Set Cellular to Always and Wi-Fi to Except On, then select your home Wi-Fi.")
+            Link("VPN On Demand setup", destination: URL(string: "https://tailscale.com/docs/features/client/ios-vpn-on-demand?tab=ios")!)
+        }
+        .font(.footnote)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

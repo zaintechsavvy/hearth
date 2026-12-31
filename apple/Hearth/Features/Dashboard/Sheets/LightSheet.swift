@@ -73,31 +73,56 @@ struct LightDetail: View {
         .onChange(of: light.brightness) { _, next in if !sliding { level = max(1, next) } }
     }
 
+    private static let swatchDiameter: CGFloat = 40
+    // The outer swatches and the native picker all use the same 44-point cell.
+    // Flexible gaps go between cells, so the first and last centres stay fixed.
     private var colours: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 12) {
-                ForEach(Self.presets, id: \.1) { name, hex in
-                    let color = LightColor.hs(hex)
-                    let selected = light.colorMode == "color" && abs((light.color?.hue ?? -99) - color.hue) < 6 && abs((light.color?.saturation ?? -99) - color.saturation) < 8
-                    Button {
-                        Haptics.tick()
-                        send(.color(hue: color.hue, saturation: color.saturation))
-                    } label: {
-                        Circle().fill(Color(hex: hex))
-                            .frame(width: 40, height: 40)
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.1), lineWidth: selected ? 2.5 : 1))
+        VStack(spacing: 8) {
+            ForEach(0..<(Self.presets.count / 6), id: \.self) { row in
+                HStack(spacing: 0) {
+                    ForEach(0..<6, id: \.self) { column in
+                        if column > 0 { Spacer(minLength: 0) }
+                        let (name, hex) = Self.presets[row * 6 + column]
+                        swatch(name, hex: hex)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(name)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            ColorPicker("Any colour", selection: $picked, supportsOpacity: false)
-                .onChange(of: picked) { _, next in
-                    let color = LightColor.hs(next.hex)
-                    later(.color(hue: color.hue, saturation: color.saturation))
-                }
+            HStack {
+                Text("Any colour")
+                    .padding(.leading, 2) // The 40-point disc starts 2 points into its cell.
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                ColorPicker("Any colour", selection: $picked, supportsOpacity: false)
+                    .labelsHidden()
+                    // The iOS colour well has a 28-point intrinsic diameter. Scale inside the fixed column.
+                    .scaleEffect(Self.swatchDiameter / 28)
+                    .frame(width: 44, height: 44)
+                    .accessibilityIdentifier("light-custom-colour")
+                    .onChange(of: picked) { _, next in
+                        let color = LightColor.hs(next.hex)
+                        later(.color(hue: color.hue, saturation: color.saturation))
+                    }
+            }
         }
+        .padding(.horizontal, 8)
+    }
+
+    private func swatch(_ name: String, hex: String) -> some View {
+        let color = LightColor.hs(hex)
+        let selected = light.colorMode == "color" && abs((light.color?.hue ?? -99) - color.hue) < 6 && abs((light.color?.saturation ?? -99) - color.saturation) < 8
+        return Button {
+            Haptics.tick()
+            send(.color(hue: color.hue, saturation: color.saturation))
+        } label: {
+            Circle().fill(Color(hex: hex))
+                .frame(width: Self.swatchDiameter, height: Self.swatchDiameter)
+                .overlay(Circle().strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.1), lineWidth: selected ? 2.5 : 1))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func whites(_ range: KelvinRange) -> some View {

@@ -10,7 +10,6 @@ struct HearthApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
-                .preferredColorScheme(.dark)
                 .tint(accent.color)
                 .toggleStyle(SystemSwitch())
                 .modifier(PadTextSize())
@@ -36,7 +35,13 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
     @State private var splashVisible = true
-    @State private var splashContentScale: CGFloat = 1.06
+    @State private var launchComplete = false
+
+    /// Onboarding, a saved home and a recoverable error are all ready to display.
+    private var launchReady: Bool {
+        guard let store = app.store, !app.serverLost else { return true }
+        return store.loaded || store.loadError != nil
+    }
 
     var body: some View {
         Group {
@@ -53,7 +58,10 @@ struct RootView: View {
                     .id(app.serverLost)
             }
         }
-        .scaleEffect(splashContentScale)
+        // Render the dashboard in its usual theme behind the system-colored splash.
+        .environment(\.colorScheme, .dark)
+        .allowsHitTesting(!splashVisible)
+        .accessibilityHidden(splashVisible)
         .animation(.smooth, value: app.store.map(ObjectIdentifier.init))
         .animation(.smooth, value: app.serverLost)
         .onOpenURL { url in if url.scheme == "hearth", let link = HearthLink(url.absoluteString) { app.open(link) } }
@@ -64,9 +72,23 @@ struct RootView: View {
         }
         .overlay {
             if splashVisible {
-                HearthSplashView(contentScale: $splashContentScale) { splashVisible = false }
-                    .transition(.opacity)
-                    .zIndex(1)
+                HearthSplashView(ready: launchReady) { fade in
+                    withAnimation(fade, completionCriteria: .removed) {
+                        splashVisible = false
+                    } completion: {
+                        launchComplete = true
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(1)
+            }
+        }
+        // Switch the window (including sheets) only after the light launch artwork is gone.
+        .preferredColorScheme(launchComplete ? .dark : nil)
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: ServerRoute.changed).map({ _ in true }) {
+                guard !Task.isCancelled else { break }
+                await app.store?.networkChanged()
             }
         }
         .onChange(of: phase) { _, phase in

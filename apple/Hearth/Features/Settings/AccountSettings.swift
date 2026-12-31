@@ -46,6 +46,7 @@ struct AccountSettings: View {
                     if !store.isDemo { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = app.server } }
                 }
                 if !store.isDemo {
+                    ConnectionTest(label: "Home", address: app.server)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: Space.xs) {
                             Text("Away")
@@ -61,6 +62,8 @@ struct AccountSettings: View {
                             .submitLabel(.done)
                             .onSubmit(saveAway)
                     }
+                    ConnectionTest(label: "Away", address: away)
+                    if HearthProbe.usesTailscale(APIClient.normalize(away)) { TailscaleHelp() }
                 }
             } footer: {
                 if !store.isDemo { GlassFooter(app.awayFound || app.awayOffered != true ? "Used when home is out of reach: a Tailscale, Nabu Casa or your own domain address." : "Used when home is out of reach. Clear it to use the address Hearth finds.") }
@@ -86,7 +89,7 @@ struct AccountSettings: View {
         }
         .calmChange(app.account)
         .onAppear { away = app.away }
-        .onChange(of: app.away) { away = app.away }
+        .onChange(of: app.away) { old, new in if away == old { away = new } }
         .onDisappear(perform: saveAway)
         .sheet(isPresented: $changing) { PasswordSheet(mode: .change) }
         .sheet(isPresented: $deleting) { PasswordSheet(mode: .delete) }
@@ -94,6 +97,7 @@ struct AccountSettings: View {
 
     private func saveAway() {
         let url = APIClient.normalize(away)
+        guard away.isEmpty || url != nil else { return }
         guard url?.absoluteString ?? "" != app.away else { return }
         app.remember(away: url)
         away = url?.absoluteString ?? ""
@@ -187,6 +191,7 @@ private struct PasswordSheet: View {
                     dismiss()
                 } else {
                     try await client.deleteAccount(password: current)
+                    app.store?.deleteLocalAppleHome()
                     await app.signOut()
                 }
             } catch {

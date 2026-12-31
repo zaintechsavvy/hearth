@@ -370,7 +370,7 @@ struct TileSettingsSheet: View {
     }
 
     /// Keeps the device's changes out of Activity, the Activity tile and widget for everyone at home, as muting does. An
-    /// Apple Home tile keeps itself out, which also hides its twin's lines; showing it again unmutes the twin too.
+    /// Apple Home tile shares this preference with the household.
     private func activity(_ tile: Tile, device: Device) -> some View {
         let twin = device.isHomeKit ? twin(of: tile) : nil
         let store = editor.store
@@ -381,7 +381,6 @@ struct TileSettingsSheet: View {
                 Haptics.tick()
                 if device.isHomeKit {
                     editor.setOption(tileId, "quiet", !on)
-                    if on, let twin, store.muted.contains(where: { $0.id == twin.id }) { Task { try? await store.setQuiet([twin.id], false) } }
                     return
                 }
                 inActivity = on
@@ -396,7 +395,7 @@ struct TileSettingsSheet: View {
             .padding(.horizontal, 16)
             .background(Self.row)
             .accessibilityIdentifier("show-in-activity")
-            Text("For everyone at home. Alerts still come.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+            Text(device.isHomeKit ? "Apple Home changes stay on this device." : "For everyone at home. Alerts still come.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
         }
     }
 

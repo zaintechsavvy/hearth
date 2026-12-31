@@ -251,6 +251,16 @@ final class HearthFlowsUITests: XCTestCase {
         add(attachment)
     }
 
+    func testCustomColourPickerAlignsWithLastPreset() {
+        let app = launch("-demo", "YES", "-page", "home", "-tile", "tile-night-lamp")
+        let red = app.buttons["Red"].firstMatch
+        let picker = app.buttons["light-custom-colour"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 10))
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertEqual(picker.frame.midX, red.frame.midX, accuracy: 1)
+        XCTAssertEqual(picker.frame.width, red.frame.width * 40 / 44, accuracy: 1)
+    }
+
     func testAskHearthFromHome() {
         let app = launch("-demo", "YES", "-demoAsk", "YES")
         XCTAssertTrue(app.buttons["Front door"].waitForExistence(timeout: 10))

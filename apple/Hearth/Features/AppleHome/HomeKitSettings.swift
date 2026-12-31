@@ -20,7 +20,7 @@ struct HomeKitSettings: View {
             } header: {
                 GlassHeader("Devices")
             } footer: {
-                GlassFooter("Lights, plugs, locks and sensors from the Home app.")
+                GlassFooter("Tiles and scenes sync through Hearth with matching codes. Each device needs Home access. Ask Hearth runs on device while Apple Home is enabled.")
             }
             Section {
                 Toggle("Show Apple Home Cameras", isOn: $cameras.enabled.animation(.smooth))
@@ -32,7 +32,7 @@ struct HomeKitSettings: View {
             } header: {
                 GlassHeader("Cameras")
             } footer: {
-                GlassFooter("Only this iPhone or iPad sees them, through its own Apple Account.")
+                GlassFooter("Camera tiles sync using matching codes. Apple Home video and snapshots stay on this device.")
             }
         }
         .animation(.smooth, value: access)

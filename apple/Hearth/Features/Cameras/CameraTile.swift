@@ -49,7 +49,6 @@ private struct CameraTileContent: View {
     @Environment(\.openTile) private var open
     @Environment(WallController.self) private var wall: WallController?
     @Environment(\.scrollLock) private var scroll
-    @Environment(HomeStore.self) private var store
 
     var body: some View {
         CameraPicture(feed: feed, onTile: true)
@@ -86,16 +85,8 @@ private struct CameraTileContent: View {
             }
             .task { await feed.prepare() }
             .onAppear { feed.refresh() }
-            .task(id: uploading) {
-                guard uploading else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(5))
-                    if !Task.isCancelled { HomeKitSnapshotUpload.send(feed, as: tile.link, to: store.backend) }
-                }
-            }
             .onChange(of: phase) { _, phase in
                 if phase == .active { feed.refresh() }
-                if phase == .background, visible { HomeKitSnapshotUpload.send(feed, as: tile.link, to: store.backend, now: true) }
             }
             .onChange(of: wall?.resting) { _, resting in if resting == false { feed.refresh() } }
             .fullScreenCover(isPresented: $fullScreen) { CameraFullScreen(feed: feed).navigationTransition(.zoom(sourceID: CameraFullScreen.zoomID, in: zoom)) }
@@ -111,8 +102,6 @@ private struct CameraTileContent: View {
                 fullScreen = true
             }
     }
-
-    private var uploading: Bool { feed.homeKit != nil && visible && phase == .active && wall?.resting != true }
 
     private var running: Bool { (started && phase != .background && wall?.resting != true) || fullScreen || feed.pictureInPicture }
 

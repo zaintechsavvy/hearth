@@ -35,6 +35,8 @@ struct AwayStep: View {
                         .accessibilityIdentifier("awayAddress")
                 }
                 OnboardingNote(valid ? "A Tailscale, Nabu Casa or your own domain address." : "Enter an address, like home.tail1234.ts.net.", error: !valid)
+                if url != nil { ConnectionTest(label: "Away", address: address) }
+                if HearthProbe.usesTailscale(url) { TailscaleHelp() }
                 if !found {
                     OnboardingGroup {
                         Link(destination: URL(string: "https://tailscale.com/download")!) {

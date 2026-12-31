@@ -31,7 +31,7 @@
 Hearth has two halves:
 
 - **The Hearth server**, a self-hosted Next.js app ([zaintechsavvy/hearth](https://github.com/zaintechsavvy/hearth), MIT). It sits on top of the Home Assistant you already run (and, optionally, a Matter Server, Frigate and Jellyfin), keeps the household's accounts, layouts, Activity and automations in Postgres, and serves the web dashboard. It runs in Docker, as a Home Assistant add-on, or on Vercel.
-- **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends every command through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, and notifications.
+- **This app**, a native client for iPhone and iPad. It signs in with the same account, shows the same saved layout, rooms, scenes and Activity, and sends commands for server devices through the server, so the household PIN, guest rules and Activity attribution all still apply. On top of the web it adds what only a native app can: Apple Intelligence on device, Apple Home devices and cameras, and notifications.
 
 The app has no third-party packages. You can try all of it without a server: the welcome screen offers **Try the demo**, a sample home that runs entirely on the device.
 
@@ -72,7 +72,7 @@ Ask in words or by voice ("dim the kitchen to 30%", "is the garage open?", "run 
 
 - **On device.** Plain commands and questions about the home are answered at once on the device. Anything open-ended goes to Apple's on-device model (Foundation Models) whenever Apple Intelligence is available. Its tools act through the same path as a tap, so the PIN and guest rules still apply, and an unlock or open waits for a hold below the reply.
 - **Voice.** The microphone turns speech into text on the device, with `SpeechAnalyzer` where the device has a model for your language and `SFSpeechRecognizer` held to on-device recognition otherwise.
-- **Optional server assistant.** If the server's owner connects an AI provider (Claude, ChatGPT, Grok, Gemini, Groq, Meta, or any OpenAI-compatible server such as Ollama) with an API key, open-ended questions go there first, since it runs a larger model, except ones that name an Apple Home device the server cannot see. On a device without Apple Intelligence the server assistant is the only option.
+- **Optional server assistant.** With Apple Home enabled, Ask Hearth uses only local processing. In server-only homes a configured assistant can handle requests that local processing could not answer.
 
 ### Cameras
 
@@ -99,7 +99,7 @@ Turn an iPad (or iPhone) into a wall display from Settings, Wall Tablet:
 
 ### Apple Home devices, direct
 
-Settings, Home, Apple Home also brings in the lights, plugs, switches, fans, locks, doors, coverings, thermostats and sensors from your Apple Homes, controlled straight through HomeKit on the device. The server never sees them, so Activity, automations and the web do not include them. HomeKit belongs to each device's Apple Account, so each iPhone or iPad turns this on for itself; a tile linked to an Apple Home device shows a quiet stand-in on devices that cannot see it.
+Settings → Apple Home lets each iPhone or iPad grant access to the same home. Add a tile or scene once. The Hearth server shares its configuration, and each updated device matches it against that device’s Apple Home. Apple Home steps run in the app. A compatible Hearth server with Apple Home scene support is required.
 
 ### Notifications
 
@@ -345,15 +345,15 @@ Hearth is built so your home's data stays with you.
 
 - **Ask Hearth on device** runs on Apple Intelligence's on-device model. Its questions and answers stay on the device.
 - **Voice** is transcribed on the device (`SpeechAnalyzer`, or `SFSpeechRecognizer` with `requiresOnDeviceRecognition`); the audio is never recorded or sent.
-- **Apple Home** devices and cameras are read and controlled through HomeKit on the device. Their states, video and controls never leave the device; the server only stores a tile's link (the accessory's identifier, name, room and home) so other devices can match it.
+- **Apple Home** shared layouts and scenes include salted matching codes derived from accessory, service, home and room information, plus the labels, conditions and scene commands you save. The public salts do not protect predictable names from guessing. The matching codes are sensitive HomeKit-derived metadata. Hearth does not upload raw HomeKit identifiers, camera stills or live device changes in these saves. Previously saved links remain on the server until edited. Check the HomeKit terms before distribution.
 - **Wake on approach** looks at the front camera's frames on the device twice a second. Nothing is recorded or sent, and the camera indicator stays on while it watches.
 - The session token is kept in the Keychain. No cookies are stored.
 
 **On your own server**
 
-- Everything else goes to the Hearth server you run: your account, layouts, Activity, automations, and every command, which the server forwards to Home Assistant, Matter, Frigate or Jellyfin. Passwords are hashed with scrypt, and Home Assistant tokens, camera passwords and API keys are encrypted at rest with a key derived from `BETTER_AUTH_SECRET`.
+- Your Hearth server handles your account, shared layouts, server Activity, automations, and commands for connected server integrations, which the server forwards to Home Assistant, Matter, Frigate or Jellyfin. Passwords are hashed with scrypt, and Home Assistant tokens, camera passwords and API keys are encrypted at rest with a key derived from `BETTER_AUTH_SECRET`.
 - Self-hosted on Docker or the add-on, all of it stays on your network. On Vercel, it lives in your own Vercel project and database.
-- **Ask Hearth with the server assistant** sends the question to your server, which sends it, with the devices it needs, to the AI provider the owner configured. With none configured, nothing goes to any AI provider.
+- **Ask Hearth with the server assistant** is disabled while Apple Home is enabled. Otherwise user questions that the device cannot handle may go to the server and its configured AI provider.
 
 **Third parties, only the ones you connect**
 
@@ -366,7 +366,7 @@ Hearth is built so your home's data stays with you.
 
 ## Troubleshooting and FAQ
 
-**An Apple Home camera or device shows a stand-in on one iPhone or iPad.** HomeKit gives each device its own identifiers for the same accessory, so a tile linked on one device is matched on another by the name, room and home it carries (or the tile's label), and the match is remembered. The other device needs Settings, Home, Apple Home turned on, Home access allowed, and an Apple Account that can see that home (invite it in the Home app). If the accessory was renamed before the match was made, relink the tile there. On the web, Apple Home tiles always show a stand-in.
+**An Apple Home camera or device is missing.** Update each app, grant Home access and check that the same home and room are visible. Ambiguous matches need a choice. Existing shared links still load. A page or scene saved in the device-only build needs one edit and save on its original device to share it.
 
 **Apple Home asks for nothing, or says access is denied.** The switch is per device and makes the Home permission request the first time it is turned on. If you declined, allow Hearth in iOS Settings, Privacy & Security, **HomeKit**. "Restricted" means Screen Time or a device profile blocks HomeKit. On your own signing team, the App ID needs the HomeKit capability.
 
@@ -494,4 +494,4 @@ Payloads the app understands: `aps.category` is `garage` (Open garage, View came
 
 Cameras play live over HLS that Hearth relays, so AVPlayer sends the bearer token with every playlist and segment: Home Assistant cameras through `/api/devices/<id>/camera/hls`, and RTSP cameras through go2rtc's HLS at `/api/v1/cameras/<id>/hls/stream.m3u8`. When no frame plays, the tile shows a fresh still every two seconds and tries live again every two minutes, as the web does. iOS has no WebRTC without a package, so the doorbell's Talk is web only.
 
-**Apple Home.** Settings, Home, Apple Home has one switch per device, kept in `UserDefaults`, because HomeKit belongs to the device's Apple Account rather than the household. Turning it on makes the `HMHomeManager`, which asks for Home access; `Features/Cameras/HomeKit` lists every home's camera profiles with their room and reachability, streams with `HMCameraStreamControl` and takes stills with `HMCameraSnapshotControl`, both shown in `HMCameraView`. `Features/AppleHome` does the same for the other accessories, as devices with ids `homekit:<accessory>:<service>`. Both live under `Features` because HomeKit is not available to the extensions that share `Core`. Tiles link a camera as `homekit:<accessory UUID>` with its name, room and home, so other devices can match it; on the web, and on a device that cannot see that home, the tile is a quiet stand-in rather than an error. An Apple Home doorbell rings the doorbell takeover while the app is open. HomeKit draws its video itself, so Picture in Picture is not offered for these cameras, and a saved snapshot is a drawing of the view. Signing needs the HomeKit capability on the App ID (`com.apple.developer.homekit` in `Config/Hearth.entitlements`).
+**Apple Home.** SharedAppleLink matches the saved reference on the device. Legacy drafts are recovered from LocalAppleHome and retired after saving. Never send changes or snapshots through the old upload endpoints.
