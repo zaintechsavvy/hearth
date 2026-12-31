@@ -32,6 +32,7 @@ final class HearthFlowsUITests: XCTestCase {
         let connect = app.buttons["welcomeSignIn"]
         XCTAssertTrue(connect.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tryDemo"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["welcomePrivacy"].firstMatch.isHittable)
         attach(app, "Welcome")
         connect.tap()
         let address = app.textFields["Hearth address"]
@@ -125,6 +126,16 @@ final class HearthFlowsUITests: XCTestCase {
         for _ in 0..<10 where home.exists && home.isHittable { usleep(500_000) }
         if home.exists && home.isHittable { tab(app, "Settings").tap() }
         sleep(1)
+    }
+
+    func testPublicLinksInSettings() {
+        let app = launch("-demo", "YES", "-tab", "settings")
+        openSettings(app)
+        let privacy = app.descendants(matching: .any)["hearthPrivacy"].firstMatch
+        for _ in 0..<6 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
+        XCTAssertTrue(privacy.isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["hearthSupport"].firstMatch.isHittable)
+        attach(app, "Hearth support and privacy")
     }
 
     func testSettingsOpensASection() {

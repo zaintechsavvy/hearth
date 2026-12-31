@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// Public information must be reachable before connecting or while the home server is down.
+enum HearthResources {
+    static let privacy = URL(string: "https://zaintechsavvy.github.io/hearth/privacy/")!
+    static let support = URL(string: "https://zaintechsavvy.github.io/hearth/support/")!
+}
+
 /// Signed out: the welcome with its two ways in, then the Hearth to connect to, then signing in or creating an account.
 /// The demo home needs neither and is the tour. `-welcome signin` opens on signing in to the saved Hearth, and
 /// `-welcome server` on choosing one.
@@ -66,6 +72,13 @@ private struct WelcomeStep: View {
                 connect()
             },
             secondary: OnboardingAction(title: "Try the demo", id: "tryDemo", hint: "A sample home on this device, no account needed") { app.startDemo() }
-        ) {}
+        ) {
+            Link("Privacy Policy", destination: HearthResources.privacy)
+                .font(.subheadline)
+                .underline()
+                .foregroundStyle(.primary)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("welcomePrivacy")
+        }
     }
 }

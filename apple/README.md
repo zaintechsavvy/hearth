@@ -348,18 +348,18 @@ Device timers ("run the fan for 10 minutes") have to end while nobody is looking
 
 ## Privacy
 
-Hearth is built so your home's data stays with you.
+Read the [privacy policy](https://zaintechsavvy.github.io/hearth/privacy/) on the welcome screen or in Settings. [Hearth support](https://zaintechsavvy.github.io/hearth/support/) is also available in Settings, independently of your server.
 
-**On the device, never sent anywhere**
+**Local processing and storage**
 
 - **Ask Hearth on device** runs on Apple Intelligence's on-device model. Its questions and answers stay on the device.
 - **Voice** is transcribed on the device (`SpeechAnalyzer`, or `SFSpeechRecognizer` with `requiresOnDeviceRecognition`); the audio is never recorded or sent.
-- **Apple Home** shared layouts and scenes include salted matching codes derived from accessory, service, home and room information, plus the labels, conditions and scene commands you save. The public salts do not protect predictable names from guessing. The matching codes are sensitive HomeKit-derived metadata. Hearth does not upload raw HomeKit identifiers, camera stills or live device changes in these saves. Previously saved links remain on the server until edited. Check the HomeKit terms before distribution.
 - **Wake on approach** looks at the front camera's frames on the device twice a second. Nothing is recorded or sent, and the camera indicator stays on while it watches.
 - The session token is kept in the Keychain. No cookies are stored.
 
 **On your own server**
 
+- **Apple Home** shared layouts and scenes include salted matching codes derived from accessory, service, home and room information, plus the labels, conditions and scene commands you save. The public salts do not protect predictable names from guessing. The matching codes are sensitive HomeKit-derived metadata. Hearth does not upload raw HomeKit identifiers, camera stills or live device changes in these saves. Previously saved links remain on the server until edited. Check the HomeKit terms before distribution.
 - Your Hearth server handles your account, shared layouts, server Activity, automations, and commands for connected server integrations, which the server forwards to Home Assistant, Matter, Frigate or Jellyfin. Passwords are hashed with scrypt, and Home Assistant tokens, camera passwords and API keys are encrypted at rest with a key derived from `BETTER_AUTH_SECRET`.
 - Self-hosted on Docker or the add-on, all of it stays on your network. On Vercel, it lives in your own Vercel project and database.
 - **Ask Hearth with the server assistant** is disabled while Apple Home is enabled. Otherwise user questions that the device cannot handle may go to the server and its configured AI provider.

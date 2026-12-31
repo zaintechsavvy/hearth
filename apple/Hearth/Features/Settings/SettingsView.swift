@@ -160,7 +160,16 @@ private struct SettingsRoot: View {
                     if let title = group.title { GlassHeader(title) }
                 }
             }
-            Section {} footer: {
+            Section {
+                Link(destination: HearthResources.support) {
+                    Label("Hearth Support", systemImage: "questionmark.circle")
+                }
+                .accessibilityIdentifier("hearthSupport")
+                Link(destination: HearthResources.privacy) {
+                    Label("Privacy Policy", systemImage: "hand.raised")
+                }
+                .accessibilityIdentifier("hearthPrivacy")
+            } footer: {
                 GlassFooter("Hearth \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                     .monospacedDigit()
                     .frame(maxWidth: .infinity)
